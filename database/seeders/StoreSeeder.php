@@ -1,0 +1,67 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Store;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+
+class StoreSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $maya = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
+        $daniel = User::where('email', 'daniel.okafor@cushop.edu')->firstOrFail();
+        $sofia = User::where('email', 'sofia.alvarez@cushop.edu')->firstOrFail();
+
+        $stores = [
+            [
+                'user_id' => $maya->id,
+                'name' => 'CU Tees & Hoodies',
+                'slug' => 'cu-tees',
+                'bio' => 'Student-designed varsity hoodies, tees, and embroidered caps. Same-day Student Union pickup.',
+                'whatsapp_number' => '+15550142142',
+                'category' => 'Apparel',
+                'verification_status' => 'verified',
+                'is_active' => true,
+            ],
+            [
+                'user_id' => $maya->id,
+                'name' => 'Study Press',
+                'slug' => 'study-press',
+                'bio' => 'Dotted lab notebooks, engineering graph pads, and exam prep bundles printed on campus.',
+                'whatsapp_number' => '+15550142142',
+                'category' => 'Books & Study',
+                'verification_status' => 'verified',
+                'is_active' => true,
+            ],
+            [
+                'user_id' => $daniel->id,
+                'name' => 'ByteHub Campus Tech',
+                'slug' => 'byte-hub',
+                'bio' => 'USB-C hubs, braided fast-charge cables, laptop stands, and dorm desk gear.',
+                'whatsapp_number' => '+15550289289',
+                'category' => 'Tech & Gadgets',
+                'verification_status' => 'verified',
+                'is_active' => true,
+            ],
+            [
+                'user_id' => $sofia->id,
+                'name' => 'Late Night Bites',
+                'slug' => 'late-night-bites',
+                'bio' => 'Cold-brew bottles, protein snack boxes, and midnight study fuel delivered to North & South Halls.',
+                'whatsapp_number' => '+15550315315',
+                'category' => 'Food & Snacks',
+                'verification_status' => 'pending',
+                'is_active' => true,
+            ],
+        ];
+
+        foreach ($stores as $store) {
+            Store::updateOrCreate(
+                ['slug' => $store['slug']],
+                $store
+            );
+        }
+    }
+}

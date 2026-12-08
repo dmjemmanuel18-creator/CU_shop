@@ -2,15 +2,21 @@
 
 namespace Tests\Feature;
 
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class HomepageTest extends TestCase
 {
-    public function test_homepage_displays_the_application_name(): void
+    use RefreshDatabase;
+
+    public function test_homepage_returns_featured_campus_stores_json(): void
     {
-        $this->get('/')
+        $this->seed(DatabaseSeeder::class);
+
+        $this->getJson('/')
             ->assertOk()
-            ->assertSee(config('app.name'))
-            ->assertSee('Your Laravel application is ready.');
+            ->assertJsonPath('app', config('app.name'))
+            ->assertJsonFragment(['slug' => 'cu-tees']);
     }
 }
