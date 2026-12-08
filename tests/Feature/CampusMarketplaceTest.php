@@ -145,8 +145,8 @@ class CampusMarketplaceTest extends TestCase
 
         $order = Order::where('buyer_name', 'Alex Rivera')->firstOrFail();
         $this->assertSame($initialStock - 2, $hoodie->fresh()->stock);
-        $this->assertSame('99.98', (string) $order->total);
-        $this->assertStringStartsWith('https://wa.me/15550142142?text=', $response->json('whatsapp_url'));
+        $this->assertSame('37000.00', (string) $order->total);
+        $this->assertStringStartsWith('https://wa.me/2348035550142?text=', $response->json('whatsapp_url'));
 
         $this->getJson("/cu-tees/orders/{$order->order_number}")
             ->assertOk()

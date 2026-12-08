@@ -15,6 +15,8 @@ Route::get('/explore', [MarketplaceController::class, 'index'])->name('explore')
 Route::get('/stores', [MarketplaceController::class, 'index'])->name('stores.list');
 
 Route::middleware('guest')->group(function () {
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register.show');
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login.show');
     Route::post('/register', [AuthController::class, 'register'])->name('register');
     Route::post('/login', [AuthController::class, 'login'])->name('login');
 });
@@ -25,6 +27,8 @@ Route::post('/logout', [AuthController::class, 'logout'])
 
 Route::middleware('auth')->group(function () {
     Route::post('/stores', [StoreOnboardingController::class, 'store'])->name('stores.store');
+    Route::post('/dashboard/stores/{store:slug}/images', [StoreOnboardingController::class, 'updateImages'])
+        ->name('dashboard.stores.images.update');
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard.index');
     Route::post('/dashboard/stores/{store:slug}/products', [ProductController::class, 'store'])

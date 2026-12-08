@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Store extends Model
 {
@@ -47,7 +48,13 @@ class Store extends Model
         'category',
         'verification_status',
         'logo_path',
+        'cover_image_path',
         'is_active',
+    ];
+
+    protected $appends = [
+        'cover_image_url',
+        'logo_url',
     ];
 
     protected function casts(): array
@@ -85,6 +92,29 @@ class Store extends Model
     public function isVerified(): bool
     {
         return $this->verification_status === 'verified';
+    }
+
+    public function getCoverImageUrlAttribute(): ?string
+    {
+        return $this->publicImageUrl($this->cover_image_path);
+    }
+
+    public function getLogoUrlAttribute(): ?string
+    {
+        return $this->publicImageUrl($this->logo_path);
+    }
+
+    private function publicImageUrl(?string $path): ?string
+    {
+        if (! $path) {
+            return null;
+        }
+
+        if (Str::startsWith($path, ['http://', 'https://', '/'])) {
+            return $path;
+        }
+
+        return asset('storage/' . ltrim($path, '/'));
     }
 
     public function whatsappUrl(?string $message = null): string

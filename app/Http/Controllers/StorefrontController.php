@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Store;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -15,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 class StorefrontController extends Controller
 {
-    public function show(Store $store): JsonResponse
+    public function show(Request $request, Store $store)
     {
         abort_unless($store->is_active, 404);
 
@@ -25,9 +26,37 @@ class StorefrontController extends Controller
             ->latest()
             ->get();
 
-        return response()->json([
+        $data = [
             'store' => $store,
             'products' => $products,
+        ];
+
+        if ($request->expectsJson()) {
+            return response()->json($data);
+        }
+
+        return Inertia::render('Storefront/Show', [
+            'store' => [
+                'id' => (int) $store->id,
+                'name' => $store->name,
+                'slug' => $store->slug,
+                'bio' => $store->bio,
+                'category' => $store->category,
+                'verified' => $store->isVerified(),
+                'productsCount' => $products->count(),
+                'whatsappNumber' => $store->whatsapp_number,
+                'coverImageUrl' => $store->cover_image_url ?? $products->first()?->imageUrl(),
+                'logoUrl' => $store->logo_url,
+            ],
+            'products' => $products->map(fn (Product $product) => [
+                'id' => (int) $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'description' => $product->description,
+                'price' => (float) $product->price,
+                'stock' => (int) $product->stock,
+                'imageUrl' => $product->imageUrl(),
+            ])->values(),
         ]);
     }
 

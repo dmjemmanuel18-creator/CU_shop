@@ -56,13 +56,14 @@ class Order extends Model
         ];
 
         foreach ($this->items as $item) {
-            $lines[] = "- {$item->quantity}x {$item->product_name} (\${$item->line_total})";
+            $lineTotal = number_format((float) $item->line_total, 0);
+            $lines[] = "- {$item->quantity}x {$item->product_name} (₦{$lineTotal})";
         }
 
         $fulfillment = $this->fulfillment_type === 'dorm_delivery' ? 'Dorm Delivery' : 'Campus Pickup';
 
         $lines[] = '';
-        $lines[] = "Total: \${$this->total}";
+        $lines[] = 'Total: ₦' . number_format((float) $this->total, 0);
         $lines[] = "Buyer: {$this->buyer_name} ({$this->buyer_phone})";
         $lines[] = "Fulfillment: {$fulfillment}" . ($this->pickup_location ? " - {$this->pickup_location}" : '');
 

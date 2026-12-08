@@ -1,7 +1,8 @@
 # CU Shop
 
-CU Shop is a minimal Laravel 13 application starter using PHP and TypeScript
-with Vite.
+CU Shop is a Covenant University campus marketplace built with Laravel 13,
+Inertia.js, React, and TypeScript. Laravel owns the routes and page data; Inertia
+keeps navigation and forms in a single-page app.
 
 ## Requirements
 
@@ -27,3 +28,7 @@ php artisan serve
 
 Open the URL printed by Artisan. For a production frontend build, run
 `npm run build`. Run the PHP feature tests with `composer test`.
+
+Inertia page components live in `resources/js/Pages`, with shared UI in
+`resources/js/Components`. The main pages are the campus landing page, marketplace,
+public shop storefront, and login / registration screens.

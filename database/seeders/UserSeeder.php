@@ -15,7 +15,7 @@ class UserSeeder extends Seeder
                 'email' => 'admin@cushop.edu',
                 'student_id' => 'STAFF-001',
                 'role' => 'admin',
-                'phone' => '+15550100100',
+                'phone' => '+2348090000100',
                 'password' => 'password',
             ],
             [
@@ -23,7 +23,7 @@ class UserSeeder extends Seeder
                 'email' => 'maya.lin@cushop.edu',
                 'student_id' => 'CU-2026-0142',
                 'role' => 'vendor',
-                'phone' => '+15550142142',
+                'phone' => '+2348035550142',
                 'password' => 'password',
             ],
             [
@@ -31,7 +31,7 @@ class UserSeeder extends Seeder
                 'email' => 'daniel.okafor@cushop.edu',
                 'student_id' => 'CU-2026-0289',
                 'role' => 'vendor',
-                'phone' => '+15550289289',
+                'phone' => '+2348028928901',
                 'password' => 'password',
             ],
             [
@@ -39,7 +39,7 @@ class UserSeeder extends Seeder
                 'email' => 'sofia.alvarez@cushop.edu',
                 'student_id' => 'CU-2026-0315',
                 'role' => 'vendor',
-                'phone' => '+15550315315',
+                'phone' => '+2348031531531',
                 'password' => 'password',
             ],
         ];

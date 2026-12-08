@@ -31,7 +31,7 @@ class DatabaseSeederTest extends TestCase
         $order = Order::with(['store', 'items.product'])->where('order_number', 'CU-ORD-1001')->firstOrFail();
         $this->assertSame('CU Tees & Hoodies', $order->store->name);
         $this->assertCount(2, $order->items);
-        $this->assertSame('72.49', (string) $order->total);
+        $this->assertSame('27000.00', (string) $order->total);
 
         $product = Product::with('store')->where('slug', '6-in-1-usb-c-campus-hub')->firstOrFail();
         $this->assertSame('byte-hub', $product->store->slug);

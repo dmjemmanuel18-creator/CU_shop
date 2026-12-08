@@ -1,0 +1,72 @@
+import { FormEvent, useState } from 'react';
+import { Link, router } from '@inertiajs/react';
+import ProductCard from '../../Components/ProductCard';
+import SiteLayout from '../../Components/SiteLayout';
+import type { ProductPreview, StorePreview } from '../../types';
+
+interface ExploreProps {
+  stores: StorePreview[];
+  products: ProductPreview[];
+  categories: string[];
+  search: string;
+  selectedCategory: string;
+}
+
+function exploreHref(search: string, category: string): string {
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  if (category) params.set('category', category);
+  return `/explore${params.size ? `?${params.toString()}` : ''}`;
+}
+
+export default function Explore({ stores, products, categories, search, selectedCategory }: ExploreProps) {
+  const [query, setQuery] = useState(search);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    router.get('/explore', { q: query || undefined, category: selectedCategory || undefined }, { preserveState: true, preserveScroll: true, replace: true });
+  }
+
+  return (
+    <SiteLayout title="Explore campus shops">
+      <section className="market-hero">
+        <div className="section-shell market-hero-inner">
+          <div><span className="eyebrow">COVENANT UNIVERSITY · OTA</span><h1>Find your next<br /><em>campus favourite.</em></h1><p>Browse student-run stores and individual finds from around CU.</p></div>
+          <span className="market-hero-mark" aria-hidden="true">CU<span>✳</span></span>
+          <form action="/explore" method="GET" className="market-search" onSubmit={submit}>
+            <label className="sr-only" htmlFor="market-search">Search shops and products</label>
+            <span aria-hidden="true">⌕</span><input id="market-search" name="q" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search shops, snacks, study gear..." />
+            {selectedCategory && <input type="hidden" name="category" value={selectedCategory} />}
+            <button type="submit">Search <span aria-hidden="true">→</span></button>
+          </form>
+        </div>
+      </section>
+
+      <section className="market-page section-shell">
+        {stores.length > 0 && <>
+          <div className="market-section-heading"><div><span className="eyebrow">THE PEOPLE BEHIND THE FINDS</span><h2>{search || selectedCategory ? 'Shops for you' : 'Shops around campus'}</h2></div><span className="result-count">{stores.length} {stores.length === 1 ? 'shop' : 'shops'}</span></div>
+          <div className="market-store-list">
+            {stores.map((store, index) => <Link className="market-store-row" href={`/${encodeURIComponent(store.slug)}`} key={store.id}>
+              <span className={`market-store-avatar market-store-avatar--${index % 4}`}>{store.name.slice(0, 1).toUpperCase()}</span>
+              <span className="market-store-details"><b>{store.name}</b><small>{store.category} · {store.productsCount} {store.productsCount === 1 ? 'item' : 'items'}</small></span>
+              {store.verified && <span className="market-verified">✓ CU checked</span>}
+              <span className="market-row-arrow" aria-hidden="true">↗</span>
+            </Link>)}
+          </div>
+        </>}
+
+        <div className="market-section-heading market-products-heading"><div><span className="eyebrow">GOOD THINGS, CLOSE BY</span><h2>{search ? 'Matching finds' : 'Fresh from campus'}</h2></div><span className="result-count">{products.length} {products.length === 1 ? 'item' : 'items'}</span></div>
+        <div className="market-filter-row">
+          <Link className={`filter-chip ${selectedCategory === '' ? 'filter-chip-active' : ''}`} href={exploreHref(search, '')}>Everything</Link>
+          {categories.map((category) => <Link className={`filter-chip ${selectedCategory === category ? 'filter-chip-active' : ''}`} href={exploreHref(search, category)} key={category}>{category}</Link>)}
+        </div>
+
+        {products.length > 0 ? <div className="market-product-grid">{products.map((product, index) => <ProductCard product={product} index={index} key={product.id} />)}</div> : (
+          <div className="market-empty"><span>⌕</span><h3>No finds matched this search.</h3><p>Try a different word or browse all shops on campus.</p><Link className="button button-dark" href="/explore">Browse everything <span aria-hidden="true">↗</span></Link></div>
+        )}
+
+        <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a CU Shop storefront and let campus find you.</p></div><Link className="button button-dark" href="/register">Start selling <span aria-hidden="true">↗</span></Link></div>
+      </section>
+    </SiteLayout>
+  );
+}

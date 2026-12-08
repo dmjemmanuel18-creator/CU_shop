@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Store;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class LandingController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request)
     {
         $featuredStores = Store::query()
             ->active()
@@ -15,12 +17,48 @@ class LandingController extends Controller
             ->withCount(['products' => fn ($query) => $query->where('is_active', true)])
             ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 0 ELSE 1 END")
             ->latest()
-            ->take(4)
+            ->take(5)
             ->get();
 
-        return response()->json([
+        $data = [
             'app' => config('app.name'),
             'featured_stores' => $featuredStores,
+        ];
+
+        if ($request->expectsJson()) {
+            return response()->json($data);
+        }
+
+        return Inertia::render('Landing', [
+            'featuredStores' => $featuredStores->map(fn (Store $store) => [
+                'id' => (int) $store->id,
+                'name' => $store->name,
+                'slug' => $store->slug,
+                'bio' => $store->bio,
+                'category' => $store->category,
+                'verified' => $store->isVerified(),
+                'productsCount' => (int) $store->products_count,
+                'coverImageUrl' => $store->cover_image_url ?? $store->products->first()?->imageUrl(),
+                'logoUrl' => $store->logo_url,
+            ])->values(),
+            'featuredProducts' => $featuredStores
+                ->flatMap(fn (Store $store) => $store->products->map(fn ($product) => [
+                    'id' => (int) $product->id,
+                    'name' => $product->name,
+                    'slug' => $product->slug,
+                    'description' => $product->description,
+                    'price' => (float) $product->price,
+                    'stock' => (int) $product->stock,
+                    'imageUrl' => $product->imageUrl(),
+                    'store' => [
+                        'name' => $store->name,
+                        'slug' => $store->slug,
+                        'category' => $store->category,
+                        'verified' => $store->isVerified(),
+                    ],
+                ]))
+                ->take(4)
+                ->values(),
         ]);
     }
 }
