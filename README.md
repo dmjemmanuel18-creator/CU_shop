@@ -1,7 +1,7 @@
 # CU Shop
 
-CU Shop is a Laravel 13 starter for an online campus store. It uses PHP for the
-Laravel application and TypeScript with Vite for the browser entry point.
+CU Shop is a minimal Laravel 13 application starter using PHP and TypeScript
+with Vite.
 
 ## Requirements
 
@@ -27,7 +27,3 @@ php artisan serve
 
 Open the URL printed by Artisan. For a production frontend build, run
 `npm run build`. Run the PHP feature tests with `composer test`.
-
-The home page includes a sample catalog, category filters, and a client-side
-cart counter. These are starter UI examples; product data, authentication,
-checkout, and persistent cart storage are not connected yet.

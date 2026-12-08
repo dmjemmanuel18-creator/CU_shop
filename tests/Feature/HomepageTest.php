@@ -6,16 +6,11 @@ use Tests\TestCase;
 
 class HomepageTest extends TestCase
 {
-    public function test_homepage_displays_the_campus_shop_and_sample_catalog(): void
+    public function test_homepage_displays_the_application_name(): void
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Campus essentials')
-            ->assertSee('The daily notebook')
-            ->assertSee('Campus crewneck')
-            ->assertSee('Morning mug')
-            ->assertSee('Study session kit')
-            ->assertSee('data-filter', false)
-            ->assertSee('data-add-to-cart', false);
+            ->assertSee(config('app.name'))
+            ->assertSee('Your Laravel application is ready.');
     }
 }
