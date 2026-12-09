@@ -2,7 +2,7 @@ import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import Icon from '../../Components/Icon';
-import SiteLayout from '../../Components/SiteLayout';
+import SiteLayout, { Brand } from '../../Components/SiteLayout';
 
 type SignupStage = 'role' | 'shop-preference' | 'details';
 
@@ -44,11 +44,11 @@ export default function Register() {
   const isSeller = form.data.role === 'vendor';
 
   return (
-    <SiteLayout title="Create an account">
+    <SiteLayout title="Create an account" headerVariant="auth">
       <section className="auth-page">
         <div className="auth-shell auth-shell-register">
           <div className="auth-story auth-story-register">
-            <Link className="auth-back-link" href="/"><Icon name="arrow-left" size={14} />Back to CU Shop</Link>
+            <Brand compact className="auth-brand" />
             <div className="auth-story-content">
               <span className="eyebrow eyebrow-light">A LITTLE MORE CAMPUS, ONLINE</span>
               <h1>Find your people.<br />Make your thing.</h1>
@@ -67,7 +67,7 @@ export default function Register() {
             <div className={`auth-form-wrap signup-stage-content signup-stage-content-${direction}`} key={stage}>
               {stage === 'role' && <>
                 <span className="eyebrow">YOUR CAMPUS, YOUR CALL</span>
-                <h2>How will you use CU Shop?</h2>
+                <h2>How will you use Campus Store?</h2>
                 <p className="auth-subtitle">Choose an account type to get started.</p>
                 {form.errors.role && <div className="form-alert" role="alert">{form.errors.role}</div>}
                 <div className="signup-choice-list" aria-label="Choose your account type">
@@ -86,7 +86,7 @@ export default function Register() {
 
               {stage === 'shop-preference' && <>
                 <button className="signup-back-button" type="button" onClick={() => transitionTo('role', 'backward')}><Icon name="arrow-left" size={14} />Back</button>
-                <span className="eyebrow">SELL ON CU SHOP</span>
+                <span className="eyebrow">SELL ON CAMPUS STORE</span>
                 <h2>Would you like to open a shop?</h2>
                 <p className="auth-subtitle">Choose whether to set up a storefront after your seller account is created.</p>
                 {form.errors.open_shop && <div className="form-alert" role="alert">{form.errors.open_shop}</div>}
@@ -108,7 +108,7 @@ export default function Register() {
                 <button className="signup-back-button" type="button" onClick={() => transitionTo(isSeller ? 'shop-preference' : 'role', 'backward')}><Icon name="arrow-left" size={14} />Back</button>
                 <span className="eyebrow">{isSeller ? 'JOIN AS A SELLER' : 'JOIN AS A BUYER'}</span>
                 <h2>{isSeller ? 'Create your seller account' : 'Create your buyer account'}</h2>
-                <p className="auth-subtitle">Add your details to become part of CU Shop.</p>
+                <p className="auth-subtitle">Add your details to become part of Campus Store.</p>
                 {form.hasErrors && <div className="form-alert" role="alert">Please review the fields marked below.</div>}
 
                 <form onSubmit={submit} className="auth-form">
@@ -131,7 +131,7 @@ export default function Register() {
                   <input id="password_confirmation" name="password_confirmation" type="password" value={form.data.password_confirmation} onChange={(event) => form.setData('password_confirmation', event.target.value)} placeholder="Enter it again" autoComplete="new-password" required />
                   {form.errors.password_confirmation && <span className="field-error">{form.errors.password_confirmation}</span>}
                   <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Creating account…' : 'Create account'} <Icon name="user-plus" size={16} /></button>
-                  <p className="terms-note">By continuing, you agree to keep CU Shop a friendly place for the campus community.</p>
+                  <p className="terms-note">By continuing, you agree to keep Campus Store a friendly place for the campus community.</p>
                 </form>
 
                 <p className="auth-switch">Already have an account? <Link href="/login">Log in</Link></p>

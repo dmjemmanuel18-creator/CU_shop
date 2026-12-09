@@ -295,7 +295,7 @@ export default function Create({
   ].filter(Boolean).length;
 
   return (
-    <SiteLayout title="Create your shop">
+    <SiteLayout title="Create your shop" headerVariant="shop-setup">
       <main className="shop-wizard-page">
         <div className="shop-wizard-layout">
           <section className="shop-wizard-form-panel" aria-label="Shop setup wizard">
@@ -429,7 +429,7 @@ export default function Create({
                   <legend>Accepted order channels</legend>
                   <label><input type="checkbox" checked={Boolean(form.data.whatsapp_number.trim())} disabled readOnly /><span><b>WhatsApp order summary</b><small>{form.data.whatsapp_number.trim() ? 'Buyers can send their order details straight to your WhatsApp. Available now.' : `Unavailable without a WhatsApp number. Buyers can contact you on ${primaryContactLabel}.`}</small></span><strong>{form.data.whatsapp_number.trim() ? 'Free' : 'Unavailable'}</strong></label>
                   <label className="shop-channel-disabled"><input type="checkbox" checked={false} disabled readOnly /><span><b>Instant online checkout</b><small>Card, transfer, and USSD payments through Paystack.</small></span><strong>Coming soon</strong></label>
-                  <p className="shop-form-hint">Online checkout and payout setup are unavailable until Paystack is connected to CU Shop.</p>
+                  <p className="shop-form-hint">Online checkout and payout setup are unavailable until Paystack is connected to Campus Store.</p>
                 </fieldset>
 
                 <label htmlFor="order-instructions">Buyer notes / order instructions <small>(optional)</small></label>

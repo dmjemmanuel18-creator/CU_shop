@@ -66,7 +66,7 @@ class AuthController extends Controller
                     ->with('status', 'Your seller account is ready. Create your shop to finish setup.');
             }
 
-            return redirect()->route('explore')->with('status', 'Your CU Shop account is ready. Start exploring campus shops.');
+            return redirect()->route('explore')->with('status', 'Your Campus Store account is ready. Start exploring campus shops.');
         }
 
         return response()->json([

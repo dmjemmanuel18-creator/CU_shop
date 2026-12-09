@@ -1,8 +1,8 @@
 import { Link } from '@inertiajs/react';
 import type { CSSProperties } from 'react';
+import { useState } from 'react';
 import Icon from '../../Components/Icon';
-import ProductArt from '../../Components/ProductArt';
-import SiteLayout from '../../Components/SiteLayout';
+import SiteLayout, { Brand } from '../../Components/SiteLayout';
 import { formatNaira } from '../../lib/format';
 import type { ProductPreview, StorePreview } from '../../types';
 
@@ -33,14 +33,20 @@ interface StorefrontProps {
   products: Omit<ProductPreview, 'store'>[];
 }
 
+type ContactMethod = {
+  label: 'WhatsApp' | 'Telegram' | 'Snapchat' | 'Instagram';
+  href: string;
+  inquiryHref: string;
+};
+
+const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
 function whatsappHref(number: string, message: string) {
   const digits = number.replace(/\D/g, '');
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
-function currentOpeningStatus(hours: StorefrontProps['store']['operatingHours']): 'Open now' | 'Closed now' | null {
-  if (!Object.keys(hours).length) return null;
-
+function currentCampusDay() {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Africa/Lagos',
     weekday: 'long',
@@ -48,7 +54,13 @@ function currentOpeningStatus(hours: StorefrontProps['store']['operatingHours'])
     minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+}
+
+function currentOpeningStatus(hours: StorefrontProps['store']['operatingHours']): 'Open now' | 'Closed now' | null {
+  if (!Object.keys(hours).length) return null;
+
+  const values = currentCampusDay();
   const today = hours[values.weekday];
   if (!today?.open || !today.start || !today.end) return 'Closed now';
 
@@ -60,30 +72,46 @@ function currentOpeningStatus(hours: StorefrontProps['store']['operatingHours'])
   return isOpen ? 'Open now' : 'Closed now';
 }
 
+function formatTime(time: string) {
+  const [hourText, minute] = time.split(':');
+  const hour = Number(hourText);
+  const suffix = hour >= 12 ? 'pm' : 'am';
+  const hour12 = hour % 12 || 12;
+  return `${hour12}:${minute} ${suffix}`;
+}
+
 export default function Show({ store, products }: StorefrontProps) {
-  const storefrontStyle = { '--store-accent': store.accentColor } as CSSProperties;
+  const [search, setSearch] = useState('');
+  const storefrontStyle = { '--shopfront-accent': store.accentColor } as CSSProperties;
+  const dayValues = currentCampusDay();
+  const today = dayValues.weekday;
   const openingStatus = currentOpeningStatus(store.operatingHours);
   const cleanHandle = (handle: string) => handle.trim().replace(/^@/, '');
-  const contactMethods: { label: string; href: string; inquiryHref: string }[] = [];
+  const contactMethods: ContactMethod[] = [];
+
   if (store.acceptsWhatsappOrders && store.whatsappNumber?.trim()) {
     contactMethods.push({
       label: 'WhatsApp',
-      href: whatsappHref(store.whatsappNumber, 'Hi! I found your shop on CU Shop and would love to know more.'),
-      inquiryHref: whatsappHref(store.whatsappNumber, 'Hi! I found your shop on CU Shop. Is this item available?'),
+      href: whatsappHref(store.whatsappNumber, `Hi! I found ${store.name} on Campus Store and would love to know more.`),
+      inquiryHref: whatsappHref(store.whatsappNumber, `Hi! I found ${store.name} on Campus Store. Is this item available?`),
     });
   }
   if (store.telegramHandle?.trim()) {
     const handle = cleanHandle(store.telegramHandle);
-    contactMethods.push({ label: 'Telegram', href: `https://t.me/${encodeURIComponent(handle)}`, inquiryHref: `https://t.me/${encodeURIComponent(handle)}` });
+    const href = `https://t.me/${encodeURIComponent(handle)}`;
+    contactMethods.push({ label: 'Telegram', href, inquiryHref: href });
   }
   if (store.snapchatHandle?.trim()) {
     const handle = cleanHandle(store.snapchatHandle);
-    contactMethods.push({ label: 'Snapchat', href: `https://www.snapchat.com/add/${encodeURIComponent(handle)}`, inquiryHref: `https://www.snapchat.com/add/${encodeURIComponent(handle)}` });
+    const href = `https://www.snapchat.com/add/${encodeURIComponent(handle)}`;
+    contactMethods.push({ label: 'Snapchat', href, inquiryHref: href });
   }
   if (store.instagramHandle?.trim()) {
     const handle = cleanHandle(store.instagramHandle);
-    contactMethods.push({ label: 'Instagram', href: `https://www.instagram.com/${encodeURIComponent(handle)}`, inquiryHref: `https://www.instagram.com/${encodeURIComponent(handle)}` });
+    const href = `https://www.instagram.com/${encodeURIComponent(handle)}`;
+    contactMethods.push({ label: 'Instagram', href, inquiryHref: href });
   }
+
   const primaryContact = contactMethods[0];
   const businessTypeLabel = ({
     products: 'Products',
@@ -91,46 +119,132 @@ export default function Show({ store, products }: StorefrontProps) {
     services: 'Services & bookings',
     hybrid: 'Products & services',
   } as Record<string, string>)[store.businessType] ?? 'Campus shop';
-
+  const filteredProducts = products.filter((product) => {
+    const query = search.trim().toLowerCase();
+    return !query || `${product.name} ${product.description ?? ''}`.toLowerCase().includes(query);
+  });
   return (
-    <SiteLayout title={store.name}>
-      <section className={`storefront-hero storefront-hero--${store.bannerStyle}`} style={storefrontStyle}>
-        <div className="section-shell storefront-hero-inner">
-          <Link className="storefront-back" href="/explore"><Icon name="arrow-left" size={14} />Back to the marketplace</Link>
-          {store.announcementBanner && <div className="storefront-announcement">{store.announcementBanner}</div>}
-          <div className="storefront-branding">
-            <div className="storefront-monogram">{store.logoUrl ? <img src={store.logoUrl} alt="" /> : <Icon name="store" size={31} />}</div>
-            <div><span className="eyebrow">{store.category} · CU CAMPUS</span><h1>{store.name} {store.verified && <span className="storefront-verified">✓ CU checked</span>}</h1>{store.tagline && <p className="storefront-tagline">{store.tagline}</p>}<p>{store.bio}</p>{store.subcategories.length > 0 && <div className="storefront-tags">{store.subcategories.map((tag) => <span key={tag}>{tag}</span>)}</div>}</div>
-          </div>
-          <div className="storefront-meta">
-            <span>{businessTypeLabel}{store.campusZone ? ` · ${store.campusZone}` : ''}</span>
-            {openingStatus && <span className={`storefront-open-status${openingStatus === 'Open now' ? ' is-open' : ''}`}>{openingStatus}</span>}
-            {store.offersPickup && store.pickupLocation && <span>Pickup: {store.pickupLocation}</span>}
-            {store.offersDelivery && store.deliveryZones.length > 0 && <span>Campus delivery: {store.deliveryZones.map((zone) => `${zone.name} (${zone.fee === 0 ? 'Free' : formatNaira(zone.fee)})`).join(' · ')}</span>}
-            {store.prepOrDeliveryTime && <span>{store.prepOrDeliveryTime}</span>}
-            <div className="storefront-socials">
-              {contactMethods.map((contact) => <a href={contact.href} target="_blank" rel="noopener noreferrer" aria-label={`Contact ${store.name} on ${contact.label}`} key={contact.label}><Icon name="message" size={13} />{contact.label}</a>)}
-            </div>
-            {primaryContact && <a href={primaryContact.href} target="_blank" rel="noopener noreferrer"><Icon name="message" size={14} />Contact this shop on {primaryContact.label}</a>}
-          </div>
+    <SiteLayout title={store.name} headerVariant="storefront">
+      <div className="shopfront-page" style={storefrontStyle}>
+        <div className="shopfront-topbar section-shell">
+          <Link className="shopfront-back" href="/explore"><Icon name="arrow-left" size={15} />Back to campus shops</Link>
+          <Brand compact className="shopfront-brand" />
+          <span className="shopfront-location"><Icon name="map-pin" size={14} />Ota, Ogun State</span>
         </div>
-      </section>
-      <section className={`storefront-catalog section-shell storefront-catalog--${store.layoutStyle}`} style={storefrontStyle}>
-        <div className="market-section-heading"><div><span className="eyebrow">FROM {store.name.toUpperCase()}</span><h2>Shop the finds.</h2></div><span className="result-count">{products.length} {products.length === 1 ? 'item' : 'items'}</span></div>
-        {products.length > 0 ? <div className={`market-product-grid market-product-grid--${store.layoutStyle}`}>
-          {products.map((product, index) => <article className="market-product-card" key={product.id}>
-            <ProductArt className="market-product-image" variant={index} imageUrl={product.imageUrl} label={store.name} caption="MADE FOR CU"><span className="product-card-arrow" aria-hidden="true"><Icon name="shopping-bag" size={14} /></span></ProductArt>
-            <div className="market-product-meta"><span>{product.stock > 0 ? 'Available on campus' : 'Check availability'}</span></div>
-            <h3>{product.name}</h3>
-            <div className="market-price-row"><b>{formatNaira(product.price)}</b><span>{product.stock} in stock</span></div>
-            {primaryContact && <a className="whatsapp-item-link" href={primaryContact.label === 'WhatsApp' ? whatsappHref(store.whatsappNumber ?? '', `Hi! I found ${product.name} on CU Shop for ${formatNaira(product.price)}. Is it available?`) : primaryContact.inquiryHref} target="_blank" rel="noopener noreferrer"><span className="whatsapp-link-label"><Icon name="message" size={13} />Ask on {primaryContact.label}</span></a>}
-          </article>)}
-        </div> : <div className="market-empty"><span className="market-empty-icon"><Icon name="shopping-bag" size={22} /></span><h3>This shop is getting ready.</h3><p>Message the seller to ask what’s available today.</p>{primaryContact && <a className="button button-dark" href={primaryContact.href} target="_blank" rel="noopener noreferrer"><Icon name="message" size={15} />Contact on {primaryContact.label}</a>}</div>}
-        {(store.orderInstructions || store.returnPolicy) && <aside className="storefront-policies">
-          {store.orderInstructions && <div><b>Order notes</b><p>{store.orderInstructions}</p></div>}
-          {store.returnPolicy && <div><b>Returns</b><p>{store.returnPolicy}</p></div>}
-        </aside>}
-      </section>
+
+        {store.announcementBanner && <div className="shopfront-announcement"><Icon name="sparkles" size={14} />{store.announcementBanner}</div>}
+
+        <section className="shopfront-hero section-shell" aria-labelledby="shopfront-title">
+          <div
+            className={`shopfront-cover shopfront-cover--${store.bannerStyle}${store.coverImageUrl ? ' has-image' : ''}`}
+            style={store.coverImageUrl ? { backgroundImage: `linear-gradient(90deg, rgba(10, 25, 19, .70), rgba(10, 25, 19, .14)), url("${store.coverImageUrl}")` } : undefined}
+          >
+            <span className="shopfront-cover-label"><Icon name="sparkles" size={14} />MADE FOR CAMPUS LIFE</span>
+            {store.verified && <span className="shopfront-cover-verified"><Icon name="shield-check" size={14} />Verified</span>}
+          </div>
+
+          <div className="shopfront-identity">
+            <div className="shopfront-logo">{store.logoUrl ? <img src={store.logoUrl} alt={`${store.name} logo`} /> : <Icon name="store" size={30} />}</div>
+            <div className="shopfront-identity-copy">
+              <div className="shopfront-eyebrow-row"><span>{store.category}</span><i />{businessTypeLabel}</div>
+              <h1 id="shopfront-title">{store.name}</h1>
+              {store.tagline && <p className="shopfront-tagline">{store.tagline}</p>}
+              {store.bio && <p className="shopfront-description">{store.bio}</p>}
+              {store.subcategories.length > 0 && <div className="shopfront-tags">{store.subcategories.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+            </div>
+            <div className="shopfront-hero-actions">
+              <a className="button button-dark" href="#shopfront-products"><Icon name="shopping-bag" size={16} />Browse products</a>
+              {primaryContact && <a className="button button-outline shopfront-contact-button" href={primaryContact.href} target="_blank" rel="noopener noreferrer"><Icon name="message" size={15} />Contact seller</a>}
+            </div>
+          </div>
+
+          <div className="shopfront-facts" aria-label="Shop details">
+            <div className="shopfront-fact">
+              <span className={`shopfront-fact-icon${openingStatus === 'Open now' ? ' is-open' : ''}`}><i /></span>
+              <div><small>SHOP STATUS</small><b>{openingStatus ?? 'Campus shop'}</b><span>{store.campusZone || 'Covenant University'}</span></div>
+            </div>
+            <div className="shopfront-fact">
+              <span className="shopfront-fact-icon"><Icon name="map-pin" size={17} /></span>
+              <div><small>PICKUP</small><b>{store.offersPickup ? 'Campus collection' : 'Ask the seller'}</b><span>{store.offersPickup && store.pickupLocation ? store.pickupLocation : 'Arrange a convenient spot'}</span></div>
+            </div>
+            <div className="shopfront-fact">
+              <span className="shopfront-fact-icon"><Icon name="truck" size={18} /></span>
+              <div><small>DELIVERY</small><b>{store.offersDelivery ? 'Campus delivery' : 'Pickup available'}</b><span>{store.offersDelivery ? `${store.deliveryZones.length} campus ${store.deliveryZones.length === 1 ? 'area' : 'areas'}` : 'Contact for details'}</span></div>
+            </div>
+            <div className="shopfront-fact">
+              <span className="shopfront-fact-icon"><Icon name="package" size={17} /></span>
+              <div><small>COLLECTION TIME</small><b>{store.prepOrDeliveryTime || 'Arranged with seller'}</b><span>Direct from this campus shop</span></div>
+            </div>
+          </div>
+        </section>
+
+        <div className="shopfront-content section-shell">
+          <section className="shopfront-catalog" id="shopfront-products" aria-labelledby="shopfront-catalog-title">
+            <div className="shopfront-catalog-heading">
+              <div><span className="shopfront-section-kicker">THE COLLECTION</span><h2 id="shopfront-catalog-title">Find your next favourite.</h2><p>Browse what {store.name} has available on campus.</p></div>
+              <span className="shopfront-product-count">{products.length}<small>{products.length === 1 ? 'item' : 'items'}</small></span>
+            </div>
+
+            <label className="shopfront-search" htmlFor="shopfront-search-input"><Icon name="search" size={17} /><input id="shopfront-search-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${store.name}...`} /><span>Search</span></label>
+
+            {store.subcategories.length > 0 && <div className="shopfront-category-chips" aria-label="Shop categories">{store.subcategories.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+
+            {filteredProducts.length > 0 ? <div className={`shopfront-product-grid shopfront-product-grid--${store.layoutStyle}`}>
+              {filteredProducts.map((product, index) => <article className="shopfront-product-card" key={product.id}>
+                <div className="shopfront-product-media">
+                  {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="shopfront-product-placeholder"><Icon name="package" size={31} /><span>{store.category}</span></div>}
+                  <span className={`shopfront-stock-badge${product.stock > 0 ? ' is-available' : ''}`}><i />{product.stock > 0 ? 'Available' : 'Check availability'}</span>
+                  <span className="shopfront-product-index">{String(index + 1).padStart(2, '0')}</span>
+                </div>
+                <div className="shopfront-product-body">
+                  <span className="shopfront-product-category">{businessTypeLabel}</span>
+                  <h3>{product.name}</h3>
+                  {product.description && <p>{product.description}</p>}
+                  <div className="shopfront-product-bottom"><b>{formatNaira(product.price)}</b><span>{product.stock > 0 ? `${product.stock} in stock` : 'Limited availability'}</span></div>
+                  {primaryContact && <a className="shopfront-product-cta" href={primaryContact.label === 'WhatsApp' ? whatsappHref(store.whatsappNumber ?? '', `Hi! I found ${product.name} at ${store.name} on Campus Store for ${formatNaira(product.price)}. Is it available?`) : primaryContact.inquiryHref} target="_blank" rel="noopener noreferrer"><span><Icon name="message" size={15} />Ask about this item</span><Icon name="arrow-up-right" size={15} /></a>}
+                </div>
+              </article>)}
+            </div> : <div className="shopfront-empty-catalog"><span><Icon name={search ? 'search' : 'package'} size={22} /></span><h3>{search ? 'No matching products' : 'The collection is taking shape.'}</h3><p>{search ? 'Try a different name or clear your search.' : 'Check back soon or contact the seller to ask what is available.'}</p>{search && <button type="button" onClick={() => setSearch('')}>Clear search</button>}</div>}
+          </section>
+
+          <aside className="shopfront-sidebar">
+            <section className="shopfront-side-card shopfront-contact-card">
+              <span className="shopfront-section-kicker">SAY HELLO</span>
+              <h2>Talk to the seller.</h2>
+              <p>Questions about a product, order, or pickup? Reach out directly.</p>
+              <div className="shopfront-contact-list">{contactMethods.map((contact) => <a href={contact.href} target="_blank" rel="noopener noreferrer" key={contact.label}><span><Icon name="message" size={15} />{contact.label}</span><Icon name="arrow-up-right" size={15} /></a>)}</div>
+              {!contactMethods.length && <p className="shopfront-muted-note">Seller contact details are not available right now.</p>}
+            </section>
+
+            <section className="shopfront-side-card">
+              <span className="shopfront-section-kicker">CAMPUS DETAILS</span>
+              <h2>Close by, on campus.</h2>
+              {store.campusZone && <div className="shopfront-location-line"><Icon name="map-pin" size={15} /><span>Serving <b>{store.campusZone}</b></span></div>}
+              {store.offersPickup && store.pickupLocation && <div className="shopfront-location-line"><Icon name="shopping-bag" size={15} /><span>Pickup at <b>{store.pickupLocation}</b></span></div>}
+              {store.offersDelivery && store.deliveryZones.length > 0 && <div className="shopfront-delivery-zones">{store.deliveryZones.map((zone) => <div key={zone.name}><span>{zone.name}</span><b>{zone.fee === 0 ? 'Free' : formatNaira(zone.fee)}</b></div>)}</div>}
+            </section>
+
+            <section className="shopfront-side-card shopfront-hours-card">
+              <div className="shopfront-hours-heading"><div><span className="shopfront-section-kicker">OPENING HOURS</span><h2>Plan a visit.</h2></div>{openingStatus && <span className={`shopfront-hours-status${openingStatus === 'Open now' ? ' is-open' : ''}`}>{openingStatus}</span>}</div>
+              {Object.keys(store.operatingHours).length ? <div className="shopfront-hours-list">{weekdays.map((day) => {
+                const hours = store.operatingHours[day];
+                return <div className={day === today ? 'is-today' : ''} key={day}><span>{day}{day === today ? ' · Today' : ''}</span><b>{hours?.open && hours.start && hours.end ? `${formatTime(hours.start)} – ${formatTime(hours.end)}` : 'Closed'}</b></div>;
+              })}</div> : <p className="shopfront-muted-note">Hours have not been listed. Message the seller to check when they are available.</p>}
+            </section>
+
+            {(store.returnPolicy || store.orderInstructions) && <section className="shopfront-side-card shopfront-policy-card">
+              <span className="shopfront-section-kicker">BEFORE YOU ORDER</span><h2>Good to know.</h2>
+              {store.returnPolicy && <div><b>Returns & exchanges</b><p>{store.returnPolicy}</p></div>}
+              {store.orderInstructions && <div><b>Order notes</b><p>{store.orderInstructions}</p></div>}
+            </section>}
+          </aside>
+        </div>
+
+        <section className="shopfront-bottom-cta section-shell">
+          <div><span className="shopfront-section-kicker">SHOP LOCAL AT CU</span><h2>Good finds, closer to home.</h2><p>Explore more shops and products from the Covenant University community.</p></div>
+          <Link className="button button-dark" href="/explore"><Icon name="store" size={16} />Explore campus shops</Link>
+        </section>
+      </div>
     </SiteLayout>
   );
 }

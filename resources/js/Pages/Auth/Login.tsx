@@ -1,7 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import Icon from '../../Components/Icon';
-import SiteLayout from '../../Components/SiteLayout';
+import SiteLayout, { Brand } from '../../Components/SiteLayout';
 
 export default function Login() {
   const form = useForm({ email: '', password: '', remember: false });
@@ -12,11 +12,11 @@ export default function Login() {
   }
 
   return (
-    <SiteLayout title="Log in">
+    <SiteLayout title="Log in" headerVariant="auth">
       <section className="auth-page">
         <div className="auth-shell">
           <div className="auth-story auth-story-login">
-            <Link className="auth-back-link" href="/"><Icon name="arrow-left" size={14} />Back to CU Shop</Link>
+            <Brand compact className="auth-brand" />
             <div className="auth-story-content">
               <span className="eyebrow eyebrow-light">YOUR CAMPUS MARKETPLACE</span>
               <h1>Pick up where<br />campus left off.</h1>
@@ -42,8 +42,8 @@ export default function Login() {
                 <label className="remember-row"><input type="checkbox" checked={form.data.remember} onChange={(event) => form.setData('remember', event.target.checked)} /><span>Keep me logged in</span></label>
                 <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Logging in…' : 'Log in'} <Icon name="arrow-right" size={15} /></button>
               </form>
-              <p className="auth-switch">New to CU Shop? <Link href="/register">Create an account</Link></p>
-              <div className="auth-currency"><span>₦</span> Prices shown across CU Shop are in Nigerian naira.</div>
+              <p className="auth-switch">New to Campus Store? <Link href="/register">Create an account</Link></p>
+              <div className="auth-currency"><span>₦</span> Prices shown across Campus Store are in Nigerian naira.</div>
             </div>
           </div>
         </div>

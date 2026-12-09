@@ -1,6 +1,6 @@
-# CU Shop
+# Campus Store
 
-CU Shop is a Covenant University campus marketplace built with Laravel 13,
+Campus Store (Campus Marketplace) is a Covenant University campus marketplace built with Laravel 13,
 Inertia.js, React, and TypeScript. Laravel owns the routes and page data; Inertia
 keeps navigation and forms in a single-page app.
 

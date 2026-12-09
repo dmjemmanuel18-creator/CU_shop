@@ -2,33 +2,72 @@ import type { PropsWithChildren } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import type { SharedProps } from '../types';
 
+type HeaderVariant = 'home' | 'explore' | 'stores' | 'shops' | 'auth' | 'dashboard' | 'shop-setup' | 'storefront';
+
 interface SiteLayoutProps extends PropsWithChildren {
   title: string;
+  headerVariant: HeaderVariant;
 }
 
-export default function SiteLayout({ title, children }: SiteLayoutProps) {
+export function Brand({ footer = false, compact = false, className = '' }: { footer?: boolean; compact?: boolean; className?: string }) {
+  return (
+    <Link className={`brand${footer ? ' brand-footer' : ''}${compact ? ' brand-compact' : ''}${className ? ` ${className}` : ''}`} href="/" aria-label="Campus Store — Campus Marketplace home">
+      <img className="brand-logo" src="/images/campus-store-logo.png" alt="" />
+      <span className="brand-copy"><strong>Campus Store</strong><small>Campus Marketplace</small></span>
+    </Link>
+  );
+}
+
+export default function SiteLayout({ title, headerVariant, children }: SiteLayoutProps) {
   const { auth, flash } = usePage<SharedProps>().props;
+  const showHeader = headerVariant !== 'auth' && headerVariant !== 'storefront';
+  const isPublicPage = headerVariant === 'home' || headerVariant === 'explore' || headerVariant === 'stores' || headerVariant === 'shops';
 
   return (
     <>
       <Head title={title}>
-        <meta name="description" content="Discover student-run stores and campus finds at Covenant University, Ota, Ogun State." />
+        <meta name="description" content="Campus Store is the Campus Marketplace for student-run shops and campus finds at Covenant University, Ota, Ogun State." />
+        <meta name="application-name" content="Campus Store" />
+        <meta property="og:site_name" content="Campus Marketplace" />
         <meta name="theme-color" content="#F8FAFC" />
       </Head>
-      <header className="site-header">
+      {showHeader && <header className={`site-header site-header--${headerVariant}`}>
         <div className="nav-shell">
-          <Link className="brand" href="/" aria-label="CU Shop home">
-            <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
-            <span>cu<span className="brand-light">shop</span></span>
-          </Link>
+          <Brand />
           <nav className="main-nav" aria-label="Main navigation">
-            <Link href="/explore">Explore</Link>
-            <Link href="/#how-it-works">How it works</Link>
+            {headerVariant === 'home' && <>
+              <Link href="/explore">Explore</Link>
+              <a href="/#how-it-works">How it works</a>
+            </>}
+            {headerVariant === 'explore' && <>
+              <Link href="/">Home</Link>
+              <Link className="is-active" href="/explore" aria-current="page">Explore</Link>
+              <Link href="/stores">Stores</Link>
+              <Link href="/shops">Shops</Link>
+            </>}
+            {headerVariant === 'stores' && <>
+              <Link href="/">Home</Link>
+              <Link href="/explore">Explore</Link>
+              <Link className="is-active" href="/stores" aria-current="page">Stores</Link>
+              <Link href="/shops">Shops</Link>
+            </>}
+            {headerVariant === 'shops' && <>
+              <Link href="/">Home</Link>
+              <Link href="/explore">Explore</Link>
+              <Link href="/stores">Stores</Link>
+              <Link className="is-active" href="/shops" aria-current="page">Shops</Link>
+            </>}
+            {headerVariant === 'dashboard' && <>
+              <Link href="/explore">Marketplace</Link>
+              <Link className="is-active" href="/dashboard" aria-current="page">Dashboard</Link>
+            </>}
+            {headerVariant === 'shop-setup' && <Link href="/dashboard">Seller dashboard</Link>}
           </nav>
           <div className="nav-actions">
             {auth.user ? (
               <>
                 <span className="nav-user">Hi, {auth.user.name.split(' ')[0]}</span>
+                {isPublicPage && auth.user.role === 'vendor' && <Link className="nav-login" href="/dashboard">My dashboard</Link>}
                 <button className="nav-login nav-logout" onClick={() => router.post('/logout')}>Log out</button>
               </>
             ) : (
@@ -39,15 +78,12 @@ export default function SiteLayout({ title, children }: SiteLayoutProps) {
             )}
           </div>
         </div>
-      </header>
+      </header>}
       {flash.status && <div className="flash-message" role="status">{flash.status}</div>}
       <main>{children}</main>
       <footer className="site-footer">
         <div className="footer-shell">
-          <Link className="brand brand-footer" href="/">
-            <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
-            <span>cu<span className="brand-light">shop</span></span>
-          </Link>
+          <Brand footer />
           <p>Made for campus life at Covenant University, Ota, Ogun State.</p>
           <div className="hero-note"><span className="avatar-stack" aria-hidden="true"><i>CU</i><i>+</i><i>₦</i></span><span>Campus sellers<br /></span></div>
         </div>

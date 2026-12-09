@@ -13,7 +13,7 @@ interface LandingProps {
 
 export default function Landing({ featuredStores, featuredProducts }: LandingProps) {
   return (
-    <SiteLayout title="Your campus, one marketplace">
+    <SiteLayout title="Your campus, one marketplace" headerVariant="home">
       <section className="hero-section">
         <div className="hero-shell">
           <div className="hero-copy">
@@ -26,21 +26,21 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
             </div>
           </div>
 
-          <div className="hero-visual" aria-label="A preview of products available on CU Shop">
-            <div className="visual-topline"><span>THE CU MARKETPLACE</span><span className="visual-live"><i /> OPEN ON CAMPUS</span></div>
-            <div className="visual-title-row"><div><h2>Little finds.<br />Big campus energy.</h2><p>Good things are closer than you think.</p></div><span className="sparkle" aria-hidden="true">✳</span></div>
+          <div className="hero-visual" aria-label="A preview of products available on Campus Store">
+            <div className="visual-topline"><span><b>CU</b> MARKETPLACE</span><span className="visual-live"><i /> OPEN ON CAMPUS</span></div>
+            <div className="visual-title-row"><div><h2>Little finds.<br />Big campus energy.</h2></div><span className="sparkle" aria-hidden="true">✳</span></div>
             <div className="hero-product-grid">
               {featuredProducts.length ? featuredProducts.map((product, index) => (
                 <Link className="hero-product" href={storeHref(product.store.slug)} key={product.id}>
-                  <ProductArt variant={index} imageUrl={product.imageUrl} label={product.store.name} caption="CAMPUS FAVOURITE">
+                  <ProductArt variant={index} imageUrl={product.imageUrl} label={product.store.name}>
                     <span className="art-arrow" aria-hidden="true">↗</span>
                   </ProductArt>
                   <div className="hero-product-info"><span>{product.store.name}</span><b>{product.name}</b><strong>{formatNaira(product.price)}</strong></div>
                 </Link>
               )) : (
                 <>
-                  <Link className="hero-product" href="/explore"><ProductArt variant={0} label="CU" caption="CAMPUS FAVOURITE"><span className="art-arrow">↗</span></ProductArt><div className="hero-product-info"><span>CU Shop</span><b>Explore campus finds</b><strong>Browse stores ↗</strong></div></Link>
-                  <Link className="hero-product" href="/explore"><ProductArt variant={1} label="CU" caption="MADE ON CAMPUS"><span className="art-arrow">↗</span></ProductArt><div className="hero-product-info"><span>Student sellers</span><b>Discover something new</b><strong>Explore ↗</strong></div></Link>
+                  <Link className="hero-product" href="/explore"><ProductArt variant={0} label="Campus"><span className="art-arrow">↗</span></ProductArt><div className="hero-product-info"><span>Campus Store</span><b>Explore campus finds</b><strong>Browse stores ↗</strong></div></Link>
+                  <Link className="hero-product" href="/explore"><ProductArt variant={1} label="CU"><span className="art-arrow">↗</span></ProductArt><div className="hero-product-info"><span>Student sellers</span><b>Discover something new</b><strong>Explore ↗</strong></div></Link>
                 </>
               )}
             </div>
@@ -74,7 +74,7 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
                 {featuredStores.slice(0, 5).map((store, index) => (
                   <article className={`shop-card-stack shop-card-stack--${index + 1}`} key={store.id}>
                     <div className="shop-card-details">
-                      <span className="shop-card-category">{store.category}{store.verified ? ' · CU checked' : ''}</span>
+                      <span className="shop-card-category">{store.category}{store.verified ? ' · Verified' : ''}</span>
                       <h3>{store.name}</h3>
                       <p>{store.bio ?? 'Student-run finds, made for campus life.'}</p>
                       <span className="shop-card-item-count">{store.productsCount} {store.productsCount === 1 ? 'find' : 'finds'} on the shelf</span>
@@ -96,7 +96,7 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
 
       <section className="how-section" id="how-it-works">
         <div className="section-shell how-shell">
-          <div className="how-copy"><span className="eyebrow eyebrow-light">CAMPUS LIFE, A LITTLE EASIER</span><h2>Good finds.<br />Close by.</h2><p>CU Shop brings campus sellers and students together in one simple place. Discover a shop, find a one-off gem, and connect directly with the person behind it.</p><Link className="button button-light" href="/explore"><Icon name="basket" size={16} />Explore CU Shop</Link></div>
+          <div className="how-copy"><span className="eyebrow eyebrow-light">CAMPUS LIFE, A LITTLE EASIER</span><h2>Good finds.<br />Close by.</h2><p>Campus Store brings campus sellers and students together in one simple place. Discover a shop, find a one-off gem, and connect directly with the person behind it.</p><Link className="button button-light" href="/explore"><Icon name="basket" size={16} />Explore Campus Store</Link></div>
           <div className="how-steps">
             <article><span>01</span><div><h3>Browse around</h3><p>Explore stores and individual products from the CU community.</p></div><b aria-hidden="true"><Icon name="search" size={23} /></b></article>
             <article><span>02</span><div><h3>Find your person</h3><p>See what a student seller has made, picked, or put together.</p></div><b aria-hidden="true"><Icon name="user" size={23} /></b></article>

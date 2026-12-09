@@ -1,7 +1,9 @@
-import { FormEvent, useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import ProductCard from '../../Components/ProductCard';
+import ShopArtwork from '../../Components/ShopArtwork';
 import SiteLayout from '../../Components/SiteLayout';
 import type { ProductPreview, StorePreview } from '../../types';
 
@@ -22,18 +24,37 @@ function exploreHref(search: string, category: string): string {
 
 export default function Explore({ stores, products, categories, search, selectedCategory }: ExploreProps) {
   const [query, setQuery] = useState(search);
+  const [pendingPage, setPendingPage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingPage) return;
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 640;
+    const timer = window.setTimeout(() => router.visit(pendingPage), delay);
+    return () => window.clearTimeout(timer);
+  }, [pendingPage]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     router.get('/explore', { q: query || undefined, category: selectedCategory || undefined }, { preserveState: true, preserveScroll: true, replace: true });
   }
 
+  function transitionPage(event: MouseEvent, href: string) {
+    if (pendingPage) {
+      event.preventDefault();
+      return;
+    }
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setPendingPage(href);
+  }
+
   return (
-    <SiteLayout title="Explore campus shops">
+    <SiteLayout title="Explore campus shops" headerVariant="explore">
+      <div className={`explore-route-content${pendingPage ? ' is-leaving' : ''}`}>
       <section className="market-hero">
         <div className="section-shell market-hero-inner">
           <div><span className="eyebrow">COVENANT UNIVERSITY · OTA</span><h1>Find your next<br /><em>campus favourite.</em></h1><p>Browse student-run stores and individual finds from around CU.</p></div>
-          <span className="market-hero-mark" aria-hidden="true">CU<span>✳</span></span>
+          <span className="market-hero-mark" aria-hidden="true"><img className="market-hero-logo" src="/images/campus-store-logo.png" alt="" /><span>✳</span></span>
           <form action="/explore" method="GET" className="market-search" onSubmit={submit}>
             <label className="sr-only" htmlFor="market-search">Search shops and products</label>
             <span className="market-search-icon"><Icon name="search" size={19} /></span><input id="market-search" name="q" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search shops, snacks, study gear..." />
@@ -45,18 +66,25 @@ export default function Explore({ stores, products, categories, search, selected
 
       <section className="market-page section-shell">
         {stores.length > 0 && <>
-          <div className="market-section-heading"><div><span className="eyebrow">THE PEOPLE BEHIND THE FINDS</span><h2>{search || selectedCategory ? 'Shops for you' : 'Shops around campus'}</h2></div><span className="result-count">{stores.length} {stores.length === 1 ? 'shop' : 'shops'}</span></div>
+          <div className="market-section-heading"><div><span className="eyebrow">THE PEOPLE BEHIND THE FINDS</span><h2>{search || selectedCategory ? 'Shops for you' : 'Shops around campus'}</h2></div><Link className="text-link text-link-icon" href="/shops" onClick={(event) => transitionPage(event, '/shops')} aria-disabled={Boolean(pendingPage)}><span>Go to shops</span><Icon name="arrow-right" size={15} /></Link></div>
           <div className="market-store-list">
-            {stores.map((store, index) => <Link className="market-store-row" href={`/${encodeURIComponent(store.slug)}`} key={store.id}>
-              <span className={`market-store-avatar market-store-avatar--${index % 4}`}>{store.name.slice(0, 1).toUpperCase()}</span>
-              <span className="market-store-details"><b>{store.name}</b><small>{store.category} · {store.productsCount} {store.productsCount === 1 ? 'item' : 'items'}</small></span>
-              {store.verified && <span className="market-verified">✓ CU checked</span>}
-              <span className="market-row-arrow" aria-hidden="true">↗</span>
-            </Link>)}
+            {stores.map((store) => <article className="shop-card-stack market-shop-card" key={store.id}>
+              <div className="shop-card-details">
+                <span className="shop-card-category">{store.category}{store.verified ? ' · Verified' : ''}</span>
+                <h3>{store.name}</h3>
+                <p>{store.bio ?? 'Student-run finds, made for campus life.'}</p>
+                <span className="shop-card-item-count">{store.productsCount} {store.productsCount === 1 ? 'item' : 'items'} in the shop</span>
+                <Link className="shop-card-link" href={`/${encodeURIComponent(store.slug)}`}><Icon name="shopping-bag" size={13} />Visit shop</Link>
+              </div>
+              <Link className="shop-card-front" href={`/${encodeURIComponent(store.slug)}`} aria-label={`Open ${store.name}`}>
+                <ShopArtwork name={store.name} imageUrl={store.coverImageUrl} logoUrl={store.logoUrl} />
+              </Link>
+            </article>)}
           </div>
+          <p className="deck-hint"><span aria-hidden="true">✳</span> Hover over a shop to peek inside</p>
         </>}
 
-        <div className="market-section-heading market-products-heading"><div><span className="eyebrow">GOOD THINGS, CLOSE BY</span><h2>{search ? 'Matching finds' : 'Fresh from campus'}</h2></div><span className="result-count">{products.length} {products.length === 1 ? 'item' : 'items'}</span></div>
+        <div className="market-section-heading market-products-heading"><div><span className="eyebrow">GOOD THINGS, CLOSE BY</span><h2>{search ? 'Matching finds' : 'Fresh from campus'}</h2></div><Link className="text-link text-link-icon" href="/stores" onClick={(event) => transitionPage(event, '/stores')} aria-disabled={Boolean(pendingPage)}><span>Go to store</span><Icon name="arrow-right" size={15} /></Link></div>
         <div className="market-filter-row">
           <Link className={`filter-chip ${selectedCategory === '' ? 'filter-chip-active' : ''}`} href={exploreHref(search, '')}>Everything</Link>
           {categories.map((category) => <Link className={`filter-chip ${selectedCategory === category ? 'filter-chip-active' : ''}`} href={exploreHref(search, category)} key={category}>{category}</Link>)}
@@ -66,8 +94,9 @@ export default function Explore({ stores, products, categories, search, selected
           <div className="market-empty"><span className="market-empty-icon"><Icon name="search" size={21} /></span><h3>No finds matched this search.</h3><p>Try a different word or browse all shops on campus.</p><Link className="button button-dark" href="/explore"><Icon name="basket" size={15} />Browse everything</Link></div>
         )}
 
-        <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a CU Shop storefront and let campus find you.</p></div><Link className="button button-dark" href="/register"><Icon name="store" size={15} />Start selling</Link></div>
+        <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a Campus Store storefront and let campus find you.</p></div><Link className="button button-dark" href="/register"><Icon name="store" size={15} />Start selling</Link></div>
       </section>
+      </div>
     </SiteLayout>
   );
 }

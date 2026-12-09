@@ -1,0 +1,79 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link, router } from '@inertiajs/react';
+import Icon from '../../Components/Icon';
+import ShopArtwork from '../../Components/ShopArtwork';
+import SiteLayout from '../../Components/SiteLayout';
+import type { StorePreview } from '../../types';
+
+interface ShopsProps {
+  shops: StorePreview[];
+  categories: string[];
+  search: string;
+  selectedCategory: string;
+}
+
+function shopsHref(search: string, category: string): string {
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  if (category) params.set('category', category);
+  return `/shops${params.size ? `?${params.toString()}` : ''}`;
+}
+
+export default function Shops({ shops, categories, search, selectedCategory }: ShopsProps) {
+  const [query, setQuery] = useState(search);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    router.get('/shops', { q: query || undefined, category: selectedCategory || undefined }, { preserveState: true, preserveScroll: true, replace: true });
+  }
+
+  return (
+    <SiteLayout title="Campus shops" headerVariant="shops">
+      <div className="signup-stage-content">
+      <section className="market-hero">
+        <div className="section-shell market-hero-inner">
+          <div><span className="eyebrow">THE PEOPLE BEHIND THE FINDS</span><h1>Meet your<br /><em>campus shops.</em></h1><p>Discover student-run shops and the people building them at Covenant University.</p></div>
+          <span className="market-hero-mark" aria-hidden="true"><img className="market-hero-logo" src="/images/campus-store-logo.png" alt="" /><span>✳</span></span>
+          <form action="/shops" method="GET" className="market-search" onSubmit={submit}>
+            <label className="sr-only" htmlFor="shops-search">Search campus shops</label>
+            <span className="market-search-icon"><Icon name="search" size={19} /></span><input id="shops-search" name="q" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search shops, categories, campus finds..." />
+            {selectedCategory && <input type="hidden" name="category" value={selectedCategory} />}
+            <button type="submit">Search</button>
+          </form>
+        </div>
+      </section>
+
+      <section className="market-page section-shell">
+        <div className="market-section-heading"><div><span className="eyebrow">CAMPUS-BASED SELLERS</span><h2>{search || selectedCategory ? 'Shops for you' : 'Shops around campus'}</h2></div><span className="result-count">{shops.length} {shops.length === 1 ? 'shop' : 'shops'}</span></div>
+        <div className="market-filter-row">
+          <Link className={`filter-chip ${selectedCategory === '' ? 'filter-chip-active' : ''}`} href={shopsHref(search, '')}>All shops</Link>
+          {categories.map((category) => <Link className={`filter-chip ${selectedCategory === category ? 'filter-chip-active' : ''}`} href={shopsHref(search, category)} key={category}>{category}</Link>)}
+        </div>
+
+        {shops.length > 0 ? <>
+          <div className="market-store-list">
+            {shops.map((shop) => <article className="shop-card-stack market-shop-card" key={shop.id}>
+              <div className="shop-card-details">
+                <span className="shop-card-category">{shop.category}{shop.verified ? ' · Verified' : ''}</span>
+                <h3>{shop.name}</h3>
+                <p>{shop.bio ?? 'Student-run finds, made for campus life.'}</p>
+                <span className="shop-card-item-count">{shop.productsCount} {shop.productsCount === 1 ? 'item' : 'items'} in the shop</span>
+                <Link className="shop-card-link" href={`/${encodeURIComponent(shop.slug)}`}><Icon name="shopping-bag" size={13} />Visit shop</Link>
+              </div>
+              <Link className="shop-card-front" href={`/${encodeURIComponent(shop.slug)}`} aria-label={`Open ${shop.name}`}>
+                <ShopArtwork name={shop.name} imageUrl={shop.coverImageUrl} logoUrl={shop.logoUrl} />
+              </Link>
+            </article>)}
+          </div>
+          <p className="deck-hint"><span aria-hidden="true">✳</span> Hover over a shop to peek inside</p>
+        </> : (
+          <div className="market-empty"><span className="market-empty-icon"><Icon name="store" size={21} /></span><h3>No shops matched this search.</h3><p>Try another name or browse individual products from the store.</p><Link className="button button-dark" href="/stores"><Icon name="basket" size={15} />Browse products</Link></div>
+        )}
+
+        <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a Campus Store storefront and let campus find you.</p></div><Link className="button button-dark" href="/register"><Icon name="store" size={15} />Start selling</Link></div>
+      </section>
+      </div>
+    </SiteLayout>
+  );
+}

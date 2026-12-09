@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [LandingController::class, 'index'])->name('home');
 
 Route::get('/explore', [MarketplaceController::class, 'index'])->name('explore');
-Route::get('/stores', [MarketplaceController::class, 'index'])->name('stores.list');
+Route::get('/stores', [MarketplaceController::class, 'products'])->name('stores.list');
+Route::get('/shops', [MarketplaceController::class, 'shops'])->name('shops.list');
 
 Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register.show');

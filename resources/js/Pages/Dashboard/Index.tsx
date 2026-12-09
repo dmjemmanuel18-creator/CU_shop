@@ -43,7 +43,7 @@ export default function Index({ stores, activeStore, products, recentOrdersCount
   }
 
   return (
-    <SiteLayout title="Seller dashboard">
+    <SiteLayout title="Seller dashboard" headerVariant="dashboard">
       <section className="seller-dashboard-page">
         <div className="seller-dashboard-shell">
           <div className="seller-dashboard-heading">
@@ -54,23 +54,20 @@ export default function Index({ stores, activeStore, products, recentOrdersCount
           {stores.length > 1 && <nav className="seller-dashboard-stores" aria-label="Your shops">{stores.map((store) => <Link className={store.slug === activeStore.slug ? 'is-current' : ''} href={`/dashboard?store=${encodeURIComponent(store.slug)}`} key={store.id}>{store.name}</Link>)}</nav>}
 
           {products.length === 0 ? <div className="first-product-layout">
-            <div className="first-product-prompt"><span className="dashboard-prompt-icon"><Icon name="package" size={22} /></span><span className="eyebrow">YOUR SHOP IS LIVE</span><h2>Add your first product</h2><p>Give buyers something to discover. You can add more products and update your shop at any time.</p><div className="dashboard-next-step"><b>Next up</b><span>Add a product with its name, price, and available stock.</span></div></div>
-            <form className="dashboard-product-form" onSubmit={submit}>
-              <h3>First product</h3>
+            <div className="first-product-prompt"><span className="dashboard-prompt-icon"><Icon name="package" size={22} /></span><span className="eyebrow">YOUR SHOP IS LIVE</span><h2>Add your first product</h2><p>Give buyers something to discover. Add the first item to your catalog and your shop is ready to share.</p><div className="dashboard-next-step"><b><span>01</span> Your next step</b><span>Add a name, price, and available stock. You can edit the listing at any time.</span></div></div>
+            <form className="dashboard-product-form dashboard-product-form-first" onSubmit={submit}>
+              <div className="dashboard-product-form-heading"><div><span className="eyebrow">ADD TO YOUR CATALOG</span><h3>Product details</h3></div><span className="dashboard-product-step">01</span></div>
               {form.hasErrors && <div className="form-alert" role="alert">Please check the product details below.</div>}
-              <label htmlFor="product-name">Product name</label>
-              <input id="product-name" value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} placeholder="e.g. Vintage CU varsity jacket" required />
+              <label className="dashboard-product-field" htmlFor="product-name">Product name<input id="product-name" value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} placeholder="e.g. Vintage CU varsity jacket" required /></label>
               {form.errors.name && <small className="field-error">{form.errors.name}</small>}
-              <label htmlFor="product-price">Price (₦)</label>
-              <input id="product-price" type="number" min="0.01" step="0.01" value={form.data.price} onChange={(event) => form.setData('price', event.target.value)} placeholder="2500" required />
+              <div className="dashboard-product-form-grid dashboard-first-product-pricing">
+                <label htmlFor="product-price">Price in naira<input id="product-price" type="number" min="0.01" step="0.01" value={form.data.price} onChange={(event) => form.setData('price', event.target.value)} placeholder="₦ 2,500" required /></label>
+                <label htmlFor="product-stock">Available stock<input id="product-stock" type="number" min="0" step="1" value={form.data.stock} onChange={(event) => form.setData('stock', event.target.value)} placeholder="1" required /></label>
+              </div>
               {form.errors.price && <small className="field-error">{form.errors.price}</small>}
-              <label htmlFor="product-stock">Available stock</label>
-              <input id="product-stock" type="number" min="0" step="1" value={form.data.stock} onChange={(event) => form.setData('stock', event.target.value)} required />
               {form.errors.stock && <small className="field-error">{form.errors.stock}</small>}
-              <label htmlFor="product-description">Description <span>(optional)</span></label>
-              <textarea id="product-description" rows={3} value={form.data.description} onChange={(event) => form.setData('description', event.target.value)} placeholder="A few details to help students choose." />
-              <label htmlFor="product-image">Product photo <span>(optional)</span></label>
-              <input id="product-image" type="file" accept="image/*" onChange={(event) => form.setData('image', event.currentTarget.files?.[0] ?? null)} />
+              <label className="dashboard-product-field" htmlFor="product-description">Description <span>(optional)</span><textarea id="product-description" rows={3} value={form.data.description} onChange={(event) => form.setData('description', event.target.value)} placeholder="A few details to help students choose." /></label>
+              <label className="dashboard-product-image-field" htmlFor="product-image"><span><b>Product photo <small>(optional)</small></b><small>Choose a clear image to help students see what you’re selling.</small></span><input id="product-image" type="file" accept="image/*" onChange={(event) => form.setData('image', event.currentTarget.files?.[0] ?? null)} /></label>
               {form.errors.image && <small className="field-error">{form.errors.image}</small>}
               <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Adding product…' : 'Add product'} <Icon name="arrow-right" size={15} /></button>
             </form>

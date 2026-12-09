@@ -13,7 +13,7 @@ export default function ProductCard({ product, index, showCategory = true }: Pro
   return (
     <article className="market-product-card">
       <Link className="market-product-image" href={storeHref(product.store.slug)} aria-label={`View ${product.name} from ${product.store.name}`}>
-        <ProductArt variant={index} imageUrl={product.imageUrl} label={product.store.name} caption="FROM CU CAMPUS">
+        <ProductArt variant={index} imageUrl={product.imageUrl} label={product.store.name}>
           <span className="product-card-arrow" aria-hidden="true">↗</span>
         </ProductArt>
       </Link>
