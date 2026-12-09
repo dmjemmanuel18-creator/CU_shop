@@ -7,6 +7,10 @@ type HeaderVariant = 'home' | 'explore' | 'stores' | 'shops' | 'auth' | 'dashboa
 interface SiteLayoutProps extends PropsWithChildren {
   title: string;
   headerVariant: HeaderVariant;
+  description?: string;
+  ogTitle?: string;
+  ogImage?: string;
+  ogUrl?: string;
 }
 
 export function Brand({ footer = false, compact = false, className = '' }: { footer?: boolean; compact?: boolean; className?: string }) {
@@ -18,7 +22,7 @@ export function Brand({ footer = false, compact = false, className = '' }: { foo
   );
 }
 
-export default function SiteLayout({ title, headerVariant, children }: SiteLayoutProps) {
+export default function SiteLayout({ title, headerVariant, children, description, ogTitle, ogImage, ogUrl }: SiteLayoutProps) {
   const { auth, flash } = usePage<SharedProps>().props;
   const showHeader = headerVariant !== 'auth' && headerVariant !== 'storefront';
   const isPublicPage = headerVariant === 'home' || headerVariant === 'explore' || headerVariant === 'stores' || headerVariant === 'shops';
@@ -26,10 +30,15 @@ export default function SiteLayout({ title, headerVariant, children }: SiteLayou
   return (
     <>
       <Head title={title}>
-        <meta name="description" content="Campus Store is the Campus Marketplace for student-run shops and campus finds at Covenant University, Ota, Ogun State." />
-        <meta name="application-name" content="Campus Store" />
-        <meta property="og:site_name" content="Campus Marketplace" />
-        <meta name="theme-color" content="#F8FAFC" />
+        <meta head-key="description" name="description" content={description ?? 'Campus Store is the Campus Marketplace for student-run shops and campus finds at Covenant University, Ota, Ogun State.'} />
+        <meta head-key="application-name" name="application-name" content="Campus Store" />
+        <meta head-key="og-site-name" property="og:site_name" content="Campus Marketplace" />
+        <meta head-key="og-type" property="og:type" content="website" />
+        <meta head-key="og-title" property="og:title" content={ogTitle ?? `${title} — Campus Store`} />
+        <meta head-key="og-description" property="og:description" content={description ?? 'Campus Store is the Campus Marketplace for student-run shops and campus finds at Covenant University, Ota, Ogun State.'} />
+        <meta head-key="og-image" property="og:image" content={ogImage ?? '/images/campus-store-logo.png'} />
+        {ogUrl && <meta head-key="og-url" property="og:url" content={ogUrl} />}
+        <meta head-key="theme-color" name="theme-color" content="#F8FAFC" />
       </Head>
       {showHeader && <header className={`site-header site-header--${headerVariant}`}>
         <div className="nav-shell">
@@ -37,25 +46,27 @@ export default function SiteLayout({ title, headerVariant, children }: SiteLayou
           <nav className="main-nav" aria-label="Main navigation">
             {headerVariant === 'home' && <>
               <Link href="/explore">Explore</Link>
+              <Link href="/stores">All products</Link>
+              <Link href="/shops">All shops</Link>
               <a href="/#how-it-works">How it works</a>
             </>}
             {headerVariant === 'explore' && <>
               <Link href="/">Home</Link>
               <Link className="is-active" href="/explore" aria-current="page">Explore</Link>
-              <Link href="/stores">Stores</Link>
-              <Link href="/shops">Shops</Link>
+              <Link href="/stores">All products</Link>
+              <Link href="/shops">All shops</Link>
             </>}
             {headerVariant === 'stores' && <>
               <Link href="/">Home</Link>
               <Link href="/explore">Explore</Link>
-              <Link className="is-active" href="/stores" aria-current="page">Stores</Link>
-              <Link href="/shops">Shops</Link>
+              <Link className="is-active" href="/stores" aria-current="page">All products</Link>
+              <Link href="/shops">All shops</Link>
             </>}
             {headerVariant === 'shops' && <>
               <Link href="/">Home</Link>
               <Link href="/explore">Explore</Link>
-              <Link href="/stores">Stores</Link>
-              <Link className="is-active" href="/shops" aria-current="page">Shops</Link>
+              <Link href="/stores">All products</Link>
+              <Link className="is-active" href="/shops" aria-current="page">All shops</Link>
             </>}
             {headerVariant === 'dashboard' && <>
               <Link href="/explore">Marketplace</Link>

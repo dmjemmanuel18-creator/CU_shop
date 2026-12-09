@@ -7,6 +7,12 @@ import { formatNaira } from '../../lib/format';
 import type { ProductPreview, StorePreview } from '../../types';
 
 interface StorefrontProps {
+  socialMeta: {
+    title: string;
+    description: string;
+    imageUrl: string;
+    url: string;
+  };
   store: StorePreview & {
     whatsappNumber: string | null;
     tagline: string | null;
@@ -80,8 +86,9 @@ function formatTime(time: string) {
   return `${hour12}:${minute} ${suffix}`;
 }
 
-export default function Show({ store, products }: StorefrontProps) {
+export default function Show({ store, products, socialMeta }: StorefrontProps) {
   const [search, setSearch] = useState('');
+  const [selectedSubcategory, setSelectedSubcategory] = useState('');
   const storefrontStyle = { '--shopfront-accent': store.accentColor } as CSSProperties;
   const dayValues = currentCampusDay();
   const today = dayValues.weekday;
@@ -121,13 +128,22 @@ export default function Show({ store, products }: StorefrontProps) {
   } as Record<string, string>)[store.businessType] ?? 'Campus shop';
   const filteredProducts = products.filter((product) => {
     const query = search.trim().toLowerCase();
-    return !query || `${product.name} ${product.description ?? ''}`.toLowerCase().includes(query);
+    const matchesSearch = !query || `${product.name} ${product.description ?? ''}`.toLowerCase().includes(query);
+    const matchesSubcategory = !selectedSubcategory || product.subcategory === selectedSubcategory;
+    return matchesSearch && matchesSubcategory;
   });
   return (
-    <SiteLayout title={store.name} headerVariant="storefront">
+    <SiteLayout
+      title={store.name}
+      headerVariant="storefront"
+      description={socialMeta.description}
+      ogTitle={socialMeta.title}
+      ogImage={socialMeta.imageUrl}
+      ogUrl={socialMeta.url}
+    >
       <div className="shopfront-page" style={storefrontStyle}>
         <div className="shopfront-topbar section-shell">
-          <Link className="shopfront-back" href="/explore"><Icon name="arrow-left" size={15} />Back to campus shops</Link>
+          <Link className="shopfront-back" href="/shops"><Icon name="arrow-left" size={15} />Back to campus shops</Link>
           <Brand compact className="shopfront-brand" />
           <span className="shopfront-location"><Icon name="map-pin" size={14} />Ota, Ogun State</span>
         </div>
@@ -187,7 +203,10 @@ export default function Show({ store, products }: StorefrontProps) {
 
             <label className="shopfront-search" htmlFor="shopfront-search-input"><Icon name="search" size={17} /><input id="shopfront-search-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${store.name}...`} /><span>Search</span></label>
 
-            {store.subcategories.length > 0 && <div className="shopfront-category-chips" aria-label="Shop categories">{store.subcategories.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+            {store.subcategories.length > 0 && <div className="shopfront-category-chips" aria-label="Filter products by category">
+              <button type="button" className={!selectedSubcategory ? 'is-active' : ''} aria-pressed={!selectedSubcategory} onClick={() => setSelectedSubcategory('')}>All products</button>
+              {store.subcategories.map((tag) => <button type="button" className={selectedSubcategory === tag ? 'is-active' : ''} aria-pressed={selectedSubcategory === tag} onClick={() => setSelectedSubcategory(selectedSubcategory === tag ? '' : tag)} key={tag}>{tag}</button>)}
+            </div>}
 
             {filteredProducts.length > 0 ? <div className={`shopfront-product-grid shopfront-product-grid--${store.layoutStyle}`}>
               {filteredProducts.map((product, index) => <article className="shopfront-product-card" key={product.id}>
@@ -204,7 +223,7 @@ export default function Show({ store, products }: StorefrontProps) {
                   {primaryContact && <a className="shopfront-product-cta" href={primaryContact.label === 'WhatsApp' ? whatsappHref(store.whatsappNumber ?? '', `Hi! I found ${product.name} at ${store.name} on Campus Store for ${formatNaira(product.price)}. Is it available?`) : primaryContact.inquiryHref} target="_blank" rel="noopener noreferrer"><span><Icon name="message" size={15} />Ask about this item</span><Icon name="arrow-up-right" size={15} /></a>}
                 </div>
               </article>)}
-            </div> : <div className="shopfront-empty-catalog"><span><Icon name={search ? 'search' : 'package'} size={22} /></span><h3>{search ? 'No matching products' : 'The collection is taking shape.'}</h3><p>{search ? 'Try a different name or clear your search.' : 'Check back soon or contact the seller to ask what is available.'}</p>{search && <button type="button" onClick={() => setSearch('')}>Clear search</button>}</div>}
+            </div> : <div className="shopfront-empty-catalog"><span><Icon name={search || selectedSubcategory ? 'search' : 'package'} size={22} /></span><h3>{search || selectedSubcategory ? 'No matching products' : 'The collection is taking shape.'}</h3><p>{search || selectedSubcategory ? 'Try a different search or choose another category.' : 'Check back soon or contact the seller to ask what is available.'}</p>{(search || selectedSubcategory) && <button type="button" onClick={() => { setSearch(''); setSelectedSubcategory(''); }}>Clear filters</button>}</div>}
           </section>
 
           <aside className="shopfront-sidebar">
@@ -242,7 +261,7 @@ export default function Show({ store, products }: StorefrontProps) {
 
         <section className="shopfront-bottom-cta section-shell">
           <div><span className="shopfront-section-kicker">SHOP LOCAL AT CU</span><h2>Good finds, closer to home.</h2><p>Explore more shops and products from the Covenant University community.</p></div>
-          <Link className="button button-dark" href="/explore"><Icon name="store" size={16} />Explore campus shops</Link>
+          <Link className="button button-dark" href="/explore"><Icon name="store" size={16} />Explore marketplace</Link>
         </section>
       </div>
     </SiteLayout>

@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
@@ -17,7 +18,7 @@ class ProductController extends Controller
     {
         $this->authorizeStore($request, $store);
 
-        $validated = $this->validateProduct($request);
+        $validated = $this->validateProduct($request, $store);
 
         $imagePath = null;
         if ($request->hasFile('image')) {
@@ -28,6 +29,7 @@ class ProductController extends Controller
             'name' => $validated['name'],
             'slug' => $this->uniqueSlugForStore($store, $validated['name']),
             'description' => $validated['description'] ?? null,
+            'subcategory' => $validated['subcategory'] ?? null,
             'price' => $validated['price'],
             'stock' => $validated['stock'],
             'image_path' => $imagePath,
@@ -48,7 +50,7 @@ class ProductController extends Controller
     {
         $this->authorizeProduct($request, $store, $product);
 
-        $validated = $this->validateProduct($request);
+        $validated = $this->validateProduct($request, $store);
 
         $imagePath = $product->image_path;
         if ($request->hasFile('image')) {
@@ -61,6 +63,7 @@ class ProductController extends Controller
         $product->update([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
+            'subcategory' => $validated['subcategory'] ?? null,
             'price' => $validated['price'],
             'stock' => $validated['stock'],
             'image_path' => $imagePath,
@@ -98,11 +101,12 @@ class ProductController extends Controller
         abort_unless($product->store_id === $store->id, 404);
     }
 
-    private function validateProduct(Request $request): array
+    private function validateProduct(Request $request, Store $store): array
     {
         return $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'subcategory' => ['nullable', 'string', Rule::in($store->subcategories ?? [])],
             'price' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
             'stock' => ['required', 'integer', 'min:0', 'max:100000'],
             'image' => ['nullable', 'image', 'max:4096'],

@@ -26,6 +26,26 @@ class StorefrontController extends Controller
             ->latest()
             ->get();
 
+        $rawOgImageUrl = $store->cover_image_url
+            ?? $products->first()?->imageUrl()
+            ?? $store->logo_url
+            ?? asset('images/campus-store-logo.png');
+        $ogImageUrl = Str::startsWith($rawOgImageUrl, '//')
+            ? 'https:' . $rawOgImageUrl
+            : (Str::startsWith($rawOgImageUrl, ['http://', 'https://'])
+                ? $rawOgImageUrl
+                : url('/' . ltrim($rawOgImageUrl, '/')));
+        $socialMeta = [
+            'title' => $store->name . ' — Campus Store',
+            'description' => trim((string) $store->tagline) !== ''
+                ? $store->tagline
+                : (trim((string) $store->bio) !== ''
+                    ? $store->bio
+                    : 'Discover ' . $store->name . ' on Campus Store, the Campus Marketplace for Covenant University.'),
+            'imageUrl' => $ogImageUrl,
+            'url' => route('storefront.show', ['store' => $store->slug]),
+        ];
+
         $data = [
             'store' => $store,
             'products' => $products,
@@ -36,6 +56,7 @@ class StorefrontController extends Controller
         }
 
         return Inertia::render('Storefront/Show', [
+            'socialMeta' => $socialMeta,
             'store' => [
                 'id' => (int) $store->id,
                 'name' => $store->name,
@@ -73,11 +94,12 @@ class StorefrontController extends Controller
                 'name' => $product->name,
                 'slug' => $product->slug,
                 'description' => $product->description,
+                'subcategory' => $product->subcategory,
                 'price' => (float) $product->price,
                 'stock' => (int) $product->stock,
                 'imageUrl' => $product->imageUrl(),
             ])->values(),
-        ]);
+        ])->withViewData('socialMeta', $socialMeta);
     }
 
     public function placeOrder(Request $request, Store $store): JsonResponse

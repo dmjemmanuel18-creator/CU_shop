@@ -63,11 +63,13 @@ class DashboardController extends Controller
                 'name' => $activeStore->name,
                 'slug' => $activeStore->slug,
                 'tagline' => $activeStore->tagline,
+                'subcategories' => $activeStore->subcategories ?? [],
             ],
             'products' => $products->map(fn ($product) => [
                 'id' => (int) $product->id,
                 'name' => $product->name,
                 'description' => $product->description,
+                'subcategory' => $product->subcategory,
                 'price' => (float) $product->price,
                 'stock' => (int) $product->stock,
                 'imageUrl' => $product->imageUrl(),

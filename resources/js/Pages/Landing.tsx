@@ -21,7 +21,7 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
             <h1>Your campus.<br /><em>One marketplace.</em></h1>
             <p className="hero-intro">Find the good stuff students make and sell. Shop campus businesses, discover individual finds, or open a store of your own.</p>
             <div className="hero-actions">
-              <Link className="button button-dark" href="/explore"><Icon name="cart" size={17} />Go to the store</Link>
+              <Link className="button button-dark" href="/explore"><Icon name="cart" size={17} />Explore marketplace</Link>
               <Link className="button button-outline" href="/register"><Icon name="store" size={16} />Start selling</Link>
             </div>
           </div>
@@ -39,7 +39,7 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
                 </Link>
               )) : (
                 <>
-                  <Link className="hero-product" href="/explore"><ProductArt variant={0} label="Campus"><span className="art-arrow">↗</span></ProductArt><div className="hero-product-info"><span>Campus Store</span><b>Explore campus finds</b><strong>Browse stores ↗</strong></div></Link>
+                  <Link className="hero-product" href="/shops"><ProductArt variant={0} label="Campus"><span className="art-arrow">↗</span></ProductArt><div className="hero-product-info"><span>Campus Store</span><b>Explore campus finds</b><strong>All shops ↗</strong></div></Link>
                   <Link className="hero-product" href="/explore"><ProductArt variant={1} label="CU"><span className="art-arrow">↗</span></ProductArt><div className="hero-product-info"><span>Student sellers</span><b>Discover something new</b><strong>Explore ↗</strong></div></Link>
                 </>
               )}
@@ -67,7 +67,7 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
 
       <section className="stores-section" id="shops">
         <div className="section-shell">
-          <div className="section-heading"><div><span className="eyebrow">GOOD PEOPLE, GOOD FINDS</span><h2>Meet your campus shops.</h2></div><Link className="text-link text-link-icon" href="/explore"><Icon name="shopping-bag" size={14} />Go to the store</Link></div>
+          <div className="section-heading"><div><span className="eyebrow">GOOD PEOPLE, GOOD FINDS</span><h2>Meet your campus shops.</h2></div><Link className="text-link text-link-icon" href="/shops"><Icon name="shopping-bag" size={14} />All shops</Link></div>
           {featuredStores.length ? (
             <div className="store-deck-stage" aria-label="Featured campus shops">
               <div className="store-deck">

@@ -119,6 +119,49 @@ class CampusMarketplaceTest extends TestCase
         $this->assertDatabaseMissing('products', ['id' => $productId]);
     }
 
+    public function test_vendor_can_assign_only_a_configured_store_subcategory_to_a_product(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $maya = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
+        $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $store->subcategories = ['Hoodies', 'T-shirts'];
+        $store->save();
+
+        $validProduct = $this->actingAs($maya)
+            ->postJson("/dashboard/stores/{$store->slug}/products", [
+                'name' => 'Campus Hoodie',
+                'price' => 25000,
+                'stock' => 5,
+                'subcategory' => 'Hoodies',
+            ])
+            ->assertCreated()
+            ->json('product');
+
+        $this->assertSame('Hoodies', $validProduct['subcategory']);
+
+        $this->actingAs($maya)
+            ->postJson("/dashboard/stores/{$store->slug}/products", [
+                'name' => 'Campus Backpack',
+                'price' => 18000,
+                'stock' => 3,
+                'subcategory' => 'Bags',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('subcategory');
+
+        $uncategorizedProduct = $this->actingAs($maya)
+            ->postJson("/dashboard/stores/{$store->slug}/products", [
+                'name' => 'Campus Mug',
+                'price' => 3500,
+                'stock' => 10,
+            ])
+            ->assertCreated()
+            ->json('product');
+
+        $this->assertNull($uncategorizedProduct['subcategory']);
+    }
+
     public function test_public_storefront_and_checkout_creates_order_with_whatsapp_summary(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -151,6 +194,59 @@ class CampusMarketplaceTest extends TestCase
         $this->getJson("/cu-tees/orders/{$order->order_number}")
             ->assertOk()
             ->assertJsonPath('order.order_number', $order->order_number);
+    }
+
+    public function test_storefront_html_renders_store_specific_open_graph_metadata_and_image_fallbacks(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $store->tagline = 'Campus wear and everyday gear.';
+        $store->cover_image_path = 'https://cdn.example.test/cu-tees-banner.jpg';
+        $store->save();
+
+        $this->withoutVite()
+            ->get('/cu-tees')
+            ->assertOk()
+            ->assertSee('property="og:title" content="CU Tees &amp; Hoodies — Campus Store"', false)
+            ->assertSee('property="og:description" content="Campus wear and everyday gear."', false)
+            ->assertSee('property="og:image" content="https://cdn.example.test/cu-tees-banner.jpg"', false)
+            ->assertSee('property="og:url" content="http://localhost/cu-tees"', false);
+
+        $store->tagline = null;
+        $store->bio = null;
+        $store->cover_image_path = null;
+        $store->logo_path = null;
+        $store->save();
+
+        $featuredProduct = $store->products()->orderByDesc('stock')->firstOrFail();
+        $featuredProduct->image_path = 'products/storefront-card.jpg';
+        $featuredProduct->save();
+
+        $this->withoutVite()
+            ->get('/cu-tees')
+            ->assertOk()
+            ->assertSee('content="Discover CU Tees &amp; Hoodies on Campus Store, the Campus Marketplace for Covenant University."', false)
+            ->assertSee('content="http://localhost/storage/products/storefront-card.jpg"', false);
+
+        $featuredProduct->image_path = null;
+        $featuredProduct->save();
+
+        $store->logo_path = 'stores/cu-tees-logo.png';
+        $store->save();
+
+        $this->withoutVite()
+            ->get('/cu-tees')
+            ->assertOk()
+            ->assertSee('content="http://localhost/storage/stores/cu-tees-logo.png"', false);
+
+        $store->logo_path = null;
+        $store->save();
+
+        $this->withoutVite()
+            ->get('/cu-tees')
+            ->assertOk()
+            ->assertSee('content="http://localhost/images/campus-store-logo.png"', false);
     }
 
     public function test_explore_and_stores_directory_filters_stores_and_products(): void

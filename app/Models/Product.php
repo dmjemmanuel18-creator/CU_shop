@@ -17,6 +17,7 @@ class Product extends Model
         'name',
         'slug',
         'description',
+        'subcategory',
         'price',
         'stock',
         'image_path',

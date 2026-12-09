@@ -137,7 +137,7 @@ export default function Stores({ products, categories, categoryImages, search, s
           <div className="market-empty"><span className="market-empty-icon"><Icon name="search" size={21} /></span><h3>No products matched this search.</h3><p>Try a different word or browse the full product catalog.</p><Link className="button button-dark" href="/stores"><Icon name="basket" size={15} />Browse products</Link></div>
         )}
 
-        <div className="market-seller-banner"><div><span className="eyebrow">LOOKING FOR A SHOP?</span><h2>Meet the people behind the products.</h2><p>Browse student-run stores across the Covenant University community.</p></div><Link className="button button-dark" href="/shops"><Icon name="store" size={15} />Explore shops</Link></div>
+        <div className="market-seller-banner"><div><span className="eyebrow">LOOKING FOR A SHOP?</span><h2>Meet the people behind the products.</h2><p>Browse student-run stores across the Covenant University community.</p></div><Link className="button button-dark" href="/shops"><Icon name="store" size={15} />All shops</Link></div>
       </section>
       </div>
     </SiteLayout>

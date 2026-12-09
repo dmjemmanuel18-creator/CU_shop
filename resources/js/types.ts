@@ -31,6 +31,7 @@ export interface ProductPreview {
   name: string;
   slug: string;
   description: string | null;
+  subcategory?: string | null;
   price: number;
   stock: number;
   imageUrl: string | null;
