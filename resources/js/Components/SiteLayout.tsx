@@ -13,7 +13,7 @@ export default function SiteLayout({ title, children }: SiteLayoutProps) {
     <>
       <Head title={title}>
         <meta name="description" content="Discover student-run stores and campus finds at Covenant University, Ota, Ogun State." />
-        <meta name="theme-color" content="#f5f5ef" />
+        <meta name="theme-color" content="#F8FAFC" />
       </Head>
       <header className="site-header">
         <div className="nav-shell">

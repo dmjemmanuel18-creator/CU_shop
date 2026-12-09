@@ -3,14 +3,12 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\Store;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -18,9 +16,7 @@ class AuthController extends Controller
 {
     public function showRegister()
     {
-        return Inertia::render('Auth/Register', [
-            'storeCategories' => Store::CATEGORIES,
-        ]);
+        return Inertia::render('Auth/Register');
     }
 
     public function showLogin()
@@ -46,65 +42,28 @@ class AuthController extends Controller
         ]);
 
         $openShop = $validated['role'] === 'vendor' && $request->boolean('open_shop');
-        $shop = [];
-
-        if ($openShop) {
-            $request->merge([
-                'shop_slug' => Str::slug((string) $request->input('shop_slug')),
-            ]);
-
-            $shop = $request->validate([
-                'shop_name' => ['required', 'string', 'max:120'],
-                'shop_slug' => [
-                    'required',
-                    'string',
-                    'min:3',
-                    'max:60',
-                    'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/',
-                    Rule::notIn(Store::RESERVED_SLUGS),
-                    Rule::unique('stores', 'slug'),
-                ],
-                'shop_category' => ['required', 'string', Rule::in(Store::CATEGORIES)],
-                'shop_whatsapp_number' => ['required', 'string', 'max:30'],
-                'shop_bio' => ['nullable', 'string', 'max:500'],
-            ], [
-                'shop_slug.not_in' => 'That shop URL is reserved. Please choose another slug.',
-                'shop_slug.regex' => 'Shop URLs may only contain lowercase letters, numbers, and hyphens.',
-            ]);
-        }
-
-        ['user' => $user, 'store' => $store] = DB::transaction(function () use ($validated, $shop, $openShop): array {
-            $user = User::create([
+        $user = DB::transaction(fn () => User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'student_id' => $validated['student_id'] ?? null,
                 'phone' => $validated['phone'] ?? null,
                 'role' => $validated['role'],
                 'password' => $validated['password'],
-            ]);
-
-            $store = $openShop
-                ? $user->stores()->create([
-                    'name' => $shop['shop_name'],
-                    'slug' => $shop['shop_slug'],
-                    'category' => $shop['shop_category'],
-                    'whatsapp_number' => $shop['shop_whatsapp_number'],
-                    'bio' => $shop['shop_bio'] ?? null,
-                    'verification_status' => 'pending',
-                    'is_active' => true,
-                ])
-                : null;
-
-            return ['user' => $user, 'store' => $store];
-        });
+            ]));
 
         Auth::login($user);
         $request->session()->regenerate();
 
+        if ($openShop) {
+            $request->session()->put('shop_setup_available', true);
+        } else {
+            $request->session()->forget('shop_setup_available');
+        }
+
         if (! $request->expectsJson()) {
-            if ($store) {
-                return redirect()->route('storefront.show', ['store' => $store->slug])
-                    ->with('status', 'Your seller account and shop are ready.');
+            if ($openShop) {
+                return redirect()->route('stores.create')
+                    ->with('status', 'Your seller account is ready. Create your shop to finish setup.');
             }
 
             return redirect()->route('explore')->with('status', 'Your CU Shop account is ready. Start exploring campus shops.');
@@ -112,7 +71,8 @@ class AuthController extends Controller
 
         return response()->json([
             'user' => $user,
-            'store' => $store,
+            'store' => null,
+            'shop_setup_required' => $openShop,
         ], 201);
     }
 

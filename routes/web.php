@@ -26,6 +26,10 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/api/stores/check-slug', [StoreOnboardingController::class, 'checkSlug'])
+        ->middleware('throttle:30,1')
+        ->name('stores.slug-check');
+    Route::get('/stores/create', [StoreOnboardingController::class, 'create'])->name('stores.create');
     Route::post('/stores', [StoreOnboardingController::class, 'store'])->name('stores.store');
     Route::post('/dashboard/stores/{store:slug}/images', [StoreOnboardingController::class, 'updateImages'])
         ->name('dashboard.stores.images.update');

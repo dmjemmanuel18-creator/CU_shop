@@ -4,38 +4,76 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\Store;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request)
     {
         $stores = $request->user()->stores()->withCount(['products', 'orders'])->get();
 
-        if ($stores->isEmpty()) {
+        if ($request->expectsJson()) {
+            if ($stores->isEmpty()) {
+                return response()->json([
+                    'stores' => [],
+                    'active_store' => null,
+                    'products' => [],
+                    'recent_orders' => [],
+                ]);
+            }
+
+            $selectedSlug = $request->query('store');
+            $activeStore = $selectedSlug
+                ? ($stores->firstWhere('slug', $selectedSlug) ?? $stores->first())
+                : $stores->first();
+
             return response()->json([
-                'stores' => [],
-                'active_store' => null,
-                'products' => [],
-                'recent_orders' => [],
+                'stores' => $stores,
+                'active_store' => $activeStore,
+                'products' => $activeStore->products()->latest()->get(),
+                'recent_orders' => $activeStore->orders()->with('items')->latest()->take(10)->get(),
             ]);
+        }
+
+        $activeStores = $stores->where('status', 'active')->where('is_active', true)->values();
+        if ($activeStores->isEmpty()) {
+            $hasDraft = $stores->contains(fn (Store $store) => $store->status === 'draft');
+            if ($request->user()->role === 'vendor' && ($hasDraft || $request->session()->get('shop_setup_available') === true)) {
+                return redirect()->route('stores.create');
+            }
+
+            return redirect()->route('explore');
         }
 
         $selectedSlug = $request->query('store');
         /** @var Store $activeStore */
         $activeStore = $selectedSlug
-            ? ($stores->firstWhere('slug', $selectedSlug) ?? $stores->first())
-            : $stores->first();
-
+            ? ($activeStores->firstWhere('slug', $selectedSlug) ?? $activeStores->first())
+            : $activeStores->first();
         $products = $activeStore->products()->latest()->get();
-        $recentOrders = $activeStore->orders()->with('items')->latest()->take(10)->get();
-
-        return response()->json([
-            'stores' => $stores,
-            'active_store' => $activeStore,
-            'products' => $products,
-            'recent_orders' => $recentOrders,
+        return Inertia::render('Dashboard/Index', [
+            'stores' => $activeStores->map(fn (Store $store) => [
+                'id' => (int) $store->id,
+                'name' => $store->name,
+                'slug' => $store->slug,
+            ])->values(),
+            'activeStore' => [
+                'id' => (int) $activeStore->id,
+                'name' => $activeStore->name,
+                'slug' => $activeStore->slug,
+                'tagline' => $activeStore->tagline,
+            ],
+            'products' => $products->map(fn ($product) => [
+                'id' => (int) $product->id,
+                'name' => $product->name,
+                'description' => $product->description,
+                'price' => (float) $product->price,
+                'stock' => (int) $product->stock,
+                'imageUrl' => $product->imageUrl(),
+                'active' => (bool) $product->is_active,
+            ])->values(),
+            'recentOrdersCount' => (int) $activeStore->orders_count,
         ]);
     }
 }

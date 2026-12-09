@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Store;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -39,6 +38,7 @@ class LandingController extends Controller
                 'verified' => $store->isVerified(),
                 'productsCount' => (int) $store->products_count,
                 'coverImageUrl' => $store->cover_image_url ?? $store->products->first()?->imageUrl(),
+                'landingCardImageUrl' => $store->landing_card_image_url ?? $store->cover_image_url ?? $store->products->first()?->imageUrl(),
                 'logoUrl' => $store->logo_url,
             ])->values(),
             'featuredProducts' => $featuredStores

@@ -6,13 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Store;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
-    public function store(Request $request, Store $store): JsonResponse
+    public function store(Request $request, Store $store): JsonResponse|RedirectResponse
     {
         $this->authorizeStore($request, $store);
 
@@ -32,6 +33,11 @@ class ProductController extends Controller
             'image_path' => $imagePath,
             'is_active' => $request->boolean('is_active', true),
         ]);
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('dashboard.index', ['store' => $store->slug])
+                ->with('status', 'Your first product has been added to the shop.');
+        }
 
         return response()->json([
             'product' => $product,

@@ -4,23 +4,14 @@ import { useState } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout from '../../Components/SiteLayout';
 
-interface RegisterProps {
-  storeCategories: string[];
-}
-
 type SignupStage = 'role' | 'shop-preference' | 'details';
 
-export default function Register({ storeCategories }: RegisterProps) {
+export default function Register() {
   const [stage, setStage] = useState<SignupStage>('role');
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
   const form = useForm({
     role: '' as '' | 'customer' | 'vendor',
     open_shop: null as boolean | null,
-    shop_name: '',
-    shop_slug: '',
-    shop_category: '',
-    shop_whatsapp_number: '',
-    shop_bio: '',
     name: '',
     email: '',
     student_id: '',
@@ -51,7 +42,6 @@ export default function Register({ storeCategories }: RegisterProps) {
   }
 
   const isSeller = form.data.role === 'vendor';
-  const hasShop = isSeller && form.data.open_shop === true;
 
   return (
     <SiteLayout title="Create an account">
@@ -98,7 +88,7 @@ export default function Register({ storeCategories }: RegisterProps) {
                 <button className="signup-back-button" type="button" onClick={() => transitionTo('role', 'backward')}><Icon name="arrow-left" size={14} />Back</button>
                 <span className="eyebrow">SELL ON CU SHOP</span>
                 <h2>Would you like to open a shop?</h2>
-                <p className="auth-subtitle">You can create a storefront now or start selling without one.</p>
+                <p className="auth-subtitle">Choose whether to set up a storefront after your seller account is created.</p>
                 {form.errors.open_shop && <div className="form-alert" role="alert">{form.errors.open_shop}</div>}
                 <div className="signup-choice-list" aria-label="Choose whether to open a shop">
                   <button className="signup-choice-card" type="button" onClick={() => chooseShopPreference(true)}>
@@ -122,28 +112,6 @@ export default function Register({ storeCategories }: RegisterProps) {
                 {form.hasErrors && <div className="form-alert" role="alert">Please review the fields marked below.</div>}
 
                 <form onSubmit={submit} className="auth-form">
-                  {hasShop && <div className="shop-setup-fields">
-                    <b className="shop-setup-title">Set up your shop</b>
-                    <label htmlFor="shop_name">Shop name</label>
-                    <input id="shop_name" name="shop_name" value={form.data.shop_name} onChange={(event) => form.setData('shop_name', event.target.value)} placeholder="e.g. CU Tees & Hoodies" required />
-                    {form.errors.shop_name && <span className="field-error">{form.errors.shop_name}</span>}
-                    <label htmlFor="shop_slug">Shop URL</label>
-                    <input id="shop_slug" name="shop_slug" value={form.data.shop_slug} onChange={(event) => form.setData('shop_slug', event.target.value)} placeholder="e.g. cu-tees" required />
-                    {form.errors.shop_slug && <span className="field-error">{form.errors.shop_slug}</span>}
-                    <label htmlFor="shop_category">Shop category</label>
-                    <select id="shop_category" name="shop_category" value={form.data.shop_category} onChange={(event) => form.setData('shop_category', event.target.value)} required>
-                      <option value="" disabled>Select a category</option>
-                      {storeCategories.map((category) => <option value={category} key={category}>{category}</option>)}
-                    </select>
-                    {form.errors.shop_category && <span className="field-error">{form.errors.shop_category}</span>}
-                    <label htmlFor="shop_whatsapp_number">WhatsApp number</label>
-                    <input id="shop_whatsapp_number" name="shop_whatsapp_number" type="tel" value={form.data.shop_whatsapp_number} onChange={(event) => form.setData('shop_whatsapp_number', event.target.value)} placeholder="0800 000 0000" required />
-                    {form.errors.shop_whatsapp_number && <span className="field-error">{form.errors.shop_whatsapp_number}</span>}
-                    <label htmlFor="shop_bio">Short shop description <span>(optional)</span></label>
-                    <textarea id="shop_bio" name="shop_bio" value={form.data.shop_bio} onChange={(event) => form.setData('shop_bio', event.target.value)} placeholder="What do you sell?" />
-                    {form.errors.shop_bio && <span className="field-error">{form.errors.shop_bio}</span>}
-                  </div>}
-
                   <input type="hidden" name="role" value={form.data.role} />
                   {isSeller && <input type="hidden" name="open_shop" value={String(form.data.open_shop)} />}
                   <label htmlFor="name">Full name</label>

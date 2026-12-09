@@ -4,19 +4,112 @@ namespace App\Http\Controllers;
 
 use App\Models\Store;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 
 class StoreOnboardingController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function create(Request $request)
     {
+        $user = $request->user();
+        $draft = $user->stores()->where('status', 'draft')->latest()->first();
+        $canStartSetup = $request->session()->get('shop_setup_available') === true
+            && ! $user->stores()->exists();
+
+        abort_unless($user->role === 'vendor' && ($canStartSetup || $draft), 403);
+
+        return Inertia::render('Stores/Create', [
+            'storeCategories' => Store::CATEGORIES,
+            'businessTypes' => Store::BUSINESS_TYPES,
+            'layoutStyles' => Store::LAYOUT_STYLES,
+            'campusZones' => Store::CAMPUS_ZONES,
+            'prepTimes' => Store::PREP_TIMES,
+            'bannerStyles' => Store::BANNER_STYLES,
+            'draftStore' => $draft ? [
+                'name' => $draft->name,
+                'slug' => $draft->slug,
+                'tagline' => $draft->tagline,
+                'bio' => $draft->bio,
+                'category' => $draft->category,
+                'businessType' => $draft->business_type,
+                'subcategories' => $draft->subcategories ?? [],
+                'accentColor' => $draft->accent_color,
+                'bannerStyle' => $draft->banner_style,
+                'layoutStyle' => $draft->layout_style,
+                'announcementBanner' => $draft->announcement_banner,
+                'logoUrl' => $draft->logo_url,
+                'coverImageUrl' => $draft->cover_image_url,
+                'landingCardImageUrl' => $draft->landing_card_image_url,
+                'whatsappNumber' => $draft->whatsapp_number,
+                'telegramHandle' => $draft->telegram_handle,
+                'snapchatHandle' => $draft->snapchat_handle,
+                'instagramHandle' => $draft->instagram_handle,
+                'campusZone' => $this->campusHall($draft->campus_zone),
+                'pickupLocation' => $this->campusHall($draft->pickup_location),
+                'deliveryZones' => $draft->delivery_zones ?? [],
+                'offersPickup' => $draft->offers_pickup,
+                'offersDelivery' => $draft->offers_delivery,
+                'prepOrDeliveryTime' => $draft->prep_or_delivery_time,
+                'operatingHours' => $draft->operating_hours ?? [],
+                'returnPolicy' => $draft->return_policy,
+                'orderInstructions' => $draft->order_instructions,
+                'matricNumber' => $draft->matric_number,
+                'hallOfResidence' => $draft->hall_of_residence,
+            ] : null,
+        ]);
+    }
+
+    public function checkSlug(Request $request): JsonResponse
+    {
+        $slug = Str::slug((string) $request->query('slug', ''));
+        $isValid = $slug !== ''
+            && strlen($slug) >= 3
+            && strlen($slug) <= 60
+            && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) === 1
+            && ! in_array($slug, Store::RESERVED_SLUGS, true);
+
+        $ownDraft = $request->user()->stores()
+            ->where('status', 'draft')
+            ->where('slug', $slug)
+            ->exists();
+
+        $available = $isValid && ($ownDraft || ! Store::where('slug', $slug)->exists());
+
+        return response()->json([
+            'slug' => $slug,
+            'valid' => $isValid,
+            'available' => $available,
+            'message' => ! $isValid
+                ? 'Use 3–60 letters, numbers, and hyphens.'
+                : ($available ? 'This shop URL is available.' : 'That shop URL is already taken.'),
+        ]);
+    }
+
+    public function store(Request $request): JsonResponse|RedirectResponse
+    {
+        $statusWasProvided = $request->exists('status');
+        $draft = $statusWasProvided
+            ? $request->user()->stores()->where('status', 'draft')->latest()->first()
+            : null;
+
         $request->merge([
             'slug' => Str::slug((string) $request->input('slug')),
         ]);
 
+        $slugRule = Rule::unique('stores', 'slug');
+        if ($draft) {
+            $slugRule->ignore($draft->id);
+        }
+
         $validated = $request->validate([
+            'status' => ['sometimes', Rule::in(['draft', 'active'])],
+            'agreement' => $request->input('status') === 'active'
+                ? ['required', 'accepted']
+                : ['nullable', 'boolean'],
             'name' => ['required', 'string', 'max:120'],
             'slug' => [
                 'required',
@@ -25,45 +118,160 @@ class StoreOnboardingController extends Controller
                 'max:60',
                 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/',
                 Rule::notIn(Store::RESERVED_SLUGS),
-                Rule::unique('stores', 'slug'),
+                $slugRule,
             ],
-            'category' => ['required', 'string', Rule::in(Store::CATEGORIES)],
-            'whatsapp_number' => ['required', 'string', 'max:30'],
+            'tagline' => ['nullable', 'string', 'max:100'],
             'bio' => ['nullable', 'string', 'max:500'],
-            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'cover_image_url' => ['nullable', 'url', 'max:2048'],
+            'category' => ['required', 'string', Rule::in(Store::CATEGORIES)],
+            'business_type' => ['sometimes', 'string', Rule::in(array_keys(Store::BUSINESS_TYPES))],
+            'subcategories' => ['nullable', 'array', 'max:5'],
+            'subcategories.*' => ['required', 'string', 'max:60'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'logo_url' => ['nullable', 'url', 'max:2048'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'cover_image_url' => ['nullable', 'url', 'max:2048'],
+            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'landing_card_image_url' => ['nullable', 'url', 'max:2048'],
+            'accent_color' => ['sometimes', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'banner_style' => ['sometimes', Rule::in(array_keys(Store::BANNER_STYLES))],
+            'layout_style' => ['sometimes', Rule::in(array_keys(Store::LAYOUT_STYLES))],
+            'announcement_banner' => ['nullable', 'string', 'max:140'],
+            'whatsapp_number' => ['nullable', 'string', 'max:30'],
+            'telegram_handle' => ['nullable', 'string', 'max:50'],
+            'snapchat_handle' => ['nullable', 'string', 'max:50'],
+            'instagram_handle' => ['nullable', 'string', 'max:50'],
+            'campus_zone' => ['nullable', Rule::in(Store::CAMPUS_ZONES)],
+            'pickup_location' => ['nullable', Rule::in(Store::CAMPUS_ZONES)],
+            'delivery_zones' => ['nullable', 'array', 'max:30'],
+            'delivery_zones.*.name' => ['required', 'string', 'max:120'],
+            'delivery_zones.*.fee' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'offers_pickup' => ['sometimes', 'boolean'],
+            'offers_delivery' => ['sometimes', 'boolean'],
+            'prep_or_delivery_time' => ['nullable', Rule::in(Store::PREP_TIMES)],
+            'operating_hours' => ['nullable', 'array'],
+            'operating_hours.*.open' => ['required', 'boolean'],
+            'operating_hours.*.start' => ['nullable', 'date_format:H:i'],
+            'operating_hours.*.end' => ['nullable', 'date_format:H:i'],
+            'accepts_whatsapp_orders' => ['sometimes', 'boolean'],
+            'accepts_online_payment' => ['sometimes', 'boolean'],
+            'return_policy' => ['nullable', 'string', 'max:3000'],
+            'order_instructions' => ['nullable', 'string', 'max:1000'],
+            'matric_number' => ['nullable', 'string', 'max:50'],
+            'hall_of_residence' => ['nullable', 'string', 'max:100'],
         ], [
-            'slug.not_in' => 'That store URL is reserved. Please choose another slug.',
-            'slug.regex' => 'Store URLs may only contain lowercase letters, numbers, and hyphens.',
+            'slug.not_in' => 'That shop URL is reserved. Please choose another slug.',
+            'slug.regex' => 'Shop URLs may only contain lowercase letters, numbers, and hyphens.',
+            'agreement.accepted' => 'Please confirm you are an authorized campus vendor before launching.',
         ]);
 
+        $offersDelivery = $request->boolean('offers_delivery', true);
+        $hasContactMethod = collect([
+            $validated['whatsapp_number'] ?? null,
+            $validated['telegram_handle'] ?? null,
+            $validated['snapchat_handle'] ?? null,
+            $validated['instagram_handle'] ?? null,
+        ])->contains(fn ($value) => filled($value));
+        if (! $hasContactMethod) {
+            throw ValidationException::withMessages([
+                'contact_method' => 'Add at least one contact method: WhatsApp, Telegram, Snapchat, or Instagram.',
+            ]);
+        }
+
+        if ($statusWasProvided && $request->boolean('offers_pickup', true) && empty($validated['pickup_location'])) {
+            throw ValidationException::withMessages([
+                'pickup_location' => 'Add a pickup location or turn off campus pickup.',
+            ]);
+        }
+
+        if ($statusWasProvided && $offersDelivery && empty($validated['delivery_zones'])) {
+            throw ValidationException::withMessages([
+                'delivery_zones' => 'Add at least one delivery zone or turn off campus delivery.',
+            ]);
+        }
+
+        if ($request->boolean('accepts_online_payment')) {
+            throw ValidationException::withMessages([
+                'accepts_online_payment' => 'Online checkout is not connected yet.',
+            ]);
+        }
+
+        $status = $validated['status'] ?? 'active';
         $storeData = [
             'name' => $validated['name'],
             'slug' => $validated['slug'],
-            'category' => $validated['category'],
-            'whatsapp_number' => $validated['whatsapp_number'],
+            'tagline' => $validated['tagline'] ?? null,
             'bio' => $validated['bio'] ?? null,
-            'verification_status' => 'pending',
-            'is_active' => true,
-            'cover_image_path' => $validated['cover_image_url'] ?? null,
-            'logo_path' => $validated['logo_url'] ?? null,
+            'category' => $validated['category'],
+            'business_type' => $validated['business_type'] ?? $draft?->business_type ?? 'products',
+            'subcategories' => $validated['subcategories'] ?? [],
+            'accent_color' => $validated['accent_color'] ?? $draft?->accent_color ?? '#059669',
+            'banner_style' => $validated['banner_style'] ?? $draft?->banner_style ?? 'emerald',
+            'layout_style' => $validated['layout_style'] ?? $draft?->layout_style ?? 'grid',
+            'announcement_banner' => $validated['announcement_banner'] ?? null,
+            'whatsapp_number' => $validated['whatsapp_number'] ?? null,
+            'telegram_handle' => $validated['telegram_handle'] ?? null,
+            'snapchat_handle' => $validated['snapchat_handle'] ?? null,
+            'instagram_handle' => $validated['instagram_handle'] ?? null,
+            'campus_zone' => $validated['campus_zone'] ?? null,
+            'pickup_location' => $validated['pickup_location'] ?? null,
+            'delivery_zones' => $validated['delivery_zones'] ?? [],
+            'offers_pickup' => $request->boolean('offers_pickup', true),
+            'offers_delivery' => $offersDelivery,
+            'prep_or_delivery_time' => $validated['prep_or_delivery_time'] ?? null,
+            'operating_hours' => $validated['operating_hours'] ?? [],
+            'accepts_whatsapp_orders' => $request->boolean('accepts_whatsapp_orders', true)
+                && filled($validated['whatsapp_number'] ?? null),
+            'accepts_online_payment' => false,
+            'return_policy' => $validated['return_policy'] ?? null,
+            'order_instructions' => $validated['order_instructions'] ?? null,
+            'matric_number' => $validated['matric_number'] ?? null,
+            'hall_of_residence' => $validated['hall_of_residence'] ?? null,
+            'status' => $status,
+            'is_active' => $status === 'active',
+            'verification_status' => $draft?->verification_status ?? 'pending',
+            'logo_path' => $validated['logo_url'] ?? $draft?->logo_path,
+            'cover_image_path' => $validated['cover_image_url'] ?? $draft?->cover_image_path,
+            'landing_card_image_path' => $validated['landing_card_image_url'] ?? $draft?->landing_card_image_path,
         ];
 
         if ($request->hasFile('cover_image')) {
             $storeData['cover_image_path'] = $request->file('cover_image')->store('stores/covers', 'public');
         }
 
+        if ($request->hasFile('landing_card_image')) {
+            $storeData['landing_card_image_path'] = $request->file('landing_card_image')->store('stores/landing-cards', 'public');
+        }
+
         if ($request->hasFile('logo')) {
             $storeData['logo_path'] = $request->file('logo')->store('stores/logos', 'public');
         }
 
-        $store = $request->user()->stores()->create($storeData);
+        if ($draft) {
+            $draft->fill($storeData)->save();
+            $store = $draft->fresh();
+        } else {
+            $store = $request->user()->stores()->create($storeData);
+        }
 
-        return response()->json([
-            'store' => $store,
-        ], 201);
+        if ($status === 'draft') {
+            $request->session()->put('shop_setup_available', true);
+
+            if (! $request->expectsJson()) {
+                return redirect()->route('stores.create')
+                    ->with('status', 'Your shop setup is saved as a draft. You can continue whenever you are ready.');
+            }
+
+            return response()->json(['store' => $store], $draft ? 200 : 201);
+        }
+
+        $request->session()->forget('shop_setup_available');
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('dashboard.index', ['store' => $store->slug])
+                ->with('status', 'Your shop is live. Add your first product to complete the storefront.');
+        }
+
+        return response()->json(['store' => $store], $draft ? 200 : 201);
     }
 
     public function updateImages(Request $request, Store $store): JsonResponse
@@ -73,6 +281,8 @@ class StoreOnboardingController extends Controller
         $validated = $request->validate([
             'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'cover_image_url' => ['nullable', 'url', 'max:2048'],
+            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'landing_card_image_url' => ['nullable', 'url', 'max:2048'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'logo_url' => ['nullable', 'url', 'max:2048'],
         ]);
@@ -81,6 +291,12 @@ class StoreOnboardingController extends Controller
             $store->cover_image_path = $request->file('cover_image')->store('stores/covers', 'public');
         } elseif (isset($validated['cover_image_url'])) {
             $store->cover_image_path = $validated['cover_image_url'];
+        }
+
+        if ($request->hasFile('landing_card_image')) {
+            $store->landing_card_image_path = $request->file('landing_card_image')->store('stores/landing-cards', 'public');
+        } elseif (isset($validated['landing_card_image_url'])) {
+            $store->landing_card_image_path = $validated['landing_card_image_url'];
         }
 
         if ($request->hasFile('logo')) {
@@ -94,5 +310,20 @@ class StoreOnboardingController extends Controller
         return response()->json([
             'store' => $store->fresh(),
         ]);
+    }
+
+    private function campusHall(?string $value): ?string
+    {
+        if (! $value) {
+            return null;
+        }
+
+        foreach (Store::CAMPUS_ZONES as $hall) {
+            if (str_contains(mb_strtolower($value), mb_strtolower($hall))) {
+                return $hall;
+            }
+        }
+
+        return null;
     }
 }

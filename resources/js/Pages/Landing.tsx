@@ -81,7 +81,7 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
                       <Link className="shop-card-link" href={storeHref(store.slug)}><Icon name="shopping-bag" size={13} />Explore shop</Link>
                     </div>
                     <Link className="shop-card-front" href={storeHref(store.slug)} aria-label={`Open ${store.name}`}>
-                      <ShopArtwork name={store.name} imageUrl={store.coverImageUrl} logoUrl={store.logoUrl} />
+                      <ShopArtwork name={store.name} imageUrl={store.landingCardImageUrl ?? store.coverImageUrl} logoUrl={store.logoUrl} />
                     </Link>
                   </article>
                 ))}

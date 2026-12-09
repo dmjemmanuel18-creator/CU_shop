@@ -22,6 +22,7 @@ export interface StorePreview {
   verified: boolean;
   productsCount: number;
   coverImageUrl?: string | null;
+  landingCardImageUrl?: string | null;
   logoUrl?: string | null;
 }
 

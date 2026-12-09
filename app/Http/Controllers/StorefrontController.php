@@ -18,7 +18,7 @@ class StorefrontController extends Controller
 {
     public function show(Request $request, Store $store)
     {
-        abort_unless($store->is_active, 404);
+        abort_unless($store->is_active && $store->status === 'active', 404);
 
         $products = $store->products()
             ->where('is_active', true)
@@ -40,13 +40,33 @@ class StorefrontController extends Controller
                 'id' => (int) $store->id,
                 'name' => $store->name,
                 'slug' => $store->slug,
+                'tagline' => $store->tagline,
                 'bio' => $store->bio,
                 'category' => $store->category,
+                'businessType' => $store->business_type,
+                'subcategories' => $store->subcategories ?? [],
                 'verified' => $store->isVerified(),
                 'productsCount' => $products->count(),
                 'whatsappNumber' => $store->whatsapp_number,
                 'coverImageUrl' => $store->cover_image_url ?? $products->first()?->imageUrl(),
                 'logoUrl' => $store->logo_url,
+                'accentColor' => $store->accent_color,
+                'bannerStyle' => $store->banner_style,
+                'layoutStyle' => $store->layout_style,
+                'announcementBanner' => $store->announcement_banner,
+                'instagramHandle' => $store->instagram_handle,
+                'telegramHandle' => $store->telegram_handle,
+                'snapchatHandle' => $store->snapchat_handle,
+                'campusZone' => $store->campus_zone,
+                'pickupLocation' => $store->pickup_location,
+                'deliveryZones' => $store->delivery_zones ?? [],
+                'offersPickup' => $store->offers_pickup,
+                'offersDelivery' => $store->offers_delivery,
+                'prepOrDeliveryTime' => $store->prep_or_delivery_time,
+                'operatingHours' => $store->operating_hours ?? [],
+                'acceptsWhatsappOrders' => $store->accepts_whatsapp_orders,
+                'returnPolicy' => $store->return_policy,
+                'orderInstructions' => $store->order_instructions,
             ],
             'products' => $products->map(fn (Product $product) => [
                 'id' => (int) $product->id,
@@ -62,7 +82,7 @@ class StorefrontController extends Controller
 
     public function placeOrder(Request $request, Store $store): JsonResponse
     {
-        abort_unless($store->is_active, 404);
+        abort_unless($store->is_active && $store->status === 'active', 404);
 
         $validated = $request->validate([
             'buyer_name' => ['required', 'string', 'max:120'],
@@ -148,7 +168,10 @@ class StorefrontController extends Controller
 
         return response()->json([
             'order' => $order,
-            'whatsapp_url' => $store->whatsappUrl($order->whatsappSummaryText()),
+            'whatsapp_url' => $store->accepts_whatsapp_orders && $store->whatsapp_number
+                ? $store->whatsappUrl($order->whatsappSummaryText())
+                : null,
+            'contact_url' => $store->primaryContactUrl($order->whatsappSummaryText()),
         ], 201);
     }
 
@@ -162,7 +185,10 @@ class StorefrontController extends Controller
         return response()->json([
             'store' => $store,
             'order' => $order,
-            'whatsapp_url' => $store->whatsappUrl($order->whatsappSummaryText()),
+            'whatsapp_url' => $store->accepts_whatsapp_orders && $store->whatsapp_number
+                ? $store->whatsappUrl($order->whatsappSummaryText())
+                : null,
+            'contact_url' => $store->primaryContactUrl($order->whatsappSummaryText()),
         ]);
     }
 }
