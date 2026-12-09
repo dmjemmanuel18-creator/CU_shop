@@ -1,5 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import Icon from '../../Components/Icon';
 import SiteLayout from '../../Components/SiteLayout';
 
 export default function Login() {
@@ -15,12 +16,12 @@ export default function Login() {
       <section className="auth-page">
         <div className="auth-shell">
           <div className="auth-story auth-story-login">
-            <Link className="auth-back-link" href="/">← Back to CU Shop</Link>
+            <Link className="auth-back-link" href="/"><Icon name="arrow-left" size={14} />Back to CU Shop</Link>
             <div className="auth-story-content">
               <span className="eyebrow eyebrow-light">YOUR CAMPUS MARKETPLACE</span>
               <h1>Pick up where<br />campus left off.</h1>
               <p>Sign in to find your next favourite shop, keep track of orders, or get back to your storefront.</p>
-              <div className="auth-note-card"><span className="auth-note-icon">✳</span><div><b>Everything close to home.</b><span>Student-run shops and finds across Covenant University.</span></div></div>
+              <div className="auth-note-card"><span className="auth-note-icon"><Icon name="shopping-bag" size={17} /></span><div><b>Everything close to home.</b><span>Student-run shops and finds across Covenant University.</span></div></div>
             </div>
             <span className="auth-story-orbit orbit-a" aria-hidden="true" /><span className="auth-story-orbit orbit-b" aria-hidden="true" />
             <span className="auth-side-caption">COVENANT UNIVERSITY · OTA</span>
@@ -39,7 +40,7 @@ export default function Login() {
                 <input id="password" name="password" type="password" value={form.data.password} onChange={(event) => form.setData('password', event.target.value)} placeholder="Enter your password" autoComplete="current-password" required />
                 {form.errors.password && <span className="field-error">{form.errors.password}</span>}
                 <label className="remember-row"><input type="checkbox" checked={form.data.remember} onChange={(event) => form.setData('remember', event.target.checked)} /><span>Keep me logged in</span></label>
-                <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Logging in…' : 'Log in'} <span aria-hidden="true">→</span></button>
+                <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Logging in…' : 'Log in'} <Icon name="arrow-right" size={15} /></button>
               </form>
               <p className="auth-switch">New to CU Shop? <Link href="/register">Create an account</Link></p>
               <div className="auth-currency"><span>₦</span> Prices shown across CU Shop are in Nigerian naira.</div>

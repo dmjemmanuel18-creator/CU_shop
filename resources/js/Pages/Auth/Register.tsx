@@ -1,5 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import Icon from '../../Components/Icon';
 import SiteLayout from '../../Components/SiteLayout';
 
 export default function Register() {
@@ -15,7 +16,7 @@ export default function Register() {
       <section className="auth-page">
         <div className="auth-shell auth-shell-register">
           <div className="auth-story auth-story-register">
-            <Link className="auth-back-link" href="/">← Back to CU Shop</Link>
+            <Link className="auth-back-link" href="/"><Icon name="arrow-left" size={14} />Back to CU Shop</Link>
             <div className="auth-story-content">
               <span className="eyebrow eyebrow-light">A LITTLE MORE CAMPUS, ONLINE</span>
               <h1>Find your people.<br />Make your thing.</h1>
@@ -51,7 +52,7 @@ export default function Register() {
                 {form.errors.password && <span className="field-error">{form.errors.password}</span>}
                 <label htmlFor="password_confirmation">Confirm password</label>
                 <input id="password_confirmation" name="password_confirmation" type="password" value={form.data.password_confirmation} onChange={(event) => form.setData('password_confirmation', event.target.value)} placeholder="Enter it again" autoComplete="new-password" required />
-                <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Creating account…' : 'Create account'} <span aria-hidden="true">→</span></button>
+                <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Creating account…' : 'Create account'} <Icon name="user-plus" size={16} /></button>
                 <p className="terms-note">By continuing, you agree to keep CU Shop a friendly place for the campus community.</p>
               </form>
               <p className="auth-switch">Already have an account? <Link href="/login">Log in</Link></p>

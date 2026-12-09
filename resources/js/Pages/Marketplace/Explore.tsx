@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
+import Icon from '../../Components/Icon';
 import ProductCard from '../../Components/ProductCard';
 import SiteLayout from '../../Components/SiteLayout';
 import type { ProductPreview, StorePreview } from '../../types';
@@ -35,9 +36,9 @@ export default function Explore({ stores, products, categories, search, selected
           <span className="market-hero-mark" aria-hidden="true">CU<span>✳</span></span>
           <form action="/explore" method="GET" className="market-search" onSubmit={submit}>
             <label className="sr-only" htmlFor="market-search">Search shops and products</label>
-            <span aria-hidden="true">⌕</span><input id="market-search" name="q" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search shops, snacks, study gear..." />
+            <span className="market-search-icon"><Icon name="search" size={19} /></span><input id="market-search" name="q" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search shops, snacks, study gear..." />
             {selectedCategory && <input type="hidden" name="category" value={selectedCategory} />}
-            <button type="submit">Search <span aria-hidden="true">→</span></button>
+            <button type="submit">Search</button>
           </form>
         </div>
       </section>
@@ -62,10 +63,10 @@ export default function Explore({ stores, products, categories, search, selected
         </div>
 
         {products.length > 0 ? <div className="market-product-grid">{products.map((product, index) => <ProductCard product={product} index={index} key={product.id} />)}</div> : (
-          <div className="market-empty"><span>⌕</span><h3>No finds matched this search.</h3><p>Try a different word or browse all shops on campus.</p><Link className="button button-dark" href="/explore">Browse everything <span aria-hidden="true">↗</span></Link></div>
+          <div className="market-empty"><span className="market-empty-icon"><Icon name="search" size={21} /></span><h3>No finds matched this search.</h3><p>Try a different word or browse all shops on campus.</p><Link className="button button-dark" href="/explore"><Icon name="basket" size={15} />Browse everything</Link></div>
         )}
 
-        <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a CU Shop storefront and let campus find you.</p></div><Link className="button button-dark" href="/register">Start selling <span aria-hidden="true">↗</span></Link></div>
+        <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a CU Shop storefront and let campus find you.</p></div><Link className="button button-dark" href="/register"><Icon name="store" size={15} />Start selling</Link></div>
       </section>
     </SiteLayout>
   );
