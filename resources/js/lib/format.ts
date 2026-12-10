@@ -9,3 +9,7 @@ export function formatNaira(value: number | string): string {
 export function storeHref(slug: string): string {
   return `/${encodeURIComponent(slug)}`;
 }
+
+export function productHref(storeSlug: string, productSlug: string): string {
+  return `${storeHref(storeSlug)}/products/${encodeURIComponent(productSlug)}`;
+}

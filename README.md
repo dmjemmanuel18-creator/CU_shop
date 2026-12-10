@@ -32,3 +32,27 @@ Open the URL printed by Artisan. For a production frontend build, run
 Inertia page components live in `resources/js/Pages`, with shared UI in
 `resources/js/Components`. The main pages are the campus landing page, marketplace,
 public shop storefront, and login / registration screens.
+
+## Checkout and Paystack
+
+Run `php artisan migrate` after pulling checkout changes. Seller online checkout is
+available after a vendor connects a Nigerian bank account in the shop setup wizard
+and the server has a valid Paystack secret key. Bank account numbers are stored
+encrypted; checkout totals and delivery fees are recalculated on the server.
+
+Set these values in `.env`:
+
+```dotenv
+PAYSTACK_SECRET_KEY=sk_test_...
+PAYSTACK_WEBHOOK_SECRET=whsec_...
+PAYSTACK_BASE_URL=https://api.paystack.co
+PAYSTACK_PLATFORM_COMMISSION_PERCENTAGE=0
+PAYSTACK_CHECKOUT_EXPIRY_MINUTES=60
+```
+
+Use Paystack test credentials locally and live credentials only on the production
+server. Configure the Paystack webhook URL as
+`https://your-domain/payments/paystack/webhook`; the transaction callback URL is
+generated from `APP_URL`. The commission defaults to 0%, and Paystack processing
+fees are assigned to the seller's subaccount. Keep the Laravel scheduler running
+in production so expired unpaid checkouts release their stock reservations.

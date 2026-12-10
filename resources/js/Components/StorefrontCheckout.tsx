@@ -1,0 +1,228 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import Icon from './Icon';
+import { formatNaira } from '../lib/format';
+
+export interface CheckoutCartItem {
+  id: number;
+  name: string;
+  price: number;
+  quantity: number;
+  stock: number;
+}
+
+export interface CheckoutContactMethod {
+  key: 'whatsapp' | 'telegram' | 'snapchat' | 'instagram';
+  label: string;
+}
+
+interface DeliveryZone {
+  name: string;
+  fee: number;
+}
+
+interface CheckoutProps {
+  storeSlug: string;
+  storeName: string;
+  items: CheckoutCartItem[];
+  contacts: CheckoutContactMethod[];
+  onlineCheckoutAvailable: boolean;
+  offersPickup: boolean;
+  offersDelivery: boolean;
+  pickupLocation: string | null;
+  deliveryZones: DeliveryZone[];
+  onOrderPlaced: () => void;
+  onContactContinue?: () => void;
+  onQuantityChange: (productId: number, quantity: number) => void;
+  onClose: () => void;
+}
+
+interface ContactResult {
+  orderNumber: string;
+  method: CheckoutContactMethod['key'];
+  label: string;
+  url: string;
+  summary: string;
+}
+
+export default function StorefrontCheckout({
+  storeSlug,
+  storeName,
+  items,
+  contacts,
+  onlineCheckoutAvailable,
+  offersPickup,
+  offersDelivery,
+  pickupLocation,
+  deliveryZones,
+  onOrderPlaced,
+  onContactContinue,
+  onQuantityChange,
+  onClose,
+}: CheckoutProps) {
+  const [buyerName, setBuyerName] = useState('');
+  const [buyerPhone, setBuyerPhone] = useState('');
+  const [buyerEmail, setBuyerEmail] = useState('');
+  const [fulfillmentType, setFulfillmentType] = useState(offersPickup ? 'campus_pickup' : 'dorm_delivery');
+  const [deliveryZone, setDeliveryZone] = useState(deliveryZones[0]?.name ?? '');
+  const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'contact' | 'paystack'>(onlineCheckoutAvailable ? 'paystack' : 'contact');
+  const [contactMethod, setContactMethod] = useState<CheckoutContactMethod['key']>(contacts[0]?.key ?? 'whatsapp');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [contactResult, setContactResult] = useState<ContactResult | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
+  const selectedDeliveryZone = deliveryZones.find((zone) => zone.name === deliveryZone);
+  const deliveryFee = fulfillmentType === 'dorm_delivery' ? Number(selectedDeliveryZone?.fee ?? 0) : 0;
+  const total = subtotal + deliveryFee;
+
+  async function submitOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+
+    if (items.length === 0) {
+      setError('Add an item to your cart before checking out.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
+      const response = await fetch(`/${encodeURIComponent(storeSlug)}/orders`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+        },
+        body: JSON.stringify({
+          buyer_name: buyerName,
+          buyer_phone: buyerPhone,
+          buyer_email: buyerEmail || undefined,
+          fulfillment_type: fulfillmentType,
+          delivery_zone: fulfillmentType === 'dorm_delivery' ? deliveryZone : undefined,
+          notes: notes || undefined,
+          payment_method: paymentMethod,
+          contact_method: paymentMethod === 'contact' ? contactMethod : undefined,
+          quantities: Object.fromEntries(items.map((item) => [item.id, item.quantity])),
+        }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        const firstFieldError = data.errors ? Object.values(data.errors).flat()[0] : null;
+        throw new Error(String(firstFieldError ?? data.message ?? 'We could not place this order. Please try again.'));
+      }
+
+      if (data.authorization_url) {
+        window.location.assign(data.authorization_url);
+        return;
+      }
+
+      setContactResult({
+        orderNumber: data.order_number,
+        method: data.contact_method,
+        label: data.contact_label,
+        url: data.contact_url,
+        summary: data.order_summary,
+      });
+      onOrderPlaced();
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'We could not place this order. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function copyOrderSummary() {
+    if (!contactResult) return;
+
+    try {
+      await navigator.clipboard.writeText(contactResult.summary);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setError('Copy is unavailable in this browser. Select the order summary below and copy it.');
+    }
+  }
+
+  return (
+    <section className="shopfront-checkout" aria-labelledby="checkout-title">
+      <div className="shopfront-checkout-heading">
+        <div><span className="shopfront-section-kicker">YOUR CART</span><h2 id="checkout-title">Checkout with {storeName}</h2></div>
+        <button type="button" className="shopfront-checkout-close" onClick={onClose} aria-label="Close checkout"><Icon name="close" size={18} /></button>
+      </div>
+
+      {contactResult ? <div className="shopfront-checkout-result" role="status">
+        <span className="shopfront-checkout-result-icon"><Icon name="check" size={19} /></span>
+        <h3>Your order is ready</h3>
+        <p>Order <b>{contactResult.orderNumber}</b> has been saved. Continue to the seller on {contactResult.label} to confirm it.</p>
+        {contactResult.method !== 'whatsapp' && <p className="shopfront-checkout-copy-hint">The order summary is not sent automatically through {contactResult.label}. Copy it first, then paste it into your message.</p>}
+        <div className="shopfront-order-summary"><pre>{contactResult.summary}</pre></div>
+        <div className="shopfront-checkout-result-actions">
+          <button type="button" className="button button-outline" onClick={copyOrderSummary}><Icon name={copied ? 'check' : 'copy'} size={15} />{copied ? 'Copied' : 'Copy order summary'}</button>
+          <a className="button button-dark" href={contactResult.url} target="_blank" rel="noopener noreferrer" onClick={() => { if (contactResult.method !== 'whatsapp') void copyOrderSummary(); onContactContinue?.(); }}><Icon name="message" size={15} />Continue to {contactResult.label}</a>
+        </div>
+      </div> : <>
+        <div className="shopfront-checkout-items">
+          {items.map((item) => <div className="shopfront-checkout-item" key={item.id}>
+            <div><b>{item.name}</b><span>{formatNaira(item.price)} each</span></div>
+            <div className="shopfront-quantity-control">
+              <button type="button" onClick={() => onQuantityChange(item.id, item.quantity - 1)} aria-label={`Remove one ${item.name}`}>−</button>
+              <span>{item.quantity}</span>
+              <button type="button" onClick={() => onQuantityChange(item.id, item.quantity + 1)} disabled={item.quantity >= item.stock} aria-label={`Add one ${item.name}`}>+</button>
+            </div>
+            <b>{formatNaira(item.price * item.quantity)}</b>
+          </div>)}
+          {items.length === 0 && <p className="shopfront-muted-note">Your cart is empty. Add a product to continue.</p>}
+        </div>
+
+        <form className="shopfront-checkout-form" onSubmit={submitOrder}>
+          <div className="shopfront-checkout-fields">
+            <label>Full name<input value={buyerName} onChange={(event) => setBuyerName(event.target.value)} required maxLength={120} autoComplete="name" /></label>
+            <label>Phone number<input type="tel" value={buyerPhone} onChange={(event) => setBuyerPhone(event.target.value)} required maxLength={30} autoComplete="tel" /></label>
+            {paymentMethod === 'paystack' && <label>Email for payment receipt<input type="email" value={buyerEmail} onChange={(event) => setBuyerEmail(event.target.value)} required maxLength={255} autoComplete="email" /></label>}
+          </div>
+
+          <fieldset className="shopfront-checkout-options">
+            <legend>How should you receive this order?</legend>
+            {offersPickup && <label><input type="radio" name="fulfillment" checked={fulfillmentType === 'campus_pickup'} onChange={() => setFulfillmentType('campus_pickup')} /><span><b>Campus pickup</b><small>{pickupLocation || 'Arrange pickup with the shop'}</small></span></label>}
+            {offersDelivery && <label><input type="radio" name="fulfillment" checked={fulfillmentType === 'dorm_delivery'} onChange={() => setFulfillmentType('dorm_delivery')} /><span><b>Dorm delivery</b><small>Delivery fees are set by the shop.</small></span></label>}
+          </fieldset>
+
+          {fulfillmentType === 'dorm_delivery' && <label className="shopfront-checkout-select">Delivery area
+            <select value={deliveryZone} onChange={(event) => setDeliveryZone(event.target.value)} required>
+              <option value="">Choose a delivery area</option>
+              {deliveryZones.map((zone) => <option value={zone.name} key={zone.name}>{zone.name} · {zone.fee === 0 ? 'Free' : formatNaira(zone.fee)}</option>)}
+            </select>
+          </label>}
+
+          <label className="shopfront-checkout-notes">Order notes (optional)<textarea rows={2} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Add a size, colour, or delivery note" /></label>
+
+          <fieldset className="shopfront-checkout-options shopfront-payment-options">
+            <legend>Choose how to pay</legend>
+            {contacts.length > 0 && <label><input type="radio" name="payment" checked={paymentMethod === 'contact'} onChange={() => setPaymentMethod('contact')} /><span><b>Contact the seller</b><small>Confirm and arrange payment directly through the seller’s selected channel.</small></span></label>}
+            {onlineCheckoutAvailable && <label><input type="radio" name="payment" checked={paymentMethod === 'paystack'} onChange={() => setPaymentMethod('paystack')} /><span><b>Pay online with Paystack</b><small>Secure card, bank transfer, or USSD checkout.</small></span></label>}
+          </fieldset>
+
+          {paymentMethod === 'contact' && contacts.length > 0 && <fieldset className="shopfront-contact-choice">
+            <legend>Contact the seller through</legend>
+            <div>{contacts.map((contact) => <label key={contact.key}><input type="radio" name="contact_method" checked={contactMethod === contact.key} onChange={() => setContactMethod(contact.key)} /><span>{contact.label}</span></label>)}</div>
+          </fieldset>}
+
+          <div className="shopfront-checkout-total"><span>Items</span><b>{formatNaira(subtotal)}</b></div>
+          {fulfillmentType === 'dorm_delivery' && <div className="shopfront-checkout-total"><span>Delivery</span><b>{formatNaira(deliveryFee)}</b></div>}
+          <div className="shopfront-checkout-total is-grand-total"><span>Total</span><b>{formatNaira(total)}</b></div>
+          {error && <p className="shopfront-checkout-error" role="alert">{error}</p>}
+          <button className="button button-dark shopfront-checkout-submit" type="submit" disabled={submitting || items.length === 0 || (paymentMethod === 'contact' && contacts.length === 0)}>
+            <Icon name={paymentMethod === 'paystack' ? 'lock' : 'message'} size={16} />
+            {submitting ? 'Preparing checkout…' : paymentMethod === 'paystack' ? `Continue to Paystack · ${formatNaira(total)}` : 'Place order and contact seller'}
+          </button>
+        </form>
+      </>}
+    </section>
+  );
+}

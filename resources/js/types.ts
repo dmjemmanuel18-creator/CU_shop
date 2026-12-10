@@ -5,6 +5,7 @@ export interface UserSummary {
   name: string;
   email: string;
   role: string;
+  storeSlug?: string | null;
 }
 
 export interface SharedProps extends InertiaPageProps {

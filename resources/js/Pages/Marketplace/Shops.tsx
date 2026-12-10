@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
+import CategoryScroller from '../../Components/CategoryScroller';
 import Icon from '../../Components/Icon';
 import ShopArtwork from '../../Components/ShopArtwork';
 import SiteLayout from '../../Components/SiteLayout';
@@ -9,6 +10,7 @@ import type { StorePreview } from '../../types';
 interface ShopsProps {
   shops: StorePreview[];
   categories: string[];
+  categoryImages: Record<string, string>;
   search: string;
   selectedCategory: string;
 }
@@ -20,7 +22,7 @@ function shopsHref(search: string, category: string): string {
   return `/shops${params.size ? `?${params.toString()}` : ''}`;
 }
 
-export default function Shops({ shops, categories, search, selectedCategory }: ShopsProps) {
+export default function Shops({ shops, categories, categoryImages, search, selectedCategory }: ShopsProps) {
   const [query, setQuery] = useState(search);
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -46,10 +48,15 @@ export default function Shops({ shops, categories, search, selectedCategory }: S
 
       <section className="market-page section-shell">
         <div className="market-section-heading"><div><span className="eyebrow">CAMPUS-BASED SELLERS</span><h2>{search || selectedCategory ? 'Shops for you' : 'Shops around campus'}</h2></div><span className="result-count">{shops.length} {shops.length === 1 ? 'shop' : 'shops'}</span></div>
-        <div className="market-filter-row">
-          <Link className={`filter-chip ${selectedCategory === '' ? 'filter-chip-active' : ''}`} href={shopsHref(search, '')}>All shops</Link>
-          {categories.map((category) => <Link className={`filter-chip ${selectedCategory === category ? 'filter-chip-active' : ''}`} href={shopsHref(search, category)} key={category}>{category}</Link>)}
-        </div>
+        <CategoryScroller
+          categories={categories}
+          categoryImages={categoryImages}
+          selectedCategory={selectedCategory}
+          allLabel="All shops"
+          allIcon="store"
+          ariaLabel="Browse shop categories"
+          hrefForCategory={(category) => shopsHref(search, category)}
+        />
 
         {shops.length > 0 ? <>
           <div className="market-store-list">

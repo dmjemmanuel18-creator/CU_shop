@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Store;
+use App\Services\PaystackService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -10,10 +11,11 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Throwable;
 
 class StoreOnboardingController extends Controller
 {
-    public function create(Request $request)
+    public function create(Request $request, PaystackService $paystack)
     {
         $user = $request->user();
         $draft = $user->stores()->where('status', 'draft')->latest()->first();
@@ -22,6 +24,15 @@ class StoreOnboardingController extends Controller
 
         abort_unless($user->role === 'vendor' && ($canStartSetup || $draft), 403);
 
+        $paystackBanks = [];
+        if ($paystack->isConfigured()) {
+            try {
+                $paystackBanks = $paystack->banks();
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
         return Inertia::render('Stores/Create', [
             'storeCategories' => Store::CATEGORIES,
             'businessTypes' => Store::BUSINESS_TYPES,
@@ -29,6 +40,9 @@ class StoreOnboardingController extends Controller
             'campusZones' => Store::CAMPUS_ZONES,
             'prepTimes' => Store::PREP_TIMES,
             'bannerStyles' => Store::BANNER_STYLES,
+            'paystackAvailable' => $paystack->isConfigured(),
+            'paystackBanks' => $paystackBanks,
+            'platformCommissionPercentage' => (float) config('paystack.platform_commission_percentage', 0),
             'draftStore' => $draft ? [
                 'name' => $draft->name,
                 'slug' => $draft->slug,
@@ -59,6 +73,11 @@ class StoreOnboardingController extends Controller
                 'orderInstructions' => $draft->order_instructions,
                 'matricNumber' => $draft->matric_number,
                 'hallOfResidence' => $draft->hall_of_residence,
+                'acceptsOnlinePayment' => $draft->accepts_online_payment,
+                'bankCode' => $draft->bank_code,
+                'bankName' => $draft->bank_name,
+                'payoutAccountName' => $draft->account_name,
+                'payoutAccountLastFour' => $draft->account_number ? substr($draft->account_number, -4) : null,
             ] : null,
         ]);
     }
@@ -154,6 +173,8 @@ class StoreOnboardingController extends Controller
             'operating_hours.*.end' => ['nullable', 'date_format:H:i'],
             'accepts_whatsapp_orders' => ['sometimes', 'boolean'],
             'accepts_online_payment' => ['sometimes', 'boolean'],
+            'bank_code' => ['nullable', 'string', 'max:20'],
+            'account_number' => ['nullable', 'digits:10'],
             'return_policy' => ['nullable', 'string', 'max:3000'],
             'order_instructions' => ['nullable', 'string', 'max:1000'],
             'matric_number' => ['nullable', 'string', 'max:50'],
@@ -189,13 +210,68 @@ class StoreOnboardingController extends Controller
             ]);
         }
 
-        if ($request->boolean('accepts_online_payment')) {
-            throw ValidationException::withMessages([
-                'accepts_online_payment' => 'Online checkout is not connected yet.',
-            ]);
+        $status = $validated['status'] ?? 'active';
+        $acceptsOnlinePayment = $request->boolean('accepts_online_payment');
+        $bankCode = $validated['bank_code'] ?? $draft?->bank_code;
+        $accountNumber = filled($validated['account_number'] ?? null)
+            ? $validated['account_number']
+            : $draft?->account_number;
+        $bankName = $draft?->bank_name;
+        $accountName = $draft?->account_name;
+        $subaccountCode = $draft?->paystack_subaccount_code;
+
+        if ($status === 'active' && $acceptsOnlinePayment) {
+            if (! $paystack->isConfigured()) {
+                throw ValidationException::withMessages([
+                    'accepts_online_payment' => 'Online checkout is unavailable until Paystack is configured by Campus Store.',
+                ]);
+            }
+
+            if (! filled($bankCode) || ! filled($accountNumber)) {
+                throw ValidationException::withMessages([
+                    'account_number' => 'Choose a bank and enter the 10-digit account number for Paystack payouts.',
+                ]);
+            }
+
+            try {
+                $bank = collect($paystack->banks())->firstWhere('code', (string) $bankCode);
+                if (! $bank) {
+                    throw ValidationException::withMessages([
+                        'bank_code' => 'Choose a valid Nigerian bank from the list.',
+                    ]);
+                }
+
+                $resolvedAccount = $paystack->resolveAccount($accountNumber, (string) $bankCode);
+                $accountName = trim((string) ($resolvedAccount['account_name'] ?? ''));
+                if ($accountName === '') {
+                    throw ValidationException::withMessages([
+                        'account_number' => 'Paystack could not verify this bank account. Check the bank and account number.',
+                    ]);
+                }
+
+                $bankName = $bank['name'];
+                $paystackStore = $draft ?? new Store;
+                $paystackStore->name = $validated['name'];
+                $paystackStore->setRelation('user', $request->user());
+
+                $subaccount = $subaccountCode
+                    ? $paystack->updateSubaccount($paystackStore, $subaccountCode, (string) $bankCode, $accountNumber)
+                    : $paystack->createSubaccount($paystackStore, (string) $bankCode, $accountNumber);
+                $subaccountCode = $subaccount['subaccount_code'] ?? $subaccountCode;
+
+                if (! filled($subaccountCode)) {
+                    throw new \RuntimeException('Paystack did not return a payout subaccount code.');
+                }
+            } catch (ValidationException $exception) {
+                throw $exception;
+            } catch (Throwable $exception) {
+                report($exception);
+                throw ValidationException::withMessages([
+                    'accepts_online_payment' => 'Paystack could not connect this payout account. Check the details and try again.',
+                ]);
+            }
         }
 
-        $status = $validated['status'] ?? 'active';
         $storeData = [
             'name' => $validated['name'],
             'slug' => $validated['slug'],
@@ -221,7 +297,12 @@ class StoreOnboardingController extends Controller
             'operating_hours' => $validated['operating_hours'] ?? [],
             'accepts_whatsapp_orders' => $request->boolean('accepts_whatsapp_orders', true)
                 && filled($validated['whatsapp_number'] ?? null),
-            'accepts_online_payment' => false,
+            'accepts_online_payment' => $acceptsOnlinePayment,
+            'bank_code' => $bankCode,
+            'bank_name' => $bankName,
+            'account_number' => $accountNumber,
+            'account_name' => $accountName,
+            'paystack_subaccount_code' => $subaccountCode,
             'return_policy' => $validated['return_policy'] ?? null,
             'order_instructions' => $validated['order_instructions'] ?? null,
             'matric_number' => $validated['matric_number'] ?? null,

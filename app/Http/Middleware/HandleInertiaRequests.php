@@ -35,11 +35,17 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+        $storeSlug = $user?->stores()
+            ->where('status', 'active')
+            ->where('is_active', true)
+            ->value('slug');
+
         return [
             ...parent::share($request),
             'appName' => config('app.name'),
             'auth' => [
-                'user' => fn () => $request->user()?->only('id', 'name', 'email', 'role'),
+                'user' => fn () => $user ? [...$user->only('id', 'name', 'email', 'role'), 'storeSlug' => $storeSlug] : null,
             ],
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),

@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Store;
+use App\Services\PaystackService;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+
+class CartController extends Controller
+{
+    public function index(Request $request, PaystackService $paystack)
+    {
+        $stores = Store::query()->active()->latest()->get();
+        $storeOptions = $stores->map(fn (Store $store) => [
+            'name' => $store->name,
+            'slug' => $store->slug,
+            'category' => $store->category,
+            'verified' => $store->isVerified(),
+            'onlineCheckoutAvailable' => $store->accepts_online_payment
+                && filled($store->paystack_subaccount_code)
+                && $paystack->isConfigured(),
+            'offersPickup' => $store->offers_pickup,
+            'offersDelivery' => $store->offers_delivery,
+            'pickupLocation' => $store->pickup_location,
+            'deliveryZones' => $store->delivery_zones ?? [],
+            'contacts' => collect($store->contactMethods())
+                ->map(fn (array $contact, string $key) => ['key' => $key, 'label' => $contact['label']])
+                ->values(),
+        ])->values();
+
+        if ($request->expectsJson()) {
+            return response()->json(['stores' => $storeOptions]);
+        }
+
+        return Inertia::render('Cart', ['stores' => $storeOptions]);
+    }
+}

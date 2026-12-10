@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\Store;
+use App\Models\CategoryArtwork;
+use App\Support\CatalogSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -37,6 +39,9 @@ class MarketplaceController extends Controller
         }
 
         $stores = $storesQuery->get();
+        if ($search !== '' && $stores->isEmpty()) {
+            $stores = $this->findSimilarStores($search, $category);
+        }
 
         $matchingProducts = collect();
         if ($search !== '') {
@@ -51,12 +56,19 @@ class MarketplaceController extends Controller
                 ->latest()
                 ->take(12)
                 ->get();
+
+            if ($matchingProducts->isEmpty()) {
+                $matchingProducts = $this->findSimilarProducts($search, '', 12);
+            }
         }
+
+        $categoryImages = $this->categoryImages();
 
         $data = [
             'stores' => $stores,
             'matching_products' => $matchingProducts,
             'categories' => Store::CATEGORIES,
+            'categoryImages' => $categoryImages,
         ];
 
         if ($request->expectsJson()) {
@@ -80,6 +92,10 @@ class MarketplaceController extends Controller
             ->latest()
             ->take(24)
             ->get();
+
+        if ($search !== '' && $catalogProducts->isEmpty()) {
+            $catalogProducts = $this->findSimilarProducts($search, $category, 24);
+        }
 
         return Inertia::render('Marketplace/Explore', [
             'stores' => $stores->map(fn (Store $store) => [
@@ -109,6 +125,7 @@ class MarketplaceController extends Controller
                 ],
             ])->values(),
             'categories' => Store::CATEGORIES,
+            'categoryImages' => $categoryImages,
             'search' => $search,
             'selectedCategory' => $category,
         ]);
@@ -119,18 +136,7 @@ class MarketplaceController extends Controller
         $search = trim((string) $request->query('q', ''));
         $category = trim((string) $request->query('category', ''));
 
-        $categoryImages = Product::query()
-            ->with('store')
-            ->where('is_active', true)
-            ->whereNotNull('image_path')
-            ->whereHas('store', fn ($query) => $query->active())
-            ->latest()
-            ->take(120)
-            ->get()
-            ->unique(fn (Product $product) => $product->store->category)
-            ->mapWithKeys(fn (Product $product) => [$product->store->category => $product->imageUrl()])
-            ->filter()
-            ->all();
+        $categoryImages = $this->categoryImages();
 
         $products = Product::query()
             ->with('store')
@@ -149,6 +155,10 @@ class MarketplaceController extends Controller
             ->latest()
             ->take(48)
             ->get();
+
+        if ($search !== '' && $products->isEmpty()) {
+            $products = $this->findSimilarProducts($search, $category, 48);
+        }
 
         $productPreviews = $products->map(fn (Product $product) => [
             'id' => (int) $product->id,
@@ -189,6 +199,7 @@ class MarketplaceController extends Controller
     {
         $search = trim((string) $request->query('q', ''));
         $category = trim((string) $request->query('category', ''));
+        $categoryImages = $this->categoryImages();
 
         $stores = Store::query()
             ->active()
@@ -201,6 +212,10 @@ class MarketplaceController extends Controller
             ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 0 ELSE 1 END")
             ->latest()
             ->get();
+
+        if ($search !== '' && $stores->isEmpty()) {
+            $stores = $this->findSimilarStores($search, $category);
+        }
 
         $storePreviews = $stores->map(fn (Store $store) => [
             'id' => (int) $store->id,
@@ -218,6 +233,7 @@ class MarketplaceController extends Controller
             return response()->json([
                 'shops' => $storePreviews,
                 'categories' => Store::CATEGORIES,
+                'categoryImages' => $categoryImages,
                 'search' => $search,
                 'selectedCategory' => $category,
             ]);
@@ -226,8 +242,82 @@ class MarketplaceController extends Controller
         return Inertia::render('Marketplace/Shops', [
             'shops' => $storePreviews,
             'categories' => Store::CATEGORIES,
+            'categoryImages' => $categoryImages,
             'search' => $search,
             'selectedCategory' => $category,
         ]);
+    }
+
+    private function categoryImages(): array
+    {
+        return CategoryArtwork::query()
+            ->pluck('image_path', 'category')
+            ->map(fn (string $imagePath) => asset($imagePath))
+            ->all();
+    }
+
+    private function findSimilarProducts(string $search, string $category, int $limit)
+    {
+        return Product::query()
+            ->with('store')
+            ->where('is_active', true)
+            ->whereHas('store', function ($query) use ($category) {
+                $query->active();
+
+                if ($category !== '') {
+                    $query->where('category', $category);
+                }
+            })
+            ->latest()
+            ->get()
+            ->map(function (Product $product) use ($search) {
+                $score = CatalogSearch::score($search, [
+                    $product->name,
+                    $product->description,
+                    $product->subcategory,
+                    $product->store->name,
+                    $product->store->category,
+                ]);
+
+                return $score === null ? null : ['product' => $product, 'score' => $score];
+            })
+            ->filter()
+            ->sortByDesc('score')
+            ->take($limit)
+            ->map(fn (array $match) => $match['product'])
+            ->values();
+    }
+
+    private function findSimilarStores(string $search, string $category)
+    {
+        return Store::query()
+            ->active()
+            ->withCount(['products' => fn ($query) => $query->where('is_active', true)])
+            ->with(['products' => fn ($query) => $query
+                ->where('is_active', true)
+                ->select(['id', 'store_id', 'name', 'description'])])
+            ->when($category !== '', fn ($query) => $query->where('category', $category))
+            ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 0 ELSE 1 END")
+            ->latest()
+            ->get()
+            ->map(function (Store $store) use ($search) {
+                $productFields = $store->products->flatMap(fn (Product $product) => [
+                    $product->name,
+                    $product->description,
+                ])->all();
+                $score = CatalogSearch::score($search, [
+                    $store->name,
+                    $store->bio,
+                    $store->category,
+                    implode(' ', $store->subcategories ?? []),
+                    ...$productFields,
+                ]);
+
+                return $score === null ? null : ['store' => $store, 'score' => $score];
+            })
+            ->filter()
+            ->sortByDesc('score')
+            ->map(fn (array $match) => $match['store'])
+            ->values();
     }
 }

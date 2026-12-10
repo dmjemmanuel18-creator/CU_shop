@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#f5f5ef">
     <link rel="icon" type="image/png" sizes="128x128" href="/images/campus-store-favicon.png">
     @isset($socialMeta)
@@ -16,7 +17,7 @@
         <meta data-inertia="og-url" property="og:url" content="{{ $socialMeta['url'] }}">
     @endisset
     @viteReactRefresh
-    @vite('resources/js/app.tsx')
+    @vite(['resources/css/app.css', 'resources/js/app.tsx'])
     <x-inertia::head />
 </head>
 <body>

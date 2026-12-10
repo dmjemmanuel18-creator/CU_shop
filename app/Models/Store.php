@@ -226,22 +226,48 @@ class Store extends Model
 
     public function primaryContactUrl(?string $message = null): ?string
     {
+        $methods = $this->contactMethods();
+        $method = array_key_first($methods);
+
+        return $method ? $this->contactUrl($method, $message) : null;
+    }
+
+    public function contactMethods(): array
+    {
+        $methods = [];
+
         if ($this->accepts_whatsapp_orders && filled($this->whatsapp_number)) {
-            return $this->whatsappUrl($message);
+            $methods['whatsapp'] = ['label' => 'WhatsApp'];
         }
-
         if (filled($this->telegram_handle)) {
-            return 'https://t.me/' . rawurlencode(ltrim($this->telegram_handle, '@'));
+            $methods['telegram'] = ['label' => 'Telegram'];
         }
-
         if (filled($this->snapchat_handle)) {
-            return 'https://www.snapchat.com/add/' . rawurlencode(ltrim($this->snapchat_handle, '@'));
+            $methods['snapchat'] = ['label' => 'Snapchat'];
         }
-
         if (filled($this->instagram_handle)) {
-            return 'https://www.instagram.com/' . rawurlencode(ltrim($this->instagram_handle, '@'));
+            $methods['instagram'] = ['label' => 'Instagram'];
         }
 
-        return null;
+        return $methods;
+    }
+
+    public function contactUrl(string $method, ?string $message = null): ?string
+    {
+        return match ($method) {
+            'whatsapp' => $this->accepts_whatsapp_orders && filled($this->whatsapp_number)
+                ? $this->whatsappUrl($message)
+                : null,
+            'telegram' => filled($this->telegram_handle)
+                ? 'https://t.me/' . rawurlencode(ltrim($this->telegram_handle, '@'))
+                : null,
+            'snapchat' => filled($this->snapchat_handle)
+                ? 'https://www.snapchat.com/add/' . rawurlencode(ltrim($this->snapchat_handle, '@'))
+                : null,
+            'instagram' => filled($this->instagram_handle)
+                ? 'https://www.instagram.com/' . rawurlencode(ltrim($this->instagram_handle, '@'))
+                : null,
+            default => null,
+        };
     }
 }

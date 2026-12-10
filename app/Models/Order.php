@@ -17,10 +17,19 @@ class Order extends Model
         'order_number',
         'buyer_name',
         'buyer_phone',
+        'buyer_email',
         'status',
+        'payment_method',
+        'payment_status',
+        'payment_reference',
+        'paid_at',
+        'checkout_expires_at',
+        'stock_reserved',
         'fulfillment_type',
         'pickup_location',
+        'delivery_zone',
         'subtotal',
+        'delivery_fee',
         'total',
         'notes',
     ];
@@ -29,7 +38,11 @@ class Order extends Model
     {
         return [
             'subtotal' => 'decimal:2',
+            'delivery_fee' => 'decimal:2',
             'total' => 'decimal:2',
+            'paid_at' => 'datetime',
+            'checkout_expires_at' => 'datetime',
+            'stock_reserved' => 'boolean',
         ];
     }
 
@@ -48,7 +61,7 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
-    public function whatsappSummaryText(): string
+    public function contactSummaryText(): string
     {
         $lines = [
             "Hi {$this->store->name}! I'd like to confirm order {$this->order_number}:",
@@ -56,21 +69,31 @@ class Order extends Model
         ];
 
         foreach ($this->items as $item) {
-            $lineTotal = number_format((float) $item->line_total, 0);
+            $lineTotal = number_format((float) $item->line_total, 2);
             $lines[] = "- {$item->quantity}x {$item->product_name} (₦{$lineTotal})";
         }
 
         $fulfillment = $this->fulfillment_type === 'dorm_delivery' ? 'Dorm Delivery' : 'Campus Pickup';
 
         $lines[] = '';
-        $lines[] = 'Total: ₦' . number_format((float) $this->total, 0);
+        if ((float) $this->delivery_fee > 0) {
+            $lines[] = 'Delivery: ₦' . number_format((float) $this->delivery_fee, 2);
+        }
+
+        $lines[] = 'Total: ₦' . number_format((float) $this->total, 2);
         $lines[] = "Buyer: {$this->buyer_name} ({$this->buyer_phone})";
-        $lines[] = "Fulfillment: {$fulfillment}" . ($this->pickup_location ? " - {$this->pickup_location}" : '');
+        $location = $this->fulfillment_type === 'dorm_delivery' ? $this->delivery_zone : $this->pickup_location;
+        $lines[] = "Fulfillment: {$fulfillment}" . ($location ? " - {$location}" : '');
 
         if ($this->notes) {
             $lines[] = "Notes: {$this->notes}";
         }
 
         return implode("\n", $lines);
+    }
+
+    public function whatsappSummaryText(): string
+    {
+        return $this->contactSummaryText();
     }
 }

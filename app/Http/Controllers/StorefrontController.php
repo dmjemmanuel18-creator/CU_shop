@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Store;
+use App\Services\PaystackService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,10 +14,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class StorefrontController extends Controller
 {
-    public function show(Request $request, Store $store)
+    public function show(Request $request, Store $store, PaystackService $paystack)
     {
         abort_unless($store->is_active && $store->status === 'active', 404);
 
@@ -86,6 +88,9 @@ class StorefrontController extends Controller
                 'prepOrDeliveryTime' => $store->prep_or_delivery_time,
                 'operatingHours' => $store->operating_hours ?? [],
                 'acceptsWhatsappOrders' => $store->accepts_whatsapp_orders,
+                'onlineCheckoutAvailable' => $store->accepts_online_payment
+                    && filled($store->paystack_subaccount_code)
+                    && $paystack->isConfigured(),
                 'returnPolicy' => $store->return_policy,
                 'orderInstructions' => $store->order_instructions,
             ],
@@ -102,19 +107,146 @@ class StorefrontController extends Controller
         ])->withViewData('socialMeta', $socialMeta);
     }
 
-    public function placeOrder(Request $request, Store $store): JsonResponse
+    public function product(Request $request, Store $store, string $productSlug, PaystackService $paystack)
+    {
+        abort_unless($store->is_active && $store->status === 'active', 404);
+
+        $product = $store->products()
+            ->where('is_active', true)
+            ->where('slug', $productSlug)
+            ->firstOrFail();
+
+        $moreLikeThis = Product::query()
+            ->with('store')
+            ->where('id', '!=', $product->id)
+            ->where('is_active', true)
+            ->whereHas('store', fn ($query) => $query->active()->where('category', $store->category))
+            ->when($product->subcategory, fn ($query) => $query->orderByRaw(
+                'CASE WHEN subcategory = ? THEN 0 WHEN store_id = ? THEN 1 ELSE 2 END',
+                [$product->subcategory, $store->id],
+            ), fn ($query) => $query->orderByRaw('CASE WHEN store_id = ? THEN 0 ELSE 1 END', [$store->id]))
+            ->latest()
+            ->take(4)
+            ->get();
+
+        $imageUrl = $product->imageUrl()
+            ?? $store->cover_image_url
+            ?? $store->logo_url
+            ?? asset('images/campus-store-logo.png');
+        $absoluteImageUrl = Str::startsWith($imageUrl, '//')
+            ? 'https:' . $imageUrl
+            : (Str::startsWith($imageUrl, ['http://', 'https://'])
+                ? $imageUrl
+                : url('/' . ltrim($imageUrl, '/')));
+        $socialMeta = [
+            'title' => $product->name . ' — ' . $store->name . ' | Campus Store',
+            'description' => trim((string) $product->description) !== ''
+                ? $product->description
+                : $product->name . ' is available from ' . $store->name . ' on Campus Store.',
+            'imageUrl' => $absoluteImageUrl,
+            'url' => route('storefront.products.show', ['store' => $store->slug, 'productSlug' => $product->slug]),
+        ];
+
+        $storeData = [
+            'name' => $store->name,
+            'slug' => $store->slug,
+            'category' => $store->category,
+            'verified' => $store->isVerified(),
+            'onlineCheckoutAvailable' => $store->accepts_online_payment
+                && filled($store->paystack_subaccount_code)
+                && $paystack->isConfigured(),
+            'offersPickup' => $store->offers_pickup,
+            'offersDelivery' => $store->offers_delivery,
+            'pickupLocation' => $store->pickup_location,
+            'deliveryZones' => $store->delivery_zones ?? [],
+            'contacts' => collect($store->contactMethods())
+                ->map(fn (array $contact, string $key) => ['key' => $key, 'label' => $contact['label']])
+                ->values(),
+        ];
+        $productData = [
+            'id' => (int) $product->id,
+            'name' => $product->name,
+            'slug' => $product->slug,
+            'description' => $product->description,
+            'subcategory' => $product->subcategory,
+            'price' => (float) $product->price,
+            'stock' => (int) $product->stock,
+            'imageUrl' => $product->imageUrl(),
+        ];
+        $relatedProducts = $moreLikeThis->map(fn (Product $related) => [
+            'id' => (int) $related->id,
+            'name' => $related->name,
+            'slug' => $related->slug,
+            'description' => $related->description,
+            'subcategory' => $related->subcategory,
+            'price' => (float) $related->price,
+            'stock' => (int) $related->stock,
+            'imageUrl' => $related->imageUrl(),
+            'store' => [
+                'name' => $related->store->name,
+                'slug' => $related->store->slug,
+                'category' => $related->store->category,
+                'verified' => $related->store->isVerified(),
+            ],
+        ])->values();
+
+        if ($request->expectsJson()) {
+            return response()->json(['store' => $storeData, 'product' => $productData, 'moreLikeThis' => $relatedProducts]);
+        }
+
+        return Inertia::render('Storefront/Product', [
+            'store' => $storeData,
+            'product' => $productData,
+            'moreLikeThis' => $relatedProducts,
+        ])->withViewData('socialMeta', $socialMeta);
+    }
+
+    public function placeOrder(Request $request, Store $store, PaystackService $paystack): JsonResponse
     {
         abort_unless($store->is_active && $store->status === 'active', 404);
 
         $validated = $request->validate([
             'buyer_name' => ['required', 'string', 'max:120'],
             'buyer_phone' => ['required', 'string', 'max:30'],
+            'buyer_email' => ['required_if:payment_method,paystack', 'nullable', 'email', 'max:255'],
             'fulfillment_type' => ['required', Rule::in(['campus_pickup', 'dorm_delivery'])],
-            'pickup_location' => ['nullable', 'string', 'max:160'],
+            'delivery_zone' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'payment_method' => ['required', Rule::in(['contact', 'paystack'])],
+            'contact_method' => ['required_if:payment_method,contact', 'nullable', Rule::in(array_keys($store->contactMethods()))],
             'quantities' => ['required', 'array'],
             'quantities.*' => ['nullable', 'integer', 'min:0', 'max:99'],
         ]);
+
+        if ($validated['fulfillment_type'] === 'campus_pickup' && ! $store->offers_pickup) {
+            throw ValidationException::withMessages(['fulfillment_type' => 'This shop does not currently offer campus pickup.']);
+        }
+        if ($validated['fulfillment_type'] === 'dorm_delivery' && ! $store->offers_delivery) {
+            throw ValidationException::withMessages(['fulfillment_type' => 'This shop does not currently offer campus delivery.']);
+        }
+
+        $deliveryZone = null;
+        $deliveryFee = 0.0;
+        if ($validated['fulfillment_type'] === 'dorm_delivery') {
+            $deliveryZone = collect($store->delivery_zones ?? [])
+                ->firstWhere('name', $validated['delivery_zone'] ?? null);
+
+            if (! $deliveryZone) {
+                throw ValidationException::withMessages(['delivery_zone' => 'Choose one of this shop’s listed delivery areas.']);
+            }
+
+            $deliveryFee = (float) $deliveryZone['fee'];
+        }
+
+        if ($validated['payment_method'] === 'paystack'
+            && (! $store->accepts_online_payment || ! filled($store->paystack_subaccount_code) || ! $paystack->isConfigured())) {
+            throw ValidationException::withMessages(['payment_method' => 'Online checkout is not available for this shop. Choose contact checkout instead.']);
+        }
+
+        $contactMethods = $store->contactMethods();
+        if ($validated['payment_method'] === 'contact' && ! isset($contactMethods[$validated['contact_method'] ?? ''])) {
+            throw ValidationException::withMessages(['contact_method' => 'Choose a contact method currently offered by this shop.']);
+        }
 
         $selected = collect($validated['quantities'])
             ->map(fn ($qty) => (int) $qty)
@@ -126,7 +258,8 @@ class StorefrontController extends Controller
             ]);
         }
 
-        $order = DB::transaction(function () use ($request, $store, $validated, $selected): Order {
+        $isPaystackCheckout = $validated['payment_method'] === 'paystack';
+        $order = DB::transaction(function () use ($request, $store, $validated, $selected, $deliveryZone, $deliveryFee, $isPaystackCheckout): Order {
             $products = Product::where('store_id', $store->id)
                 ->where('is_active', true)
                 ->whereIn('id', $selected->keys()->all())
@@ -167,17 +300,29 @@ class StorefrontController extends Controller
                 ];
             }
 
+            $subtotal = round($subtotal, 2);
+            $reference = $isPaystackCheckout ? 'CS-PAY-' . strtoupper(Str::random(24)) : null;
             $order = Order::create([
                 'store_id' => $store->id,
                 'user_id' => $request->user()?->id,
-                'order_number' => 'CU-' . strtoupper(Str::random(6)),
+                'order_number' => 'CS-' . strtoupper(Str::random(10)),
                 'buyer_name' => $validated['buyer_name'],
                 'buyer_phone' => $validated['buyer_phone'],
-                'status' => 'pending',
+                'buyer_email' => $validated['buyer_email'] ?? $request->user()?->email,
+                'status' => $isPaystackCheckout ? 'awaiting_payment' : 'pending',
+                'payment_method' => $validated['payment_method'],
+                'payment_status' => $isPaystackCheckout ? 'pending' : 'contact_pending',
+                'payment_reference' => $reference,
+                'checkout_expires_at' => $isPaystackCheckout
+                    ? now()->addMinutes(max(5, (int) config('paystack.checkout_expiry_minutes', 60)))
+                    : null,
+                'stock_reserved' => $isPaystackCheckout,
                 'fulfillment_type' => $validated['fulfillment_type'],
-                'pickup_location' => $validated['pickup_location'] ?? null,
+                'pickup_location' => $validated['fulfillment_type'] === 'campus_pickup' ? $store->pickup_location : null,
+                'delivery_zone' => $deliveryZone['name'] ?? null,
                 'subtotal' => $subtotal,
-                'total' => $subtotal,
+                'delivery_fee' => $deliveryFee,
+                'total' => round($subtotal + $deliveryFee, 2),
                 'notes' => $validated['notes'] ?? null,
             ]);
 
@@ -185,32 +330,83 @@ class StorefrontController extends Controller
                 OrderItem::create(array_merge($item, ['order_id' => $order->id]));
             }
 
-            return $order->load('items');
+            return $order->load(['items', 'store']);
         });
 
+        if ($isPaystackCheckout) {
+            try {
+                $payment = $paystack->initialize($order, $store, (string) $order->buyer_email);
+
+                return response()->json([
+                    'payment_method' => 'paystack',
+                    'order_number' => $order->order_number,
+                    'authorization_url' => $payment['authorization_url'] ?? null,
+                    'payment_reference' => $order->payment_reference,
+                ], 201);
+            } catch (Throwable $exception) {
+                report($exception);
+                DB::transaction(function () use ($order): void {
+                    $locked = Order::with('items')->whereKey($order->id)->lockForUpdate()->first();
+                    if (! $locked || ! $locked->stock_reserved) {
+                        return;
+                    }
+
+                    foreach ($locked->items->sortBy('product_id') as $item) {
+                        Product::query()->whereKey($item->product_id)->lockForUpdate()->first()?->increment('stock', $item->quantity);
+                    }
+
+                    $locked->update(['status' => 'payment_failed', 'payment_status' => 'failed', 'stock_reserved' => false]);
+                });
+
+                return response()->json(['message' => 'Paystack could not start this payment. Your stock has been released; please try again.'], 503);
+            }
+        }
+
+        $contactMethod = $validated['contact_method'];
+        $summary = $order->contactSummaryText();
+
         return response()->json([
-            'order' => $order,
-            'whatsapp_url' => $store->accepts_whatsapp_orders && $store->whatsapp_number
-                ? $store->whatsappUrl($order->whatsappSummaryText())
-                : null,
-            'contact_url' => $store->primaryContactUrl($order->whatsappSummaryText()),
+            'payment_method' => 'contact',
+            'order_number' => $order->order_number,
+            'contact_method' => $contactMethod,
+            'contact_label' => $contactMethods[$contactMethod]['label'],
+            'contact_url' => $store->contactUrl($contactMethod, $contactMethod === 'whatsapp' ? $summary : null),
+            'order_summary' => $summary,
         ], 201);
     }
 
-    public function confirmation(Store $store, string $orderNumber): JsonResponse
+    public function confirmation(Request $request, Store $store, string $orderNumber)
     {
+        abort_unless($store->is_active && $store->status === 'active', 404);
+
         $order = Order::with('items')
             ->where('store_id', $store->id)
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
-        return response()->json([
-            'store' => $store,
-            'order' => $order,
-            'whatsapp_url' => $store->accepts_whatsapp_orders && $store->whatsapp_number
-                ? $store->whatsappUrl($order->whatsappSummaryText())
-                : null,
-            'contact_url' => $store->primaryContactUrl($order->whatsappSummaryText()),
-        ]);
+        $data = [
+            'store' => ['name' => $store->name, 'slug' => $store->slug],
+            'order' => [
+                'orderNumber' => $order->order_number,
+                'status' => $order->status,
+                'paymentMethod' => $order->payment_method,
+                'paymentStatus' => $order->payment_status,
+                'paymentReference' => $order->payment_reference,
+                'total' => (float) $order->total,
+                'deliveryFee' => (float) $order->delivery_fee,
+                'fulfillmentType' => $order->fulfillment_type,
+                'pickupLocation' => $order->pickup_location,
+                'deliveryZone' => $order->delivery_zone,
+                'items' => $order->items->map(fn (OrderItem $item) => [
+                    'name' => $item->product_name,
+                    'quantity' => $item->quantity,
+                    'lineTotal' => (float) $item->line_total,
+                ])->values(),
+            ],
+        ];
+
+        return $request->expectsJson()
+            ? response()->json($data)
+            : Inertia::render('Storefront/OrderConfirmation', $data);
     }
 }

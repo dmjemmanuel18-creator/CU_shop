@@ -1236,6 +1236,29 @@
     font-size: 10.1px
 }
 
+.shop-payout-fields {
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid #dbe7e1;
+    border-radius: 13px;
+    background: #f8fafc
+}
+
+.shop-payout-fields>label {
+    margin-top: 3px;
+    color: #334155;
+    font-size: 10px;
+    font-weight: 800
+}
+
+.shop-payout-fields>small:not(.field-error),
+.shop-payout-fields .shop-form-hint {
+    color: #64748b;
+    font-size: 9px;
+    line-height: 1.5
+}
+
 .shop-channel-disabled {
     opacity: .58
 }

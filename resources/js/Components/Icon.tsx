@@ -20,7 +20,11 @@ export type IconName =
   | 'truck'
   | 'sparkles'
   | 'wallet'
-  | 'shield-check';
+  | 'shield-check'
+  | 'close'
+  | 'check'
+  | 'copy'
+  | 'lock';
 
 const paths: Record<IconName, ReactNode> = {
   'shopping-bag': <><path d="M5 8h14l1 12H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
@@ -43,6 +47,10 @@ const paths: Record<IconName, ReactNode> = {
   sparkles: <><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z" /><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15ZM5 3l.6 1.4L7 5l-1.4.6L5 7l-.6-1.4L3 5l1.4-.6L5 3Z" /></>,
   wallet: <><rect x="3" y="5" width="18" height="15" rx="2" /><path d="M3 8h18m-5 5h5m-3 0h.01" /></>,
   'shield-check': <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /><path d="m9 12 2 2 4-4" /></>,
+  close: <><path d="m6 6 12 12M18 6 6 18" /></>,
+  check: <path d="m5 12 4 4L19 6" />,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></>,
+  lock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" /></>,
 };
 
 interface IconProps {

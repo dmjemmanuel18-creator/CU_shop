@@ -47,6 +47,11 @@ interface DraftStore {
   orderInstructions: string | null;
   matricNumber: string | null;
   hallOfResidence: string | null;
+  acceptsOnlinePayment: boolean;
+  bankCode: string | null;
+  bankName: string | null;
+  payoutAccountName: string | null;
+  payoutAccountLastFour: string | null;
 }
 
 interface CreateStoreProps {
@@ -57,6 +62,9 @@ interface CreateStoreProps {
   prepTimes: string[];
   bannerStyles: Record<string, string>;
   draftStore: DraftStore | null;
+  paystackAvailable: boolean;
+  paystackBanks: { name: string; code: string }[];
+  platformCommissionPercentage: number;
 }
 
 const steps = ['Identity', 'Branding', 'Campus', 'Orders', 'Review'];
@@ -83,6 +91,9 @@ export default function Create({
   prepTimes,
   bannerStyles,
   draftStore,
+  paystackAvailable,
+  paystackBanks,
+  platformCommissionPercentage,
 }: CreateStoreProps) {
   const [stage, setStage] = useState(draftStore ? 4 : 0);
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
@@ -131,6 +142,9 @@ export default function Create({
     order_instructions: draftStore?.orderInstructions ?? '',
     matric_number: draftStore?.matricNumber ?? '',
     hall_of_residence: draftStore?.hallOfResidence ?? '',
+    accepts_online_payment: draftStore?.acceptsOnlinePayment ?? false,
+    bank_code: draftStore?.bankCode ?? '',
+    account_number: '',
   });
 
   useEffect(() => {
@@ -427,9 +441,24 @@ export default function Create({
               {stage === 3 && <div className="shop-wizard-fields">
                 <fieldset className="shop-order-channel-card">
                   <legend>Accepted order channels</legend>
-                  <label><input type="checkbox" checked={Boolean(form.data.whatsapp_number.trim())} disabled readOnly /><span><b>WhatsApp order summary</b><small>{form.data.whatsapp_number.trim() ? 'Buyers can send their order details straight to your WhatsApp. Available now.' : `Unavailable without a WhatsApp number. Buyers can contact you on ${primaryContactLabel}.`}</small></span><strong>{form.data.whatsapp_number.trim() ? 'Free' : 'Unavailable'}</strong></label>
-                  <label className="shop-channel-disabled"><input type="checkbox" checked={false} disabled readOnly /><span><b>Instant online checkout</b><small>Card, transfer, and USSD payments through Paystack.</small></span><strong>Coming soon</strong></label>
-                  <p className="shop-form-hint">Online checkout and payout setup are unavailable until Paystack is connected to Campus Store.</p>
+                  <label><input type="checkbox" checked={Boolean(form.data.whatsapp_number.trim() || form.data.telegram_handle.trim() || form.data.snapchat_handle.trim() || form.data.instagram_handle.trim())} disabled readOnly /><span><b>Contact checkout</b><small>Buyers can send the order summary through any contact method saved for your shop.</small></span><strong>{primaryContactLabel}</strong></label>
+                  <label><input type="checkbox" checked={form.data.accepts_online_payment} disabled={!paystackAvailable} onChange={(event) => form.setData('accepts_online_payment', event.target.checked)} /><span><b>Online checkout with Paystack</b><small>{paystackAvailable ? 'Accept card, bank transfer, and USSD payments. Payouts go to your verified bank account.' : 'Online checkout will be available after Campus Store configures Paystack.'}</small></span><strong>{paystackAvailable ? 'Available' : 'Unavailable'}</strong></label>
+                  {form.errors.accepts_online_payment && <small className="field-error">{form.errors.accepts_online_payment}</small>}
+                  {form.data.accepts_online_payment && <div className="shop-payout-fields">
+                    <label htmlFor="paystack-bank">Payout bank <b>*</b></label>
+                    <select id="paystack-bank" value={form.data.bank_code} onChange={(event) => form.setData('bank_code', event.target.value)} required>
+                      <option value="">Choose your Nigerian bank</option>
+                      {paystackBanks.map((bank) => <option value={bank.code} key={bank.code}>{bank.name}</option>)}
+                    </select>
+                    {form.errors.bank_code && <small className="field-error">{form.errors.bank_code}</small>}
+                    {draftStore?.payoutAccountLastFour && <small>Saved payout account ending in {draftStore.payoutAccountLastFour}{draftStore.bankName ? ` · ${draftStore.bankName}` : ''}. Leave the account number blank to keep it.</small>}
+                    <label htmlFor="paystack-account-number">10-digit account number <b>*</b></label>
+                    <input id="paystack-account-number" type="text" inputMode="numeric" autoComplete="off" maxLength={10} value={form.data.account_number} onChange={(event) => form.setData('account_number', event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="Enter account number" />
+                    {form.errors.account_number && <small className="field-error">{form.errors.account_number}</small>}
+                    {draftStore?.payoutAccountName && <small>Verified account name: {draftStore.payoutAccountName}</small>}
+                    <p className="shop-form-hint">Paystack verifies the account before enabling checkout. Campus Store commission: {platformCommissionPercentage}%; Paystack processing charges are deducted from the seller payout.</p>
+                  </div>}
+                  {!paystackAvailable && <p className="shop-form-hint">Contact checkout remains available through {primaryContactLabel}. Paystack credentials are required to enable online payments.</p>}
                 </fieldset>
 
                 <label htmlFor="order-instructions">Buyer notes / order instructions <small>(optional)</small></label>
@@ -460,6 +489,7 @@ export default function Create({
                     <div><dt>Business</dt><dd>{businessTypeName} · {form.data.category || 'Category not selected'}</dd></div>
                     <div><dt>Delivery zones</dt><dd>{form.data.offers_delivery ? form.data.delivery_zones.length : 'Not offered'}</dd></div>
                     <div><dt>Buyer contact</dt><dd>{primaryContactLabel}</dd></div>
+                    <div><dt>Online checkout</dt><dd>{form.data.accepts_online_payment ? (draftStore?.payoutAccountName || form.data.account_number ? 'Paystack payout account required/verified on launch' : 'Paystack payout details needed') : 'Contact seller'}</dd></div>
                     <div><dt>Verification</dt><dd>{form.data.matric_number ? 'Details provided · pending review' : 'Optional · not started'}</dd></div>
                   </dl>
                 </div>

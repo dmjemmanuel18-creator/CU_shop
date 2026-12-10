@@ -1,10 +1,11 @@
-import { Link } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
+import type { MouseEvent } from 'react';
 import Icon from '../Components/Icon';
 import ProductArt from '../Components/ProductArt';
 import ShopArtwork from '../Components/ShopArtwork';
 import SiteLayout from '../Components/SiteLayout';
-import { formatNaira, storeHref } from '../lib/format';
-import type { ProductPreview, StorePreview } from '../types';
+import { formatNaira, productHref, storeHref } from '../lib/format';
+import type { ProductPreview, SharedProps, StorePreview } from '../types';
 
 interface LandingProps {
   featuredStores: StorePreview[];
@@ -12,6 +13,19 @@ interface LandingProps {
 }
 
 export default function Landing({ featuredStores, featuredProducts }: LandingProps) {
+  const { auth } = usePage<SharedProps>().props;
+  const user = auth.user;
+  const ownShopHref = user?.storeSlug ? storeHref(user.storeSlug) : null;
+  const startSellingHref = !user ? '/register' : ownShopHref ?? '/selling-options';
+  const openShopHref = !user ? '/register' : ownShopHref ?? '/stores/create';
+
+  function openShop(event: MouseEvent<Element>) {
+    if (user && !ownShopHref) {
+      event.preventDefault();
+      router.post('/selling-options', { choice: 'with_shop' });
+    }
+  }
+
   return (
     <SiteLayout title="Your campus, one marketplace" headerVariant="home">
       <section className="hero-section">
@@ -22,7 +36,7 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
             <p className="hero-intro">Find the good stuff students make and sell. Shop campus businesses, discover individual finds, or open a store of your own.</p>
             <div className="hero-actions">
               <Link className="button button-dark" href="/explore"><Icon name="cart" size={17} />Explore marketplace</Link>
-              <Link className="button button-outline" href="/register"><Icon name="store" size={16} />Start selling</Link>
+              <Link className="button button-outline" href={startSellingHref}><Icon name="store" size={16} />{ownShopHref ? 'Go to your shop' : 'Start selling'}</Link>
             </div>
           </div>
 
@@ -31,8 +45,8 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
             <div className="visual-title-row"><div><h2>Little finds.<br />Big campus energy.</h2></div><span className="sparkle" aria-hidden="true">✳</span></div>
             <div className="hero-product-grid">
               {featuredProducts.length ? featuredProducts.map((product, index) => (
-                <Link className="hero-product" href={storeHref(product.store.slug)} key={product.id}>
-                  <ProductArt variant={index} imageUrl={product.imageUrl} label={product.store.name}>
+                <Link className="hero-product" href={productHref(product.store.slug, product.slug)} key={product.id}>
+                  <ProductArt variant={index} imageUrl={product.imageUrl} label={product.name}>
                     <span className="art-arrow" aria-hidden="true">↗</span>
                   </ProductArt>
                   <div className="hero-product-info"><span>{product.store.name}</span><b>{product.name}</b><strong>{formatNaira(product.price)}</strong></div>
@@ -89,7 +103,7 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
               <p className="deck-hint"><span aria-hidden="true">✳</span> Hover over a card to peek inside</p>
             </div>
           ) : (
-            <div className="empty-stores"><div className="empty-sparkle"><Icon name="store" size={24} /></div><h3>Your next favourite shop could be here.</h3><p>We’re getting campus sellers set up. Be one of the first to open a shop.</p><Link className="text-link text-link-icon" href="/register"><Icon name="store" size={14} />Start selling</Link></div>
+            <div className="empty-stores"><div className="empty-sparkle"><Icon name="store" size={24} /></div><h3>Your next favourite shop could be here.</h3><p>We’re getting campus sellers set up. Be one of the first to open a shop.</p><Link className="text-link text-link-icon" href={startSellingHref}><Icon name="store" size={14} />{ownShopHref ? 'Go to your shop' : 'Start selling'}</Link></div>
           )}
         </div>
       </section>
@@ -106,7 +120,7 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
         </div>
       </section>
 
-      <section className="seller-cta"><div className="section-shell seller-cta-inner"><div><span className="eyebrow">HAVE SOMETHING TO SELL?</span><h2>Make room for your idea.</h2><p>Set up a storefront and let the CU community find you.</p></div><Link className="button button-dark" href="/register"><Icon name="store" size={16} />Open your shop</Link></div></section>
+      <section className="seller-cta"><div className="section-shell seller-cta-inner"><div><span className="eyebrow">HAVE SOMETHING TO SELL?</span><h2>Make room for your idea.</h2><p>Set up a storefront and let the CU community find you.</p></div><Link className="button button-dark" href={openShopHref} onClick={openShop}><Icon name="store" size={16} />{ownShopHref ? 'Go to your shop' : 'Open your shop'}</Link></div></section>
     </SiteLayout>
   );
 }

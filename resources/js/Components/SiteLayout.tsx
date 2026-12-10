@@ -1,8 +1,10 @@
 import type { PropsWithChildren } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import type { SharedProps } from '../types';
+import Icon from './Icon';
+import { useCampusCart } from '../lib/cart';
 
-type HeaderVariant = 'home' | 'explore' | 'stores' | 'shops' | 'auth' | 'dashboard' | 'shop-setup' | 'storefront';
+type HeaderVariant = 'home' | 'explore' | 'stores' | 'shops' | 'cart' | 'auth' | 'dashboard' | 'shop-setup' | 'storefront';
 
 interface SiteLayoutProps extends PropsWithChildren {
   title: string;
@@ -24,8 +26,9 @@ export function Brand({ footer = false, compact = false, className = '' }: { foo
 
 export default function SiteLayout({ title, headerVariant, children, description, ogTitle, ogImage, ogUrl }: SiteLayoutProps) {
   const { auth, flash } = usePage<SharedProps>().props;
-  const showHeader = headerVariant !== 'auth' && headerVariant !== 'storefront';
-  const isPublicPage = headerVariant === 'home' || headerVariant === 'explore' || headerVariant === 'stores' || headerVariant === 'shops';
+  const { count: cartCount } = useCampusCart();
+  const showHeader = headerVariant !== 'auth';
+  const isPublicPage = ['home', 'explore', 'stores', 'shops', 'cart', 'storefront'].includes(headerVariant);
 
   return (
     <>
@@ -43,7 +46,7 @@ export default function SiteLayout({ title, headerVariant, children, description
       {showHeader && <header className={`site-header site-header--${headerVariant}`}>
         <div className="nav-shell">
           <Brand />
-          <nav className="main-nav" aria-label="Main navigation">
+          {headerVariant !== 'storefront' && <nav className="main-nav" aria-label="Main navigation">
             {headerVariant === 'home' && <>
               <Link href="/explore">Explore</Link>
               <Link href="/stores">All products</Link>
@@ -73,8 +76,16 @@ export default function SiteLayout({ title, headerVariant, children, description
               <Link className="is-active" href="/dashboard" aria-current="page">Dashboard</Link>
             </>}
             {headerVariant === 'shop-setup' && <Link href="/dashboard">Seller dashboard</Link>}
-          </nav>
+            {headerVariant === 'cart' && <>
+              <Link href="/explore">Explore</Link>
+              <Link href="/stores">All products</Link>
+              <Link href="/shops">All shops</Link>
+            </>}
+          </nav>}
           <div className="nav-actions">
+            {headerVariant !== 'cart' && <Link className="nav-cart" href="/cart" aria-label={`Cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : ''}`}>
+              <Icon name="cart" size={19} />{cartCount > 0 && <span className="nav-cart-count">{cartCount > 99 ? '99+' : cartCount}</span>}
+            </Link>}
             {auth.user ? (
               <>
                 <span className="nav-user">Hi, {auth.user.name.split(' ')[0]}</span>

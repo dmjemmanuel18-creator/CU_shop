@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
+import CategoryScroller from '../../Components/CategoryScroller';
 import ProductCard from '../../Components/ProductCard';
 import SiteLayout from '../../Components/SiteLayout';
-import type { IconName } from '../../Components/Icon';
 import type { ProductPreview } from '../../types';
 
 interface StoresProps {
@@ -23,16 +23,6 @@ const promos = [
   { category: 'Beauty & Care', icon: 'sparkles' as const, eyebrow: 'A LITTLE CAMPUS SELF-CARE', title: 'Make room for a refresh.', copy: 'Explore beauty and care finds shared by student shops.', action: 'Browse beauty & care', tone: 'care' },
 ];
 
-const categoryIcons: Record<string, IconName> = {
-  Apparel: 'shirt',
-  'Food & Snacks': 'basket',
-  'Tech & Gadgets': 'laptop',
-  'Books & Study': 'book',
-  'Beauty & Care': 'sparkles',
-  'Dorm & Essentials': 'package',
-  'Campus Services': 'store',
-};
-
 function storesHref(search: string, category: string): string {
   const params = new URLSearchParams();
   if (search) params.set('q', search);
@@ -45,7 +35,6 @@ export default function Stores({ products, categories, categoryImages, search, s
   const [slide, setSlide] = useState(1);
   const [transitioning, setTransitioning] = useState(true);
   const [paused, setPaused] = useState(false);
-  const categoryScroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (paused) return;
@@ -56,10 +45,6 @@ export default function Stores({ products, categories, categoryImages, search, s
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     router.get('/stores', { q: query || undefined, category: selectedCategory || undefined }, { preserveState: true, preserveScroll: true, replace: true });
-  }
-
-  function scrollCategories() {
-    categoryScroller.current?.scrollBy({ left: categoryScroller.current.clientWidth * 0.78, behavior: 'smooth' });
   }
 
   function finishSlideTransition() {
@@ -81,7 +66,7 @@ export default function Stores({ products, categories, categoryImages, search, s
     <SiteLayout title="Shop products" headerVariant="stores">
       <div className="signup-stage-content">
       <section className="stores-search-section">
-        <form action="/stores" method="GET" className="market-search stores-top-search" onSubmit={submit}>
+        <form action="/stores" method="GET" className="market-search" onSubmit={submit}>
           <label className="sr-only" htmlFor="stores-search">Search products</label>
           <span className="market-search-icon"><Icon name="search" size={19} /></span><input id="stores-search" name="q" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search products, snacks, study gear..." />
           {selectedCategory && <input type="hidden" name="category" value={selectedCategory} />}
@@ -121,17 +106,14 @@ export default function Stores({ products, categories, categoryImages, search, s
 
       <section className="market-page section-shell catalog-products-page">
         <div className="market-section-heading market-products-heading"><div><span className="eyebrow">THE STORE CATALOG</span><h2>{search ? 'Matching products' : 'Shop individual products'}</h2></div><span className="result-count">{products.length} {products.length === 1 ? 'item' : 'items'}</span></div>
-        <div className="catalog-category-shell">
-          <div className="catalog-category-scroller" ref={categoryScroller} role="group" aria-label="Browse product categories" tabIndex={0}>
-            <Link className={`catalog-category-link${selectedCategory === '' ? ' is-active' : ''}`} href={storesHref(search, '')} aria-current={selectedCategory === '' ? 'true' : undefined}>
-              <span className="catalog-category-image catalog-category-image--all"><Icon name="basket" size={27} /></span><span>All finds</span>
-            </Link>
-            {categories.map((category) => <Link className={`catalog-category-link${selectedCategory === category ? ' is-active' : ''}`} href={storesHref(search, category)} aria-current={selectedCategory === category ? 'true' : undefined} key={category}>
-              <span className={`catalog-category-image catalog-category-image--${categoryIcons[category] ?? 'package'}`}>{categoryImages[category] ? <img src={categoryImages[category]} alt="" loading="lazy" /> : <Icon name={categoryIcons[category] ?? 'package'} size={27} />}</span><span>{category}</span>
-            </Link>)}
-          </div>
-          <button className="catalog-category-next" type="button" aria-label="Scroll to more product categories" onClick={scrollCategories}><Icon name="arrow-right" size={18} /></button>
-        </div>
+        <CategoryScroller
+          categories={categories}
+          categoryImages={categoryImages}
+          selectedCategory={selectedCategory}
+          allLabel="All finds"
+          ariaLabel="Browse product categories"
+          hrefForCategory={(category) => storesHref(search, category)}
+        />
 
         {products.length > 0 ? <div className="market-product-grid">{products.map((product, index) => <ProductCard product={product} index={index} key={product.id} />)}</div> : (
           <div className="market-empty"><span className="market-empty-icon"><Icon name="search" size={21} /></span><h3>No products matched this search.</h3><p>Try a different word or browse the full product catalog.</p><Link className="button button-dark" href="/stores"><Icon name="basket" size={15} />Browse products</Link></div>

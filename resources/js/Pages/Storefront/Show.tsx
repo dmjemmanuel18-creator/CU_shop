@@ -2,8 +2,12 @@ import { Link } from '@inertiajs/react';
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import Icon from '../../Components/Icon';
+import StorefrontCheckout from '../../Components/StorefrontCheckout';
+import type { CheckoutCartItem, CheckoutContactMethod } from '../../Components/StorefrontCheckout';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
-import { formatNaira } from '../../lib/format';
+import { formatNaira, productHref } from '../../lib/format';
+import { useCampusCart } from '../../lib/cart';
+import { searchMatches } from '../../lib/search';
 import type { ProductPreview, StorePreview } from '../../types';
 
 interface StorefrontProps {
@@ -33,6 +37,7 @@ interface StorefrontProps {
     prepOrDeliveryTime: string | null;
     operatingHours: Record<string, { open: boolean; start: string; end: string }>;
     acceptsWhatsappOrders: boolean;
+    onlineCheckoutAvailable: boolean;
     returnPolicy: string | null;
     orderInstructions: string | null;
   };
@@ -40,6 +45,7 @@ interface StorefrontProps {
 }
 
 type ContactMethod = {
+  key: CheckoutContactMethod['key'];
   label: 'WhatsApp' | 'Telegram' | 'Snapchat' | 'Instagram';
   href: string;
   inquiryHref: string;
@@ -89,6 +95,8 @@ function formatTime(time: string) {
 export default function Show({ store, products, socialMeta }: StorefrontProps) {
   const [search, setSearch] = useState('');
   const [selectedSubcategory, setSelectedSubcategory] = useState('');
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const { items: savedCart, addItem, setQuantity, clearStore } = useCampusCart();
   const storefrontStyle = { '--shopfront-accent': store.accentColor } as CSSProperties;
   const dayValues = currentCampusDay();
   const today = dayValues.weekday;
@@ -98,6 +106,7 @@ export default function Show({ store, products, socialMeta }: StorefrontProps) {
 
   if (store.acceptsWhatsappOrders && store.whatsappNumber?.trim()) {
     contactMethods.push({
+      key: 'whatsapp',
       label: 'WhatsApp',
       href: whatsappHref(store.whatsappNumber, `Hi! I found ${store.name} on Campus Store and would love to know more.`),
       inquiryHref: whatsappHref(store.whatsappNumber, `Hi! I found ${store.name} on Campus Store. Is this item available?`),
@@ -106,20 +115,37 @@ export default function Show({ store, products, socialMeta }: StorefrontProps) {
   if (store.telegramHandle?.trim()) {
     const handle = cleanHandle(store.telegramHandle);
     const href = `https://t.me/${encodeURIComponent(handle)}`;
-    contactMethods.push({ label: 'Telegram', href, inquiryHref: href });
+    contactMethods.push({ key: 'telegram', label: 'Telegram', href, inquiryHref: href });
   }
   if (store.snapchatHandle?.trim()) {
     const handle = cleanHandle(store.snapchatHandle);
     const href = `https://www.snapchat.com/add/${encodeURIComponent(handle)}`;
-    contactMethods.push({ label: 'Snapchat', href, inquiryHref: href });
+    contactMethods.push({ key: 'snapchat', label: 'Snapchat', href, inquiryHref: href });
   }
   if (store.instagramHandle?.trim()) {
     const handle = cleanHandle(store.instagramHandle);
     const href = `https://www.instagram.com/${encodeURIComponent(handle)}`;
-    contactMethods.push({ label: 'Instagram', href, inquiryHref: href });
+    contactMethods.push({ key: 'instagram', label: 'Instagram', href, inquiryHref: href });
   }
 
   const primaryContact = contactMethods[0];
+  const storeCart = savedCart.filter((item) => item.store.slug === store.slug);
+  const cart = Object.fromEntries(storeCart.map((item) => [item.id, item.quantity]));
+  const cartItems: CheckoutCartItem[] = storeCart.map(({ id, name, price, quantity, stock }) => ({ id, name, price, quantity, stock }));
+  const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
+  const cartSubtotal = cartItems.reduce((total, item) => total + item.price * item.quantity, 0);
+
+  function changeCartQuantity(productId: number, quantity: number) {
+    setQuantity(store.slug, productId, quantity);
+  }
+
+  function addProductToCart(product: Omit<ProductPreview, 'store'>) {
+    addItem({
+      ...product,
+      store: { name: store.name, slug: store.slug, category: store.category, verified: store.verified },
+    });
+  }
+
   const businessTypeLabel = ({
     products: 'Products',
     food: 'Food & snacks',
@@ -127,8 +153,7 @@ export default function Show({ store, products, socialMeta }: StorefrontProps) {
     hybrid: 'Products & services',
   } as Record<string, string>)[store.businessType] ?? 'Campus shop';
   const filteredProducts = products.filter((product) => {
-    const query = search.trim().toLowerCase();
-    const matchesSearch = !query || `${product.name} ${product.description ?? ''}`.toLowerCase().includes(query);
+    const matchesSearch = searchMatches(search, [product.name, product.description, product.subcategory]);
     const matchesSubcategory = !selectedSubcategory || product.subcategory === selectedSubcategory;
     return matchesSearch && matchesSubcategory;
   });
@@ -198,7 +223,10 @@ export default function Show({ store, products, socialMeta }: StorefrontProps) {
           <section className="shopfront-catalog" id="shopfront-products" aria-labelledby="shopfront-catalog-title">
             <div className="shopfront-catalog-heading">
               <div><span className="shopfront-section-kicker">THE COLLECTION</span><h2 id="shopfront-catalog-title">Find your next favourite.</h2><p>Browse what {store.name} has available on campus.</p></div>
-              <span className="shopfront-product-count">{products.length}<small>{products.length === 1 ? 'item' : 'items'}</small></span>
+              <div className="shopfront-catalog-actions">
+                <span className="shopfront-product-count">{products.length}<small>{products.length === 1 ? 'item' : 'items'}</small></span>
+                {cartCount > 0 && <button type="button" className="shopfront-cart-trigger" onClick={() => setCheckoutOpen(true)}><Icon name="basket" size={17} /><span>{cartCount} in cart</span><b>{formatNaira(cartSubtotal)}</b></button>}
+              </div>
             </div>
 
             <label className="shopfront-search" htmlFor="shopfront-search-input"><Icon name="search" size={17} /><input id="shopfront-search-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${store.name}...`} /><span>Search</span></label>
@@ -208,19 +236,36 @@ export default function Show({ store, products, socialMeta }: StorefrontProps) {
               {store.subcategories.map((tag) => <button type="button" className={selectedSubcategory === tag ? 'is-active' : ''} aria-pressed={selectedSubcategory === tag} onClick={() => setSelectedSubcategory(selectedSubcategory === tag ? '' : tag)} key={tag}>{tag}</button>)}
             </div>}
 
+            {checkoutOpen && <StorefrontCheckout
+              storeSlug={store.slug}
+              storeName={store.name}
+              items={cartItems}
+              contacts={contactMethods.map(({ key, label }) => ({ key, label }))}
+              onlineCheckoutAvailable={store.onlineCheckoutAvailable}
+              offersPickup={store.offersPickup}
+              offersDelivery={store.offersDelivery}
+              pickupLocation={store.pickupLocation}
+              deliveryZones={store.deliveryZones}
+              onOrderPlaced={() => clearStore(store.slug)}
+              onQuantityChange={changeCartQuantity}
+              onClose={() => setCheckoutOpen(false)}
+            />}
+
             {filteredProducts.length > 0 ? <div className={`shopfront-product-grid shopfront-product-grid--${store.layoutStyle}`}>
               {filteredProducts.map((product, index) => <article className="shopfront-product-card" key={product.id}>
-                <div className="shopfront-product-media">
+                <Link className="shopfront-product-media" href={productHref(store.slug, product.slug)} aria-label={`View ${product.name}`}>
                   {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="shopfront-product-placeholder"><Icon name="package" size={31} /><span>{store.category}</span></div>}
                   <span className={`shopfront-stock-badge${product.stock > 0 ? ' is-available' : ''}`}><i />{product.stock > 0 ? 'Available' : 'Check availability'}</span>
                   <span className="shopfront-product-index">{String(index + 1).padStart(2, '0')}</span>
-                </div>
+                </Link>
                 <div className="shopfront-product-body">
                   <span className="shopfront-product-category">{businessTypeLabel}</span>
-                  <h3>{product.name}</h3>
+                  <h3><Link href={productHref(store.slug, product.slug)}>{product.name}</Link></h3>
                   {product.description && <p>{product.description}</p>}
                   <div className="shopfront-product-bottom"><b>{formatNaira(product.price)}</b><span>{product.stock > 0 ? `${product.stock} in stock` : 'Limited availability'}</span></div>
-                  {primaryContact && <a className="shopfront-product-cta" href={primaryContact.label === 'WhatsApp' ? whatsappHref(store.whatsappNumber ?? '', `Hi! I found ${product.name} at ${store.name} on Campus Store for ${formatNaira(product.price)}. Is it available?`) : primaryContact.inquiryHref} target="_blank" rel="noopener noreferrer"><span><Icon name="message" size={15} />Ask about this item</span><Icon name="arrow-up-right" size={15} /></a>}
+                  <button type="button" className="shopfront-product-cta shopfront-product-cta--add" onClick={() => addProductToCart(product)} disabled={product.stock <= 0 || (cart[product.id] ?? 0) >= product.stock}>
+                    <span><Icon name="shopping-bag" size={15} />{product.stock <= 0 ? 'Out of stock' : 'Add to cart'}</span><Icon name="arrow-right" size={15} />
+                  </button>
                 </div>
               </article>)}
             </div> : <div className="shopfront-empty-catalog"><span><Icon name={search || selectedSubcategory ? 'search' : 'package'} size={22} /></span><h3>{search || selectedSubcategory ? 'No matching products' : 'The collection is taking shape.'}</h3><p>{search || selectedSubcategory ? 'Try a different search or choose another category.' : 'Check back soon or contact the seller to ask what is available.'}</p>{(search || selectedSubcategory) && <button type="button" onClick={() => { setSearch(''); setSelectedSubcategory(''); }}>Clear filters</button>}</div>}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { AnimationEvent, FormEvent, MouseEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
+import CategoryScroller from '../../Components/CategoryScroller';
 import Icon from '../../Components/Icon';
 import ProductCard from '../../Components/ProductCard';
 import ShopArtwork from '../../Components/ShopArtwork';
@@ -11,6 +12,7 @@ interface ExploreProps {
   stores: StorePreview[];
   products: ProductPreview[];
   categories: string[];
+  categoryImages: Record<string, string>;
   search: string;
   selectedCategory: string;
 }
@@ -22,7 +24,7 @@ function exploreHref(search: string, category: string): string {
   return `/explore${params.size ? `?${params.toString()}` : ''}`;
 }
 
-export default function Explore({ stores, products, categories, search, selectedCategory }: ExploreProps) {
+export default function Explore({ stores, products, categories, categoryImages, search, selectedCategory }: ExploreProps) {
   const [query, setQuery] = useState(search);
   const [pendingPage, setPendingPage] = useState<string | null>(null);
 
@@ -86,15 +88,21 @@ export default function Explore({ stores, products, categories, search, selected
           <p className="deck-hint"><span aria-hidden="true">✳</span> Hover over a shop to peek inside</p>
         </>}
 
-        <div className="market-section-heading market-products-heading"><div><span className="eyebrow">GOOD THINGS, CLOSE BY</span><h2>{search ? 'Matching finds' : 'Fresh from campus'}</h2></div><Link className="text-link text-link-icon" href="/stores" onClick={(event) => transitionPage(event, '/stores')} aria-disabled={Boolean(pendingPage)}><span>All products</span><Icon name="arrow-right" size={15} /></Link></div>
-        <div className="market-filter-row">
-          <Link className={`filter-chip ${selectedCategory === '' ? 'filter-chip-active' : ''}`} href={exploreHref(search, '')}>Everything</Link>
-          {categories.map((category) => <Link className={`filter-chip ${selectedCategory === category ? 'filter-chip-active' : ''}`} href={exploreHref(search, category)} key={category}>{category}</Link>)}
-        </div>
+        <div className="catalog-products-page explore-products-catalog">
+          <div className="market-section-heading market-products-heading"><div><span className="eyebrow">GOOD THINGS, CLOSE BY</span><h2>{search ? 'Matching finds' : 'Fresh from campus'}</h2></div><Link className="text-link text-link-icon" href="/stores" onClick={(event) => transitionPage(event, '/stores')} aria-disabled={Boolean(pendingPage)}><span>All products</span><Icon name="arrow-right" size={15} /></Link></div>
+          <CategoryScroller
+            categories={categories}
+            categoryImages={categoryImages}
+            selectedCategory={selectedCategory}
+            allLabel="Everything"
+            ariaLabel="Browse marketplace categories"
+            hrefForCategory={(category) => exploreHref(search, category)}
+          />
 
-        {products.length > 0 ? <div className="market-product-grid">{products.map((product, index) => <ProductCard product={product} index={index} key={product.id} />)}</div> : (
-          <div className="market-empty"><span className="market-empty-icon"><Icon name="search" size={21} /></span><h3>No finds matched this search.</h3><p>Try a different word or browse all shops on campus.</p><Link className="button button-dark" href="/explore"><Icon name="basket" size={15} />Browse everything</Link></div>
-        )}
+          {products.length > 0 ? <div className="market-product-grid">{products.map((product, index) => <ProductCard product={product} index={index} key={product.id} />)}</div> : (
+            <div className="market-empty"><span className="market-empty-icon"><Icon name="search" size={21} /></span><h3>No finds matched this search.</h3><p>Try a different word or browse all shops on campus.</p><Link className="button button-dark" href="/explore"><Icon name="basket" size={15} />Browse everything</Link></div>
+          )}
+        </div>
 
         <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a Campus Store storefront and let campus find you.</p></div><Link className="button button-dark" href="/register"><Icon name="store" size={15} />Start selling</Link></div>
       </section>
