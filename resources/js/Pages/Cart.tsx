@@ -12,7 +12,9 @@ interface CartStore {
   slug: string;
   category: string;
   verified: boolean;
+  onlineCheckoutEnabled: boolean;
   onlineCheckoutAvailable: boolean;
+  onlineCheckoutMessage: string | null;
   offersPickup: boolean;
   offersDelivery: boolean;
   pickupLocation: string | null;
@@ -61,7 +63,7 @@ export default function Cart({ stores }: CartProps) {
                 </div>
                 {storeItems.map((item) => <article className="campus-cart-item" key={`${slug}-${item.id}`}>
                   <Link className="campus-cart-item-image" href={productHref(item.store.slug, item.slug)} aria-label={`View ${item.name}`}>
-                    {item.imageUrl ? <img src={item.imageUrl} alt={item.name} /> : <Icon name="package" size={20} />}
+                    <img src={item.imageUrl || '/images/product-placeholder.svg'} alt={item.imageUrl ? item.name : `Product placeholder for ${item.name}`} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/product-placeholder.svg'; }} />
                   </Link>
                   <div className="campus-cart-item-info">
                     <Link href={productHref(item.store.slug, item.slug)}><b>{item.name}</b></Link>
@@ -86,7 +88,9 @@ export default function Cart({ stores }: CartProps) {
                   storeName={store.name}
                   items={checkoutItems}
                   contacts={store.contacts}
+                  onlineCheckoutEnabled={store.onlineCheckoutEnabled}
                   onlineCheckoutAvailable={store.onlineCheckoutAvailable}
+                  onlineCheckoutMessage={store.onlineCheckoutMessage}
                   offersPickup={store.offersPickup}
                   offersDelivery={store.offersDelivery}
                   pickupLocation={store.pickupLocation}

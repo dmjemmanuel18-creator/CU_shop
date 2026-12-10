@@ -30,6 +30,15 @@ class PaystackController extends Controller
             report($exception);
         }
 
+        if ($request->expectsJson()) {
+            $latestOrder = $order->fresh();
+
+            return response()->json([
+                'status' => $latestOrder?->status,
+                'paymentStatus' => $latestOrder?->payment_status,
+            ]);
+        }
+
         return redirect()->route('storefront.order-confirmation', [
             'store' => $order->store->slug,
             'order' => $order->order_number,
@@ -123,9 +132,14 @@ class PaystackController extends Controller
             }
 
             $transactionSucceeded = ($transaction['status'] ?? null) === 'success';
+            $expectedAmount = (int) round((float) $lockedOrder->total * 100);
+            $transactionAmount = (int) ($transaction['amount'] ?? 0);
+            $transactionFee = max(0, (int) ($transaction['fees'] ?? 0));
+            $amountMatches = $transactionAmount === $expectedAmount
+                || ($transactionFee > 0 && $transactionAmount === $expectedAmount + $transactionFee);
             $transactionMatches = ($transaction['reference'] ?? null) === $lockedOrder->payment_reference
                 && strtoupper((string) ($transaction['currency'] ?? '')) === 'NGN'
-                && (int) ($transaction['amount'] ?? 0) === (int) round((float) $lockedOrder->total * 100);
+                && $amountMatches;
 
             if ($transactionSucceeded && ! $transactionMatches) {
                 $lockedOrder->update(['payment_status' => 'review']);
@@ -163,6 +177,7 @@ class PaystackController extends Controller
                 $lockedOrder->update([
                     'status' => 'confirmed',
                     'payment_status' => 'paid',
+                    'payment_fee' => $transactionAmount > $expectedAmount ? round($transactionFee / 100, 2) : 0,
                     'paid_at' => now(),
                     'stock_reserved' => false,
                 ]);

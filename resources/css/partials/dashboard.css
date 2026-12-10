@@ -252,16 +252,6 @@
     border-radius: inherit
 }
 
-.shop-art-logo-placeholder {
-    width: 31px;
-    height: 31px;
-    fill: none;
-    stroke: #55715d;
-    stroke-width: 1.5;
-    stroke-linejoin: round;
-    stroke-linecap: round
-}
-
 @media(max-width:720px) {
 
     .shop-card-stack {

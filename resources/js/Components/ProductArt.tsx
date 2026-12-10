@@ -8,13 +8,19 @@ interface ProductArtProps extends PropsWithChildren {
 }
 
 export default function ProductArt({ variant, imageUrl, label, className = '', children }: ProductArtProps) {
+  const fallbackImage = '/images/product-placeholder.svg';
+
   return (
     <div className={`product-art product-art--${variant % 4} ${className}`}>
-      {imageUrl ? (
-        <img src={imageUrl} alt={label} />
-      ) : (
-        <span className="art-disc" aria-hidden="true" />
-      )}
+      <img
+        src={imageUrl || fallbackImage}
+        alt={imageUrl ? label : `Campus Store product placeholder for ${label}`}
+        loading="lazy"
+        onError={(event) => {
+          event.currentTarget.onerror = null;
+          event.currentTarget.src = fallbackImage;
+        }}
+      />
       {children}
     </div>
   );

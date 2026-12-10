@@ -373,25 +373,25 @@ export default function Create({
               {stage === 1 && <div className="shop-wizard-fields">
                 <div className="shop-upload-grid">
                   <label className="shop-upload-card" htmlFor="shop-logo-file">
-                    <span className="shop-upload-preview shop-upload-logo">{logoPreview ? <img src={logoPreview} alt="Shop logo preview" /> : <span>{form.data.name.trim().slice(0, 2).toUpperCase() || 'CU'}</span>}</span>
+                    <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
                     <b>Shop logo / avatar</b><small>Square image, JPG/PNG/WebP, up to 2 MB</small>
                     <input id="shop-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('logo', event.currentTarget.files?.[0] ?? null)} />
                   </label>
                   <label className="shop-upload-card shop-upload-card-banner" htmlFor="shop-cover-file">
-                    <span className={`shop-upload-preview shop-upload-banner shop-banner-${form.data.banner_style}`} style={coverPreview ? { backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .12), rgba(15, 23, 42, .35)), url("${coverPreview}")` } : undefined}><Icon name="package" size={24} /></span>
+                    <span className={`shop-upload-preview shop-upload-banner shop-banner-${form.data.banner_style}`} style={{ backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .12), rgba(15, 23, 42, .35)), url("${coverPreview || '/images/shop-placeholder.svg'}")` }} />
                     <b>Cover banner</b><small>Wide image, 16:5 feel, JPG/PNG/WebP up to 5 MB</small>
                     <input id="shop-cover-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('cover_image', event.currentTarget.files?.[0] ?? null)} />
                   </label>
                   <label className="shop-upload-card shop-upload-card-deck" htmlFor="shop-landing-card-file">
                     <span className="shop-upload-preview shop-upload-deck-preview" style={landingCardPreview ? { backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .48), rgba(15, 23, 42, .62)), url("${landingCardPreview}")` } : undefined}>
-                      {logoPreview ? <img src={logoPreview} alt="" /> : <span>{form.data.name.trim().slice(0, 2).toUpperCase() || 'CU'}</span>}
+                      <img src={logoPreview || '/images/campus-store-logo.png'} alt="" />
                     </span>
                     <b>Landing page card image</b><small>Optional portrait image for the “Meet your campus shops” card. JPG/PNG/WebP up to 5 MB.</small>
                     <input id="shop-landing-card-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('landing_card_image', event.currentTarget.files?.[0] ?? null)} />
                     {form.errors.landing_card_image && <small className="field-error">{form.errors.landing_card_image}</small>}
                   </label>
                 </div>
-                <p className="shop-form-hint">No image yet? Your shop will use a branded initials badge and the selected banner style.</p>
+                <p className="shop-form-hint">No image yet? Your shop will use Campus Store artwork and the selected banner style.</p>
 
                 <label>Banner fallback style</label>
                 <div className="shop-banner-style-grid">{Object.entries(bannerStyles).map(([value, label]) => <button type="button" key={value} className={`shop-banner-style-card shop-banner-${value}${form.data.banner_style === value ? ' is-selected' : ''}`} onClick={() => form.setData('banner_style', value)}><span />{label}</button>)}</div>
@@ -515,8 +515,8 @@ export default function Create({
             <div className="shop-preview-heading"><span className="eyebrow">LIVE STOREFRONT PREVIEW</span><span>Updates as you edit</span></div>
             <div className="shop-live-preview" style={previewStyle}>
               {form.data.announcement_banner && <div className="shop-preview-announcement">{form.data.announcement_banner}</div>}
-              <div className={`shop-preview-banner shop-banner-${form.data.banner_style}`} style={coverPreview ? { backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .12), rgba(15, 23, 42, .42)), url("${coverPreview}")` } : undefined}>
-                <span className="shop-preview-logo">{logoPreview ? <img src={logoPreview} alt="" /> : form.data.name.trim().slice(0, 2).toUpperCase() || 'CU'}</span>
+              <div className={`shop-preview-banner shop-banner-${form.data.banner_style}`} style={{ backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .12), rgba(15, 23, 42, .42)), url("${coverPreview || '/images/shop-placeholder.svg'}")` }}>
+                <span className="shop-preview-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="" /></span>
               </div>
               <div className="shop-preview-content">
                 <span className="shop-preview-category">{form.data.category || 'Your category'} · {businessTypeName}</span>

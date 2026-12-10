@@ -26,7 +26,9 @@ interface CheckoutProps {
   storeName: string;
   items: CheckoutCartItem[];
   contacts: CheckoutContactMethod[];
+  onlineCheckoutEnabled: boolean;
   onlineCheckoutAvailable: boolean;
+  onlineCheckoutMessage?: string | null;
   offersPickup: boolean;
   offersDelivery: boolean;
   pickupLocation: string | null;
@@ -50,7 +52,9 @@ export default function StorefrontCheckout({
   storeName,
   items,
   contacts,
+  onlineCheckoutEnabled,
   onlineCheckoutAvailable,
+  onlineCheckoutMessage,
   offersPickup,
   offersDelivery,
   pickupLocation,
@@ -205,7 +209,7 @@ export default function StorefrontCheckout({
           <fieldset className="shopfront-checkout-options shopfront-payment-options">
             <legend>Choose how to pay</legend>
             {contacts.length > 0 && <label><input type="radio" name="payment" checked={paymentMethod === 'contact'} onChange={() => setPaymentMethod('contact')} /><span><b>Contact the seller</b><small>Confirm and arrange payment directly through the seller’s selected channel.</small></span></label>}
-            {onlineCheckoutAvailable && <label><input type="radio" name="payment" checked={paymentMethod === 'paystack'} onChange={() => setPaymentMethod('paystack')} /><span><b>Pay online with Paystack</b><small>Secure card, bank transfer, or USSD checkout.</small></span></label>}
+            {onlineCheckoutEnabled && <label className={!onlineCheckoutAvailable ? 'is-disabled' : ''}><input type="radio" name="payment" checked={paymentMethod === 'paystack'} disabled={!onlineCheckoutAvailable} onChange={() => setPaymentMethod('paystack')} /><span><b>Pay online with Paystack</b><small>{onlineCheckoutAvailable ? 'Secure card, bank transfer, or USSD checkout. Any processing fee is shown before payment.' : onlineCheckoutMessage || 'Online checkout is not configured for this shop yet.'}</small></span></label>}
           </fieldset>
 
           {paymentMethod === 'contact' && contacts.length > 0 && <fieldset className="shopfront-contact-choice">
@@ -217,7 +221,7 @@ export default function StorefrontCheckout({
           {fulfillmentType === 'dorm_delivery' && <div className="shopfront-checkout-total"><span>Delivery</span><b>{formatNaira(deliveryFee)}</b></div>}
           <div className="shopfront-checkout-total is-grand-total"><span>Total</span><b>{formatNaira(total)}</b></div>
           {error && <p className="shopfront-checkout-error" role="alert">{error}</p>}
-          <button className="button button-dark shopfront-checkout-submit" type="submit" disabled={submitting || items.length === 0 || (paymentMethod === 'contact' && contacts.length === 0)}>
+          <button className="button button-dark shopfront-checkout-submit" type="submit" disabled={submitting || items.length === 0 || (paymentMethod === 'contact' && contacts.length === 0) || (paymentMethod === 'paystack' && !onlineCheckoutAvailable)}>
             <Icon name={paymentMethod === 'paystack' ? 'lock' : 'message'} size={16} />
             {submitting ? 'Preparing checkout…' : paymentMethod === 'paystack' ? `Continue to Paystack · ${formatNaira(total)}` : 'Place order and contact seller'}
           </button>

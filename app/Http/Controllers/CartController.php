@@ -17,9 +17,9 @@ class CartController extends Controller
             'slug' => $store->slug,
             'category' => $store->category,
             'verified' => $store->isVerified(),
-            'onlineCheckoutAvailable' => $store->accepts_online_payment
-                && filled($store->paystack_subaccount_code)
-                && $paystack->isConfigured(),
+            'onlineCheckoutEnabled' => (bool) $store->accepts_online_payment,
+            'onlineCheckoutAvailable' => $paystack->canCheckoutStore($store),
+            'onlineCheckoutMessage' => $paystack->checkoutUnavailableReason($store),
             'offersPickup' => $store->offers_pickup,
             'offersDelivery' => $store->offers_delivery,
             'pickupLocation' => $store->pickup_location,

@@ -16,7 +16,9 @@ interface ProductDetailProps {
     slug: string;
     category: string;
     verified: boolean;
+    onlineCheckoutEnabled: boolean;
     onlineCheckoutAvailable: boolean;
+    onlineCheckoutMessage: string | null;
     offersPickup: boolean;
     offersDelivery: boolean;
     pickupLocation: string | null;
@@ -121,7 +123,9 @@ export default function ProductDetail({ store, product, moreLikeThis }: ProductD
           storeName={store.name}
           items={cartItems}
           contacts={store.contacts}
+          onlineCheckoutEnabled={store.onlineCheckoutEnabled}
           onlineCheckoutAvailable={store.onlineCheckoutAvailable}
+          onlineCheckoutMessage={store.onlineCheckoutMessage}
           offersPickup={store.offersPickup}
           offersDelivery={store.offersDelivery}
           pickupLocation={store.pickupLocation}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="42" y1="42" x2="598" y2="598" gradientUnits="userSpaceOnUse"><stop stop-color="#F0FDF4"/><stop offset="1" stop-color="#E2E8F0"/></linearGradient>
+    <linearGradient id="bag" x1="209" y1="230" x2="434" y2="488" gradientUnits="userSpaceOnUse"><stop stop-color="#10B981"/><stop offset="1" stop-color="#047857"/></linearGradient>
+    <filter id="shadow" x="129" y="174" width="382" height="394" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+  <rect width="640" height="640" rx="44" fill="url(#bg)"/>
+  <circle cx="320" cy="316" r="214" fill="#fff" fill-opacity=".48"/>
+  <ellipse cx="321" cy="477" rx="145" ry="30" fill="#064E3B" fill-opacity=".18" filter="url(#shadow)"/>
+  <path d="M229 247v-35c0-50 40-90 91-90s91 40 91 90v35" stroke="#047857" stroke-linecap="round" stroke-width="24"/>
+  <path d="M177 245c4-18 20-31 39-31h208c19 0 35 13 39 31l41 203c6 31-17 59-49 59H185c-32 0-55-28-49-59l41-203Z" fill="url(#bag)"/>
+  <path d="M177 267h326" stroke="#6EE7B7" stroke-opacity=".65" stroke-width="9"/>
+  <path d="M266 326h108" stroke="#fff" stroke-linecap="round" stroke-width="18"/>
+  <path d="M286 365h68" stroke="#D1FAE5" stroke-linecap="round" stroke-width="13"/>
+  <circle cx="320" cy="302" r="14" fill="#F59E0B"/>
+  <text x="320" y="544" fill="#065F46" font-family="Arial,sans-serif" font-size="20" font-weight="700" letter-spacing="3" text-anchor="middle">CAMPUS STORE</text>
+</svg>

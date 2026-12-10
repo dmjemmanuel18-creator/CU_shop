@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="75" y1="48" x2="890" y2="580" gradientUnits="userSpaceOnUse"><stop stop-color="#064E3B"/><stop offset="1" stop-color="#10B981"/></linearGradient>
+    <linearGradient id="awning" x1="310" y1="220" x2="660" y2="355" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#D1FAE5"/></linearGradient>
+    <filter id="shadow" x="158" y="115" width="644" height="457" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="960" height="600" rx="40" fill="url(#bg)"/>
+  <circle cx="784" cy="101" r="145" fill="#6EE7B7" fill-opacity=".12"/>
+  <circle cx="111" cy="519" r="196" fill="#F59E0B" fill-opacity=".12"/>
+  <path d="M219 480h522" stroke="#D1FAE5" stroke-opacity=".36" stroke-width="12" stroke-linecap="round"/>
+  <ellipse cx="480" cy="489" rx="264" ry="40" fill="#022C22" fill-opacity=".32" filter="url(#shadow)"/>
+  <path d="M250 277h460v190H250V277Z" fill="#F8FAFC"/>
+  <path d="M232 250h496l-29-96H261l-29 96Z" fill="#F59E0B"/>
+  <path d="M261 154h467l29 96H232l29-96Z" fill="url(#awning)"/>
+  <path d="M300 154h66l-29 96h-66l29-96Zm132 0h66l-7 96h-66l7-96Zm125 0h66l22 96h-66l-22-96Zm132 0h39l29 96h-66l-2-96Z" fill="#047857"/>
+  <path d="M282 287h117v103H282V287Zm279 0h119v180H561V287Z" fill="#D1FAE5"/>
+  <path d="M299 304h83v68h-83v-68Zm279 0h84v147h-84V304Z" stroke="#059669" stroke-width="10"/>
+  <path d="M282 420h117v47H282v-47Z" fill="#F59E0B"/>
+  <rect x="402" y="286" width="138" height="78" rx="16" fill="#fff" fill-opacity=".96"/>
+  <path d="M435 324h72" stroke="#047857" stroke-linecap="round" stroke-width="9"/>
+  <text x="480" y="540" fill="#fff" font-family="Arial,sans-serif" font-size="24" font-weight="700" letter-spacing="4" text-anchor="middle">CAMPUS STORE</text>
+</svg>

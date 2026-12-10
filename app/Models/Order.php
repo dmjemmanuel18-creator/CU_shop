@@ -31,6 +31,7 @@ class Order extends Model
         'subtotal',
         'delivery_fee',
         'total',
+        'payment_fee',
         'notes',
     ];
 
@@ -40,6 +41,7 @@ class Order extends Model
             'subtotal' => 'decimal:2',
             'delivery_fee' => 'decimal:2',
             'total' => 'decimal:2',
+            'payment_fee' => 'decimal:2',
             'paid_at' => 'datetime',
             'checkout_expires_at' => 'datetime',
             'stock_reserved' => 'boolean',

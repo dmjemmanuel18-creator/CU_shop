@@ -37,7 +37,9 @@ interface StorefrontProps {
     prepOrDeliveryTime: string | null;
     operatingHours: Record<string, { open: boolean; start: string; end: string }>;
     acceptsWhatsappOrders: boolean;
+    onlineCheckoutEnabled: boolean;
     onlineCheckoutAvailable: boolean;
+    onlineCheckoutMessage: string | null;
     returnPolicy: string | null;
     orderInstructions: string | null;
   };
@@ -98,6 +100,7 @@ export default function Show({ store, products, socialMeta }: StorefrontProps) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const { items: savedCart, addItem, setQuantity, clearStore } = useCampusCart();
   const storefrontStyle = { '--shopfront-accent': store.accentColor } as CSSProperties;
+  const coverImageUrl = store.coverImageUrl || '/images/shop-placeholder.svg';
   const dayValues = currentCampusDay();
   const today = dayValues.weekday;
   const openingStatus = currentOpeningStatus(store.operatingHours);
@@ -177,15 +180,15 @@ export default function Show({ store, products, socialMeta }: StorefrontProps) {
 
         <section className="shopfront-hero section-shell" aria-labelledby="shopfront-title">
           <div
-            className={`shopfront-cover shopfront-cover--${store.bannerStyle}${store.coverImageUrl ? ' has-image' : ''}`}
-            style={store.coverImageUrl ? { backgroundImage: `linear-gradient(90deg, rgba(10, 25, 19, .70), rgba(10, 25, 19, .14)), url("${store.coverImageUrl}")` } : undefined}
+            className={`shopfront-cover shopfront-cover--${store.bannerStyle} has-image`}
           >
+            <img className="shopfront-cover-image" src={coverImageUrl} alt="" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/shop-placeholder.svg'; }} />
             <span className="shopfront-cover-label"><Icon name="sparkles" size={14} />MADE FOR CAMPUS LIFE</span>
             {store.verified && <span className="shopfront-cover-verified"><Icon name="shield-check" size={14} />Verified</span>}
           </div>
 
           <div className="shopfront-identity">
-            <div className="shopfront-logo">{store.logoUrl ? <img src={store.logoUrl} alt={`${store.name} logo`} /> : <Icon name="store" size={30} />}</div>
+            <div className="shopfront-logo"><img src={store.logoUrl || '/images/campus-store-logo.png'} alt={`${store.name} logo`} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/campus-store-logo.png'; }} /></div>
             <div className="shopfront-identity-copy">
               <div className="shopfront-eyebrow-row"><span>{store.category}</span><i />{businessTypeLabel}</div>
               <h1 id="shopfront-title">{store.name}</h1>
@@ -241,7 +244,9 @@ export default function Show({ store, products, socialMeta }: StorefrontProps) {
               storeName={store.name}
               items={cartItems}
               contacts={contactMethods.map(({ key, label }) => ({ key, label }))}
+              onlineCheckoutEnabled={store.onlineCheckoutEnabled}
               onlineCheckoutAvailable={store.onlineCheckoutAvailable}
+              onlineCheckoutMessage={store.onlineCheckoutMessage}
               offersPickup={store.offersPickup}
               offersDelivery={store.offersDelivery}
               pickupLocation={store.pickupLocation}
@@ -254,7 +259,7 @@ export default function Show({ store, products, socialMeta }: StorefrontProps) {
             {filteredProducts.length > 0 ? <div className={`shopfront-product-grid shopfront-product-grid--${store.layoutStyle}`}>
               {filteredProducts.map((product, index) => <article className="shopfront-product-card" key={product.id}>
                 <Link className="shopfront-product-media" href={productHref(store.slug, product.slug)} aria-label={`View ${product.name}`}>
-                  {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="shopfront-product-placeholder"><Icon name="package" size={31} /><span>{store.category}</span></div>}
+                  <img src={product.imageUrl || '/images/product-placeholder.svg'} alt={product.imageUrl ? product.name : `Product placeholder for ${product.name}`} loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/product-placeholder.svg'; }} />
                   <span className={`shopfront-stock-badge${product.stock > 0 ? ' is-available' : ''}`}><i />{product.stock > 0 ? 'Available' : 'Check availability'}</span>
                   <span className="shopfront-product-index">{String(index + 1).padStart(2, '0')}</span>
                 </Link>

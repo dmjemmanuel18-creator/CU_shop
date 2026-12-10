@@ -88,9 +88,9 @@ class StorefrontController extends Controller
                 'prepOrDeliveryTime' => $store->prep_or_delivery_time,
                 'operatingHours' => $store->operating_hours ?? [],
                 'acceptsWhatsappOrders' => $store->accepts_whatsapp_orders,
-                'onlineCheckoutAvailable' => $store->accepts_online_payment
-                    && filled($store->paystack_subaccount_code)
-                    && $paystack->isConfigured(),
+                'onlineCheckoutEnabled' => (bool) $store->accepts_online_payment,
+                'onlineCheckoutAvailable' => $paystack->canCheckoutStore($store),
+                'onlineCheckoutMessage' => $paystack->checkoutUnavailableReason($store),
                 'returnPolicy' => $store->return_policy,
                 'orderInstructions' => $store->order_instructions,
             ],
@@ -152,9 +152,9 @@ class StorefrontController extends Controller
             'slug' => $store->slug,
             'category' => $store->category,
             'verified' => $store->isVerified(),
-            'onlineCheckoutAvailable' => $store->accepts_online_payment
-                && filled($store->paystack_subaccount_code)
-                && $paystack->isConfigured(),
+            'onlineCheckoutEnabled' => (bool) $store->accepts_online_payment,
+            'onlineCheckoutAvailable' => $paystack->canCheckoutStore($store),
+            'onlineCheckoutMessage' => $paystack->checkoutUnavailableReason($store),
             'offersPickup' => $store->offers_pickup,
             'offersDelivery' => $store->offers_delivery,
             'pickupLocation' => $store->pickup_location,
@@ -238,8 +238,7 @@ class StorefrontController extends Controller
             $deliveryFee = (float) $deliveryZone['fee'];
         }
 
-        if ($validated['payment_method'] === 'paystack'
-            && (! $store->accepts_online_payment || ! filled($store->paystack_subaccount_code) || ! $paystack->isConfigured())) {
+        if ($validated['payment_method'] === 'paystack' && ! $paystack->canCheckoutStore($store)) {
             throw ValidationException::withMessages(['payment_method' => 'Online checkout is not available for this shop. Choose contact checkout instead.']);
         }
 
@@ -393,6 +392,8 @@ class StorefrontController extends Controller
                 'paymentStatus' => $order->payment_status,
                 'paymentReference' => $order->payment_reference,
                 'total' => (float) $order->total,
+                'paymentFee' => (float) $order->payment_fee,
+                'amountPaid' => round((float) $order->total + (float) $order->payment_fee, 2),
                 'deliveryFee' => (float) $order->delivery_fee,
                 'fulfillmentType' => $order->fulfillment_type,
                 'pickupLocation' => $order->pickup_location,

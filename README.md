@@ -48,6 +48,7 @@ PAYSTACK_WEBHOOK_SECRET=whsec_...
 PAYSTACK_BASE_URL=https://api.paystack.co
 PAYSTACK_PLATFORM_COMMISSION_PERCENTAGE=0
 PAYSTACK_CHECKOUT_EXPIRY_MINUTES=60
+PAYSTACK_ALLOW_TEST_CHECKOUT_WITHOUT_SUBACCOUNT=false
 ```
 
 Use Paystack test credentials locally and live credentials only on the production
@@ -56,3 +57,9 @@ server. Configure the Paystack webhook URL as
 generated from `APP_URL`. The commission defaults to 0%, and Paystack processing
 fees are assigned to the seller's subaccount. Keep the Laravel scheduler running
 in production so expired unpaid checkouts release their stock reservations.
+
+For local Paystack test payments across existing shops that do not yet have seller
+subaccounts, set `PAYSTACK_ALLOW_TEST_CHECKOUT_WITHOUT_SUBACCOUNT=true` while
+using an `sk_test_...` secret key. This routes test charges through the platform
+test account and is only honored in local or testing environments. Keep it false
+in production, where shops must use their verified seller subaccounts.

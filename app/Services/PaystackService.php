@@ -16,6 +16,43 @@ class PaystackService
         return filled(config('paystack.secret_key'));
     }
 
+    public function canCheckoutStore(Store $store): bool
+    {
+        if (! $store->accepts_online_payment || ! $this->isConfigured()) {
+            return false;
+        }
+
+        if (filled($store->paystack_subaccount_code)) {
+            return true;
+        }
+
+        $secretKey = (string) config('paystack.secret_key');
+
+        return (bool) config('paystack.allow_test_checkout_without_subaccount')
+            && app()->environment('local', 'testing')
+            && str_starts_with($secretKey, 'sk_test_');
+    }
+
+    public function checkoutUnavailableReason(Store $store): ?string
+    {
+        if (! $store->accepts_online_payment || $this->canCheckoutStore($store)) {
+            return null;
+        }
+
+        if (! $this->isConfigured()) {
+            return 'Paystack is enabled for this shop, but the server needs a Paystack test secret key.';
+        }
+
+        $secretKey = (string) config('paystack.secret_key');
+        if ((bool) config('paystack.allow_test_checkout_without_subaccount')
+            && app()->environment('local', 'testing')
+            && ! str_starts_with($secretKey, 'sk_test_')) {
+            return 'Use a Paystack test secret key beginning with sk_test_ to test without seller payout accounts.';
+        }
+
+        return 'This shop needs a verified Paystack seller payout account before online checkout is available.';
+    }
+
     public function banks(): array
     {
         if (! $this->isConfigured()) {
@@ -87,6 +124,10 @@ class PaystackService
 
     public function initialize(Order $order, Store $store, string $email): array
     {
+        if (! $this->canCheckoutStore($store)) {
+            throw new RuntimeException('This shop is not configured for Paystack checkout.');
+        }
+
         $payload = [
             'email' => $email,
             'amount' => (int) round((float) $order->total * 100),
