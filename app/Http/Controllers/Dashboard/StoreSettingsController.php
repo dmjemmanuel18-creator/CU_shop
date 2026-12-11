@@ -25,6 +25,13 @@ class StoreSettingsController extends Controller
             return $store;
         }
 
+        if ($store->billing_tier !== 'paid') {
+            return Inertia::render('Dashboard/FreeDesign', array_merge(
+                SellerAdminContext::pageProps($request, $store),
+                ['design' => ['accentColor' => $store->accent_color, 'logoUrl' => $store->logo_url]],
+            ));
+        }
+
         return Inertia::render('Dashboard/Design', array_merge(
             SellerAdminContext::pageProps($request, $store),
             [
@@ -67,6 +74,37 @@ class StoreSettingsController extends Controller
     public function updateDesign(Request $request, Store $store): RedirectResponse
     {
         $this->authorizeStore($request, $store);
+
+        if ($store->billing_tier !== 'paid') {
+            $validated = $request->validate([
+                'accent_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            ]);
+            $previousLogo = $store->logo_path;
+            $newLogo = $request->hasFile('logo')
+                ? $request->file('logo')->store('stores/logos', 'public')
+                : null;
+
+            try {
+                $store->accent_color = $validated['accent_color'];
+                if ($newLogo) {
+                    $store->logo_path = $newLogo;
+                }
+                $store->save();
+            } catch (\Throwable $exception) {
+                if ($newLogo) {
+                    Storage::disk('public')->delete($newLogo);
+                }
+                throw $exception;
+            }
+
+            if ($newLogo && $previousLogo) {
+                $this->deleteStoredImage($previousLogo);
+            }
+
+            return redirect()->route('seller-admin.design', ['store' => $store->slug])
+                ->with('status', 'Store appearance saved.');
+        }
 
         $validated = $request->validate([
             'tagline' => ['nullable', 'string', 'max:100'],

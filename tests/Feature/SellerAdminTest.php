@@ -36,7 +36,7 @@ class SellerAdminTest extends TestCase
             ['/seller-admin/orders', 'Dashboard/Orders'],
             ['/seller-admin/customers', 'Dashboard/Customers'],
             ['/seller-admin/analytics', 'Dashboard/Analytics'],
-            ['/seller-admin/design', 'Dashboard/Design'],
+            ['/seller-admin/design', 'Dashboard/FreeDesign'],
             ['/seller-admin/settings', 'Dashboard/Settings'],
         ] as [$url, $component]) {
             $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->component($component));
@@ -48,6 +48,7 @@ class SellerAdminTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $seller = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
         $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $this->upgradeStoreForTest($store);
 
         $this->actingAs($seller)->get('/seller-admin/design')
             ->assertOk()
@@ -71,6 +72,7 @@ class SellerAdminTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $seller = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
         $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $this->upgradeStoreForTest($store);
         $layout = [
             'version' => 1,
             'sections' => [
@@ -101,6 +103,7 @@ class SellerAdminTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $seller = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
         $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $this->upgradeStoreForTest($store);
         $layout = [
             'version' => 1,
             'sections' => [['id' => 'catalog', 'type' => 'catalog', 'enabled' => false, 'content' => [], 'style' => ['accentColor' => 'green']]],
@@ -119,6 +122,7 @@ class SellerAdminTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $seller = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
         $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $this->upgradeStoreForTest($store);
         Storage::fake('public');
         $path = 'stores/sections/' . $store->id . '/legacy-story.webp';
         Storage::disk('public')->put($path, 'existing image');
@@ -167,6 +171,7 @@ class SellerAdminTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $seller = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
         $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $this->upgradeStoreForTest($store);
         Storage::fake('public');
         $layout = [
             'version' => 1,
@@ -198,6 +203,17 @@ class SellerAdminTest extends TestCase
             'border_color' => '#E2E8F0', 'banner_style' => 'emerald', 'layout_style' => 'grid',
             'announcement_banner' => '', 'layout_config' => json_encode($layout, JSON_THROW_ON_ERROR),
         ];
+    }
+
+    private function upgradeStoreForTest(Store $store): void
+    {
+        $store->update(['billing_tier' => 'paid']);
+        $store->user()->update([
+            'seller_tier' => 'paid',
+            'seller_plan_selected' => true,
+            'paystack_subscription_status' => 'active',
+            'paystack_subscription_next_payment_at' => now()->addMonth(),
+        ]);
     }
 
     public function test_seller_cannot_select_another_owners_store_in_workspace(): void
@@ -242,6 +258,7 @@ class SellerAdminTest extends TestCase
             'name' => 'New Seller',
             'email' => 'seller@cushop.edu',
             'role' => 'vendor',
+            'seller_plan_selected' => true,
             'password' => 'password123',
         ]);
 

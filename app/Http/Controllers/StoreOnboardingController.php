@@ -18,6 +18,9 @@ class StoreOnboardingController extends Controller
     public function create(Request $request, PaystackService $paystack)
     {
         $user = $request->user();
+        if ($user->role === 'vendor' && ! $user->seller_plan_selected) {
+            return redirect()->route('seller-plan.show', ['from' => 'signup']);
+        }
         $draft = $user->stores()->where('status', 'draft')->latest()->first();
         $canStartSetup = $request->session()->get('shop_setup_available') === true
             && (! $user->stores()->exists() || $request->boolean('new'));
@@ -37,13 +40,14 @@ class StoreOnboardingController extends Controller
         return Inertia::render('Stores/Create', [
             'storeCategories' => Store::CATEGORIES,
             'businessTypes' => Store::BUSINESS_TYPES,
+            'proPlan' => $this->hasActivePro($user),
             'layoutStyles' => Store::LAYOUT_STYLES,
             'campusZones' => Store::CAMPUS_ZONES,
             'prepTimes' => Store::PREP_TIMES,
             'bannerStyles' => Store::BANNER_STYLES,
             'paystackAvailable' => $paystack->isConfigured(),
             'paystackBanks' => $paystackBanks,
-            'platformCommissionPercentage' => $paystack->commissionPercentageForTier('free'),
+            'platformCommissionPercentage' => $paystack->commissionPercentageForTier($this->hasActivePro($user) ? 'paid' : 'free'),
             'draftStore' => $draft ? [
                 'name' => $draft->name,
                 'slug' => $draft->slug,
@@ -109,9 +113,15 @@ class StoreOnboardingController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse|RedirectResponse
+    public function store(Request $request, PaystackService $paystack): JsonResponse|RedirectResponse
     {
-        abort_unless($request->user()->role === 'vendor', 403);
+        $user = $request->user();
+        abort_unless($user->role === 'vendor', 403);
+        if (! $user->seller_plan_selected) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Choose a seller plan before creating a shop.'], 403)
+                : redirect()->route('seller-plan.show');
+        }
 
         $requestedStatus = $request->input('status', 'active');
         $statusWasProvided = $request->exists('status');
@@ -187,6 +197,8 @@ class StoreOnboardingController extends Controller
             'slug.not_in' => 'That shop URL is reserved. Please choose another slug.',
             'slug.regex' => 'Shop URLs may only contain lowercase letters, numbers, and hyphens.',
             'agreement.accepted' => 'Please confirm you are an authorized campus vendor before launching.',
+        ], [
+            'matric_number' => 'Matric/Reg No.',
         ]);
 
         $offersDelivery = $request->boolean('offers_delivery', true);
@@ -276,6 +288,7 @@ class StoreOnboardingController extends Controller
             }
         }
 
+        $proPlan = $this->hasActivePro($request->user());
         $storeData = [
             'name' => $validated['name'],
             'slug' => $validated['slug'],
@@ -285,9 +298,9 @@ class StoreOnboardingController extends Controller
             'business_type' => $validated['business_type'] ?? $draft?->business_type ?? 'products',
             'subcategories' => $validated['subcategories'] ?? [],
             'accent_color' => $validated['accent_color'] ?? $draft?->accent_color ?? '#059669',
-            'banner_style' => $validated['banner_style'] ?? $draft?->banner_style ?? 'emerald',
-            'layout_style' => $validated['layout_style'] ?? $draft?->layout_style ?? 'grid',
-            'announcement_banner' => $validated['announcement_banner'] ?? null,
+            'banner_style' => $proPlan ? ($validated['banner_style'] ?? $draft?->banner_style ?? 'emerald') : 'emerald',
+            'layout_style' => $proPlan ? ($validated['layout_style'] ?? $draft?->layout_style ?? 'grid') : 'grid',
+            'announcement_banner' => $proPlan ? ($validated['announcement_banner'] ?? null) : null,
             'whatsapp_number' => $validated['whatsapp_number'] ?? null,
             'telegram_handle' => $validated['telegram_handle'] ?? null,
             'snapchat_handle' => $validated['snapchat_handle'] ?? null,
@@ -312,18 +325,23 @@ class StoreOnboardingController extends Controller
             'matric_number' => $validated['matric_number'] ?? null,
             'hall_of_residence' => $validated['hall_of_residence'] ?? null,
             'status' => $status,
+            'billing_tier' => $request->user()->seller_tier === 'paid'
+                && in_array($request->user()->paystack_subscription_status, ['active', 'non_renewing'], true)
+                && $request->user()->paystack_subscription_next_payment_at?->isFuture()
+                    ? 'paid'
+                    : 'free',
             'is_active' => $status === 'active',
             'verification_status' => $draft?->verification_status ?? 'pending',
             'logo_path' => $validated['logo_url'] ?? $draft?->logo_path,
-            'cover_image_path' => $validated['cover_image_url'] ?? $draft?->cover_image_path,
-            'landing_card_image_path' => $validated['landing_card_image_url'] ?? $draft?->landing_card_image_path,
+            'cover_image_path' => $proPlan ? ($validated['cover_image_url'] ?? $draft?->cover_image_path) : null,
+            'landing_card_image_path' => $proPlan ? ($validated['landing_card_image_url'] ?? $draft?->landing_card_image_path) : null,
         ];
 
-        if ($request->hasFile('cover_image')) {
+        if ($proPlan && $request->hasFile('cover_image')) {
             $storeData['cover_image_path'] = $request->file('cover_image')->store('stores/covers', 'public');
         }
 
-        if ($request->hasFile('landing_card_image')) {
+        if ($proPlan && $request->hasFile('landing_card_image')) {
             $storeData['landing_card_image_path'] = $request->file('landing_card_image')->store('stores/landing-cards', 'public');
         }
 
@@ -362,6 +380,7 @@ class StoreOnboardingController extends Controller
     public function updateImages(Request $request, Store $store): JsonResponse
     {
         abort_unless($store->user_id === $request->user()->id, 403);
+        $proPlan = $this->hasActivePro($request->user());
 
         $validated = $request->validate([
             'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
@@ -372,15 +391,15 @@ class StoreOnboardingController extends Controller
             'logo_url' => ['nullable', 'url', 'max:2048'],
         ]);
 
-        if ($request->hasFile('cover_image')) {
+        if ($proPlan && $request->hasFile('cover_image')) {
             $store->cover_image_path = $request->file('cover_image')->store('stores/covers', 'public');
-        } elseif (isset($validated['cover_image_url'])) {
+        } elseif ($proPlan && isset($validated['cover_image_url'])) {
             $store->cover_image_path = $validated['cover_image_url'];
         }
 
-        if ($request->hasFile('landing_card_image')) {
+        if ($proPlan && $request->hasFile('landing_card_image')) {
             $store->landing_card_image_path = $request->file('landing_card_image')->store('stores/landing-cards', 'public');
-        } elseif (isset($validated['landing_card_image_url'])) {
+        } elseif ($proPlan && isset($validated['landing_card_image_url'])) {
             $store->landing_card_image_path = $validated['landing_card_image_url'];
         }
 
@@ -389,12 +408,23 @@ class StoreOnboardingController extends Controller
         } elseif (isset($validated['logo_url'])) {
             $store->logo_path = $validated['logo_url'];
         }
+        if (! $proPlan) {
+            $store->cover_image_path = null;
+            $store->landing_card_image_path = null;
+        }
 
         $store->save();
 
         return response()->json([
             'store' => $store->fresh(),
         ]);
+    }
+
+    private function hasActivePro(\App\Models\User $user): bool
+    {
+        return $user->seller_tier === 'paid'
+            && in_array($user->paystack_subscription_status, ['active', 'non_renewing'], true)
+            && $user->paystack_subscription_next_payment_at?->isFuture();
     }
 
     private function campusHall(?string $value): ?string

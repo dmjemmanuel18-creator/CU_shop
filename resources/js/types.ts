@@ -22,6 +22,7 @@ export interface StorePreview {
   bio: string | null;
   category: string;
   verified: boolean;
+  billingTier?: 'free' | 'paid';
   productsCount: number;
   coverImageUrl?: string | null;
   landingCardImageUrl?: string | null;
@@ -34,8 +35,9 @@ export interface ProductPreview {
   slug: string;
   description: string | null;
   subcategory?: string | null;
+  promoTag?: string | null;
   price: number;
   stock: number;
   imageUrl: string | null;
-  store: Pick<StorePreview, 'name' | 'slug' | 'category' | 'verified'>;
+  store: Pick<StorePreview, 'name' | 'slug' | 'category' | 'verified' | 'billingTier'>;
 }

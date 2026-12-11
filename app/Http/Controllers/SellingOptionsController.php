@@ -45,7 +45,9 @@ class SellingOptionsController extends Controller
         if ($choice === 'with_shop') {
             $request->session()->put('shop_setup_available', true);
 
-            return redirect()->route('stores.create');
+            return $user->seller_plan_selected
+                ? redirect()->route('stores.create')
+                : redirect()->route('seller-plan.show', ['from' => 'signup']);
         }
 
         $request->session()->forget('shop_setup_available');

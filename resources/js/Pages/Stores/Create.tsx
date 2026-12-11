@@ -57,6 +57,7 @@ interface DraftStore {
 interface CreateStoreProps {
   storeCategories: string[];
   businessTypes: Record<string, string>;
+  proPlan: boolean;
   layoutStyles: Record<string, string>;
   campusZones: string[];
   prepTimes: string[];
@@ -86,6 +87,7 @@ function makeSlug(value: string): string {
 export default function Create({
   storeCategories,
   businessTypes,
+  proPlan,
   layoutStyles,
   campusZones,
   prepTimes,
@@ -107,8 +109,8 @@ export default function Create({
   const [agreementError, setAgreementError] = useState('');
   const [stepError, setStepError] = useState('');
   const [logoPreview, setLogoPreview] = useState<string | null>(draftStore?.logoUrl ?? null);
-  const [coverPreview, setCoverPreview] = useState<string | null>(draftStore?.coverImageUrl ?? null);
-  const [landingCardPreview, setLandingCardPreview] = useState<string | null>(draftStore?.landingCardImageUrl ?? null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(proPlan ? draftStore?.coverImageUrl ?? null : null);
+  const [landingCardPreview, setLandingCardPreview] = useState<string | null>(proPlan ? draftStore?.landingCardImageUrl ?? null : null);
 
   const form = useForm({
     status: 'draft' as 'draft' | 'active',
@@ -124,9 +126,9 @@ export default function Create({
     cover_image: null as File | null,
     landing_card_image: null as File | null,
     accent_color: draftStore?.accentColor ?? '#059669',
-    banner_style: draftStore?.bannerStyle ?? 'emerald',
-    layout_style: draftStore?.layoutStyle ?? 'grid',
-    announcement_banner: draftStore?.announcementBanner ?? '',
+    banner_style: proPlan ? draftStore?.bannerStyle ?? 'emerald' : 'emerald',
+    layout_style: proPlan ? draftStore?.layoutStyle ?? 'grid' : 'grid',
+    announcement_banner: proPlan ? draftStore?.announcementBanner ?? '' : '',
     whatsapp_number: draftStore?.whatsappNumber ?? '',
     telegram_handle: draftStore?.telegramHandle ?? '',
     snapchat_handle: draftStore?.snapchatHandle ?? '',
@@ -371,6 +373,7 @@ export default function Create({
               </div>}
 
               {stage === 1 && <div className="shop-wizard-fields">
+                {proPlan ? <>
                 <div className="shop-upload-grid">
                   <label className="shop-upload-card" htmlFor="shop-logo-file">
                     <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
@@ -405,6 +408,19 @@ export default function Create({
 
                 <label htmlFor="shop-announcement">Storefront announcement <small>(optional, 140 characters)</small></label>
                 <input id="shop-announcement" maxLength={140} value={form.data.announcement_banner} onChange={(event) => form.setData('announcement_banner', event.target.value)} placeholder="Free delivery to Peter Hall today!" />
+                </> : <>
+                  <div className="shop-upload-grid">
+                    <label className="shop-upload-card" htmlFor="shop-logo-file">
+                      <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
+                      <b>Shop logo / avatar</b><small>Square image, JPG/PNG/WebP, up to 2 MB</small>
+                      <input id="shop-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('logo', event.currentTarget.files?.[0] ?? null)} />
+                    </label>
+                  </div>
+                  <label htmlFor="accent-color">Brand accent color</label>
+                  <div className="shop-color-picker"><input id="accent-color" type="color" value={/^#[0-9A-Fa-f]{6}$/.test(form.data.accent_color) ? form.data.accent_color : '#059669'} onChange={(event) => form.setData('accent_color', event.target.value)} /><input aria-label="Accent color hex" value={form.data.accent_color} maxLength={7} onChange={(event) => form.setData('accent_color', event.target.value)} /></div>
+                  {form.errors.accent_color && <small className="field-error">{form.errors.accent_color}</small>}
+                  <p className="shop-form-hint">Free shops use the clean default campus storefront, with your logo and accent color.</p>
+                </>}
               </div>}
 
               {stage === 2 && <div className="shop-wizard-fields">
@@ -494,7 +510,7 @@ export default function Create({
                   </dl>
                 </div>
 
-                <label htmlFor="matric-number">Matriculation number <small>(optional for draft)</small></label>
+                <label htmlFor="matric-number">Matric/Reg No. <small>(optional for draft)</small></label>
                 <input id="matric-number" value={form.data.matric_number} onChange={(event) => form.setData('matric_number', event.target.value)} placeholder="e.g. CU/2026/1234" />
                 <label htmlFor="hall-residence">Hall of residence / off-campus area <small>(optional)</small></label>
                 <input id="hall-residence" value={form.data.hall_of_residence} onChange={(event) => form.setData('hall_of_residence', event.target.value)} placeholder="e.g. Peter Hall or Ota" />

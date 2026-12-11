@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\Store;
+use App\Models\User;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -203,6 +204,37 @@ class PaystackService
         $data = $response->json('data', []);
         if (! $response->json('status') || ! filled($data['authorization_url'] ?? null)) {
             throw new RuntimeException('Paystack did not return an authorization URL.');
+        }
+
+        return $data;
+    }
+
+    public function initializeProSubscription(User $user, string $reference, string $source = 'signup', ?string $storeSlug = null): array
+    {
+        $planCode = (string) config('paystack.pro_plan_code');
+        $amount = (int) config('paystack.pro_plan_price', 5000) * 100;
+        if ($planCode === '' || $amount <= 0) {
+            throw new RuntimeException('The Campus Store Pro Paystack plan is not configured.');
+        }
+
+        $metadata = array_filter([
+            'seller_plan' => 'pro',
+            'seller_user_id' => $user->id,
+            'source' => $source,
+            'store_slug' => $storeSlug,
+        ], fn ($value) => $value !== null && $value !== '');
+
+        $response = $this->client()->post('/transaction/initialize', [
+            'email' => $user->email,
+            'amount' => $amount,
+            'plan' => $planCode,
+            'reference' => $reference,
+            'callback_url' => route('seller-plan.callback'),
+            'metadata' => $metadata,
+        ])->throw();
+        $data = $response->json('data', []);
+        if (! $response->json('status') || ! filled($data['authorization_url'] ?? null)) {
+            throw new RuntimeException('Paystack did not return a Pro subscription authorization URL.');
         }
 
         return $data;

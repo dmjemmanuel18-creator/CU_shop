@@ -19,6 +19,12 @@ class User extends Authenticatable
         'phone',
         'billing_hostel',
         'billing_room',
+        'seller_tier',
+        'seller_plan_selected',
+        'paystack_subscription_code',
+        'paystack_subscription_status',
+        'paystack_subscription_next_payment_at',
+        'paystack_pending_plan_reference',
         'password',
     ];
 
@@ -40,6 +46,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'seller_plan_selected' => 'boolean',
+            'paystack_subscription_next_payment_at' => 'datetime',
         ];
     }
 

@@ -45,6 +45,8 @@ class AuthController extends Controller
             'billing_hostel' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
             'billing_room' => ['nullable', 'string', 'max:40'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [], [
+            'student_id' => 'Matric/Reg No.',
         ]);
 
         if (filled($validated['billing_room'] ?? null) && blank($validated['billing_hostel'] ?? null)) {
@@ -60,6 +62,7 @@ class AuthController extends Controller
                 'billing_hostel' => $validated['billing_hostel'] ?? null,
                 'billing_room' => filled($validated['billing_hostel'] ?? null) ? ($validated['billing_room'] ?? null) : null,
                 'role' => $validated['role'],
+                'seller_plan_selected' => $validated['role'] !== 'vendor',
                 'password' => $validated['password'],
             ]));
 
@@ -74,8 +77,8 @@ class AuthController extends Controller
 
         if (! $request->expectsJson()) {
             if ($openShop) {
-                return redirect()->route('stores.create')
-                    ->with('status', 'Your seller account is ready. Create your shop to finish setup.');
+                return redirect()->route('seller-plan.show', ['from' => 'signup'])
+                    ->with('status', 'Your seller account is ready. Choose a shop plan to continue.');
             }
 
             return redirect()->route('explore')->with('status', 'Your Campus Store account is ready. Start exploring campus shops.');

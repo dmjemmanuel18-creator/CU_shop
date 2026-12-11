@@ -75,6 +75,7 @@ export default function Explore({ stores, products, categories, categoryImages, 
             {stores.map((store) => <article className="shop-card-stack market-shop-card" key={store.id}>
               <div className="shop-card-details">
                 <span className="shop-card-category">{store.category}{store.verified ? ' · Verified' : ''}</span>
+                {store.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}
                 <h3>{store.name}</h3>
                 <p>{store.bio ?? 'Student-run finds, made for campus life.'}</p>
                 <span className="shop-card-item-count">{store.productsCount} {store.productsCount === 1 ? 'item' : 'items'} in the shop</span>

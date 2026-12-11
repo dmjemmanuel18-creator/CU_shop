@@ -22,6 +22,7 @@ interface ProductDetailProps {
     };
     category: string;
     verified: boolean;
+    billingTier: 'free' | 'paid';
     accentColor: string;
     backgroundColor: string;
     surfaceColor: string;
@@ -44,6 +45,7 @@ interface ProductDetailProps {
     slug: string;
     description: string | null;
     subcategory: string | null;
+    promoTag: string | null;
     price: number;
     stock: number;
     imageUrl: string | null;
@@ -71,7 +73,7 @@ export default function ProductDetail({ store, product, moreLikeThis }: ProductD
   function addToCart() {
     addItem({
       ...product,
-      store: { name: store.name, slug: store.slug, category: store.category, verified: store.verified },
+      store: { name: store.name, slug: store.slug, category: store.category, verified: store.verified, billingTier: store.billingTier },
     }, quantity);
     setQuantity(1);
   }
@@ -98,13 +100,14 @@ export default function ProductDetail({ store, product, moreLikeThis }: ProductD
 
           <section className="shopfront-product-detail-copy" aria-labelledby="product-detail-title">
             <span className="shopfront-section-kicker">{product.subcategory || store.category}</span>
+            {product.promoTag && <span className="promo-tag">{product.promoTag}</span>}
             <h1 id="product-detail-title">{product.name}</h1>
             <p className="shopfront-product-detail-price">{formatNaira(product.price)}</p>
             <p className="shopfront-product-detail-description">{product.description || `Available from ${store.name}, a campus shop on Covenant University campus.`}</p>
 
             <Link className="shopfront-product-seller" href={`/${encodeURIComponent(store.slug)}`}>
               <span className="shopfront-product-seller-icon"><Icon name="store" size={17} /></span>
-              <span><small>Sold by</small><b>{store.name}{store.verified && <span className="shopfront-product-verified"> · Verified</span>}</b></span>
+              <span><small>Sold by</small><b>{store.name}{store.verified && <span className="shopfront-product-verified"> · Verified</span>}{store.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}</b></span>
               <Icon name="arrow-right" size={16} />
             </Link>
 

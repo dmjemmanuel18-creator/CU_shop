@@ -89,6 +89,7 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
                   <article className={`shop-card-stack shop-card-stack--${index + 1}`} key={store.id}>
                     <div className="shop-card-details">
                       <span className="shop-card-category">{store.category}{store.verified ? ' · Verified' : ''}</span>
+                      {store.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}
                       <h3>{store.name}</h3>
                       <p>{store.bio ?? 'Student-run finds, made for campus life.'}</p>
                       <span className="shop-card-item-count">{store.productsCount} {store.productsCount === 1 ? 'find' : 'finds'} on the shelf</span>

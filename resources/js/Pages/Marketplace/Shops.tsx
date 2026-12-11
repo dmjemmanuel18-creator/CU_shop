@@ -63,6 +63,7 @@ export default function Shops({ shops, categories, categoryImages, search, selec
             {shops.map((shop) => <article className="shop-card-stack market-shop-card" key={shop.id}>
               <div className="shop-card-details">
                 <span className="shop-card-category">{shop.category}{shop.verified ? ' · Verified' : ''}</span>
+                {shop.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}
                 <h3>{shop.name}</h3>
                 <p>{shop.bio ?? 'Student-run finds, made for campus life.'}</p>
                 <span className="shop-card-item-count">{shop.productsCount} {shop.productsCount === 1 ? 'item' : 'items'} in the shop</span>

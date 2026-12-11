@@ -12,6 +12,7 @@ use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\PaystackController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SellerPlanController;
 use App\Http\Controllers\StorefrontController;
 use App\Http\Controllers\StoreOnboardingController;
 use App\Http\Controllers\SellingOptionsController;
@@ -24,6 +25,7 @@ Route::get('/stores', [MarketplaceController::class, 'products'])->name('stores.
 Route::get('/shops', [MarketplaceController::class, 'shops'])->name('shops.list');
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::get('/payments/paystack/callback', [PaystackController::class, 'callback'])->name('payments.paystack.callback');
+Route::get('/payments/paystack/subscription/callback', [SellerPlanController::class, 'callback'])->name('seller-plan.callback');
 Route::post('/payments/paystack/webhook', [PaystackController::class, 'webhook'])->name('payments.paystack.webhook');
 
 Route::middleware('guest')->group(function () {
@@ -38,6 +40,8 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/seller-plan', [SellerPlanController::class, 'show'])->name('seller-plan.show');
+    Route::post('/seller-plan', [SellerPlanController::class, 'choose'])->name('seller-plan.choose');
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/billing', [ProfileController::class, 'updateBilling'])->name('profile.billing.update');

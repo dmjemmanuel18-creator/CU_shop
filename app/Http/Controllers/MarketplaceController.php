@@ -20,6 +20,7 @@ class MarketplaceController extends Controller
         $storesQuery = Store::query()
             ->active()
             ->withCount(['products' => fn ($query) => $query->where('is_active', true)])
+            ->orderByRaw("CASE WHEN billing_tier = 'paid' THEN 0 ELSE 1 END")
             ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 0 ELSE 1 END")
             ->latest();
 
@@ -53,6 +54,7 @@ class MarketplaceController extends Controller
                     $query->where('name', 'like', "%{$search}%")
                         ->orWhere('description', 'like', "%{$search}%");
                 })
+                ->orderByRaw("(SELECT billing_tier FROM stores WHERE stores.id = products.store_id) = 'paid' DESC")
                 ->latest()
                 ->take(12)
                 ->get();
@@ -89,6 +91,7 @@ class MarketplaceController extends Controller
                 $productQuery->where('name', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%");
             }))
+            ->orderByRaw("(SELECT billing_tier FROM stores WHERE stores.id = products.store_id) = 'paid' DESC")
             ->latest()
             ->take(24)
             ->get();
@@ -105,6 +108,7 @@ class MarketplaceController extends Controller
                 'bio' => $store->bio,
                 'category' => $store->category,
                 'verified' => $store->isVerified(),
+                'billingTier' => $store->billing_tier,
                 'productsCount' => (int) $store->products_count,
                 'coverImageUrl' => $store->cover_image_url,
                 'logoUrl' => $store->logo_url,
@@ -117,11 +121,13 @@ class MarketplaceController extends Controller
                 'price' => (float) $product->price,
                 'stock' => (int) $product->stock,
                 'imageUrl' => $product->imageUrl(),
+                'promoTag' => $product->promo_tag,
                 'store' => [
                     'name' => $product->store->name,
                     'slug' => $product->store->slug,
                     'category' => $product->store->category,
                     'verified' => $product->store->isVerified(),
+                    'billingTier' => $product->store->billing_tier,
                 ],
             ])->values(),
             'categories' => Store::CATEGORIES,
@@ -152,6 +158,7 @@ class MarketplaceController extends Controller
                 $productQuery->where('name', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%");
             }))
+            ->orderByRaw("(SELECT billing_tier FROM stores WHERE stores.id = products.store_id) = 'paid' DESC")
             ->latest()
             ->take(48)
             ->get();
@@ -165,6 +172,7 @@ class MarketplaceController extends Controller
             'name' => $product->name,
             'slug' => $product->slug,
             'description' => $product->description,
+            'promoTag' => $product->promo_tag,
             'price' => (float) $product->price,
             'stock' => (int) $product->stock,
             'imageUrl' => $product->imageUrl(),
@@ -173,6 +181,7 @@ class MarketplaceController extends Controller
                 'slug' => $product->store->slug,
                 'category' => $product->store->category,
                 'verified' => $product->store->isVerified(),
+                'billingTier' => $product->store->billing_tier,
             ],
         ])->values();
 
@@ -209,7 +218,9 @@ class MarketplaceController extends Controller
                 $storeQuery->where('name', 'like', "%{$search}%")
                     ->orWhere('bio', 'like', "%{$search}%");
             }))
+            ->orderByRaw("CASE WHEN billing_tier = 'paid' THEN 0 ELSE 1 END")
             ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 0 ELSE 1 END")
+            ->orderByRaw("(SELECT billing_tier FROM stores WHERE stores.id = products.store_id) = 'paid' DESC")
             ->latest()
             ->get();
 
@@ -224,6 +235,7 @@ class MarketplaceController extends Controller
             'bio' => $store->bio,
             'category' => $store->category,
             'verified' => $store->isVerified(),
+            'billingTier' => $store->billing_tier,
             'productsCount' => (int) $store->products_count,
             'coverImageUrl' => $store->cover_image_url,
             'logoUrl' => $store->logo_url,
@@ -279,10 +291,14 @@ class MarketplaceController extends Controller
                     $product->store->category,
                 ]);
 
-                return $score === null ? null : ['product' => $product, 'score' => $score];
+                return $score === null ? null : [
+                    'product' => $product,
+                    'score' => $score,
+                    'pro' => $product->store->billing_tier === 'paid' ? 1 : 0,
+                ];
             })
             ->filter()
-            ->sortByDesc('score')
+            ->sort(fn (array $left, array $right) => ($right['score'] <=> $left['score']) ?: ($right['pro'] <=> $left['pro']))
             ->take($limit)
             ->map(fn (array $match) => $match['product'])
             ->values();
@@ -297,6 +313,7 @@ class MarketplaceController extends Controller
                 ->where('is_active', true)
                 ->select(['id', 'store_id', 'name', 'description'])])
             ->when($category !== '', fn ($query) => $query->where('category', $category))
+            ->orderByRaw("CASE WHEN billing_tier = 'paid' THEN 0 ELSE 1 END")
             ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 0 ELSE 1 END")
             ->latest()
             ->get()
@@ -313,10 +330,14 @@ class MarketplaceController extends Controller
                     ...$productFields,
                 ]);
 
-                return $score === null ? null : ['store' => $store, 'score' => $score];
+                return $score === null ? null : [
+                    'store' => $store,
+                    'score' => $score,
+                    'pro' => $store->billing_tier === 'paid' ? 1 : 0,
+                ];
             })
             ->filter()
-            ->sortByDesc('score')
+            ->sort(fn (array $left, array $right) => ($right['score'] <=> $left['score']) ?: ($right['pro'] <=> $left['pro']))
             ->map(fn (array $match) => $match['store'])
             ->values();
     }

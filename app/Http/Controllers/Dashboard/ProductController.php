@@ -9,9 +9,11 @@ use App\Support\SellerAdminContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class ProductController extends Controller
@@ -34,12 +36,15 @@ class ProductController extends Controller
                     'slug' => $product->slug,
                     'description' => $product->description,
                     'subcategory' => $product->subcategory,
+                    'promoTag' => $product->promo_tag,
                     'price' => (float) $product->price,
                     'stock' => (int) $product->stock,
                     'imageUrl' => $product->imageUrl(),
                     'active' => (bool) $product->is_active,
                 ])->values(),
                 'subcategories' => $store->subcategories ?? [],
+                'billingTier' => $store->billing_tier,
+                'listingLimit' => $store->billing_tier === 'paid' ? null : (int) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT),
             ],
         ));
     }
@@ -50,21 +55,31 @@ class ProductController extends Controller
 
         $validated = $this->validateProduct($request, $store);
 
-        $imagePath = null;
-        if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('products', 'public');
-        }
+        $product = DB::transaction(function () use ($request, $store, $validated): Product {
+            $lockedStore = Store::query()->whereKey($store->id)->lockForUpdate()->firstOrFail();
+            $limit = (int) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT);
+            if ($lockedStore->billing_tier !== 'paid' && $lockedStore->products()->count() >= $limit) {
+                throw ValidationException::withMessages([
+                    'listing_limit' => "Free shops can list up to {$limit} products. Upgrade to Pro for unlimited listings.",
+                ]);
+            }
 
-        $product = $store->products()->create([
-            'name' => $validated['name'],
-            'slug' => $this->uniqueSlugForStore($store, $validated['name']),
-            'description' => $validated['description'] ?? null,
-            'subcategory' => $validated['subcategory'] ?? null,
-            'price' => $validated['price'],
-            'stock' => $validated['stock'],
-            'image_path' => $imagePath,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+            $imagePath = $request->hasFile('image')
+                ? $request->file('image')->store('products', 'public')
+                : null;
+
+            return $lockedStore->products()->create([
+                'name' => $validated['name'],
+                'slug' => $this->uniqueSlugForStore($lockedStore, $validated['name']),
+                'description' => $validated['description'] ?? null,
+                'subcategory' => $validated['subcategory'] ?? null,
+                'promo_tag' => $validated['promo_tag'] ?? null,
+                'price' => $validated['price'],
+                'stock' => $validated['stock'],
+                'image_path' => $imagePath,
+                'is_active' => $request->boolean('is_active', true),
+            ]);
+        });
 
         if (! $request->expectsJson()) {
             return redirect()->route('seller-admin.products.index', ['store' => $store->slug])
@@ -92,6 +107,7 @@ class ProductController extends Controller
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
             'subcategory' => $validated['subcategory'] ?? null,
+            'promo_tag' => $store->billing_tier === 'paid' ? ($validated['promo_tag'] ?? null) : $product->promo_tag,
             'price' => $validated['price'],
             'stock' => $validated['stock'],
             'image_path' => $imagePath,
@@ -177,6 +193,7 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:1000'],
             'subcategory' => ['nullable', 'string', Rule::in($store->subcategories ?? [])],
+            'promo_tag' => ['nullable', $store->billing_tier === 'paid' ? 'string' : 'prohibited', 'max:40'],
             'price' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
             'stock' => ['required', 'integer', 'min:0', 'max:100000'],
             'image' => ['nullable', 'image', 'max:4096'],

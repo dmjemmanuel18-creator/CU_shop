@@ -22,7 +22,7 @@ export default function ProductCard({ product, index, showCategory = true, onAdd
           <span className="product-card-arrow" aria-hidden="true">↗</span>
         </ProductArt>
       </Link>
-      <div className="market-product-meta">{showCategory && <span>{product.store.category}</span>}<Link href={storeHref(product.store.slug)}>{product.store.name}</Link></div>
+      <div className="market-product-meta">{showCategory && <span>{product.store.category}</span>}<Link href={storeHref(product.store.slug)}>{product.store.name}</Link>{product.promoTag && <span className="promo-tag">{product.promoTag}</span>}</div>
       <h3><Link href={detailHref}>{product.name}</Link></h3>
       <div className="market-price-row"><b>{formatNaira(product.price)}</b><span>{product.stock > 0 ? 'In stock' : 'Ask seller'}</span></div>
       {onAddToCart && <button type="button" className="market-product-add-to-cart" onClick={onAddToCart} disabled={addToCartDisabled}>

@@ -51,9 +51,10 @@ class PaystackController extends Controller
         abort_unless($this->validWebhookSignature($request, $secret), 401);
 
         $event = $request->input('event');
+        $data = $request->input('data', []);
         $reference = $event === 'refund.processed'
-            ? (string) ($request->input('data.transaction.reference') ?? $request->input('data.reference', ''))
-            : (string) $request->input('data.reference', '');
+            ? (string) (data_get($data, 'transaction.reference') ?? data_get($data, 'reference', ''))
+            : (string) data_get($data, 'reference', '');
 
         if ($event === 'charge.success' && $reference !== '') {
             $order = Order::with('store')->where('payment_reference', $reference)->first();
@@ -67,6 +68,14 @@ class PaystackController extends Controller
                     return response()->json(['received' => false], 500);
                 }
             }
+        }
+
+        try {
+            app(SellerPlanController::class)->handleWebhook((string) $event, is_array($data) ? $data : [], $paystack);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json(['received' => false], 500);
         }
 
         if ($event === 'refund.processed' && $reference !== '') {

@@ -29,6 +29,8 @@ class CampusMarketplaceTest extends TestCase
         ])->assertCreated();
 
         $this->assertAuthenticated();
+        $this->post('/seller-plan', ['tier' => 'free'])
+            ->assertRedirect(route('stores.create'));
 
         $this->postJson('/stores', [
             'agreement' => true,

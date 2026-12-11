@@ -77,6 +77,8 @@ class ProfileController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'student_id' => ['nullable', 'string', 'max:50', Rule::unique('users', 'student_id')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:30'],
+        ], [], [
+            'student_id' => 'Matric/Reg No.',
         ]);
 
         $user->update($validated);

@@ -142,7 +142,7 @@ export default function Register({ campusZones }: Props) {
                   <input id="email" name="email" type="email" value={form.data.email} onChange={(event) => form.setData('email', event.target.value)} placeholder="you@covenantuniversity.edu.ng" autoComplete="email" required />
                   {form.errors.email && <span className="field-error">{form.errors.email}</span>}
                   <div className="auth-field-pair">
-                    <div><label htmlFor="student_id">Student ID <span>(optional)</span></label><input id="student_id" name="student_id" type="text" value={form.data.student_id} onChange={(event) => form.setData('student_id', event.target.value)} placeholder="e.g. CU/2026/1234" autoComplete="off" />{form.errors.student_id && <span className="field-error">{form.errors.student_id}</span>}</div>
+                    <div><label htmlFor="student_id">Matric/Reg No. <span>(optional)</span></label><input id="student_id" name="student_id" type="text" value={form.data.student_id} onChange={(event) => form.setData('student_id', event.target.value)} placeholder="e.g. CU/2026/1234" autoComplete="off" />{form.errors.student_id && <span className="field-error">{form.errors.student_id}</span>}</div>
                     <div><label htmlFor="phone">Phone <span>(optional)</span></label><input id="phone" name="phone" type="tel" value={form.data.phone} onChange={(event) => form.setData('phone', event.target.value)} placeholder="0800 000 0000" autoComplete="tel" />{form.errors.phone && <span className="field-error">{form.errors.phone}</span>}</div>
                   </div>
                   <label htmlFor="password">Create a password</label>
