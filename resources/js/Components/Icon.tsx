@@ -24,7 +24,17 @@ export type IconName =
   | 'close'
   | 'check'
   | 'copy'
-  | 'lock';
+  | 'lock'
+  | 'home'
+  | 'bag'
+  | 'box'
+  | 'users'
+  | 'chart'
+  | 'settings'
+  | 'external'
+  | 'plus'
+  | 'menu'
+  | 'image';
 
 const paths: Record<IconName, ReactNode> = {
   'shopping-bag': <><path d="M5 8h14l1 12H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
@@ -51,6 +61,16 @@ const paths: Record<IconName, ReactNode> = {
   check: <path d="m5 12 4 4L19 6" />,
   copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></>,
   lock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" /></>,
+  home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1V10Z" /></>,
+  bag: <><path d="M5 8h14l1 12H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
+  box: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="M3 8v9l9 5 9-5V8m-9 5v9" /></>,
+  users: <><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0 1 12 0m0-12a3 3 0 1 1 0 6m2 1a5 5 0 0 1 4 5" /></>,
+  chart: <><path d="M4 19V5m0 14h17" /><path d="m7 15 4-4 3 2 6-7" /><path d="M16 6h4v4" /></>,
+  settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.1.9-1.5 2.6-1.3-.5a8 8 0 0 1-1.7 1l-.2 1.4h-3l-.2-1.4a8 8 0 0 1-1.7-1l-1.3.5-1.5-2.6 1.1-.9a8 8 0 0 1 0-2l-1.1-.9 1.5-2.6 1.3.5a8 8 0 0 1 1.7-1l.2-1.4h3l.2 1.4a8 8 0 0 1 1.7 1l1.3-.5 1.5 2.6-1.1.9a8 8 0 0 1 0 2Z" transform="translate(-1 -1) scale(.98)" /></>,
+  external: <><path d="M14 4h6v6m-10 4L20 4" /><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" /></>,
+  plus: <><path d="M12 5v14M5 12h14" /></>,
+  menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
+  image: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9" r="1.5" /><path d="m21 15-5-5L5 20" /></>,
 };
 
 interface IconProps {

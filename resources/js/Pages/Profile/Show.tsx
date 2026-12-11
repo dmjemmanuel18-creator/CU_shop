@@ -1,0 +1,91 @@
+import { Link, useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
+import Icon from '../../Components/Icon';
+import SiteLayout from '../../Components/SiteLayout';
+import { formatNaira } from '../../lib/format';
+
+type ProfileData = {
+  name: string; email: string; phone: string | null; studentId: string | null; role: string;
+  billingHostel: string | null; billingRoom: string | null;
+};
+type OrderActivity = {
+  id: number; orderNumber: string; storeName: string; storeSlug: string | null; storeActive: boolean; status: string; paymentStatus: string;
+  paymentMethod: string; total: number; createdAt: string | null; items: { name: string; quantity: number }[];
+};
+type PageLink = { url: string | null; label: string; active: boolean };
+type OrdersPage = { data: OrderActivity[]; links: PageLink[]; current_page: number; last_page: number; total: number };
+type Shop = { id: number; name: string; slug: string; status: string; isActive: boolean };
+type Props = { profile: ProfileData; orders: OrdersPage; shops: Shop[]; campusZones: string[] };
+type AccountData = { name: string; email: string; phone: string; student_id: string };
+type BillingData = { billing_hostel: string; billing_room: string };
+type PasswordData = { current_password: string; password: string; password_confirmation: string };
+
+function readableStatus(value: string) {
+  return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+export default function Show({ profile, orders, shops, campusZones }: Props) {
+  const account = useForm<AccountData>({ name: profile.name, email: profile.email, phone: profile.phone ?? '', student_id: profile.studentId ?? '' });
+  const billing = useForm<BillingData>({
+    billing_hostel: profile.billingHostel ?? '', billing_room: profile.billingRoom ?? '',
+  });
+  const password = useForm<PasswordData>({ current_password: '', password: '', password_confirmation: '' });
+  const roleLabel = profile.role === 'vendor' ? 'Seller account' : 'Buyer account';
+
+  const saveAccount = (event: FormEvent) => { event.preventDefault(); account.put('/profile', { preserveScroll: true }); };
+  const saveBilling = (event: FormEvent) => { event.preventDefault(); billing.put('/profile/billing', { preserveScroll: true }); };
+  const savePassword = (event: FormEvent) => { event.preventDefault(); password.put('/profile/password', { preserveScroll: true, onSuccess: () => password.reset() }); };
+
+  return <SiteLayout title="Your profile" headerVariant="profile">
+    <section className="account-page">
+      <div className="account-shell">
+        <header className="account-heading"><div><span className="eyebrow">CAMPUS STORE ACCOUNT</span><h1>Your profile</h1><p>Manage your account, billing details, shops, and order activity.</p></div><span className="account-role-pill">{roleLabel}</span></header>
+
+        <div className="account-overview-stats"><article><span>Orders placed</span><strong>{orders.total}</strong></article><article><span>Your shops</span><strong>{shops.length}</strong></article><article><span>Account type</span><strong>{profile.role === 'vendor' ? 'Seller' : 'Buyer'}</strong></article></div>
+
+        <div className="account-content-grid">
+          <aside className="account-sidebar">
+            <div className="account-identity"><span className="account-avatar">{profile.name.trim().slice(0, 1).toUpperCase()}</span><strong>{profile.name}</strong><small>{profile.email}</small></div>
+            <nav aria-label="Profile sections"><a href="#account-details">Account details</a><a href="#billing-details">Billing information</a><a href="#security">Password & security</a><a href="#activity">Order activity</a></nav>
+            {shops.length > 0 && <div className="account-shops"><h2>Your shops</h2>{shops.map((shop) => <Link href={shop.isActive && shop.status === 'active' ? `/${encodeURIComponent(shop.slug)}` : `/seller-admin?store=${encodeURIComponent(shop.slug)}`} key={shop.id}><span><b>{shop.name}</b><small>{readableStatus(shop.status)}</small></span><Icon name="arrow-up-right" size={15} /></Link>)}</div>}
+            {profile.role === 'vendor' && shops.length === 0 && <div className="account-shop-prompt"><b>Ready to open a shop?</b><p>Choose how you want to start selling on campus.</p><Link href="/selling-options">View selling options <Icon name="arrow-right" size={14} /></Link></div>}
+          </aside>
+
+          <div className="account-panels">
+            <section className="account-panel" id="account-details"><div className="account-panel-heading"><span className="account-panel-icon"><Icon name="user" size={18} /></span><div><h2>Account details</h2><p>Your contact information and Campus Store identity.</p></div></div>
+              <form className="account-form-grid" onSubmit={saveAccount}>
+                <label>Full name<input value={account.data.name} onChange={(event) => account.setData('name', event.target.value)} autoComplete="name" required maxLength={255} />{account.errors.name && <small className="account-field-error">{account.errors.name}</small>}</label>
+                <label>Email address<input type="email" value={account.data.email} onChange={(event) => account.setData('email', event.target.value)} autoComplete="email" required maxLength={255} />{account.errors.email && <small className="account-field-error">{account.errors.email}</small>}</label>
+                <label>Phone number<input type="tel" value={account.data.phone} onChange={(event) => account.setData('phone', event.target.value)} autoComplete="tel" maxLength={30} />{account.errors.phone && <small className="account-field-error">{account.errors.phone}</small>}</label>
+                <label>Student ID <span>(optional)</span><input value={account.data.student_id} onChange={(event) => account.setData('student_id', event.target.value)} autoComplete="off" maxLength={50} />{account.errors.student_id && <small className="account-field-error">{account.errors.student_id}</small>}</label>
+                <div className="account-form-actions"><button className="button button-dark" type="submit" disabled={account.processing}>{account.processing ? 'Saving…' : 'Save account details'}</button></div>
+              </form>
+            </section>
+
+            <section className="account-panel" id="billing-details"><div className="account-panel-heading"><span className="account-panel-icon"><Icon name="wallet" size={18} /></span><div><h2>Billing information</h2><p>Add your hostel and room details for campus billing and delivery records.</p></div></div>
+              <form className="account-form-grid" onSubmit={saveBilling}>
+                <label>Hostel / hall<select value={billing.data.billing_hostel} onChange={(event) => billing.setData('billing_hostel', event.target.value)}><option value="">Choose your hostel</option>{campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}</select>{billing.errors.billing_hostel && <small className="account-field-error">{billing.errors.billing_hostel}</small>}</label>
+                <label>Room number <span>(optional)</span><input value={billing.data.billing_room} onChange={(event) => billing.setData('billing_room', event.target.value)} maxLength={40} placeholder="e.g. A204" />{billing.errors.billing_room && <small className="account-field-error">{billing.errors.billing_room}</small>}</label>
+                <div className="account-form-actions"><button className="button button-dark" type="submit" disabled={billing.processing}>{billing.processing ? 'Saving…' : 'Save billing information'}</button></div>
+              </form>
+            </section>
+
+            <section className="account-panel" id="security"><div className="account-panel-heading"><span className="account-panel-icon"><Icon name="lock" size={18} /></span><div><h2>Password & security</h2><p>Choose a new password to keep your account secure.</p></div></div>
+              <form className="account-form-grid" onSubmit={savePassword}>
+                <label>Current password<input type="password" value={password.data.current_password} onChange={(event) => password.setData('current_password', event.target.value)} autoComplete="current-password" required />{password.errors.current_password && <small className="account-field-error">{password.errors.current_password}</small>}</label>
+                <label>New password<input type="password" value={password.data.password} onChange={(event) => password.setData('password', event.target.value)} autoComplete="new-password" minLength={8} required />{password.errors.password && <small className="account-field-error">{password.errors.password}</small>}</label>
+                <label>Confirm new password<input type="password" value={password.data.password_confirmation} onChange={(event) => password.setData('password_confirmation', event.target.value)} autoComplete="new-password" minLength={8} required /></label>
+                <div className="account-form-actions"><button className="button button-outline" type="submit" disabled={password.processing}>{password.processing ? 'Updating…' : 'Update password'}</button></div>
+              </form>
+            </section>
+
+            <section className="account-panel account-activity-panel" id="activity"><div className="account-panel-heading"><span className="account-panel-icon"><Icon name="bag" size={18} /></span><div><h2>Order activity</h2><p>Orders placed while signed in are listed here.</p></div></div>
+              {orders.data.length > 0 ? <div className="account-order-list">{orders.data.map((order) => <article className="account-order-card" key={order.id}><div className="account-order-top"><div><span className="account-order-number">{order.orderNumber}</span><strong>{order.storeActive && order.storeSlug ? <Link href={`/${encodeURIComponent(order.storeSlug)}`}>{order.storeName}</Link> : order.storeName}</strong></div><span className={`account-order-status account-order-status--${order.status}`}>{readableStatus(order.status)}</span></div><div className="account-order-meta"><span>{order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Date unavailable'}</span><span>{readableStatus(order.paymentStatus || order.paymentMethod)}</span></div><div className="account-order-bottom"><span>{order.items.map((item) => `${item.quantity}× ${item.name}`).join(' · ')}</span><strong>{formatNaira(order.total)}</strong></div>{order.storeActive && order.storeSlug && <Link className="account-order-link" href={`/${encodeURIComponent(order.storeSlug)}/orders/${encodeURIComponent(order.orderNumber)}`}>View order details <Icon name="arrow-right" size={14} /></Link>}</article>)}</div> : <div className="account-empty-activity"><span><Icon name="bag" size={20} /></span><b>No orders to show yet</b><p>Your signed-in orders will appear here after checkout.</p><Link href="/explore">Explore campus shops <Icon name="arrow-right" size={14} /></Link></div>}
+              {orders.last_page > 1 && <nav className="account-pagination" aria-label="Order activity pages">{orders.links.map((link, index) => link.url ? <Link key={`${link.label}-${index}`} href={link.url} preserveScroll className={link.active ? 'is-active' : ''}>{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link> : <span key={`${link.label}-${index}`} className="is-disabled">{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</span>)}</nav>}
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+  </SiteLayout>;
+}

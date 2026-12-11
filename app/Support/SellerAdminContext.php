@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Store;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+class SellerAdminContext
+{
+    public static function resolveStore(Request $request): Store|RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user, 401);
+
+        $stores = $user->stores();
+        $slug = trim((string) $request->query('store', ''));
+
+        if ($slug !== '') {
+            return $stores->where('slug', $slug)->firstOrFail();
+        }
+
+        $store = $stores->latest()->first();
+        if ($store) {
+            return $store;
+        }
+
+        if ($user->role !== 'vendor') {
+            abort(403);
+        }
+
+        return $request->session()->get('shop_setup_available') === true
+            ? redirect()->route('stores.create')
+            : redirect()->route('selling-options.show');
+    }
+
+    public static function pageProps(Request $request, Store $activeStore): array
+    {
+        $stores = $request->user()->stores()->withCount(['products', 'orders'])->latest()->get();
+
+        return [
+            'stores' => $stores->map(fn (Store $store) => [
+                'id' => (int) $store->id,
+                'name' => $store->name,
+                'slug' => $store->slug,
+                'status' => $store->status,
+                'isActive' => (bool) $store->is_active,
+                'verificationStatus' => $store->verification_status,
+                'productsCount' => (int) $store->products_count,
+                'ordersCount' => (int) $store->orders_count,
+            ])->values(),
+            'activeStore' => [
+                'id' => (int) $activeStore->id,
+                'name' => $activeStore->name,
+                'slug' => $activeStore->slug,
+                'status' => $activeStore->status,
+                'isActive' => (bool) $activeStore->is_active,
+                'verificationStatus' => $activeStore->verification_status,
+                'category' => $activeStore->category,
+                'tagline' => $activeStore->tagline,
+                'subcategories' => $activeStore->subcategories ?? [],
+                'logoUrl' => $activeStore->logo_url,
+                'productsCount' => (int) $activeStore->products()->count(),
+                'ordersCount' => (int) $activeStore->orders()->count(),
+            ],
+        ];
+    }
+}

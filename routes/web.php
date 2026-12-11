@@ -2,11 +2,16 @@
 
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\CartController;
-use App\Http\Controllers\Dashboard\DashboardController;
+use App\Http\Controllers\Dashboard\AnalyticsController;
+use App\Http\Controllers\Dashboard\CustomerController;
+use App\Http\Controllers\Dashboard\OrderController;
 use App\Http\Controllers\Dashboard\ProductController;
+use App\Http\Controllers\Dashboard\SellerAdminController;
+use App\Http\Controllers\Dashboard\StoreSettingsController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\PaystackController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StorefrontController;
 use App\Http\Controllers\StoreOnboardingController;
 use App\Http\Controllers\SellingOptionsController;
@@ -33,6 +38,11 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/billing', [ProfileController::class, 'updateBilling'])->name('profile.billing.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
+
     Route::get('/selling-options', [SellingOptionsController::class, 'show'])->name('selling-options.show');
     Route::post('/selling-options', [SellingOptionsController::class, 'choose'])->name('selling-options.choose');
     Route::get('/api/stores/check-slug', [StoreOnboardingController::class, 'checkSlug'])
@@ -43,13 +53,33 @@ Route::middleware('auth')->group(function () {
     Route::post('/dashboard/stores/{store:slug}/images', [StoreOnboardingController::class, 'updateImages'])
         ->name('dashboard.stores.images.update');
 
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard.index');
     Route::post('/dashboard/stores/{store:slug}/products', [ProductController::class, 'store'])
         ->name('dashboard.products.store');
     Route::put('/dashboard/stores/{store:slug}/products/{product}', [ProductController::class, 'update'])
         ->name('dashboard.products.update');
     Route::delete('/dashboard/stores/{store:slug}/products/{product}', [ProductController::class, 'destroy'])
         ->name('dashboard.products.destroy');
+
+    Route::prefix('seller-admin')->name('seller-admin.')->group(function () {
+        Route::get('/', [SellerAdminController::class, 'index'])->name('home');
+        Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+        Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
+        Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+        Route::get('/design', [StoreSettingsController::class, 'design'])->name('design');
+        Route::get('/settings', [StoreSettingsController::class, 'settings'])->name('settings');
+
+        Route::post('/stores/{store:slug}/products', [ProductController::class, 'store'])->name('products.store');
+        Route::put('/stores/{store:slug}/products/{product}', [ProductController::class, 'update'])->name('products.update');
+        Route::patch('/stores/{store:slug}/products/{product}/active', [ProductController::class, 'toggleActive'])->name('products.active');
+        Route::delete('/stores/{store:slug}/products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
+        Route::patch('/stores/{store:slug}/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+        Route::post('/stores/{store:slug}/design', [StoreSettingsController::class, 'updateDesign'])->name('design.update');
+        Route::put('/stores/{store:slug}/settings', [StoreSettingsController::class, 'updateSettings'])->name('settings.update');
+    });
+
+    Route::get('/dashboard', fn (\Illuminate\Http\Request $request) => redirect()->route('seller-admin.home', $request->only('store')))
+        ->name('dashboard.index');
 });
 
 // Public Storefront routes MUST stay at the bottom so static routes take precedence.

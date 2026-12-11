@@ -5,15 +5,45 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Store;
+use App\Support\SellerAdminContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 class ProductController extends Controller
 {
+    public function index(Request $request)
+    {
+        $store = SellerAdminContext::resolveStore($request);
+        if ($store instanceof RedirectResponse) {
+            return $store;
+        }
+
+        $products = $store->products()->latest()->get();
+
+        return Inertia::render('Dashboard/Products', array_merge(
+            SellerAdminContext::pageProps($request, $store),
+            [
+                'products' => $products->map(fn (Product $product) => [
+                    'id' => (int) $product->id,
+                    'name' => $product->name,
+                    'slug' => $product->slug,
+                    'description' => $product->description,
+                    'subcategory' => $product->subcategory,
+                    'price' => (float) $product->price,
+                    'stock' => (int) $product->stock,
+                    'imageUrl' => $product->imageUrl(),
+                    'active' => (bool) $product->is_active,
+                ])->values(),
+                'subcategories' => $store->subcategories ?? [],
+            ],
+        ));
+    }
+
     public function store(Request $request, Store $store): JsonResponse|RedirectResponse
     {
         $this->authorizeStore($request, $store);
@@ -37,7 +67,7 @@ class ProductController extends Controller
         ]);
 
         if (! $request->expectsJson()) {
-            return redirect()->route('dashboard.index', ['store' => $store->slug])
+            return redirect()->route('seller-admin.products.index', ['store' => $store->slug])
                 ->with('status', 'Your first product has been added to the shop.');
         }
 
@@ -46,17 +76,15 @@ class ProductController extends Controller
         ], 201);
     }
 
-    public function update(Request $request, Store $store, Product $product): JsonResponse
+    public function update(Request $request, Store $store, Product $product): JsonResponse|RedirectResponse
     {
         $this->authorizeProduct($request, $store, $product);
 
         $validated = $this->validateProduct($request, $store);
 
         $imagePath = $product->image_path;
+        $previousImagePath = $product->image_path;
         if ($request->hasFile('image')) {
-            if ($imagePath && ! Str::startsWith($imagePath, ['http://', 'https://', '/'])) {
-                Storage::disk('public')->delete($imagePath);
-            }
             $imagePath = $request->file('image')->store('products', 'public');
         }
 
@@ -70,20 +98,62 @@ class ProductController extends Controller
             'is_active' => $request->boolean('is_active'),
         ]);
 
+        if ($imagePath !== $previousImagePath && $previousImagePath && ! Str::startsWith($previousImagePath, ['http://', 'https://', '/'])) {
+            Storage::disk('public')->delete($previousImagePath);
+        }
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('seller-admin.products.index', ['store' => $store->slug])
+                ->with('status', 'Product updated.');
+        }
+
         return response()->json([
             'product' => $product->fresh(),
         ]);
     }
 
-    public function destroy(Request $request, Store $store, Product $product): JsonResponse
+    public function toggleActive(Request $request, Store $store, Product $product): RedirectResponse|JsonResponse
+    {
+        $this->authorizeProduct($request, $store, $product);
+        $product->update(['is_active' => ! $product->is_active]);
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('seller-admin.products.index', ['store' => $store->slug])
+                ->with('status', $product->is_active ? 'Product is now active.' : 'Product has been paused.');
+        }
+
+        return response()->json(['active' => (bool) $product->is_active]);
+    }
+
+    public function destroy(Request $request, Store $store, Product $product): JsonResponse|RedirectResponse
     {
         $this->authorizeProduct($request, $store, $product);
 
-        if ($product->image_path && ! Str::startsWith($product->image_path, ['http://', 'https://', '/'])) {
-            Storage::disk('public')->delete($product->image_path);
+        if ($product->orderItems()->exists()) {
+            $product->update(['is_active' => false]);
+
+            if (! $request->expectsJson()) {
+                return redirect()->route('seller-admin.products.index', ['store' => $store->slug])
+                    ->with('status', 'This product has order history, so it was archived instead of deleted.');
+            }
+
+            return response()->json([
+                'message' => 'This product has order history, so it was archived instead of deleted.',
+                'archived' => true,
+            ]);
         }
 
+        $imagePath = $product->image_path;
         $product->delete();
+
+        if ($imagePath && ! Str::startsWith($imagePath, ['http://', 'https://', '/'])) {
+            Storage::disk('public')->delete($imagePath);
+        }
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('seller-admin.products.index', ['store' => $store->slug])
+                ->with('status', 'Product deleted.');
+        }
 
         return response()->json([
             'message' => 'Product deleted.',

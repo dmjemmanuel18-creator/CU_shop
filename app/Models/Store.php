@@ -13,13 +13,15 @@ class Store extends Model
 {
     use HasFactory;
 
+    public const BILLING_TIERS = ['free', 'paid'];
+
     public const CATEGORIES = [
         'Apparel',
         'Food & Snacks',
         'Tech & Gadgets',
         'Books & Study',
         'Beauty & Care',
-        'Dorm & Essentials',
+        'Hostel & Essentials',
         'Campus Services',
     ];
 
@@ -72,7 +74,9 @@ class Store extends Model
         'login',
         'logout',
         'onboarding',
+        'profile',
         'register',
+        'seller-admin',
         'storage',
         'stores',
         'up',
@@ -92,7 +96,13 @@ class Store extends Model
         'subcategories',
         'banner_style',
         'accent_color',
+        'background_color',
+        'surface_color',
+        'text_color',
+        'muted_text_color',
+        'border_color',
         'layout_style',
+        'layout_config',
         'announcement_banner',
         'instagram_handle',
         'campus_zone',
@@ -114,6 +124,7 @@ class Store extends Model
         'matric_number',
         'hall_of_residence',
         'status',
+        'billing_tier',
         'verification_status',
         'logo_path',
         'cover_image_path',
@@ -146,6 +157,7 @@ class Store extends Model
             'subcategories' => 'array',
             'delivery_zones' => 'array',
             'operating_hours' => 'array',
+            'layout_config' => 'array',
             'offers_pickup' => 'boolean',
             'offers_delivery' => 'boolean',
             'accepts_whatsapp_orders' => 'boolean',

@@ -29,6 +29,7 @@ interface CheckoutProps {
   onlineCheckoutEnabled: boolean;
   onlineCheckoutAvailable: boolean;
   onlineCheckoutMessage?: string | null;
+  paystackCommissionPercentage: number;
   offersPickup: boolean;
   offersDelivery: boolean;
   pickupLocation: string | null;
@@ -55,6 +56,7 @@ export default function StorefrontCheckout({
   onlineCheckoutEnabled,
   onlineCheckoutAvailable,
   onlineCheckoutMessage,
+  paystackCommissionPercentage,
   offersPickup,
   offersDelivery,
   pickupLocation,
@@ -67,7 +69,7 @@ export default function StorefrontCheckout({
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [buyerEmail, setBuyerEmail] = useState('');
-  const [fulfillmentType, setFulfillmentType] = useState(offersPickup ? 'campus_pickup' : 'dorm_delivery');
+  const [fulfillmentType, setFulfillmentType] = useState(offersPickup ? 'campus_pickup' : 'hostel_delivery');
   const [deliveryZone, setDeliveryZone] = useState(deliveryZones[0]?.name ?? '');
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'contact' | 'paystack'>(onlineCheckoutAvailable ? 'paystack' : 'contact');
@@ -79,8 +81,18 @@ export default function StorefrontCheckout({
 
   const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
   const selectedDeliveryZone = deliveryZones.find((zone) => zone.name === deliveryZone);
-  const deliveryFee = fulfillmentType === 'dorm_delivery' ? Number(selectedDeliveryZone?.fee ?? 0) : 0;
-  const total = subtotal + deliveryFee;
+  const deliveryFee = fulfillmentType === 'hostel_delivery' ? Number(selectedDeliveryZone?.fee ?? 0) : 0;
+  const sellerTotal = subtotal + deliveryFee;
+  const sellerTotalKobo = Math.round(sellerTotal * 100);
+  const fullCommissionKobo = Math.round(sellerTotalKobo * paystackCommissionPercentage / 100);
+  const buyerCommissionKobo = Math.round(fullCommissionKobo / 2);
+  const commissionAmount = paymentMethod === 'paystack' ? buyerCommissionKobo / 100 : 0;
+  const total = (sellerTotalKobo + (paymentMethod === 'paystack' ? buyerCommissionKobo : 0)) / 100;
+  const paystackDescription = !onlineCheckoutAvailable
+    ? onlineCheckoutMessage || 'Online checkout is not configured for this shop yet.'
+    : paystackCommissionPercentage > 0
+      ? `The ${paystackCommissionPercentage}% platform commission is split equally; your half is added to the total and the other half comes from the seller’s proceeds.`
+      : 'Secure card, bank transfer, or USSD checkout.';
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -107,7 +119,7 @@ export default function StorefrontCheckout({
           buyer_phone: buyerPhone,
           buyer_email: buyerEmail || undefined,
           fulfillment_type: fulfillmentType,
-          delivery_zone: fulfillmentType === 'dorm_delivery' ? deliveryZone : undefined,
+          delivery_zone: fulfillmentType === 'hostel_delivery' ? deliveryZone : undefined,
           notes: notes || undefined,
           payment_method: paymentMethod,
           contact_method: paymentMethod === 'contact' ? contactMethod : undefined,
@@ -194,10 +206,10 @@ export default function StorefrontCheckout({
           <fieldset className="shopfront-checkout-options">
             <legend>How should you receive this order?</legend>
             {offersPickup && <label><input type="radio" name="fulfillment" checked={fulfillmentType === 'campus_pickup'} onChange={() => setFulfillmentType('campus_pickup')} /><span><b>Campus pickup</b><small>{pickupLocation || 'Arrange pickup with the shop'}</small></span></label>}
-            {offersDelivery && <label><input type="radio" name="fulfillment" checked={fulfillmentType === 'dorm_delivery'} onChange={() => setFulfillmentType('dorm_delivery')} /><span><b>Dorm delivery</b><small>Delivery fees are set by the shop.</small></span></label>}
+            {offersDelivery && <label><input type="radio" name="fulfillment" checked={fulfillmentType === 'hostel_delivery'} onChange={() => setFulfillmentType('hostel_delivery')} /><span><b>Hostel delivery</b><small>Delivery fees are set by the shop.</small></span></label>}
           </fieldset>
 
-          {fulfillmentType === 'dorm_delivery' && <label className="shopfront-checkout-select">Delivery area
+          {fulfillmentType === 'hostel_delivery' && <label className="shopfront-checkout-select">Delivery area
             <select value={deliveryZone} onChange={(event) => setDeliveryZone(event.target.value)} required>
               <option value="">Choose a delivery area</option>
               {deliveryZones.map((zone) => <option value={zone.name} key={zone.name}>{zone.name} · {zone.fee === 0 ? 'Free' : formatNaira(zone.fee)}</option>)}
@@ -209,7 +221,7 @@ export default function StorefrontCheckout({
           <fieldset className="shopfront-checkout-options shopfront-payment-options">
             <legend>Choose how to pay</legend>
             {contacts.length > 0 && <label><input type="radio" name="payment" checked={paymentMethod === 'contact'} onChange={() => setPaymentMethod('contact')} /><span><b>Contact the seller</b><small>Confirm and arrange payment directly through the seller’s selected channel.</small></span></label>}
-            {onlineCheckoutEnabled && <label className={!onlineCheckoutAvailable ? 'is-disabled' : ''}><input type="radio" name="payment" checked={paymentMethod === 'paystack'} disabled={!onlineCheckoutAvailable} onChange={() => setPaymentMethod('paystack')} /><span><b>Pay online with Paystack</b><small>{onlineCheckoutAvailable ? 'Secure card, bank transfer, or USSD checkout. Any processing fee is shown before payment.' : onlineCheckoutMessage || 'Online checkout is not configured for this shop yet.'}</small></span></label>}
+            {onlineCheckoutEnabled && <label className={!onlineCheckoutAvailable ? 'is-disabled' : ''}><input type="radio" name="payment" checked={paymentMethod === 'paystack'} disabled={!onlineCheckoutAvailable} onChange={() => setPaymentMethod('paystack')} /><span><b>Pay online with Paystack</b><small>{paystackDescription}</small></span></label>}
           </fieldset>
 
           {paymentMethod === 'contact' && contacts.length > 0 && <fieldset className="shopfront-contact-choice">
@@ -218,7 +230,8 @@ export default function StorefrontCheckout({
           </fieldset>}
 
           <div className="shopfront-checkout-total"><span>Items</span><b>{formatNaira(subtotal)}</b></div>
-          {fulfillmentType === 'dorm_delivery' && <div className="shopfront-checkout-total"><span>Delivery</span><b>{formatNaira(deliveryFee)}</b></div>}
+          {fulfillmentType === 'hostel_delivery' && <div className="shopfront-checkout-total"><span>Delivery</span><b>{formatNaira(deliveryFee)}</b></div>}
+          {paymentMethod === 'paystack' && commissionAmount > 0 && <div className="shopfront-checkout-total"><span>Your half of platform commission</span><b>{formatNaira(commissionAmount)}</b></div>}
           <div className="shopfront-checkout-total is-grand-total"><span>Total</span><b>{formatNaira(total)}</b></div>
           {error && <p className="shopfront-checkout-error" role="alert">{error}</p>}
           <button className="button button-dark shopfront-checkout-submit" type="submit" disabled={submitting || items.length === 0 || (paymentMethod === 'contact' && contacts.length === 0) || (paymentMethod === 'paystack' && !onlineCheckoutAvailable)}>

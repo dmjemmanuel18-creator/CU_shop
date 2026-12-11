@@ -6,8 +6,11 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\PaystackService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class CampusMarketplaceTest extends TestCase
@@ -28,6 +31,7 @@ class CampusMarketplaceTest extends TestCase
         $this->assertAuthenticated();
 
         $this->postJson('/stores', [
+            'agreement' => true,
             'name' => 'Campus Kicks',
             'slug' => 'campus-kicks',
             'category' => 'Apparel',
@@ -37,13 +41,14 @@ class CampusMarketplaceTest extends TestCase
             ->assertJsonPath('store.slug', 'campus-kicks');
 
         $this->postJson('/stores', [
-            'name' => 'Dorm Prints',
-            'slug' => 'dorm-prints',
-            'category' => 'Dorm & Essentials',
+            'agreement' => true,
+            'name' => 'Hostel Prints',
+            'slug' => 'hostel-prints',
+            'category' => 'Hostel & Essentials',
             'whatsapp_number' => '+15550999999',
             'bio' => 'Custom wall posters.',
         ])->assertCreated()
-            ->assertJsonPath('store.slug', 'dorm-prints');
+            ->assertJsonPath('store.slug', 'hostel-prints');
 
         $user = User::where('email', 'jordan.lee@cushop.edu')->firstOrFail();
         $this->assertCount(2, $user->stores);
@@ -54,6 +59,7 @@ class CampusMarketplaceTest extends TestCase
         $user = User::create([
             'name' => 'Test User',
             'email' => 'test@cushop.edu',
+            'role' => 'vendor',
             'password' => 'password123',
         ]);
 
@@ -179,6 +185,8 @@ class CampusMarketplaceTest extends TestCase
             'buyer_name' => 'Alex Rivera',
             'buyer_phone' => '+15550998877',
             'fulfillment_type' => 'campus_pickup',
+            'payment_method' => 'contact',
+            'contact_method' => 'whatsapp',
             'pickup_location' => 'Student Union Desk',
             'notes' => 'Size M please',
             'quantities' => [
@@ -189,11 +197,102 @@ class CampusMarketplaceTest extends TestCase
         $order = Order::where('buyer_name', 'Alex Rivera')->firstOrFail();
         $this->assertSame($initialStock - 2, $hoodie->fresh()->stock);
         $this->assertSame('37000.00', (string) $order->total);
-        $this->assertStringStartsWith('https://wa.me/2348035550142?text=', $response->json('whatsapp_url'));
+        $this->assertStringStartsWith('https://wa.me/2348035550142?text=', $response->json('contact_url'));
 
         $this->getJson("/cu-tees/orders/{$order->order_number}")
             ->assertOk()
-            ->assertJsonPath('order.order_number', $order->order_number);
+            ->assertJsonPath('order.orderNumber', $order->order_number);
+    }
+
+    public function test_paystack_checkout_sends_payer_details_and_returns_the_initialization_data(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        config([
+            'paystack.secret_key' => 'sk_test_campus_store',
+            'paystack.allow_test_checkout_without_subaccount' => true,
+            'paystack.tier_commission_percentages.free' => 15,
+            'paystack.tier_commission_percentages.paid' => 10,
+        ]);
+        Http::fake([
+            'api.paystack.co/transaction/initialize' => function (Request $request) {
+                return Http::response([
+                    'status' => true,
+                    'data' => [
+                        'authorization_url' => 'https://checkout.paystack.com/example',
+                        'access_code' => 'access-code',
+                        'reference' => $request->data()['reference'],
+                    ],
+                ]);
+            },
+        ]);
+
+        $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $store->update([
+            'accepts_online_payment' => true,
+            'paystack_subaccount_code' => 'ACCT_test_store',
+        ]);
+        $hoodie = Product::where('store_id', $store->id)->where('slug', 'cu-crest-heavyweight-hoodie')->firstOrFail();
+
+        $response = $this->postJson('/cu-tees/orders', [
+            'buyer_name' => 'Alexandra Mary Smith',
+            'buyer_phone' => '+15550998877',
+            'buyer_email' => 'alexandra@example.test',
+            'fulfillment_type' => 'campus_pickup',
+            'payment_method' => 'paystack',
+            'quantities' => [$hoodie->id => 1],
+        ])->assertCreated()
+            ->assertJsonPath('paystack.access_code', 'access-code');
+        $response->assertJsonPath('paystack.reference', $response->json('payment_reference'));
+
+        Http::assertSent(function (Request $request): bool {
+            $payload = $request->data();
+
+            return $request->url() === 'https://api.paystack.co/transaction/initialize'
+                && $payload['email'] === 'alexandra@example.test'
+                && $payload['first_name'] === 'Alexandra'
+                && $payload['last_name'] === 'Mary Smith'
+                && $payload['phone'] === '+15550998877'
+                && $payload['amount'] === 1988750
+                && $payload['subaccount'] === 'ACCT_test_store'
+                && $payload['bearer'] === 'subaccount'
+                && $payload['transaction_charge'] === 277500
+                && $payload['metadata']['custom_fields'][1]['value'] === 'Alexandra Mary Smith'
+                && $payload['metadata']['custom_fields'][2]['value'] === '+15550998877';
+        });
+
+        $order = Order::where('buyer_email', 'alexandra@example.test')->firstOrFail();
+        $this->assertSame('Alexandra Mary Smith', $order->buyer_name);
+        $this->assertSame('18500.00', (string) $order->total);
+        $this->assertSame('19887.50', (string) $order->payment_total);
+
+        $this->getJson("/cu-tees/orders/{$order->order_number}")
+            ->assertOk()
+            ->assertJsonPath('order.total', 18500)
+            ->assertJsonPath('order.amountPaid', 19887.5);
+    }
+
+    public function test_free_and_paid_tier_commissions_split_evenly_between_buyer_and_seller(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        config([
+            'paystack.tier_commission_percentages.free' => 15,
+            'paystack.tier_commission_percentages.paid' => 10,
+        ]);
+
+        $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $store->update(['paystack_subaccount_code' => 'ACCT_test_store']);
+        $paystack = app(PaystackService::class);
+
+        $this->assertSame(0, Store::where('billing_tier', '!=', 'free')->count());
+        $this->assertSame('free', $store->billing_tier);
+        $this->assertSame(107.5, $paystack->customerTotal(100, $store));
+        $this->assertSame(1500, $paystack->transactionCharge(100, $store));
+
+        $store->update(['billing_tier' => 'paid']);
+
+        $this->assertSame(10.0, $paystack->commissionPercentageForStore($store));
+        $this->assertSame(105.0, $paystack->customerTotal(100, $store));
+        $this->assertSame(1000, $paystack->transactionCharge(100, $store));
     }
 
     public function test_storefront_html_renders_store_specific_open_graph_metadata_and_image_fallbacks(): void

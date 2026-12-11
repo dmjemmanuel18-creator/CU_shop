@@ -19,7 +19,7 @@ export const categoryIcons: Record<string, IconName> = {
   'Tech & Gadgets': 'laptop',
   'Books & Study': 'book',
   'Beauty & Care': 'sparkles',
-  'Dorm & Essentials': 'package',
+  'Hostel & Essentials': 'package',
   'Campus Services': 'store',
 };
 

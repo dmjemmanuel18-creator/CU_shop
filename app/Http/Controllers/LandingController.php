@@ -3,12 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Store;
+use App\Services\PaystackService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class LandingController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, PaystackService $paystack)
     {
         $featuredStores = Store::query()
             ->active()
@@ -48,6 +49,7 @@ class LandingController extends Controller
                     'slug' => $product->slug,
                     'description' => $product->description,
                     'price' => (float) $product->price,
+                    'buyerPrice' => $paystack->customerTotal((float) $product->price, $store),
                     'stock' => (int) $product->stock,
                     'imageUrl' => $product->imageUrl(),
                     'store' => [

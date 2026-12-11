@@ -15,6 +15,7 @@ interface CartStore {
   onlineCheckoutEnabled: boolean;
   onlineCheckoutAvailable: boolean;
   onlineCheckoutMessage: string | null;
+  paystackCommissionPercentage: number;
   offersPickup: boolean;
   offersDelivery: boolean;
   pickupLocation: string | null;
@@ -91,6 +92,7 @@ export default function Cart({ stores }: CartProps) {
                   onlineCheckoutEnabled={store.onlineCheckoutEnabled}
                   onlineCheckoutAvailable={store.onlineCheckoutAvailable}
                   onlineCheckoutMessage={store.onlineCheckoutMessage}
+                  paystackCommissionPercentage={store.paystackCommissionPercentage}
                   offersPickup={store.offersPickup}
                   offersDelivery={store.offersDelivery}
                   pickupLocation={store.pickupLocation}

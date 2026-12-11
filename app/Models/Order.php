@@ -11,6 +11,12 @@ class Order extends Model
 {
     use HasFactory;
 
+    public function setBuyerPhoneAttribute(?string $phone): void
+    {
+        $this->attributes['buyer_phone'] = $phone;
+        $this->attributes['buyer_phone_normalized'] = preg_replace('/\D+/', '', (string) $phone) ?: null;
+    }
+
     protected $fillable = [
         'store_id',
         'user_id',
@@ -31,6 +37,7 @@ class Order extends Model
         'subtotal',
         'delivery_fee',
         'total',
+        'payment_total',
         'payment_fee',
         'notes',
     ];
@@ -41,6 +48,7 @@ class Order extends Model
             'subtotal' => 'decimal:2',
             'delivery_fee' => 'decimal:2',
             'total' => 'decimal:2',
+            'payment_total' => 'decimal:2',
             'payment_fee' => 'decimal:2',
             'paid_at' => 'datetime',
             'checkout_expires_at' => 'datetime',
@@ -75,7 +83,7 @@ class Order extends Model
             $lines[] = "- {$item->quantity}x {$item->product_name} (₦{$lineTotal})";
         }
 
-        $fulfillment = $this->fulfillment_type === 'dorm_delivery' ? 'Dorm Delivery' : 'Campus Pickup';
+        $fulfillment = $this->fulfillment_type === 'hostel_delivery' ? 'Hostel Delivery' : 'Campus Pickup';
 
         $lines[] = '';
         if ((float) $this->delivery_fee > 0) {
@@ -84,7 +92,7 @@ class Order extends Model
 
         $lines[] = 'Total: ₦' . number_format((float) $this->total, 2);
         $lines[] = "Buyer: {$this->buyer_name} ({$this->buyer_phone})";
-        $location = $this->fulfillment_type === 'dorm_delivery' ? $this->delivery_zone : $this->pickup_location;
+        $location = $this->fulfillment_type === 'hostel_delivery' ? $this->delivery_zone : $this->pickup_location;
         $lines[] = "Fulfillment: {$fulfillment}" . ($location ? " - {$location}" : '');
 
         if ($this->notes) {

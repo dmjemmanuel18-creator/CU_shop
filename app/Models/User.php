@@ -17,12 +17,22 @@ class User extends Authenticatable
         'student_id',
         'role',
         'phone',
+        'billing_hostel',
+        'billing_room',
         'password',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'billing_hostel',
+        'billing_room',
+        'billing_address',
+        'billing_address_line_2',
+        'billing_city',
+        'billing_state',
+        'billing_postal_code',
+        'billing_country',
     ];
 
     protected function casts(): array

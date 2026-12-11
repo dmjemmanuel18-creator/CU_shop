@@ -20,9 +20,10 @@ class StoreOnboardingController extends Controller
         $user = $request->user();
         $draft = $user->stores()->where('status', 'draft')->latest()->first();
         $canStartSetup = $request->session()->get('shop_setup_available') === true
-            && ! $user->stores()->exists();
+            && (! $user->stores()->exists() || $request->boolean('new'));
+        $canAddAnotherStore = $request->boolean('new') && $user->role === 'vendor';
 
-        abort_unless($user->role === 'vendor' && ($canStartSetup || $draft), 403);
+        abort_unless($user->role === 'vendor' && ($canStartSetup || $canAddAnotherStore || $draft), 403);
 
         $paystackBanks = [];
         if ($paystack->isConfigured()) {
@@ -42,7 +43,7 @@ class StoreOnboardingController extends Controller
             'bannerStyles' => Store::BANNER_STYLES,
             'paystackAvailable' => $paystack->isConfigured(),
             'paystackBanks' => $paystackBanks,
-            'platformCommissionPercentage' => (float) config('paystack.platform_commission_percentage', 0),
+            'platformCommissionPercentage' => $paystack->commissionPercentageForTier('free'),
             'draftStore' => $draft ? [
                 'name' => $draft->name,
                 'slug' => $draft->slug,
@@ -110,6 +111,9 @@ class StoreOnboardingController extends Controller
 
     public function store(Request $request): JsonResponse|RedirectResponse
     {
+        abort_unless($request->user()->role === 'vendor', 403);
+
+        $requestedStatus = $request->input('status', 'active');
         $statusWasProvided = $request->exists('status');
         $draft = $statusWasProvided
             ? $request->user()->stores()->where('status', 'draft')->latest()->first()
@@ -126,7 +130,7 @@ class StoreOnboardingController extends Controller
 
         $validated = $request->validate([
             'status' => ['sometimes', Rule::in(['draft', 'active'])],
-            'agreement' => $request->input('status') === 'active'
+            'agreement' => $requestedStatus === 'active'
                 ? ['required', 'accepted']
                 : ['nullable', 'boolean'],
             'name' => ['required', 'string', 'max:120'],

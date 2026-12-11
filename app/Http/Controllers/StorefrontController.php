@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Store;
+use App\Support\StorefrontLayout;
 use App\Services\PaystackService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,9 @@ class StorefrontController extends Controller
 {
     public function show(Request $request, Store $store, PaystackService $paystack)
     {
-        abort_unless($store->is_active && $store->status === 'active', 404);
+        $editorPreview = $request->boolean('shop_editor_preview')
+            && $request->user()?->id === $store->user_id;
+        abort_unless(($store->is_active && $store->status === 'active') || $editorPreview, 404);
 
         $products = $store->products()
             ->where('is_active', true)
@@ -58,7 +61,10 @@ class StorefrontController extends Controller
         }
 
         return Inertia::render('Storefront/Show', [
+            'editorPreview' => $editorPreview,
             'socialMeta' => $socialMeta,
+            'storefrontChrome' => StorefrontLayout::footerFor($store),
+            'layout' => StorefrontLayout::forStore($store),
             'store' => [
                 'id' => (int) $store->id,
                 'name' => $store->name,
@@ -74,6 +80,11 @@ class StorefrontController extends Controller
                 'coverImageUrl' => $store->cover_image_url ?? $products->first()?->imageUrl(),
                 'logoUrl' => $store->logo_url,
                 'accentColor' => $store->accent_color,
+                'backgroundColor' => $store->background_color,
+                'surfaceColor' => $store->surface_color,
+                'textColor' => $store->text_color,
+                'mutedTextColor' => $store->muted_text_color,
+                'borderColor' => $store->border_color,
                 'bannerStyle' => $store->banner_style,
                 'layoutStyle' => $store->layout_style,
                 'announcementBanner' => $store->announcement_banner,
@@ -91,6 +102,7 @@ class StorefrontController extends Controller
                 'onlineCheckoutEnabled' => (bool) $store->accepts_online_payment,
                 'onlineCheckoutAvailable' => $paystack->canCheckoutStore($store),
                 'onlineCheckoutMessage' => $paystack->checkoutUnavailableReason($store),
+                'paystackCommissionPercentage' => $paystack->checkoutCommissionPercentage($store),
                 'returnPolicy' => $store->return_policy,
                 'orderInstructions' => $store->order_instructions,
             ],
@@ -148,13 +160,22 @@ class StorefrontController extends Controller
         ];
 
         $storeData = [
+            'logoUrl' => $store->logo_url,
+            'storefrontChrome' => StorefrontLayout::footerFor($store),
             'name' => $store->name,
             'slug' => $store->slug,
             'category' => $store->category,
             'verified' => $store->isVerified(),
+            'accentColor' => $store->accent_color,
+            'backgroundColor' => $store->background_color,
+            'surfaceColor' => $store->surface_color,
+            'textColor' => $store->text_color,
+            'mutedTextColor' => $store->muted_text_color,
+            'borderColor' => $store->border_color,
             'onlineCheckoutEnabled' => (bool) $store->accepts_online_payment,
             'onlineCheckoutAvailable' => $paystack->canCheckoutStore($store),
             'onlineCheckoutMessage' => $paystack->checkoutUnavailableReason($store),
+            'paystackCommissionPercentage' => $paystack->checkoutCommissionPercentage($store),
             'offersPickup' => $store->offers_pickup,
             'offersDelivery' => $store->offers_delivery,
             'pickupLocation' => $store->pickup_location,
@@ -209,7 +230,7 @@ class StorefrontController extends Controller
             'buyer_name' => ['required', 'string', 'max:120'],
             'buyer_phone' => ['required', 'string', 'max:30'],
             'buyer_email' => ['required_if:payment_method,paystack', 'nullable', 'email', 'max:255'],
-            'fulfillment_type' => ['required', Rule::in(['campus_pickup', 'dorm_delivery'])],
+            'fulfillment_type' => ['required', Rule::in(['campus_pickup', 'hostel_delivery'])],
             'delivery_zone' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['required', Rule::in(['contact', 'paystack'])],
@@ -221,13 +242,13 @@ class StorefrontController extends Controller
         if ($validated['fulfillment_type'] === 'campus_pickup' && ! $store->offers_pickup) {
             throw ValidationException::withMessages(['fulfillment_type' => 'This shop does not currently offer campus pickup.']);
         }
-        if ($validated['fulfillment_type'] === 'dorm_delivery' && ! $store->offers_delivery) {
+        if ($validated['fulfillment_type'] === 'hostel_delivery' && ! $store->offers_delivery) {
             throw ValidationException::withMessages(['fulfillment_type' => 'This shop does not currently offer campus delivery.']);
         }
 
         $deliveryZone = null;
         $deliveryFee = 0.0;
-        if ($validated['fulfillment_type'] === 'dorm_delivery') {
+        if ($validated['fulfillment_type'] === 'hostel_delivery') {
             $deliveryZone = collect($store->delivery_zones ?? [])
                 ->firstWhere('name', $validated['delivery_zone'] ?? null);
 
@@ -258,7 +279,7 @@ class StorefrontController extends Controller
         }
 
         $isPaystackCheckout = $validated['payment_method'] === 'paystack';
-        $order = DB::transaction(function () use ($request, $store, $validated, $selected, $deliveryZone, $deliveryFee, $isPaystackCheckout): Order {
+        $order = DB::transaction(function () use ($request, $store, $validated, $selected, $deliveryZone, $deliveryFee, $isPaystackCheckout, $paystack): Order {
             $products = Product::where('store_id', $store->id)
                 ->where('is_active', true)
                 ->whereIn('id', $selected->keys()->all())
@@ -300,6 +321,7 @@ class StorefrontController extends Controller
             }
 
             $subtotal = round($subtotal, 2);
+            $total = round($subtotal + $deliveryFee, 2);
             $reference = $isPaystackCheckout ? 'CS-PAY-' . strtoupper(Str::random(24)) : null;
             $order = Order::create([
                 'store_id' => $store->id,
@@ -321,7 +343,8 @@ class StorefrontController extends Controller
                 'delivery_zone' => $deliveryZone['name'] ?? null,
                 'subtotal' => $subtotal,
                 'delivery_fee' => $deliveryFee,
-                'total' => round($subtotal + $deliveryFee, 2),
+                'total' => $total,
+                'payment_total' => $isPaystackCheckout ? $paystack->customerTotal($total, $store) : null,
                 'notes' => $validated['notes'] ?? null,
             ]);
 
@@ -341,6 +364,7 @@ class StorefrontController extends Controller
                     'order_number' => $order->order_number,
                     'authorization_url' => $payment['authorization_url'] ?? null,
                     'payment_reference' => $order->payment_reference,
+                    'paystack' => $payment,
                 ], 201);
             } catch (Throwable $exception) {
                 report($exception);
@@ -384,7 +408,18 @@ class StorefrontController extends Controller
             ->firstOrFail();
 
         $data = [
-            'store' => ['name' => $store->name, 'slug' => $store->slug],
+            'store' => [
+                'name' => $store->name,
+                'slug' => $store->slug,
+                'storefrontChrome' => StorefrontLayout::footerFor($store),
+                'logoUrl' => $store->logo_url,
+                'accentColor' => $store->accent_color,
+                'backgroundColor' => $store->background_color,
+                'surfaceColor' => $store->surface_color,
+                'textColor' => $store->text_color,
+                'mutedTextColor' => $store->muted_text_color,
+                'borderColor' => $store->border_color,
+            ],
             'order' => [
                 'orderNumber' => $order->order_number,
                 'status' => $order->status,
@@ -393,8 +428,8 @@ class StorefrontController extends Controller
                 'paymentReference' => $order->payment_reference,
                 'total' => (float) $order->total,
                 'paymentFee' => (float) $order->payment_fee,
-                'amountPaid' => round((float) $order->total + (float) $order->payment_fee, 2),
-                'deliveryFee' => (float) $order->delivery_fee,
+                'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
+                'deliveryFee' => (float) ($order->payment_delivery_fee ?? $order->delivery_fee),
                 'fulfillmentType' => $order->fulfillment_type,
                 'pickupLocation' => $order->pickup_location,
                 'deliveryZone' => $order->delivery_zone,

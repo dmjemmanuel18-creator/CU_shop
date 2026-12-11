@@ -456,7 +456,7 @@ export default function Create({
                     <input id="paystack-account-number" type="text" inputMode="numeric" autoComplete="off" maxLength={10} value={form.data.account_number} onChange={(event) => form.setData('account_number', event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="Enter account number" />
                     {form.errors.account_number && <small className="field-error">{form.errors.account_number}</small>}
                     {draftStore?.payoutAccountName && <small>Verified account name: {draftStore.payoutAccountName}</small>}
-                    <p className="shop-form-hint">Paystack verifies the account before enabling checkout. Campus Store commission: {platformCommissionPercentage}%; Paystack processing charges are deducted from the seller payout.</p>
+                    <p className="shop-form-hint">Paystack verifies the account before enabling checkout. The {platformCommissionPercentage}% Free-tier commission is split equally: half is added to the buyer’s checkout total and half is deducted from the seller’s proceeds. Paystack processing charges are deducted separately from the seller payout.</p>
                   </div>}
                   {!paystackAvailable && <p className="shop-form-hint">Contact checkout remains available through {primaryContactLabel}. Paystack credentials are required to enable online payments.</p>}
                 </fieldset>

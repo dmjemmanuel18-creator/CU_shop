@@ -132,7 +132,7 @@ class PaystackController extends Controller
             }
 
             $transactionSucceeded = ($transaction['status'] ?? null) === 'success';
-            $expectedAmount = (int) round((float) $lockedOrder->total * 100);
+            $expectedAmount = (int) round((float) ($lockedOrder->payment_total ?? $lockedOrder->total) * 100);
             $transactionAmount = (int) ($transaction['amount'] ?? 0);
             $transactionFee = max(0, (int) ($transaction['fees'] ?? 0));
             $amountMatches = $transactionAmount === $expectedAmount

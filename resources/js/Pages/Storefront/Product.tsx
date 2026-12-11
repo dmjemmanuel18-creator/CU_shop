@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import Icon from '../../Components/Icon';
 import ProductArt from '../../Components/ProductArt';
@@ -14,11 +15,23 @@ interface ProductDetailProps {
   store: {
     name: string;
     slug: string;
+    logoUrl: string | null;
+    storefrontChrome: {
+      logoUrl: string | null; shopName: string; shopSlug: string; copyrightText: string;
+      links: { id: string; type: string; label: string; url: string }[];
+    };
     category: string;
     verified: boolean;
+    accentColor: string;
+    backgroundColor: string;
+    surfaceColor: string;
+    textColor: string;
+    mutedTextColor: string;
+    borderColor: string;
     onlineCheckoutEnabled: boolean;
     onlineCheckoutAvailable: boolean;
     onlineCheckoutMessage: string | null;
+    paystackCommissionPercentage: number;
     offersPickup: boolean;
     offersDelivery: boolean;
     pickupLocation: string | null;
@@ -42,7 +55,14 @@ export default function ProductDetail({ store, product, moreLikeThis }: ProductD
   const [quantity, setQuantity] = useState(1);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const { items: savedCart, addItem, setQuantity: setCartQuantity, clearStore } = useCampusCart();
-
+  const storefrontStyle = {
+    '--shopfront-accent': store.accentColor,
+    '--shopfront-background': store.backgroundColor,
+    '--shopfront-surface': store.surfaceColor,
+    '--shopfront-text': store.textColor,
+    '--shopfront-muted': store.mutedTextColor,
+    '--shopfront-border': store.borderColor,
+  } as CSSProperties;
   const storeCart = savedCart.filter((item) => item.store.slug === store.slug);
   const cartQuantity = storeCart.find((item) => item.id === product.id)?.quantity ?? 0;
   const cartItems: CheckoutCartItem[] = storeCart.map(({ id, name, price, quantity: itemQuantity, stock }) => ({ id, name, price, stock, quantity: itemQuantity }));
@@ -61,7 +81,8 @@ export default function ProductDetail({ store, product, moreLikeThis }: ProductD
   }
 
   return (
-    <SiteLayout title={`${product.name} · ${store.name}`} headerVariant="storefront">
+    <SiteLayout title={`${product.name} · ${store.name}`} headerVariant="storefront" themeStyle={storefrontStyle} storefrontChrome={store.storefrontChrome}>
+      <div className="shopfront-page shopfront-product-page" style={storefrontStyle}>
       <main className="shopfront-product-detail section-shell">
         <nav className="shopfront-product-breadcrumb" aria-label="Breadcrumb">
           <Link href={`/${encodeURIComponent(store.slug)}`}>{store.name}</Link>
@@ -126,6 +147,7 @@ export default function ProductDetail({ store, product, moreLikeThis }: ProductD
           onlineCheckoutEnabled={store.onlineCheckoutEnabled}
           onlineCheckoutAvailable={store.onlineCheckoutAvailable}
           onlineCheckoutMessage={store.onlineCheckoutMessage}
+          paystackCommissionPercentage={store.paystackCommissionPercentage}
           offersPickup={store.offersPickup}
           offersDelivery={store.offersDelivery}
           pickupLocation={store.pickupLocation}
@@ -135,6 +157,7 @@ export default function ProductDetail({ store, product, moreLikeThis }: ProductD
           onClose={() => setCheckoutOpen(false)}
         />}
       </main>
+      </div>
     </SiteLayout>
   );
 }

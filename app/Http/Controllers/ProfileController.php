@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Order;
+use App\Models\Store;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class ProfileController extends Controller
+{
+    public function show(Request $request): Response
+    {
+        $user = $request->user();
+
+        $orders = $user->orders()
+            ->with([
+                'store:id,name,slug,status,is_active',
+                'items:id,order_id,product_name,quantity',
+            ])
+            ->latest()
+            ->paginate(8)
+            ->through(fn (Order $order) => [
+                'id' => (int) $order->id,
+                'orderNumber' => $order->order_number,
+                'storeName' => $order->store?->name ?? 'Campus shop',
+                'storeSlug' => $order->store?->slug,
+                'storeActive' => (bool) ($order->store?->is_active && $order->store?->status === 'active'),
+                'status' => $order->status,
+                'paymentStatus' => $order->payment_status,
+                'paymentMethod' => $order->payment_method,
+                'total' => (float) $order->total,
+                'createdAt' => $order->created_at?->toIso8601String(),
+                'items' => $order->items->map(fn ($item) => [
+                    'name' => $item->product_name,
+                    'quantity' => (int) $item->quantity,
+                ])->values(),
+            ]);
+
+        $shops = $user->stores()
+            ->latest()
+            ->get(['id', 'name', 'slug', 'status', 'is_active'])
+            ->map(fn ($store) => [
+                'id' => (int) $store->id,
+                'name' => $store->name,
+                'slug' => $store->slug,
+                'status' => $store->status,
+                'isActive' => (bool) $store->is_active,
+            ])
+            ->values();
+
+        return Inertia::render('Profile/Show', [
+            'profile' => [
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'studentId' => $user->student_id,
+                'role' => $user->role,
+                'billingHostel' => $user->billing_hostel,
+                'billingRoom' => $user->billing_room,
+            ],
+            'orders' => $orders,
+            'shops' => $shops,
+            'campusZones' => Store::CAMPUS_ZONES,
+        ]);
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'student_id' => ['nullable', 'string', 'max:50', Rule::unique('users', 'student_id')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $user->update($validated);
+
+        return back()->with('status', 'Account details updated.');
+    }
+
+    public function updateBilling(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'billing_hostel' => ['nullable', Rule::in(Store::CAMPUS_ZONES)],
+            'billing_room' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        if (filled($validated['billing_room'] ?? null) && blank($validated['billing_hostel'] ?? null)) {
+            throw ValidationException::withMessages(['billing_hostel' => 'Choose your hostel or hall before adding a room.']);
+        }
+
+        $request->user()->update([
+            'billing_hostel' => $validated['billing_hostel'] ?? null,
+            'billing_room' => filled($validated['billing_hostel'] ?? null) ? ($validated['billing_room'] ?? null) : null,
+        ]);
+
+        return back()->with('status', 'Billing information updated.');
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $request->user()->update(['password' => $validated['password']]);
+
+        return back()->with('status', 'Password updated.');
+    }
+}

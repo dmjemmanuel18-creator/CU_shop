@@ -87,16 +87,12 @@ class PaystackService
     public function createSubaccount(Store $store, string $bankCode, string $accountNumber): array
     {
         $owner = $store->user;
-        $commission = (float) config('paystack.platform_commission_percentage', 0);
-        if ($commission < 0 || $commission >= 100) {
-            throw new RuntimeException('The Paystack platform commission must be at least 0% and below 100%.');
-        }
 
         return $this->client()->post('/subaccount', array_filter([
             'business_name' => $store->name,
             'settlement_bank' => $bankCode,
             'account_number' => $accountNumber,
-            'percentage_charge' => $commission,
+            'percentage_charge' => 1,
             'primary_contact_name' => $owner?->name ?? $store->name,
             'primary_contact_email' => $owner?->email,
             'primary_contact_phone' => $owner?->phone,
@@ -106,20 +102,64 @@ class PaystackService
     public function updateSubaccount(Store $store, string $subaccountCode, string $bankCode, string $accountNumber): array
     {
         $owner = $store->user;
-        $commission = (float) config('paystack.platform_commission_percentage', 0);
-        if ($commission < 0 || $commission >= 100) {
-            throw new RuntimeException('The Paystack platform commission must be at least 0% and below 100%.');
-        }
 
         return $this->client()->put('/subaccount/' . rawurlencode($subaccountCode), array_filter([
             'business_name' => $store->name,
             'settlement_bank' => $bankCode,
             'account_number' => $accountNumber,
-            'percentage_charge' => $commission,
+            'percentage_charge' => 1,
             'primary_contact_name' => $owner?->name ?? $store->name,
             'primary_contact_email' => $owner?->email,
             'primary_contact_phone' => $owner?->phone,
         ], fn ($value) => $value !== null))->throw()->json('data', []);
+    }
+
+    public function checkoutCommissionPercentage(Store $store): float
+    {
+        return filled($store->paystack_subaccount_code)
+            ? $this->commissionPercentageForStore($store)
+            : 0;
+    }
+
+    public function commissionPercentageForStore(Store $store): float
+    {
+        $tier = $store->billing_tier ?: 'free';
+
+        return $this->commissionPercentageForTier($tier);
+    }
+
+    public function commissionPercentageForTier(string $tier): float
+    {
+        if (! in_array($tier, Store::BILLING_TIERS, true)) {
+            throw new RuntimeException('The shop billing tier is not supported.');
+        }
+
+        return $this->validatedCommissionPercentage((float) config("paystack.tier_commission_percentages.$tier", 0));
+    }
+
+    public function customerTotal(float $sellerTotal, Store $store): float
+    {
+        $sellerTotalKobo = (int) round($sellerTotal * 100);
+        $commission = $this->checkoutCommissionPercentage($store);
+
+        if ($sellerTotalKobo < 0) {
+            throw new RuntimeException('The order total cannot be negative.');
+        }
+
+        $commissionKobo = (int) round($sellerTotalKobo * $commission / 100, 0, PHP_ROUND_HALF_UP);
+        $buyerCommissionKobo = (int) round($commissionKobo / 2, 0, PHP_ROUND_HALF_UP);
+
+        return round(($sellerTotalKobo + $buyerCommissionKobo) / 100, 2);
+    }
+
+    public function transactionCharge(float $sellerTotal, Store $store): int
+    {
+        $sellerTotalKobo = (int) round($sellerTotal * 100);
+        if ($sellerTotalKobo < 0) {
+            throw new RuntimeException('The order total cannot be negative.');
+        }
+
+        return (int) round($sellerTotalKobo * $this->checkoutCommissionPercentage($store) / 100, 0, PHP_ROUND_HALF_UP);
     }
 
     public function initialize(Order $order, Store $store, string $email): array
@@ -128,9 +168,12 @@ class PaystackService
             throw new RuntimeException('This shop is not configured for Paystack checkout.');
         }
 
+        $nameParts = preg_split('/\s+/', trim($order->buyer_name), 2) ?: [];
         $payload = [
             'email' => $email,
-            'amount' => (int) round((float) $order->total * 100),
+            'first_name' => $nameParts[0] ?? $order->buyer_name,
+            'phone' => $order->buyer_phone,
+            'amount' => (int) round((float) ($order->payment_total ?? $order->total) * 100),
             'currency' => 'NGN',
             'reference' => $order->payment_reference,
             'callback_url' => route('payments.paystack.callback'),
@@ -140,13 +183,20 @@ class PaystackService
                 'store_slug' => $store->slug,
                 'custom_fields' => [
                     ['display_name' => 'Campus Store order', 'variable_name' => 'order_number', 'value' => $order->order_number],
+                    ['display_name' => 'Payer full name', 'variable_name' => 'buyer_name', 'value' => $order->buyer_name],
+                    ['display_name' => 'Payer phone number', 'variable_name' => 'buyer_phone', 'value' => $order->buyer_phone],
                 ],
             ],
         ];
 
+        if (filled($nameParts[1] ?? null)) {
+            $payload['last_name'] = $nameParts[1];
+        }
+
         if (filled($store->paystack_subaccount_code)) {
             $payload['subaccount'] = $store->paystack_subaccount_code;
             $payload['bearer'] = 'subaccount';
+            $payload['transaction_charge'] = $this->transactionCharge((float) $order->total, $store);
         }
 
         $response = $this->client()->post('/transaction/initialize', $payload)->throw();
@@ -181,5 +231,14 @@ class PaystackService
             ->acceptJson()
             ->asJson()
             ->timeout(20);
+    }
+
+    private function validatedCommissionPercentage(float $commission): float
+    {
+        if ($commission < 0 || $commission >= 100) {
+            throw new RuntimeException('Tier commission percentages must be at least 0% and below 100%.');
+        }
+
+        return $commission;
     }
 }

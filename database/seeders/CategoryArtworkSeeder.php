@@ -17,7 +17,7 @@ class CategoryArtworkSeeder extends Seeder
             'Tech & Gadgets' => 'images/category-icons/tech-gadgets.webp',
             'Books & Study' => 'images/category-icons/books-study.webp',
             'Beauty & Care' => 'images/category-icons/beauty-care.webp',
-            'Dorm & Essentials' => 'images/category-icons/dorm-essentials.webp',
+            'Hostel & Essentials' => 'images/category-icons/hostel-essentials.webp',
             'Campus Services' => 'images/category-icons/campus-services.webp',
         ];
 

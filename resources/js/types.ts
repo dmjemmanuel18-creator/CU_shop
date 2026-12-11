@@ -12,6 +12,7 @@ export interface SharedProps extends InertiaPageProps {
   appName: string;
   auth: { user: UserSummary | null };
   flash: { status: string | null };
+  errors?: Record<string, string | string[]>;
 }
 
 export interface StorePreview {

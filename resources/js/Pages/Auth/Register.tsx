@@ -4,9 +4,10 @@ import { useState } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
 
-type SignupStage = 'role' | 'shop-preference' | 'details';
+type SignupStage = 'role' | 'shop-preference' | 'details' | 'billing';
+type Props = { campusZones: string[] };
 
-export default function Register() {
+export default function Register({ campusZones }: Props) {
   const [stage, setStage] = useState<SignupStage>('role');
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
   const form = useForm({
@@ -16,6 +17,8 @@ export default function Register() {
     email: '',
     student_id: '',
     phone: '',
+    billing_hostel: '',
+    billing_room: '',
     password: '',
     password_confirmation: '',
   });
@@ -36,9 +39,27 @@ export default function Register() {
     transitionTo('details');
   }
 
+  function continueToBilling(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    transitionTo('billing');
+  }
+
+  function submitRegistration(skipBilling = false) {
+    form.transform((data) => skipBilling ? {
+      ...data,
+      billing_hostel: '', billing_room: '',
+    } : data);
+    form.post('/register', {
+      onError: (errors) => {
+        const hasBillingError = Object.keys(errors).some((key) => key.startsWith('billing_'));
+        transitionTo(hasBillingError ? 'billing' : 'details', 'backward');
+      },
+    });
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    form.post('/register');
+    submitRegistration();
   }
 
   const isSeller = form.data.role === 'vendor';
@@ -111,7 +132,7 @@ export default function Register() {
                 <p className="auth-subtitle">Add your details to become part of Campus Store.</p>
                 {form.hasErrors && <div className="form-alert" role="alert">Please review the fields marked below.</div>}
 
-                <form onSubmit={submit} className="auth-form">
+                <form onSubmit={continueToBilling} className="auth-form">
                   <input type="hidden" name="role" value={form.data.role} />
                   {isSeller && <input type="hidden" name="open_shop" value={String(form.data.open_shop)} />}
                   <label htmlFor="name">Full name</label>
@@ -130,12 +151,34 @@ export default function Register() {
                   <label htmlFor="password_confirmation">Confirm password</label>
                   <input id="password_confirmation" name="password_confirmation" type="password" value={form.data.password_confirmation} onChange={(event) => form.setData('password_confirmation', event.target.value)} placeholder="Enter it again" autoComplete="new-password" required />
                   {form.errors.password_confirmation && <span className="field-error">{form.errors.password_confirmation}</span>}
-                  <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Creating account…' : 'Create account'} <Icon name="user-plus" size={16} /></button>
+                  <button className="button button-dark auth-submit" type="submit">Continue to billing details <Icon name="arrow-right" size={16} /></button>
                   <p className="terms-note">By continuing, you agree to keep Campus Store a friendly place for the campus community.</p>
                 </form>
 
                 <p className="auth-switch">Already have an account? <Link href="/login">Log in</Link></p>
                 <div className="auth-currency"><span>₦</span> Local campus finds, priced in Nigerian naira.</div>
+              </>}
+
+              {stage === 'billing' && <>
+                <div className="signup-billing-top"><button className="signup-billing-back" type="button" onClick={() => transitionTo('details', 'backward')}><Icon name="arrow-left" size={14} />Back</button><button type="button" onClick={() => submitRegistration(true)} disabled={form.processing}>Skip for now <Icon name="arrow-right" size={14} /></button></div>
+                <span className="eyebrow">BILLING DETAILS · OPTIONAL</span>
+                <h2>Add billing information</h2>
+                <p className="auth-subtitle">Use these details for billing records. You can update them anytime in your profile.</p>
+                <div className="signup-billing-account"><span><Icon name="user" size={17} /></span><div><b>{form.data.name}</b><small>{form.data.email}{form.data.phone ? ` · ${form.data.phone}` : ''}</small></div></div>
+                {form.hasErrors && <div className="form-alert" role="alert">{form.errors.billing_hostel || form.errors.billing_room || 'Please review the fields marked below.'}</div>}
+                <form onSubmit={submit} className="auth-form signup-billing-form">
+                  <label htmlFor="billing_hostel">Hostel / hall</label>
+                  <select id="billing_hostel" name="billing_hostel" value={form.data.billing_hostel} onChange={(event) => form.setData('billing_hostel', event.target.value)}>
+                    <option value="">Choose your hostel</option>
+                    {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                  </select>
+                  {form.errors.billing_hostel && <span className="field-error">{form.errors.billing_hostel}</span>}
+                  <label htmlFor="billing_room">Room number <span>(optional)</span></label>
+                  <input id="billing_room" name="billing_room" type="text" value={form.data.billing_room} onChange={(event) => form.setData('billing_room', event.target.value)} placeholder="e.g. A204" maxLength={40} />
+                  {form.errors.billing_room && <span className="field-error">{form.errors.billing_room}</span>}
+                  <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Creating account…' : 'Create account'} <Icon name="user-plus" size={16} /></button>
+                </form>
+                <div className="auth-currency"><span>₦</span> You can add or edit billing details from your profile later.</div>
               </>}
             </div>
           </div>

@@ -1,10 +1,11 @@
-import type { PropsWithChildren } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, PropsWithChildren } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import type { SharedProps } from '../types';
 import Icon from './Icon';
 import { useCampusCart } from '../lib/cart';
+import { elementCss, type ElementAppearance } from '../lib/storefrontElements';
 
-type HeaderVariant = 'home' | 'explore' | 'stores' | 'shops' | 'cart' | 'auth' | 'dashboard' | 'shop-setup' | 'storefront';
+type HeaderVariant = 'home' | 'explore' | 'stores' | 'shops' | 'cart' | 'profile' | 'auth' | 'dashboard' | 'shop-setup' | 'storefront';
 
 interface SiteLayoutProps extends PropsWithChildren {
   title: string;
@@ -13,6 +14,16 @@ interface SiteLayoutProps extends PropsWithChildren {
   ogTitle?: string;
   ogImage?: string;
   ogUrl?: string;
+  themeStyle?: CSSProperties;
+  storefrontChrome?: {
+    logoUrl: string | null;
+    shopName: string;
+    shopSlug: string;
+    copyrightText: string;
+    editorMode?: boolean;
+    links: { id: string; type: string; label: string; url: string }[];
+    elements?: { target: string; style: Partial<ElementAppearance> }[];
+  };
 }
 
 export function Brand({ footer = false, compact = false, className = '' }: { footer?: boolean; compact?: boolean; className?: string }) {
@@ -24,14 +35,42 @@ export function Brand({ footer = false, compact = false, className = '' }: { foo
   );
 }
 
-export default function SiteLayout({ title, headerVariant, children, description, ogTitle, ogImage, ogUrl }: SiteLayoutProps) {
+export default function SiteLayout({ title, headerVariant, children, description, ogTitle, ogImage, ogUrl, themeStyle, storefrontChrome }: SiteLayoutProps) {
   const { auth, flash } = usePage<SharedProps>().props;
   const { count: cartCount } = useCampusCart();
   const showHeader = headerVariant !== 'auth';
-  const isPublicPage = ['home', 'explore', 'stores', 'shops', 'cart', 'storefront'].includes(headerVariant);
+  const isPublicPage = ['home', 'explore', 'stores', 'shops', 'cart', 'profile', 'storefront'].includes(headerVariant);
+  const storefrontElementStyle = (target: string): CSSProperties | undefined => {
+    const style = storefrontChrome?.elements?.find((element) => element.target === target)?.style;
+    return elementCss(style);
+  };
+  const storefrontElementPositionProps = (target: string) => ({
+    'data-shop-editor-free': storefrontChrome?.elements?.find((element) => element.target === target)?.style.position === 'free' ? 'true' : undefined,
+  });
+  const captureStorefrontEditorClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!storefrontChrome?.editorMode || window.parent === window) return;
+    const clicked = event.target as HTMLElement;
+    const target = clicked.closest<HTMLElement>('[data-shop-editor-target]');
+    const section = clicked.closest<HTMLElement>('[data-shop-editor-section]');
+    if (!target && !section) {
+      if ((event.target as HTMLElement).closest('a, button')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    window.parent.postMessage({
+      type: 'campus-store-editor:select',
+      target: target?.dataset.shopEditorTarget ?? 'section',
+      sectionId: target?.closest<HTMLElement>('[data-shop-editor-section]')?.dataset.shopEditorSection ?? section?.dataset.shopEditorSection,
+      stickerId: target?.dataset.shopEditorStickerId,
+    }, window.location.origin);
+  };
 
   return (
-    <>
+    <div className={themeStyle ? 'site-layout site-layout--themed' : 'site-layout'} data-shop-editor-mode={storefrontChrome?.editorMode ? 'true' : undefined} style={themeStyle} onClickCapture={captureStorefrontEditorClick}>
       <Head title={title}>
         <meta head-key="description" name="description" content={description ?? 'Campus Store is the Campus Marketplace for student-run shops and campus finds at Covenant University, Ota, Ogun State.'} />
         <meta head-key="application-name" name="application-name" content="Campus Store" />
@@ -45,7 +84,12 @@ export default function SiteLayout({ title, headerVariant, children, description
       </Head>
       {showHeader && <header className={`site-header site-header--${headerVariant}`}>
         <div className="nav-shell">
-          <Brand />
+          {headerVariant === 'storefront' && storefrontChrome ? (
+            <Link className="storefront-shell-brand" data-shop-editor-target={storefrontChrome.editorMode ? 'header:brand' : undefined} {...storefrontElementPositionProps('header:brand')} style={storefrontElementStyle('header:brand')} href={`/${encodeURIComponent(storefrontChrome.shopSlug)}`}>
+              <img src={storefrontChrome.logoUrl || '/images/campus-store-logo.png'} alt="" />
+              <span>{storefrontChrome.shopName}</span>
+            </Link>
+          ) : <Brand />}
           {headerVariant !== 'storefront' && <nav className="main-nav" aria-label="Main navigation">
             {headerVariant === 'home' && <>
               <Link href="/explore">Explore</Link>
@@ -81,15 +125,22 @@ export default function SiteLayout({ title, headerVariant, children, description
               <Link href="/stores">All products</Link>
               <Link href="/shops">All shops</Link>
             </>}
+            {headerVariant === 'profile' && <>
+              <Link href="/explore">Explore</Link>
+              <Link href="/stores">All products</Link>
+              <Link href="/shops">All shops</Link>
+            </>}
           </nav>}
           <div className="nav-actions">
+            {headerVariant === 'storefront' && <Link className="storefront-shell-back" href="/shops"><Icon name="arrow-left" size={15} />All shops</Link>}
+            {auth.user && <Link className={`nav-login nav-profile-link${headerVariant === 'profile' ? ' is-active' : ''}`} href="/profile"><Icon name="user" size={15} />Profile</Link>}
             {headerVariant !== 'cart' && <Link className="nav-cart" href="/cart" aria-label={`Cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : ''}`}>
               <Icon name="cart" size={19} />{cartCount > 0 && <span className="nav-cart-count">{cartCount > 99 ? '99+' : cartCount}</span>}
             </Link>}
-            {auth.user ? (
+            {headerVariant === 'storefront' ? null : auth.user ? (
               <>
                 <span className="nav-user">Hi, {auth.user.name.split(' ')[0]}</span>
-                {isPublicPage && auth.user.role === 'vendor' && <Link className="nav-login" href="/dashboard">My dashboard</Link>}
+                {isPublicPage && auth.user.role === 'vendor' && <Link className="nav-login" href="/seller-admin">My dashboard</Link>}
                 <button className="nav-login nav-logout" onClick={() => router.post('/logout')}>Log out</button>
               </>
             ) : (
@@ -103,13 +154,31 @@ export default function SiteLayout({ title, headerVariant, children, description
       </header>}
       {flash.status && <div className="flash-message" role="status">{flash.status}</div>}
       <main>{children}</main>
-      <footer className="site-footer">
-        <div className="footer-shell">
-          <Brand footer />
-          <p>Made for campus life at Covenant University, Ota, Ogun State.</p>
-          <div className="hero-note"><span className="avatar-stack" aria-hidden="true"><i>CU</i><i>+</i><i>₦</i></span><span>Campus sellers<br /></span></div>
-        </div>
-      </footer>
-    </>
+      {headerVariant === 'storefront' && storefrontChrome ? (
+        <footer className="site-footer shopfront-site-footer">
+          <div className="shopfront-footer-main section-shell">
+            <Link className="shopfront-footer-brand" data-shop-editor-target={storefrontChrome.editorMode ? 'footer:brand' : undefined} {...storefrontElementPositionProps('footer:brand')} style={storefrontElementStyle('footer:brand')} href={`/${encodeURIComponent(storefrontChrome.shopSlug)}`}>
+              <img src={storefrontChrome.logoUrl || '/images/campus-store-logo.png'} alt="" />
+              <strong>{storefrontChrome.shopName}</strong>
+            </Link>
+            <nav className="shopfront-footer-links" data-shop-editor-target={storefrontChrome.editorMode ? 'footer:links' : undefined} {...storefrontElementPositionProps('footer:links')} style={storefrontElementStyle('footer:links')} aria-label={`${storefrontChrome.shopName} social and policy links`}>
+              {storefrontChrome.links.map((link) => <a key={link.id} data-shop-editor-target={storefrontChrome.editorMode ? 'footer:links' : undefined} {...storefrontElementPositionProps('footer:links')} style={storefrontElementStyle('footer:links')} className={`shopfront-footer-link shopfront-footer-link--${link.type}`} href={link.url} target={link.url.startsWith('https://') ? '_blank' : undefined} rel={link.url.startsWith('https://') ? 'noopener noreferrer' : undefined}>{link.label}</a>)}
+            </nav>
+          </div>
+          <div className="shopfront-footer-bottom section-shell">
+            <p data-shop-editor-target={storefrontChrome.editorMode ? 'footer:copyright' : undefined} {...storefrontElementPositionProps('footer:copyright')} style={storefrontElementStyle('footer:copyright')}>{storefrontChrome.copyrightText}</p>
+            <span>Powered by <Link href="/">Campus Store</Link></span>
+          </div>
+        </footer>
+      ) : (
+        <footer className="site-footer">
+          <div className="footer-shell">
+            <Brand footer />
+            <p>Made for campus life at Covenant University, Ota, Ogun State.</p>
+            <div className="hero-note"><span className="avatar-stack" aria-hidden="true"><i>CU</i><i>+</i><i>₦</i></span><span>Campus sellers<br /></span></div>
+          </div>
+        </footer>
+      )}
+    </div>
   );
 }

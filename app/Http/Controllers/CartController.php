@@ -20,6 +20,7 @@ class CartController extends Controller
             'onlineCheckoutEnabled' => (bool) $store->accepts_online_payment,
             'onlineCheckoutAvailable' => $paystack->canCheckoutStore($store),
             'onlineCheckoutMessage' => $paystack->checkoutUnavailableReason($store),
+            'paystackCommissionPercentage' => $paystack->checkoutCommissionPercentage($store),
             'offersPickup' => $store->offers_pickup,
             'offersDelivery' => $store->offers_delivery,
             'pickupLocation' => $store->pickup_location,

@@ -1,0 +1,208 @@
+import type { MouseEvent as ReactMouseEvent, PropsWithChildren, ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import Icon from './Icon';
+import type { SharedProps } from '../types';
+
+export type AdminStore = {
+  id: number;
+  name: string;
+  slug: string;
+  status: string;
+  isActive: boolean;
+  verificationStatus: string;
+  productsCount: number;
+  ordersCount: number;
+};
+
+export type ActiveAdminStore = Pick<AdminStore, 'id' | 'name' | 'slug' | 'status' | 'isActive' | 'verificationStatus'> & {
+  category: string;
+  tagline: string | null;
+  subcategories: string[];
+  logoUrl: string | null;
+  productsCount: number;
+  ordersCount: number;
+};
+
+type Props = PropsWithChildren<{
+  title: string;
+  active: string;
+  stores: AdminStore[];
+  activeStore: ActiveAdminStore;
+  actions?: ReactNode;
+}>;
+
+const navGroups = [
+  { label: 'Workspace', links: [
+    { key: 'home', label: 'Home', href: '/seller-admin', icon: 'home' },
+    { key: 'orders', label: 'Orders', href: '/seller-admin/orders', icon: 'bag' },
+    { key: 'products', label: 'Products', href: '/seller-admin/products', icon: 'box' },
+    { key: 'customers', label: 'Customers', href: '/seller-admin/customers', icon: 'users' },
+    { key: 'analytics', label: 'Analytics', href: '/seller-admin/analytics', icon: 'chart' },
+  ] },
+  { label: 'Sales channels', links: [
+    { key: 'design', label: 'Shop editor', href: '/seller-admin/design', icon: 'store' },
+  ] },
+  { label: 'Manage', links: [
+    { key: 'settings', label: 'Settings', href: '/seller-admin/settings', icon: 'settings' },
+  ] },
+];
+
+const shortcuts = navGroups.flatMap((group) => group.links);
+
+export default function AdminLayout({ title, active, stores, activeStore, actions, children }: Props) {
+  const { auth, flash, errors } = usePage<SharedProps>().props;
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const commandDialogRef = useRef<HTMLElement | null>(null);
+  const commandInputRef = useRef<HTMLInputElement | null>(null);
+  const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const baseUrl = typeof window === 'undefined' ? '/seller-admin' : window.location.pathname;
+  const results = useMemo(() => shortcuts.filter((item) => item.label.toLowerCase().includes(search.toLowerCase())), [search]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+      if (event.key === 'Escape') {
+        setSearchOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    const onOpen = () => setSearchOpen(true);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('seller-admin:search', onOpen);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('seller-admin:search', onOpen);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = commandDialogRef.current;
+    const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    commandInputRef.current?.focus();
+
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !dialog) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector)).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    dialog?.addEventListener('keydown', trapFocus);
+    return () => {
+      dialog?.removeEventListener('keydown', trapFocus);
+      (previousFocus ?? searchTriggerRef.current)?.focus();
+    };
+  }, [searchOpen]);
+
+  const storeHref = (href: string) => `${href}?store=${encodeURIComponent(activeStore.slug)}`;
+  const openShopEditor = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setMobileOpen(false);
+    const width = Math.max(800, Math.min(1800, window.screen.availWidth || 1200));
+    const height = Math.max(600, Math.min(1200, window.screen.availHeight || 800));
+    const popup = window.open(
+      storeHref('/seller-admin/design'),
+      `campus-store-editor-${activeStore.id}`,
+      `popup=yes,width=${width},height=${height},left=0,top=0,resizable=yes,scrollbars=yes`,
+    );
+    if (!popup) window.location.assign(storeHref('/seller-admin/design'));
+    else popup.focus();
+  };
+  const isLive = activeStore.isActive && activeStore.status === 'active';
+  const statusLabel = activeStore.verificationStatus === 'verified'
+    ? 'Verified'
+    : activeStore.status === 'draft' ? 'Draft' : 'Pending review';
+
+  return (
+    <div className="admin-shell">
+      <Head title={`${title} · ${activeStore.name}`}>
+        <meta name="theme-color" content="#111827" />
+      </Head>
+      <button className={`admin-mobile-scrim${mobileOpen ? ' is-visible' : ''}`} aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
+      <aside className={`admin-sidebar${mobileOpen ? ' is-open' : ''}`}>
+        <Link className="admin-brand" href="/seller-admin">
+          <img src="/images/campus-store-logo.png" alt="" />
+          <span><strong>Campus Store</strong><small>Seller workspace</small></span>
+        </Link>
+
+        <label className="admin-store-switcher-label" htmlFor="admin-store-switcher">Your shop</label>
+        <div className="admin-store-switcher-wrap">
+          {activeStore.logoUrl ? <img className="admin-store-avatar" src={activeStore.logoUrl} alt="" /> : <span className="admin-store-avatar admin-store-avatar--placeholder">{activeStore.name.slice(0, 1).toUpperCase()}</span>}
+          <select id="admin-store-switcher" value={activeStore.slug} onChange={(event) => router.visit(`${baseUrl}?store=${encodeURIComponent(event.target.value)}`)} aria-label="Choose a shop">
+            {stores.map((store) => <option key={store.id} value={store.slug}>{store.name}</option>)}
+          </select>
+          <span className="admin-chevron">⌄</span>
+        </div>
+
+        <nav className="admin-nav" aria-label="Seller admin">
+          {navGroups.map((group) => <section className="admin-nav-group" key={group.label}>
+            <div className="admin-nav-label">{group.label}</div>
+            {group.links.map((item) => item.key === 'design' ? <a key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} href={storeHref(item.href)} onClick={openShopEditor}>
+              <Icon name={item.icon as never} size={18} /><span>{item.label}</span>
+            </a> : <Link key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} href={storeHref(item.href)} onClick={() => setMobileOpen(false)}>
+              <Icon name={item.icon as never} size={18} /><span>{item.label}</span>
+              {item.key === 'orders' && stores.length > 0 && activeStore.ordersCount > 0 && <small>{activeStore.ordersCount}</small>}
+            </Link>)}
+          </section>)}
+        </nav>
+
+        <div className="admin-sidebar-bottom">
+          <a className="admin-nav-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer"><Icon name="external" size={18} /><span>View storefront</span></a>
+          <Link className="admin-nav-link" href="/stores/create?new=1"><Icon name="plus" size={18} /><span>Open another shop</span></Link>
+          <div className="admin-account">
+            <span className="admin-account-avatar">{(auth.user?.name ?? 'S').slice(0, 1).toUpperCase()}</span>
+            <Link className="admin-account-copy" href="/profile"><strong>{auth.user?.name ?? 'Seller account'}</strong><small>Profile & account</small></Link>
+            <button type="button" className="admin-account-menu" aria-label="Log out" title="Log out" onClick={() => router.post('/logout')}>↗</button>
+          </div>
+        </div>
+      </aside>
+
+      <main className="admin-main">
+        <header className="admin-topbar">
+          <button className="admin-mobile-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Icon name="menu" size={21} /></button>
+          <button ref={searchTriggerRef} className="admin-command-trigger" type="button" onClick={() => setSearchOpen(true)}><Icon name="search" size={17} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
+          <div className="admin-topbar-actions"><span className={`admin-status-pill ${isLive ? 'is-live' : 'is-draft'}`}><i />{isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">View store <Icon name="external" size={15} /></a></div>
+        </header>
+
+        <div className="admin-page-wrap">
+          <div className="admin-page-heading">
+            <div><div className="admin-eyebrow">{activeStore.name}</div><h1>{title}</h1></div>
+            {actions && <div className="admin-heading-actions">{actions}</div>}
+          </div>
+          {flash.status && <div className="admin-flash" role="status"><Icon name="check" size={16} /><span>{flash.status}</span></div>}
+          {errors?.status && <div className="admin-flash admin-flash--error" role="alert"><Icon name="close" size={16} /><span>{Array.isArray(errors.status) ? errors.status[0] : errors.status}</span></div>}
+          {children}
+        </div>
+      </main>
+
+      {searchOpen && <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
+        <section ref={commandDialogRef} className="admin-command-dialog" role="dialog" aria-modal="true" aria-label="Search seller workspace">
+          <div className="admin-command-input"><Icon name="search" size={19} /><input ref={commandInputRef} placeholder="Search pages and actions…" value={search} onChange={(event) => setSearch(event.target.value)} /><kbd>ESC</kbd></div>
+          <div className="admin-command-results">{results.length ? results.map((item) => item.key === 'design' ? <a key={item.key} href={storeHref(item.href)} onClick={(event) => { setSearchOpen(false); openShopEditor(event); }}><Icon name={item.icon as never} size={17} /><span>{item.label}</span><span className="admin-command-enter">↗</span></a> : <Link key={item.key} href={storeHref(item.href)} onClick={() => setSearchOpen(false)}><Icon name={item.icon as never} size={17} /><span>{item.label}</span><span className="admin-command-enter">↵</span></Link>) : <p>No matching pages.</p>}</div>
+        </section>
+      </div>}
+    </div>
+  );
+}

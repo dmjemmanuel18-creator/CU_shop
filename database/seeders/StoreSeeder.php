@@ -39,7 +39,7 @@ class StoreSeeder extends Seeder
                 'user_id' => $daniel->id,
                 'name' => 'ByteHub Campus Tech',
                 'slug' => 'byte-hub',
-                'bio' => 'USB-C hubs, braided fast-charge cables, laptop stands, and dorm desk gear.',
+                'bio' => 'USB-C hubs, braided fast-charge cables, laptop stands, and hostel desk gear.',
                 'whatsapp_number' => '+2348028928901',
                 'category' => 'Tech & Gadgets',
                 'verification_status' => 'verified',
