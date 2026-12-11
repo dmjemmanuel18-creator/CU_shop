@@ -87,7 +87,9 @@ Route::middleware('auth')->group(function () {
 });
 
 // Public Storefront routes MUST stay at the bottom so static routes take precedence.
+Route::get('/{store:slug}/checkout', [StorefrontController::class, 'checkout'])->name('storefront.checkout');
 Route::get('/{store:slug}/products/{productSlug}', [StorefrontController::class, 'product'])->name('storefront.products.show');
 Route::get('/{store:slug}', [StorefrontController::class, 'show'])->name('storefront.show');
 Route::post('/{store:slug}/orders', [StorefrontController::class, 'placeOrder'])->name('storefront.orders.store');
+Route::get('/{store:slug}/orders/{order}/receipt', [StorefrontController::class, 'receipt'])->name('storefront.order-receipt');
 Route::get('/{store:slug}/orders/{order}', [StorefrontController::class, 'confirmation'])->name('storefront.order-confirmation');

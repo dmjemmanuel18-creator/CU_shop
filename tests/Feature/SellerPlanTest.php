@@ -400,4 +400,98 @@ class SellerPlanTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Dashboard/Design'));
     }
+
+    public function test_seller_plan_page_reads_commission_percentages_from_config(): void
+    {
+        config([
+            'paystack.tier_commission_percentages.free' => 20,
+            'paystack.tier_commission_percentages.paid' => 15,
+        ]);
+
+        $seller = User::create([
+            'name' => 'Plan Rate Seller',
+            'email' => 'plan-rates@cushop.edu',
+            'role' => 'vendor',
+            'seller_plan_selected' => false,
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($seller)
+            ->get(route('seller-plan.show', ['from' => 'signup']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/SellerPlan')
+                ->where('freeCommissionPercentage', 20)
+                ->where('proCommissionPercentage', 15));
+    }
+
+    public function test_dedicated_checkout_page_and_receipt_show_buyer_vat_from_commission(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        config([
+            'paystack.secret_key' => 'sk_test_123456',
+            'paystack.tier_commission_percentages.free' => 20,
+        ]);
+
+        $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $store->update([
+            'status' => 'active',
+            'is_active' => true,
+            'billing_tier' => 'free',
+            'accepts_online_payment' => true,
+            'paystack_subaccount_code' => 'ACCT_test_subaccount',
+        ]);
+
+        $this->get(route('storefront.checkout', ['store' => $store->slug]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Storefront/Checkout')
+                ->where('store.slug', $store->slug)
+                ->where('store.paystackCommissionPercentage', 20));
+
+        $product = Product::where('store_id', $store->id)->firstOrFail();
+        $order = \App\Models\Order::create([
+            'store_id' => $store->id,
+            'order_number' => 'CS-RECEIPT-001',
+            'buyer_name' => 'Tobi Ade',
+            'buyer_phone' => '08012345678',
+            'buyer_email' => 'tobi@cushop.edu',
+            'status' => 'confirmed',
+            'payment_method' => 'paystack',
+            'payment_status' => 'paid',
+            'payment_reference' => 'CS-PAY-RECEIPT-001',
+            'paid_at' => now(),
+            'fulfillment_type' => 'campus_pickup',
+            'pickup_location' => 'Student Union',
+            'subtotal' => 10000,
+            'delivery_fee' => 0,
+            'total' => 10000,
+            'payment_total' => 11000,
+            'payment_fee' => 0,
+        ]);
+        \App\Models\OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'unit_price' => 10000,
+            'quantity' => 1,
+            'line_total' => 10000,
+        ]);
+
+        $this->get(route('storefront.order-confirmation', ['store' => $store->slug, 'order' => $order->order_number]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Storefront/OrderConfirmation')
+                ->where('order.vatAmount', 1000)
+                ->where('order.amountPaid', 11000)
+                ->where('order.receiptUrl', route('storefront.order-receipt', ['store' => $store->slug, 'order' => $order->order_number])));
+
+        $this->get(route('storefront.order-receipt', ['store' => $store->slug, 'order' => $order->order_number]))
+            ->assertOk()
+            ->assertHeader('Content-Disposition', 'attachment; filename="receipt-CS-RECEIPT-001.html"')
+            ->assertSee('CS-RECEIPT-001')
+            ->assertSee('VAT')
+            ->assertSee('1,000.00')
+            ->assertSee('11,000.00');
+    }
 }

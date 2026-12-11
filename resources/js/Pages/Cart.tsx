@@ -1,10 +1,9 @@
 import { Link } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Icon from '../Components/Icon';
-import StorefrontCheckout from '../Components/StorefrontCheckout';
-import type { CheckoutCartItem, CheckoutContactMethod } from '../Components/StorefrontCheckout';
+import type { CheckoutContactMethod } from '../Components/StorefrontCheckout';
 import SiteLayout from '../Components/SiteLayout';
-import { formatNaira, productHref } from '../lib/format';
+import { checkoutHref, formatNaira, formatPercent, productHref } from '../lib/format';
 import { useCampusCart } from '../lib/cart';
 
 interface CartStore {
@@ -28,8 +27,7 @@ interface CartProps {
 }
 
 export default function Cart({ stores }: CartProps) {
-  const { items, count, setQuantity, clearCart, clearStore } = useCampusCart();
-  const [checkoutSlug, setCheckoutSlug] = useState<string | null>(null);
+  const { items, count, setQuantity, clearCart } = useCampusCart();
   const storeBySlug = useMemo(() => new Map(stores.map((store) => [store.slug, store])), [stores]);
   const groups = useMemo(() => {
     const grouped = new Map<string, typeof items>();
@@ -37,6 +35,13 @@ export default function Cart({ stores }: CartProps) {
     return [...grouped.entries()];
   }, [items]);
   const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
+  const estimatedOnlineVat = groups.reduce((vatTotal, [slug, storeItems]) => {
+    const store = storeBySlug.get(slug);
+    if (!store?.onlineCheckoutAvailable || !store.paystackCommissionPercentage) return vatTotal;
+    const shopSubtotalKobo = Math.round(storeItems.reduce((sum, item) => sum + item.price * item.quantity, 0) * 100);
+    const fullCommissionKobo = Math.round(shopSubtotalKobo * store.paystackCommissionPercentage / 100);
+    return vatTotal + Math.round(fullCommissionKobo / 2) / 100;
+  }, 0);
 
   return (
     <SiteLayout title="Your cart" headerVariant="cart">
@@ -54,8 +59,10 @@ export default function Cart({ stores }: CartProps) {
             {groups.map(([slug, storeItems]) => {
               const store = storeBySlug.get(slug);
               const shopName = store?.name ?? storeItems[0].store.name;
-              const checkoutItems: CheckoutCartItem[] = storeItems.map(({ id, name, price, quantity, stock }) => ({ id, name, price, quantity, stock }));
               const shopSubtotal = storeItems.reduce((total, item) => total + item.price * item.quantity, 0);
+              const buyerRate = store?.onlineCheckoutAvailable ? store.paystackCommissionPercentage / 2 : 0;
+              const shopSubtotalKobo = Math.round(shopSubtotal * 100);
+              const shopBuyerVat = buyerRate > 0 ? Math.round(Math.round(shopSubtotalKobo * (store?.paystackCommissionPercentage ?? 0) / 100) / 2) / 100 : 0;
 
               return <section className="campus-cart-shop" key={slug}>
                 <div className="campus-cart-shop-heading">
@@ -79,34 +86,25 @@ export default function Cart({ stores }: CartProps) {
                   <button className="campus-cart-item-remove" type="button" aria-label={`Remove ${item.name}`} onClick={() => setQuantity(slug, item.id, 0)}><Icon name="close" size={16} /></button>
                 </article>)}
                 <div className="campus-cart-shop-footer">
-                  <span>Shop subtotal <b>{formatNaira(shopSubtotal)}</b></span>
-                  {store ? <button className="button button-dark" type="button" onClick={() => setCheckoutSlug(checkoutSlug === slug ? null : slug)}>
-                    <Icon name="lock" size={15} />{checkoutSlug === slug ? 'Close checkout' : 'Checkout with this shop'}
-                  </button> : <p>This shop is no longer available. Remove these items to continue.</p>}
+                  <div className="campus-cart-shop-totals">
+                    <span>Shop subtotal <b>{formatNaira(shopSubtotal)}</b></span>
+                    {shopBuyerVat > 0 && <small className="campus-cart-vat-note">Online checkout VAT ({formatPercent(buyerRate)}%): {formatNaira(shopBuyerVat)}</small>}
+                  </div>
+                  {store ? <Link className="button button-dark" href={checkoutHref(store.slug)}>
+                    <Icon name="lock" size={15} />Checkout with this shop
+                  </Link> : <p>This shop is no longer available. Remove these items to continue.</p>}
                 </div>
-                {store && checkoutSlug === slug && <StorefrontCheckout
-                  storeSlug={store.slug}
-                  storeName={store.name}
-                  items={checkoutItems}
-                  contacts={store.contacts}
-                  onlineCheckoutEnabled={store.onlineCheckoutEnabled}
-                  onlineCheckoutAvailable={store.onlineCheckoutAvailable}
-                  onlineCheckoutMessage={store.onlineCheckoutMessage}
-                  paystackCommissionPercentage={store.paystackCommissionPercentage}
-                  offersPickup={store.offersPickup}
-                  offersDelivery={store.offersDelivery}
-                  pickupLocation={store.pickupLocation}
-                  deliveryZones={store.deliveryZones}
-                  onOrderPlaced={() => {}}
-                  onContactContinue={() => { clearStore(slug); setCheckoutSlug(null); }}
-                  onQuantityChange={(productId, quantity) => setQuantity(slug, productId, quantity)}
-                  onClose={() => setCheckoutSlug(null)}
-                />}
               </section>;
             })}
           </div>
 
-          <aside className="campus-cart-summary"><span className="eyebrow">ORDER SUMMARY</span><h2>Cart total</h2><div><span>Items ({count})</span><b>{formatNaira(subtotal)}</b></div><p>Delivery and pickup options are confirmed during each shop’s checkout.</p></aside>
+          <aside className="campus-cart-summary">
+            <span className="eyebrow">ORDER SUMMARY</span>
+            <h2>Cart total</h2>
+            <div><span>Items ({count})</span><b>{formatNaira(subtotal)}</b></div>
+            {estimatedOnlineVat > 0 && <div><span>Est. online checkout VAT</span><b>{formatNaira(estimatedOnlineVat)}</b></div>}
+            <p>Delivery, pickup, and final VAT are confirmed during each shop’s checkout.</p>
+          </aside>
         </div>}
       </main>
     </SiteLayout>

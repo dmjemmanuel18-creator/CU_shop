@@ -1,4 +1,5 @@
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PropsWithChildren } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import type { SharedProps } from '../types';
 import Icon from './Icon';
@@ -38,8 +39,30 @@ export function Brand({ footer = false, compact = false, className = '' }: { foo
 export default function SiteLayout({ title, headerVariant, children, description, ogTitle, ogImage, ogUrl, themeStyle, storefrontChrome }: SiteLayoutProps) {
   const { auth, flash } = usePage<SharedProps>().props;
   const { count: cartCount } = useCampusCart();
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const showHeader = headerVariant !== 'auth';
   const isPublicPage = ['home', 'explore', 'stores', 'shops', 'cart', 'profile', 'storefront'].includes(headerVariant);
+  const userInitial = (auth.user?.name?.trim().charAt(0) || 'U').toUpperCase();
+  const firstName = auth.user?.name?.trim().split(/\s+/)[0] || 'Account';
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [accountMenuOpen]);
   const storefrontElementStyle = (target: string): CSSProperties | undefined => {
     const style = storefrontChrome?.elements?.find((element) => element.target === target)?.style;
     return elementCss(style);
@@ -133,17 +156,55 @@ export default function SiteLayout({ title, headerVariant, children, description
           </nav>}
           <div className="nav-actions">
             {headerVariant === 'storefront' && <Link className="storefront-shell-back" href="/shops"><Icon name="arrow-left" size={15} />All shops</Link>}
-            {auth.user && <Link className={`nav-login nav-profile-link${headerVariant === 'profile' ? ' is-active' : ''}`} href="/profile"><Icon name="user" size={15} />Profile</Link>}
             {headerVariant !== 'cart' && <Link className="nav-cart" href="/cart" aria-label={`Cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : ''}`}>
               <Icon name="cart" size={19} />{cartCount > 0 && <span className="nav-cart-count">{cartCount > 99 ? '99+' : cartCount}</span>}
             </Link>}
-            {headerVariant === 'storefront' ? null : auth.user ? (
-              <>
-                <span className="nav-user">Hi, {auth.user.name.split(' ')[0]}</span>
-                {isPublicPage && auth.user.role === 'vendor' && <Link className="nav-login" href="/seller-admin">My dashboard</Link>}
-                <button className="nav-login nav-logout" onClick={() => router.post('/logout')}>Log out</button>
-              </>
-            ) : (
+            {auth.user ? (
+              <div className={`nav-account${accountMenuOpen ? ' is-open' : ''}`} ref={accountMenuRef}>
+                <button
+                  type="button"
+                  className="nav-account-trigger"
+                  aria-haspopup="menu"
+                  aria-expanded={accountMenuOpen}
+                  onClick={() => setAccountMenuOpen((open) => !open)}
+                >
+                  <span className="nav-account-avatar" aria-hidden="true">{userInitial}</span>
+                  <span className="nav-account-name">{firstName}</span>
+                  <svg className="nav-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+                {accountMenuOpen && (
+                  <div className="nav-account-menu" role="menu">
+                    <div className="nav-account-summary">
+                      <strong>{auth.user.name}</strong>
+                      <small>{auth.user.email}</small>
+                    </div>
+                    <Link className={`nav-account-item${headerVariant === 'profile' ? ' is-active' : ''}`} href="/profile" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                      <Icon name="user" size={15} />
+                      <span>Profile</span>
+                    </Link>
+                    {isPublicPage && auth.user.role === 'vendor' && (
+                      <Link className="nav-account-item" href="/seller-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                        <Icon name="store" size={15} />
+                        <span>Seller dashboard</span>
+                      </Link>
+                    )}
+                    <div className="nav-account-divider" role="separator" />
+                    <button
+                      type="button"
+                      className="nav-account-item nav-account-logout"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        router.post('/logout');
+                      }}
+                    >
+                      <Icon name="arrow-up-right" size={15} />
+                      <span>Log out</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : headerVariant === 'storefront' ? null : (
               <>
                 <Link className="nav-login" href="/login">Log in</Link>
                 <Link className="button button-small button-dark" href="/register">Open your shop <span aria-hidden="true">↗</span></Link>

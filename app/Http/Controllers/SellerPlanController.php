@@ -31,12 +31,16 @@ class SellerPlanController extends Controller
             $request->session()->forget('seller_plan_store_slug');
         }
 
+        $paystack = app(PaystackService::class);
+
         return Inertia::render('Auth/SellerPlan', [
             'currentTier' => $this->hasActivePro($user) ? 'pro' : 'free',
             'planSelected' => (bool) $user->seller_plan_selected,
             'proPrice' => (int) config('paystack.pro_plan_price', 5000),
             'freeListingLimit' => (int) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT),
-            'proAvailable' => app(PaystackService::class)->isConfigured() && filled(config('paystack.pro_plan_code')),
+            'freeCommissionPercentage' => $paystack->commissionPercentageForTier('free'),
+            'proCommissionPercentage' => $paystack->commissionPercentageForTier('paid'),
+            'proAvailable' => $paystack->isConfigured() && filled(config('paystack.pro_plan_code')),
             'source' => $source,
             'storeSlug' => $storeSlug,
         ]);

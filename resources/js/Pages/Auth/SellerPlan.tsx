@@ -1,18 +1,31 @@
 import { Link, useForm } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
+import { formatPercent } from '../../lib/format';
 
 type Props = {
   currentTier: 'free' | 'pro';
   planSelected: boolean;
   proPrice: number;
   freeListingLimit: number;
+  freeCommissionPercentage: number;
+  proCommissionPercentage: number;
   proAvailable: boolean;
   source: 'signup' | 'seller-admin';
   storeSlug: string | null;
 };
 
-export default function SellerPlan({ currentTier, planSelected, proPrice, freeListingLimit, proAvailable, source, storeSlug }: Props) {
+export default function SellerPlan({
+  currentTier,
+  planSelected,
+  proPrice,
+  freeListingLimit,
+  freeCommissionPercentage,
+  proCommissionPercentage,
+  proAvailable,
+  source,
+  storeSlug,
+}: Props) {
   const freeForm = useForm({ tier: 'free' as const, source, store_slug: storeSlug ?? '' });
   const proForm = useForm({ tier: 'pro' as const, source, store_slug: storeSlug ?? '' });
   const processing = freeForm.processing || proForm.processing;
@@ -52,7 +65,7 @@ export default function SellerPlan({ currentTier, planSelected, proPrice, freeLi
                   <li>Up to {freeListingLimit} product listings</li>
                   <li>Clean campus storefront with accent color and logo</li>
                   <li>Standard search, category placement</li>
-                  <li>15% commission, split between buyer and seller</li>
+                  <li>{formatPercent(freeCommissionPercentage)}% commission, split between buyer and seller</li>
                 </ul>
                 <button type="button" className="button button-dark seller-plan-select" disabled={processing || (currentTier === 'free' && planSelected) || currentTier === 'pro'} onClick={() => choose('free')}>
                   {currentTier === 'free' && planSelected ? 'Selected' : currentTier === 'pro' ? 'Pro subscription active' : 'Choose Free'}
@@ -68,7 +81,7 @@ export default function SellerPlan({ currentTier, planSelected, proPrice, freeLi
                   <li>Featured / Top Vendor badges</li>
                   <li>Homepage and category boost</li>
                   <li>Product promo tags</li>
-                  <li>10% commission, split between buyer and seller</li>
+                  <li>{formatPercent(proCommissionPercentage)}% commission, split between buyer and seller</li>
                 </ul>
                 <button type="button" className="button button-dark seller-plan-select" disabled={processing || !proAvailable || currentTier === 'pro'} onClick={() => choose('pro')}>
                   {processing ? 'Connecting to Paystack…' : currentTier === 'pro' ? 'Pro active' : proAvailable ? 'Continue with Pro' : 'Pro checkout unavailable'}

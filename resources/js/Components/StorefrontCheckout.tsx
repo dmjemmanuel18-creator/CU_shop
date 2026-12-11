@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Icon from './Icon';
-import { formatNaira } from '../lib/format';
+import { formatNaira, formatPercent } from '../lib/format';
 
 export interface CheckoutCartItem {
   id: number;
@@ -37,7 +37,7 @@ interface CheckoutProps {
   onOrderPlaced: () => void;
   onContactContinue?: () => void;
   onQuantityChange: (productId: number, quantity: number) => void;
-  onClose: () => void;
+  onClose?: () => void;
 }
 
 interface ContactResult {
@@ -86,12 +86,13 @@ export default function StorefrontCheckout({
   const sellerTotalKobo = Math.round(sellerTotal * 100);
   const fullCommissionKobo = Math.round(sellerTotalKobo * paystackCommissionPercentage / 100);
   const buyerCommissionKobo = Math.round(fullCommissionKobo / 2);
+  const buyerCommissionPercentage = paystackCommissionPercentage / 2;
   const commissionAmount = paymentMethod === 'paystack' ? buyerCommissionKobo / 100 : 0;
   const total = (sellerTotalKobo + (paymentMethod === 'paystack' ? buyerCommissionKobo : 0)) / 100;
   const paystackDescription = !onlineCheckoutAvailable
     ? onlineCheckoutMessage || 'Online checkout is not configured for this shop yet.'
-    : paystackCommissionPercentage > 0
-      ? `The ${paystackCommissionPercentage}% platform commission is split equally; your half is added to the total and the other half comes from the seller’s proceeds.`
+    : buyerCommissionPercentage > 0
+      ? `Includes your ${formatPercent(buyerCommissionPercentage)}% buyer fee (VAT: ${formatNaira(buyerCommissionKobo / 100)}) added to the online checkout total.`
       : 'Secure card, bank transfer, or USSD checkout.';
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
@@ -169,7 +170,7 @@ export default function StorefrontCheckout({
     <section className="shopfront-checkout" aria-labelledby="checkout-title">
       <div className="shopfront-checkout-heading">
         <div><span className="shopfront-section-kicker">YOUR CART</span><h2 id="checkout-title">Checkout with {storeName}</h2></div>
-        <button type="button" className="shopfront-checkout-close" onClick={onClose} aria-label="Close checkout"><Icon name="close" size={18} /></button>
+        {onClose && <button type="button" className="shopfront-checkout-close" onClick={onClose} aria-label="Close checkout"><Icon name="close" size={18} /></button>}
       </div>
 
       {contactResult ? <div className="shopfront-checkout-result" role="status">
@@ -231,7 +232,7 @@ export default function StorefrontCheckout({
 
           <div className="shopfront-checkout-total"><span>Items</span><b>{formatNaira(subtotal)}</b></div>
           {fulfillmentType === 'hostel_delivery' && <div className="shopfront-checkout-total"><span>Delivery</span><b>{formatNaira(deliveryFee)}</b></div>}
-          {paymentMethod === 'paystack' && commissionAmount > 0 && <div className="shopfront-checkout-total"><span>Your half of platform commission</span><b>{formatNaira(commissionAmount)}</b></div>}
+          {paymentMethod === 'paystack' && commissionAmount > 0 && <div className="shopfront-checkout-total"><span>VAT ({formatPercent(buyerCommissionPercentage)}%)</span><b>{formatNaira(commissionAmount)}</b></div>}
           <div className="shopfront-checkout-total is-grand-total"><span>Total</span><b>{formatNaira(total)}</b></div>
           {error && <p className="shopfront-checkout-error" role="alert">{error}</p>}
           <button className="button button-dark shopfront-checkout-submit" type="submit" disabled={submitting || items.length === 0 || (paymentMethod === 'contact' && contacts.length === 0) || (paymentMethod === 'paystack' && !onlineCheckoutAvailable)}>

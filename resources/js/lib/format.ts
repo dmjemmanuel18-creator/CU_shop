@@ -6,10 +6,18 @@ export function formatNaira(value: number | string): string {
   }).format(Number(value));
 }
 
+export function formatPercent(value: number): string {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
+}
+
 export function storeHref(slug: string): string {
   return `/${encodeURIComponent(slug)}`;
 }
 
 export function productHref(storeSlug: string, productSlug: string): string {
   return `${storeHref(storeSlug)}/products/${encodeURIComponent(productSlug)}`;
+}
+
+export function checkoutHref(storeSlug: string): string {
+  return `${storeHref(storeSlug)}/checkout`;
 }

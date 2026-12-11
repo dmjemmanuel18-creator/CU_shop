@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Product;
 use App\Models\Store;
 use App\Services\PaystackService;
 use Illuminate\Http\Request;
@@ -13,17 +14,29 @@ class LandingController extends Controller
     {
         $featuredStores = Store::query()
             ->active()
-            ->with(['products' => fn ($query) => $query->where('is_active', true)->take(3)])
+            ->with(['products' => fn ($query) => $query->where('is_active', true)->inRandomOrder()])
             ->withCount(['products' => fn ($query) => $query->where('is_active', true)])
             ->orderByRaw("CASE WHEN billing_tier = 'paid' THEN 0 ELSE 1 END")
-            ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 0 ELSE 1 END")
-            ->latest()
+            ->inRandomOrder()
             ->take(5)
+            ->get();
+
+        $featuredProducts = Product::query()
+            ->select('products.*')
+            ->join('stores', 'stores.id', '=', 'products.store_id')
+            ->with('store')
+            ->where('products.is_active', true)
+            ->where('stores.is_active', true)
+            ->where('stores.status', 'active')
+            ->orderByRaw("CASE WHEN stores.billing_tier = 'paid' THEN 0 ELSE 1 END")
+            ->inRandomOrder()
+            ->take(4)
             ->get();
 
         $data = [
             'app' => config('app.name'),
             'featured_stores' => $featuredStores,
+            'featured_products' => $featuredProducts,
         ];
 
         if ($request->expectsJson()) {
@@ -44,27 +57,24 @@ class LandingController extends Controller
                 'landingCardImageUrl' => $store->landing_card_image_url ?? $store->cover_image_url ?? $store->products->first()?->imageUrl(),
                 'logoUrl' => $store->logo_url,
             ])->values(),
-            'featuredProducts' => $featuredStores
-                ->flatMap(fn (Store $store) => $store->products->map(fn ($product) => [
-                    'id' => (int) $product->id,
-                    'name' => $product->name,
-                    'slug' => $product->slug,
-                    'description' => $product->description,
-                    'price' => (float) $product->price,
-                    'buyerPrice' => $paystack->customerTotal((float) $product->price, $store),
-                    'stock' => (int) $product->stock,
-                    'imageUrl' => $product->imageUrl(),
-                    'promoTag' => $product->promo_tag,
-                    'store' => [
-                        'name' => $store->name,
-                        'slug' => $store->slug,
-                        'category' => $store->category,
-                        'verified' => $store->isVerified(),
-                        'billingTier' => $store->billing_tier,
-                    ],
-                ]))
-                ->take(4)
-                ->values(),
+            'featuredProducts' => $featuredProducts->map(fn (Product $product) => [
+                'id' => (int) $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'description' => $product->description,
+                'price' => (float) $product->price,
+                'buyerPrice' => $paystack->customerTotal((float) $product->price, $product->store),
+                'stock' => (int) $product->stock,
+                'imageUrl' => $product->imageUrl(),
+                'promoTag' => $product->promo_tag,
+                'store' => [
+                    'name' => $product->store->name,
+                    'slug' => $product->store->slug,
+                    'category' => $product->store->category,
+                    'verified' => $product->store->isVerified(),
+                    'billingTier' => $product->store->billing_tier,
+                ],
+            ])->values(),
         ]);
     }
 }

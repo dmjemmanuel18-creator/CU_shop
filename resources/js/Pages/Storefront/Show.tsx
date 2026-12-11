@@ -4,8 +4,8 @@ import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import Icon from '../../Components/Icon';
-import StorefrontCheckout from '../../Components/StorefrontCheckout';
-import type { CheckoutCartItem, CheckoutContactMethod } from '../../Components/StorefrontCheckout';
+
+import type { CheckoutContactMethod } from '../../Components/StorefrontCheckout';
 import SiteLayout from '../../Components/SiteLayout';
 import { formatNaira, productHref } from '../../lib/format';
 import { useCampusCart } from '../../lib/cart';
@@ -190,8 +190,7 @@ export default function Show({ editorPreview, store: initialStore, products, soc
   const store = editorStoreOverrides ? { ...initialStore, ...editorStoreOverrides } : initialStore;
   const [search, setSearch] = useState('');
   const [selectedSubcategory, setSelectedSubcategory] = useState('');
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const { items: savedCart, addItem, setQuantity, clearStore } = useCampusCart();
+  const { items: savedCart, addItem } = useCampusCart();
   useEffect(() => {
     if (!editorPreview) return;
     const receiveEditorUpdate = (event: MessageEvent) => {
@@ -347,13 +346,8 @@ export default function Show({ editorPreview, store: initialStore, products, soc
   const primaryContact = contactMethods[0];
   const storeCart = savedCart.filter((item) => item.store.slug === store.slug);
   const cart = Object.fromEntries(storeCart.map((item) => [item.id, item.quantity]));
-  const cartItems: CheckoutCartItem[] = storeCart.map(({ id, name, price, quantity, stock }) => ({ id, name, price, quantity, stock }));
-  const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
-  const cartSubtotal = cartItems.reduce((total, item) => total + item.price * item.quantity, 0);
-
-  function changeCartQuantity(productId: number, quantity: number) {
-    setQuantity(store.slug, productId, quantity);
-  }
+  const cartCount = storeCart.reduce((count, item) => count + item.quantity, 0);
+  const cartSubtotal = storeCart.reduce((total, item) => total + item.price * item.quantity, 0);
 
   function addProductToCart(product: Omit<ProductPreview, 'store'>) {
     addItem({ ...product, store: { name: store.name, slug: store.slug, category: store.category, verified: store.verified } });
@@ -498,7 +492,7 @@ export default function Show({ editorPreview, store: initialStore, products, soc
       case 'catalog':
         return <section className="shopfront-catalog section-shell" id="shopfront-products" aria-labelledby="shopfront-catalog-title">
           <div className="shopfront-catalog-heading"><div><span className="shopfront-section-kicker" style={elementStyle('catalog:eyebrow')} {...editorTargetProps('catalog:eyebrow')}>{eyebrow('The collection')}</span><h2 id="shopfront-catalog-title" style={elementStyle('catalog:heading')} {...editorTargetProps('catalog:heading')}>{heading('Find your next favourite.')}</h2><p style={elementStyle('catalog:description')} {...editorTargetProps('catalog:description')}>{description('Browse what ' + store.name + ' has available on campus.')}</p></div>
-            <div className="shopfront-catalog-actions"><span className="shopfront-product-count">{catalogProducts.length}<small>{catalogProducts.length === 1 ? 'item' : 'items'}</small></span>{cartCount > 0 && <button type="button" className="shopfront-cart-trigger" onClick={() => setCheckoutOpen(true)}><Icon name="basket" size={17} /><span>{cartCount} in cart</span><b>{formatNaira(cartSubtotal)}</b></button>}</div>
+            <div className="shopfront-catalog-actions"><span className="shopfront-product-count">{catalogProducts.length}<small>{catalogProducts.length === 1 ? 'item' : 'items'}</small></span>{cartCount > 0 && <Link className="shopfront-cart-trigger" href="/cart"><Icon name="basket" size={17} /><span>{cartCount} in cart</span><b>{formatNaira(cartSubtotal)}</b></Link>}</div>
           </div>
           {isShowingPlaceholderProducts && <p className="shopfront-editor-sample-note">Sample product cards · preview only until you add products</p>}
           <label className="shopfront-search" htmlFor="shopfront-search-input"><Icon name="search" size={17} /><input id="shopfront-search-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={'Search ' + store.name + '...'} /><span>Search</span></label>
@@ -571,7 +565,7 @@ export default function Show({ editorPreview, store: initialStore, products, soc
     <div ref={pageRef} className="shopfront-page" style={storefrontStyle}>
       <div className="shopfront-builder-flow">{layout.sections.filter((section) => section.enabled).map((section) => <div key={section.id} data-shop-editor-section={section.id} data-shop-editor-section-type={section.type} data-shop-editor-selected-section={editorPreview && editorSelection?.target === 'section' && editorSelection.sectionId === section.id ? 'true' : undefined} className={'shopfront-builder-section shopfront-builder-section--' + section.type + ' shopfront-builder-section--layout-' + (section.style.layout || 'default') + ' shopfront-builder-section--align-' + (section.style.alignment || 'left') + ' shopfront-builder-section--space-' + (section.style.spacing || 'normal')} style={sectionStyle(section)}>{renderSection(section)}</div>)}</div>
       <div className="shopfront-layout-stickers" data-shop-editor-preview={editorPreview ? 'true' : undefined} aria-hidden={!editorPreview} onPointerMove={handleEditorStickerMove} onPointerUp={finishEditorStickerDrag} onPointerCancel={finishEditorStickerDrag}>{(layout.stickers ?? []).map((sticker) => <span key={sticker.id} data-shop-editor-target="sticker" data-shop-editor-sticker-id={sticker.id} data-shop-editor-selected={editorSelection?.stickerId === sticker.id ? 'true' : undefined} className={`shopfront-layout-sticker${editorSelection?.stickerId === sticker.id ? ' is-selected' : ''}`} style={{ left: sticker.x + '%', top: sticker.y + '%', fontSize: sticker.size + 'px', width: sticker.imageUrl ? sticker.size + 'px' : undefined, height: sticker.imageUrl ? sticker.size + 'px' : undefined, transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg)` }} onPointerDown={(event) => beginEditorStickerDrag(event, sticker, 'move')}>{sticker.imageUrl ? <img src={sticker.imageUrl} alt="" draggable={false} /> : sticker.emoji}{editorPreview && editorSelection?.stickerId === sticker.id && <><button type="button" className="shopfront-sticker-rotate" aria-label="Rotate sticker" onPointerDown={(event) => beginEditorStickerDrag(event, sticker, 'rotate')}>↻</button><button type="button" className="shopfront-sticker-resize" aria-label="Resize sticker" onPointerDown={(event) => beginEditorStickerDrag(event, sticker, 'resize')}>↘</button></>}</span>)}</div>
-      {checkoutOpen && <StorefrontCheckout storeSlug={store.slug} storeName={store.name} items={cartItems} contacts={contactMethods.map(({ key, label }) => ({ key, label }))} onlineCheckoutEnabled={store.onlineCheckoutEnabled} onlineCheckoutAvailable={store.onlineCheckoutAvailable} onlineCheckoutMessage={store.onlineCheckoutMessage} paystackCommissionPercentage={store.paystackCommissionPercentage} offersPickup={store.offersPickup} offersDelivery={store.offersDelivery} pickupLocation={store.pickupLocation} deliveryZones={store.deliveryZones} onOrderPlaced={() => clearStore(store.slug)} onQuantityChange={changeCartQuantity} onClose={() => setCheckoutOpen(false)} />}
+
     </div>
   </SiteLayout>;
 }

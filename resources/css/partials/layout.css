@@ -180,6 +180,131 @@
     cursor: pointer
 }
 
+.nav-account {
+    position: relative
+}
+
+.nav-account-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 4px 12px 4px 5px;
+    border: 1px solid #dbe7df;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease
+}
+
+.nav-account-trigger:hover,
+.nav-account.is-open .nav-account-trigger {
+    border-color: #b7d7c6;
+    background: #f6fbf8;
+    box-shadow: 0 4px 14px rgba(23, 59, 50, .07)
+}
+
+.nav-account-avatar {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1
+}
+
+.nav-account-name {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.nav-account-chevron {
+    color: #66736c;
+    transition: transform .18s ease
+}
+
+.nav-account.is-open .nav-account-chevron {
+    transform: rotate(180deg)
+}
+
+.nav-account-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 224px;
+    padding: 6px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, .12);
+    z-index: 40
+}
+
+.nav-account-summary {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px 10px;
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: 4px
+}
+
+.nav-account-summary strong {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-deep)
+}
+
+.nav-account-summary small {
+    font-size: 11.5px;
+    color: #64748b;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.nav-account-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #334155;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .14s ease, color .14s ease
+}
+
+.nav-account-item:hover,
+.nav-account-item.is-active {
+    background: #f1f5f9;
+    color: var(--ink)
+}
+
+.nav-account-divider {
+    height: 1px;
+    margin: 4px 6px;
+    background: #f1f5f9
+}
+
+.nav-account-logout:hover {
+    background: #fef2f2;
+    color: #b91c1c
+}
+
 .button {
     min-height: 52px;
     display: inline-flex;
@@ -805,7 +930,22 @@
     }
 
     .nav-actions {
-        gap: 13px
+        gap: 10px
+    }
+
+    .nav-account-trigger {
+        height: 36px;
+        padding: 3px 10px 3px 4px
+    }
+
+    .nav-account-avatar {
+        width: 26px;
+        height: 26px;
+        font-size: 11px
+    }
+
+    .nav-account-name {
+        display: none
     }
 
     .nav-cart {
