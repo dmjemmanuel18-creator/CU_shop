@@ -13,6 +13,7 @@ type SettingsData = {
 };
 type VerificationInfo = {
   billingTier: 'free' | 'paid';
+  eligible?: boolean;
   status: string;
   note: string | null;
   latestRequest: {
@@ -108,7 +109,7 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
           {verification.note ? ` — ${verification.note}` : ''}
         </p>
 
-        {verification.billingTier !== 'paid' ? (
+        {!(verification.eligible ?? verification.billingTier === 'paid') ? (
           <div className="seller-listing-notice is-full" style={{ marginTop: 12 }}>
             <span>
               <strong>Pro plan required for seller verification</strong>

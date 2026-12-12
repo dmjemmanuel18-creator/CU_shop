@@ -1,0 +1,278 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\PlanBenefit;
+use App\Models\Store;
+use App\Models\StoreBenefitOverride;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
+class PlanBenefitService
+{
+    public function ensureDefaultsSeeded(): void
+    {
+        if (! $this->tablesReady()) {
+            return;
+        }
+
+        $defaults = [
+            [
+                'key' => 'listing_limit',
+                'name' => 'Product listing limit',
+                'description' => 'Maximum number of active/draft products a shop can list (use "unlimited" for no cap).',
+                'value_type' => 'number',
+                'free_value' => (string) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT),
+                'paid_value' => 'unlimited',
+                'sort_order' => 1,
+                'is_active' => true,
+            ],
+            [
+                'key' => 'commission_percentage',
+                'name' => 'Checkout commission percentage',
+                'description' => 'Total Paystack platform commission (%) split equally between buyer VAT and seller proceeds.',
+                'value_type' => 'number',
+                'free_value' => (string) config('paystack.tier_commission_percentages.free', 15),
+                'paid_value' => (string) config('paystack.tier_commission_percentages.paid', 10),
+                'sort_order' => 2,
+                'is_active' => true,
+            ],
+            [
+                'key' => 'storefront_editor',
+                'name' => 'Full storefront editor',
+                'description' => 'Customize banners, layout sections, typography, colors, and stickers.',
+                'value_type' => 'boolean',
+                'free_value' => 'false',
+                'paid_value' => 'true',
+                'sort_order' => 3,
+                'is_active' => true,
+            ],
+            [
+                'key' => 'promo_tags',
+                'name' => 'Product promo tags',
+                'description' => 'Highlight products with custom promo badges like "New" or "Limited offer".',
+                'value_type' => 'boolean',
+                'free_value' => 'false',
+                'paid_value' => 'true',
+                'sort_order' => 4,
+                'is_active' => true,
+            ],
+            [
+                'key' => 'shop_verification',
+                'name' => 'Verified campus badge',
+                'description' => 'Eligible to verify student identity via @stu.cu.edu.ng link or ID document.',
+                'value_type' => 'boolean',
+                'free_value' => 'false',
+                'paid_value' => 'true',
+                'sort_order' => 5,
+                'is_active' => true,
+            ],
+            [
+                'key' => 'featured_boost',
+                'name' => 'Homepage & category boost',
+                'description' => 'Priority placement across landing page rotation, Explore, and Top Vendor badges.',
+                'value_type' => 'boolean',
+                'free_value' => 'false',
+                'paid_value' => 'true',
+                'sort_order' => 6,
+                'is_active' => true,
+            ],
+        ];
+
+        foreach ($defaults as $entry) {
+            PlanBenefit::firstOrCreate(
+                ['key' => $entry['key']],
+                array_merge($entry, ['is_customized' => false]),
+            );
+        }
+    }
+
+    public function listingLimit(Store $store): ?int
+    {
+        $raw = $this->rawValueForStore($store, 'listing_limit');
+        if ($raw === null) {
+            $limit = (int) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT);
+
+            return $store->billing_tier === 'paid' ? null : $limit;
+        }
+
+        if (strtolower(trim($raw)) === 'unlimited' || trim($raw) === '') {
+            return null;
+        }
+
+        return max(0, (int) $raw);
+    }
+
+    public function freeListingLimit(): int
+    {
+        $benefit = $this->findBenefit('listing_limit');
+        if ($benefit && $benefit->is_customized && is_numeric($benefit->free_value)) {
+            return max(0, (int) $benefit->free_value);
+        }
+
+        return (int) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT);
+    }
+
+    public function commissionPercentageForStore(Store $store): float
+    {
+        $raw = $this->rawValueForStore($store, 'commission_percentage');
+        if ($raw !== null && is_numeric($raw)) {
+            return max(0.0, min(99.99, (float) $raw));
+        }
+
+        $tier = $store->billing_tier ?: 'free';
+
+        return (float) config("paystack.tier_commission_percentages.{$tier}", 0);
+    }
+
+    public function commissionPercentageForTier(string $tier): float
+    {
+        $benefit = $this->findBenefit('commission_percentage');
+        if ($benefit && $benefit->is_customized) {
+            $raw = $tier === 'paid' ? $benefit->paid_value : $benefit->free_value;
+            if (is_numeric($raw)) {
+                return max(0.0, min(99.99, (float) $raw));
+            }
+        }
+
+        return (float) config("paystack.tier_commission_percentages.{$tier}", 0);
+    }
+
+    public function hasStorefrontEditor(Store $store): bool
+    {
+        $raw = $this->rawValueForStore($store, 'storefront_editor');
+        if ($raw !== null) {
+            return $this->toBool($raw);
+        }
+
+        return $store->billing_tier === 'paid';
+    }
+
+    public function hasPromoTags(Store $store): bool
+    {
+        $raw = $this->rawValueForStore($store, 'promo_tags');
+        if ($raw !== null) {
+            return $this->toBool($raw);
+        }
+
+        return $store->billing_tier === 'paid';
+    }
+
+    public function hasShopVerification(Store $store): bool
+    {
+        $raw = $this->rawValueForStore($store, 'shop_verification');
+        if ($raw !== null) {
+            return $this->toBool($raw);
+        }
+
+        return $store->billing_tier === 'paid';
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function summaryBulletsForTier(string $tier): array
+    {
+        if (! $this->tablesReady()) {
+            return [];
+        }
+
+        $this->ensureDefaultsSeeded();
+
+        return PlanBenefit::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->map(function (PlanBenefit $benefit) use ($tier): ?string {
+                $raw = $tier === 'paid' ? $benefit->paid_value : $benefit->free_value;
+                if (! $benefit->is_customized) {
+                    if ($benefit->key === 'listing_limit' && $tier === 'free') {
+                        $raw = (string) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT);
+                    } elseif ($benefit->key === 'commission_percentage') {
+                        $raw = (string) config("paystack.tier_commission_percentages.{$tier}", 0);
+                    }
+                }
+
+                if ($benefit->value_type === 'boolean') {
+                    return $this->toBool((string) $raw) ? $benefit->name : null;
+                }
+
+                if ($benefit->key === 'listing_limit') {
+                    return strtolower(trim((string) $raw)) === 'unlimited'
+                        ? 'Unlimited product listings'
+                        : 'Up to ' . (int) $raw . ' product listings';
+                }
+
+                if ($benefit->key === 'commission_percentage') {
+                    $pct = rtrim(rtrim(number_format((float) $raw, 2, '.', ''), '0'), '.');
+
+                    return "{$pct}% commission, split between buyer and seller";
+                }
+
+                if (blank($raw) || strtolower(trim((string) $raw)) === 'none') {
+                    return null;
+                }
+
+                return "{$benefit->name}: {$raw}";
+            })
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    private function rawValueForStore(Store $store, string $key): ?string
+    {
+        if (! $this->tablesReady()) {
+            return null;
+        }
+
+        $benefit = $this->findBenefit($key);
+        if (! $benefit) {
+            return null;
+        }
+
+        $override = StoreBenefitOverride::query()
+            ->where('store_id', $store->id)
+            ->where('plan_benefit_id', $benefit->id)
+            ->where(function ($query): void {
+                $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->first();
+
+        if ($override) {
+            return (string) $override->value;
+        }
+
+        if (! $benefit->is_active || ! $benefit->is_customized) {
+            return null;
+        }
+
+        return $store->billing_tier === 'paid'
+            ? (string) $benefit->paid_value
+            : (string) $benefit->free_value;
+    }
+
+    private function findBenefit(string $key): ?PlanBenefit
+    {
+        if (! $this->tablesReady()) {
+            return null;
+        }
+
+        return PlanBenefit::where('key', $key)->first();
+    }
+
+    private function toBool(string $value): bool
+    {
+        return in_array(strtolower(trim($value)), ['1', 'true', 'yes', 'on', 'enabled'], true);
+    }
+
+    private function tablesReady(): bool
+    {
+        try {
+            return Schema::hasTable('plan_benefits') && Schema::hasTable('store_benefit_overrides');
+        } catch (Throwable) {
+            return false;
+        }
+    }
+}

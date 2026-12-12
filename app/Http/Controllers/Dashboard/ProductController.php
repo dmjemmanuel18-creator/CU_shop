@@ -8,6 +8,7 @@ use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\Store;
 use App\Services\ImageUploadService;
+use App\Services\PlanBenefitService;
 use App\Support\SellerAdminContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -68,7 +69,8 @@ class ProductController extends Controller
                 ])->values(),
                 'subcategories' => $store->subcategories ?? [],
                 'billingTier' => $store->billing_tier,
-                'listingLimit' => $store->billing_tier === 'paid' ? null : (int) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT),
+                'listingLimit' => app(PlanBenefitService::class)->listingLimit($store),
+                'canUsePromoTags' => app(PlanBenefitService::class)->hasPromoTags($store),
             ],
         ));
     }
@@ -81,10 +83,10 @@ class ProductController extends Controller
 
         $product = DB::transaction(function () use ($request, $store, $validated): Product {
             $lockedStore = Store::query()->whereKey($store->id)->lockForUpdate()->firstOrFail();
-            $limit = (int) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT);
-            if ($lockedStore->billing_tier !== 'paid' && $lockedStore->products()->count() >= $limit) {
+            $limit = app(PlanBenefitService::class)->listingLimit($lockedStore);
+            if ($limit !== null && $lockedStore->products()->count() >= $limit) {
                 throw ValidationException::withMessages([
-                    'listing_limit' => "Free shops can list up to {$limit} products. Upgrade to Pro for unlimited listings.",
+                    'listing_limit' => "Your current plan allows up to {$limit} products. Upgrade to Pro for unlimited listings.",
                 ]);
             }
 
@@ -140,7 +142,7 @@ class ProductController extends Controller
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
             'subcategory' => $validated['subcategory'] ?? null,
-            'promo_tag' => $store->billing_tier === 'paid' ? ($validated['promo_tag'] ?? null) : $product->promo_tag,
+            'promo_tag' => app(PlanBenefitService::class)->hasPromoTags($store) ? ($validated['promo_tag'] ?? null) : $product->promo_tag,
             'price' => $validated['price'],
             'stock' => $validated['stock'],
             'low_stock_threshold' => (int) ($validated['low_stock_threshold'] ?? $product->low_stock_threshold ?? 5),
@@ -243,7 +245,7 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:1000'],
             'subcategory' => ['nullable', 'string', Rule::in($store->subcategories ?? [])],
-            'promo_tag' => ['nullable', $store->billing_tier === 'paid' ? 'string' : 'prohibited', 'max:40'],
+            'promo_tag' => ['nullable', app(PlanBenefitService::class)->hasPromoTags($store) ? 'string' : 'prohibited', 'max:40'],
             'price' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
             'stock' => ['required', 'integer', 'min:0', 'max:100000'],
             'low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],

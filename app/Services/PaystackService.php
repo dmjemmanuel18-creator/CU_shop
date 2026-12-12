@@ -124,9 +124,7 @@ class PaystackService
 
     public function commissionPercentageForStore(Store $store): float
     {
-        $tier = $store->billing_tier ?: 'free';
-
-        return $this->commissionPercentageForTier($tier);
+        return $this->validatedCommissionPercentage(app(PlanBenefitService::class)->commissionPercentageForStore($store));
     }
 
     public function commissionPercentageForTier(string $tier): float
@@ -135,7 +133,7 @@ class PaystackService
             throw new RuntimeException('The shop billing tier is not supported.');
         }
 
-        return $this->validatedCommissionPercentage((float) config("paystack.tier_commission_percentages.$tier", 0));
+        return $this->validatedCommissionPercentage(app(PlanBenefitService::class)->commissionPercentageForTier($tier));
     }
 
     public function customerTotal(float $sellerTotal, Store $store): float

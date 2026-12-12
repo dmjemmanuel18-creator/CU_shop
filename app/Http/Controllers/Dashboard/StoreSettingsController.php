@@ -7,6 +7,7 @@ use App\Models\Store;
 use App\Models\StoreVerificationRequest;
 use App\Services\ImageUploadService;
 use App\Services\PaystackService;
+use App\Services\PlanBenefitService;
 use App\Support\SellerAdminContext;
 use App\Support\StorefrontLayout;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +28,7 @@ class StoreSettingsController extends Controller
             return $store;
         }
 
-        if ($store->billing_tier !== 'paid') {
+        if (! app(PlanBenefitService::class)->hasStorefrontEditor($store)) {
             return Inertia::render('Dashboard/FreeDesign', array_merge(
                 SellerAdminContext::pageProps($request, $store),
                 ['design' => ['accentColor' => $store->accent_color, 'logoUrl' => $store->logo_url]],
@@ -77,7 +78,7 @@ class StoreSettingsController extends Controller
     {
         $this->authorizeStore($request, $store);
 
-        if ($store->billing_tier !== 'paid') {
+        if (! app(PlanBenefitService::class)->hasStorefrontEditor($store)) {
             $validated = $request->validate([
                 'accent_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
                 'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -279,6 +280,7 @@ class StoreSettingsController extends Controller
                 'studentEmailDomains' => config('campus.student_email_domains', ['stu.cu.edu.ng']),
                 'verification' => [
                     'billingTier' => $store->billing_tier,
+                    'eligible' => app(PlanBenefitService::class)->hasShopVerification($store),
                     'status' => $store->verification_status,
                     'note' => $store->verification_note,
                     'latestRequest' => $latestVerification ? [

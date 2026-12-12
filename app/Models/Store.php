@@ -248,6 +248,11 @@ class Store extends Model
         return $this->hasMany(ServiceBooking::class);
     }
 
+    public function benefitOverrides(): HasMany
+    {
+        return $this->hasMany(StoreBenefitOverride::class);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true)

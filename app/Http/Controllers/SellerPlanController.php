@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\PaystackService;
+use App\Services\PlanBenefitService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,14 +33,17 @@ class SellerPlanController extends Controller
         }
 
         $paystack = app(PaystackService::class);
+        $benefits = app(PlanBenefitService::class);
 
         return Inertia::render('Auth/SellerPlan', [
             'currentTier' => $this->hasActivePro($user) ? 'pro' : 'free',
             'planSelected' => (bool) $user->seller_plan_selected,
             'proPrice' => (int) config('paystack.pro_plan_price', 5000),
-            'freeListingLimit' => (int) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT),
+            'freeListingLimit' => $benefits->freeListingLimit(),
             'freeCommissionPercentage' => $paystack->commissionPercentageForTier('free'),
             'proCommissionPercentage' => $paystack->commissionPercentageForTier('paid'),
+            'freeBenefits' => $benefits->summaryBulletsForTier('free'),
+            'proBenefits' => $benefits->summaryBulletsForTier('paid'),
             'proAvailable' => $paystack->isConfigured() && filled(config('paystack.pro_plan_code')),
             'source' => $source,
             'storeSlug' => $storeSlug,

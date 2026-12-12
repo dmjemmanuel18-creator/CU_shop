@@ -9,11 +9,11 @@ type VariantDraft = { id?: number; name: string; size: string; color: string; pr
 type GalleryImage = { id: number; url: string; isPrimary: boolean };
 type Product = { id: number; name: string; slug: string; description: string | null; subcategory: string | null; promoTag: string | null; price: number; stock: number; lowStockThreshold?: number; moderationStatus?: string; imageUrl: string | null; images?: GalleryImage[]; isService?: boolean; serviceDurationMinutes?: number | null; requiresBookingSlot?: boolean; active: boolean; variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[] };
 type ProductData = { name: string; description: string; subcategory: string; promo_tag: string; price: string; stock: string; low_stock_threshold: string; is_active: boolean; is_service: boolean; service_duration_minutes: string; requires_booking_slot: boolean; image: File | null; images: File[]; remove_image_ids: number[]; primary_image_id: number | null; variants: VariantDraft[]; listing_limit?: string };
-type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; products: Product[]; subcategories: string[]; billingTier: 'free' | 'paid'; listingLimit: number | null };
+type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; products: Product[]; subcategories: string[]; billingTier: 'free' | 'paid'; listingLimit: number | null; canUsePromoTags?: boolean };
 
 const initialData = (): ProductData => ({ name: '', description: '', subcategory: '', promo_tag: '', price: '', stock: '1', low_stock_threshold: '5', is_active: true, is_service: false, service_duration_minutes: '60', requires_booking_slot: true, image: null, images: [], remove_image_ids: [], primary_image_id: null, variants: [] });
 
-export default function Products({ activeStore, stores, products, subcategories, billingTier, listingLimit }: Props) {
+export default function Products({ activeStore, stores, products, subcategories, billingTier, listingLimit, canUsePromoTags }: Props) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [query, setQuery] = useState('');
@@ -87,7 +87,7 @@ export default function Products({ activeStore, stores, products, subcategories,
         <label className="admin-field">Quantity in stock<input type="number" min="0" step="1" value={form.data.stock} onChange={(event) => form.setData('stock', event.target.value)} required />{form.errors.stock && <small className="admin-field-error">{form.errors.stock}</small>}</label>
         <label className="admin-field">Low-stock alert threshold<input type="number" min="0" step="1" value={form.data.low_stock_threshold} onChange={(event) => form.setData('low_stock_threshold', event.target.value)} /></label>
         {subcategories.length > 0 && <label className="admin-field">Category<select value={form.data.subcategory} onChange={(event) => form.setData('subcategory', event.target.value)}><option value="">Uncategorized</option>{subcategories.map((category) => <option key={category}>{category}</option>)}</select>{form.errors.subcategory && <small className="admin-field-error">{form.errors.subcategory}</small>}</label>}
-        {billingTier === 'paid' && <label className="admin-field admin-field--wide">Promo tag (optional)<input value={form.data.promo_tag} onChange={(event) => form.setData('promo_tag', event.target.value)} maxLength={40} placeholder="e.g. New, Limited offer" />{form.errors.promo_tag && <small className="admin-field-error">{form.errors.promo_tag}</small>}</label>}
+        {(canUsePromoTags ?? billingTier === 'paid') && <label className="admin-field admin-field--wide">Promo tag (optional)<input value={form.data.promo_tag} onChange={(event) => form.setData('promo_tag', event.target.value)} maxLength={40} placeholder="e.g. New, Limited offer" />{form.errors.promo_tag && <small className="admin-field-error">{form.errors.promo_tag}</small>}</label>}
         <div className="admin-field admin-field--wide">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
             <span>Variants (optional — sizes / colours)</span>

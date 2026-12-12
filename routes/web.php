@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminFinanceController;
 use App\Http\Controllers\Admin\AdminModerationController;
 use App\Http\Controllers\Admin\AdminOperationsController;
+use App\Http\Controllers\Admin\AdminPlanBenefitController;
 use App\Http\Controllers\Admin\AdminSecurityController;
 use App\Http\Controllers\Admin\AdminStoreController;
 use App\Http\Controllers\Admin\AdminUserController;
@@ -235,6 +236,12 @@ Route::middleware(['auth', 'platform.admin', 'admin.2fa'])
         Route::post('/reviews/{review}/moderate', [AdminModerationController::class, 'moderateReview'])->name('reviews.moderate');
 
         Route::get('/operations', [AdminOperationsController::class, 'index'])->name('operations');
+        Route::get('/benefits', [AdminPlanBenefitController::class, 'index'])->name('benefits');
+        Route::post('/benefits', [AdminPlanBenefitController::class, 'store'])->name('benefits.store');
+        Route::put('/benefits/{benefit}', [AdminPlanBenefitController::class, 'update'])->name('benefits.update');
+        Route::delete('/benefits/{benefit}', [AdminPlanBenefitController::class, 'destroy'])->name('benefits.destroy');
+        Route::post('/store-benefits', [AdminPlanBenefitController::class, 'upsertStoreOverride'])->name('store-benefits.upsert');
+        Route::delete('/store-benefits/{override}', [AdminPlanBenefitController::class, 'destroyStoreOverride'])->name('store-benefits.destroy');
         Route::post('/notifications/{notificationLog}/retry', [AdminOperationsController::class, 'retryNotification'])->name('notifications.retry');
         Route::get('/audit-logs', [AdminOperationsController::class, 'auditLogs'])->name('audit-logs');
     });

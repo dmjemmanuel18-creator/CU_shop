@@ -15,7 +15,7 @@ export type AdminBadges = {
 
 type Props = PropsWithChildren<{
   title: string;
-  active: 'overview' | 'users' | 'stores' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'operations' | 'audit' | 'security';
+  active: 'overview' | 'users' | 'stores' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'operations' | 'benefits' | 'audit' | 'security';
   badges: AdminBadges;
 }>;
 
@@ -92,6 +92,7 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
     { key: 'disputes', label: 'Refunds & disputes', href: '/admin/disputes', icon: 'bag' as const, badge: badges.openRefunds + badges.openDisputes },
     { key: 'moderation', label: 'Reports & reviews', href: '/admin/moderation', icon: 'shield-check' as const, badge: badges.openReports },
     { key: 'operations', label: 'Subscriptions & mail', href: '/admin/operations', icon: 'message' as const, badge: badges.failedNotifications },
+    { key: 'benefits', label: 'Plan benefits', href: '/admin/benefits', icon: 'sparkles' as const, badge: 0 },
     { key: 'security', label: 'Security & 2FA', href: '/admin/security', icon: 'lock' as const, badge: 0 },
     { key: 'audit', label: 'Audit logs', href: '/admin/audit-logs', icon: 'chart' as const, badge: 0 },
   ];

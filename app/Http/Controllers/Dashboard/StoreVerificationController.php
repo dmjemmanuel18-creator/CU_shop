@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Store;
 use App\Models\StoreVerificationRequest;
 use App\Services\NotificationDispatcher;
+use App\Services\PlanBenefitService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -21,7 +22,7 @@ class StoreVerificationController extends Controller
     ): RedirectResponse {
         abort_unless($store->user_id === $request->user()->id, 403);
 
-        if ($store->billing_tier !== 'paid') {
+        if (! app(PlanBenefitService::class)->hasShopVerification($store)) {
             throw ValidationException::withMessages([
                 'verification' => 'Upgrade your shop to the Pro plan before verifying your seller identity.',
             ]);
@@ -143,7 +144,7 @@ class StoreVerificationController extends Controller
             abort(403, 'Invalid verification link.');
         }
 
-        if ($store->billing_tier !== 'paid') {
+        if (! app(PlanBenefitService::class)->hasShopVerification($store)) {
             return redirect()->route('seller-plan.show', ['from' => 'seller-admin', 'store' => $store->slug])
                 ->with('status', 'Your shop needs an active Pro plan to complete seller verification.');
         }

@@ -10,6 +10,8 @@ type Props = {
   freeListingLimit: number;
   freeCommissionPercentage: number;
   proCommissionPercentage: number;
+  freeBenefits?: string[];
+  proBenefits?: string[];
   proAvailable: boolean;
   source: 'signup' | 'seller-admin';
   storeSlug: string | null;
@@ -22,6 +24,8 @@ export default function SellerPlan({
   freeListingLimit,
   freeCommissionPercentage,
   proCommissionPercentage,
+  freeBenefits = [],
+  proBenefits = [],
   proAvailable,
   source,
   storeSlug,
@@ -62,10 +66,12 @@ export default function SellerPlan({
                 <div className="seller-plan-card-title"><span><Icon name="store" size={18} /></span><div><h3>Free</h3><small>{currentTier === 'free' && planSelected ? 'Current plan' : 'Start selling'}</small></div></div>
                 <p className="seller-plan-price">₦0 <small>forever</small></p>
                 <ul>
-                  <li>Up to {freeListingLimit} product listings</li>
-                  <li>Clean campus storefront with accent color and logo</li>
-                  <li>Standard search, category placement</li>
-                  <li>{formatPercent(freeCommissionPercentage)}% commission, split between buyer and seller</li>
+                  {(freeBenefits.length > 0 ? freeBenefits : [
+                    `Up to ${freeListingLimit} product listings`,
+                    'Clean campus storefront with accent color and logo',
+                    'Standard search, category placement',
+                    `${formatPercent(freeCommissionPercentage)}% commission, split between buyer and seller`,
+                  ]).map((item, idx) => <li key={idx}>{item}</li>)}
                 </ul>
                 <button type="button" className="button button-dark seller-plan-select" disabled={processing || (currentTier === 'free' && planSelected) || currentTier === 'pro'} onClick={() => choose('free')}>
                   {currentTier === 'free' && planSelected ? 'Selected' : currentTier === 'pro' ? 'Pro subscription active' : 'Choose Free'}
@@ -76,12 +82,14 @@ export default function SellerPlan({
                 <div className="seller-plan-card-title"><span><Icon name="sparkles" size={18} /></span><div><h3>Pro</h3><small>{currentTier === 'pro' ? 'Current plan' : 'Grow your reach'}</small></div></div>
                 <p className="seller-plan-price">₦{proPrice.toLocaleString('en-NG')} <small>/ month</small></p>
                 <ul>
-                  <li>Unlimited product listings</li>
-                  <li>Full storefront editor access</li>
-                  <li>Featured / Top Vendor badges</li>
-                  <li>Homepage and category boost</li>
-                  <li>Product promo tags</li>
-                  <li>{formatPercent(proCommissionPercentage)}% commission, split between buyer and seller</li>
+                  {(proBenefits.length > 0 ? proBenefits : [
+                    'Unlimited product listings',
+                    'Full storefront editor access',
+                    'Featured / Top Vendor badges',
+                    'Homepage and category boost',
+                    'Product promo tags',
+                    `${formatPercent(proCommissionPercentage)}% commission, split between buyer and seller`,
+                  ]).map((item, idx) => <li key={idx}>{item}</li>)}
                 </ul>
                 <button type="button" className="button button-dark seller-plan-select" disabled={processing || !proAvailable || currentTier === 'pro'} onClick={() => choose('pro')}>
                   {processing ? 'Connecting to Paystack…' : currentTier === 'pro' ? 'Pro active' : proAvailable ? 'Continue with Pro' : 'Pro checkout unavailable'}
