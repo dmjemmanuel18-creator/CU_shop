@@ -1,0 +1,1263 @@
+/* ==========================================================================
+   Site-Wide Responsive Styling & Tablet/Mobile Ergonomics
+   Tiers:
+     1. Large Tablet  (<= 1280px) : 1025px - 1280px
+     2. Medium Tablet (<= 1024px) : 821px  - 1024px
+     3. Small Tablet  (<= 820px)  : 641px  - 820px
+     4. Mobile        (<= 640px, <= 480px, <= 380px)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Base Responsive Foundations & Shared Layout Structural Rules
+   -------------------------------------------------------------------------- */
+html,
+body {
+    overflow-x: clip;
+}
+
+.nav-mobile-toggle {
+    display: none;
+}
+
+.nav-mobile-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 48;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: rgba(16, 43, 37, .42);
+    backdrop-filter: blur(3px);
+    cursor: pointer;
+}
+
+.nav-mobile-drawer {
+    position: fixed;
+    top: 72px;
+    left: 14px;
+    right: 14px;
+    z-index: 50;
+    display: grid;
+    gap: 10px;
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
+    padding: 16px;
+    border: 1px solid #dbe7df;
+    border-radius: 18px;
+    background: var(--paper, #fffefa);
+    box-shadow: 0 22px 48px rgba(15, 23, 42, .18);
+}
+
+.nav-mobile-section-label {
+    padding: 2px 4px;
+    color: var(--muted, #78837c);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.nav-mobile-links {
+    display: grid;
+    gap: 4px;
+}
+
+.nav-mobile-links a,
+.nav-mobile-logout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    width: 100%;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--ink-deep, #102b25);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 650;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.nav-mobile-links a:hover,
+.nav-mobile-links a.is-active {
+    border-color: #cde6d7;
+    background: #eefaf3;
+    color: #047857;
+}
+
+.nav-mobile-logout {
+    margin-top: 4px;
+    border-color: #f3d5d1;
+    background: #fff5f4;
+    color: #b43c32;
+}
+
+.nav-mobile-auth {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line, #e4e7dd);
+}
+
+.nav-mobile-auth .button {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+}
+
+.admin-sidebar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.admin-sidebar-head .admin-brand {
+    min-width: 0;
+    flex: 1;
+}
+
+.admin-sidebar-close {
+    display: none;
+}
+
+.platform-admin-shell .admin-content {
+    width: min(1420px, 100%);
+    margin: 0 auto;
+    padding: 32px clamp(20px, 3.6vw, 48px) 64px;
+}
+
+.platform-admin-shell > .admin-main > .admin-flash {
+    margin: 16px clamp(20px, 3.6vw, 48px) 0;
+}
+
+.admin-flash--banner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.platform-topbar-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-table-wrap {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+}
+
+.admin-inventory-input {
+    width: 92px;
+    min-height: 36px;
+    padding: 6px 8px;
+    border: 1px solid #dfe5eb;
+    border-radius: 8px;
+    background: #fff;
+    color: #1e293b;
+    font: 600 12px var(--sans, 'DM Sans', sans-serif);
+}
+
+.admin-inventory-variant-cell {
+    padding-left: 28px !important;
+}
+
+/* --------------------------------------------------------------------------
+   Tier 1: Large Tablet (1025px - 1280px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 1280px) {
+    .nav-shell,
+    .section-shell,
+    .footer-shell {
+        width: min(1140px, calc(100% - 48px));
+    }
+
+    .brand-logo {
+        width: 62px;
+        height: 62px;
+    }
+
+    .main-nav {
+        margin-left: 32px;
+        gap: 22px;
+        font-size: 14px;
+    }
+
+    .nav-actions {
+        gap: 14px;
+    }
+
+    .hero-shell {
+        gap: 38px;
+    }
+
+    .hero-copy h1 {
+        font-size: clamp(48px, 5.6vw, 72px);
+    }
+
+    .store-deck-stage {
+        width: min(100%, 700px);
+    }
+
+    .market-store-list {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .market-product-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .campus-cart-content {
+        grid-template-columns: minmax(0, 1fr) 330px;
+        gap: 22px;
+    }
+
+    .shopfront-content {
+        grid-template-columns: minmax(0, 1fr) 295px;
+        gap: 20px;
+    }
+
+    .shopfront-product-detail-grid {
+        gap: 34px;
+    }
+
+    .account-content-grid {
+        grid-template-columns: 235px minmax(0, 1fr);
+        gap: 15px;
+    }
+
+    .shop-wizard-layout {
+        grid-template-columns: minmax(0, 1.15fr) minmax(290px, 0.85fr);
+        gap: 26px;
+    }
+
+    .admin-shell {
+        grid-template-columns: 232px minmax(0, 1fr);
+    }
+
+    .admin-topbar {
+        padding: 0 26px;
+    }
+
+    .admin-page-wrap,
+    .platform-admin-shell .admin-content {
+        padding: 28px 26px 56px;
+    }
+
+    .platform-admin-shell > .admin-main > .admin-flash {
+        margin: 14px 26px 0;
+    }
+
+    .admin-analytics-grid {
+        grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+    }
+
+    .admin-design-grid {
+        grid-template-columns: minmax(0, 1.15fr) minmax(250px, 0.85fr);
+    }
+
+    .admin-variant-row {
+        grid-template-columns: 1.6fr 1fr 1fr 1fr 1fr auto;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Tier 2: Medium Tablet (821px - 1024px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+    .nav-shell,
+    .section-shell,
+    .footer-shell {
+        width: min(960px, calc(100% - 40px));
+    }
+
+    .site-header {
+        height: 74px;
+    }
+
+    .brand-logo {
+        width: 52px;
+        height: 52px;
+    }
+
+    .brand-copy strong {
+        font-size: 17px;
+    }
+
+    .main-nav {
+        margin-left: 18px;
+        gap: 16px;
+        font-size: 13.5px;
+    }
+
+    .nav-actions {
+        gap: 10px;
+    }
+
+    .nav-account-name {
+        max-width: 78px;
+    }
+
+    .hero-shell {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        gap: 28px;
+    }
+
+    .hero-copy h1 {
+        font-size: clamp(42px, 5.5vw, 58px);
+    }
+
+    .how-shell {
+        gap: 28px;
+    }
+
+    .market-store-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .market-product-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .campus-cart-content {
+        grid-template-columns: 1fr;
+    }
+
+    .campus-cart-summary {
+        position: static;
+    }
+
+    .market-filter-bar {
+        gap: 8px;
+    }
+
+    .shopfront-content {
+        grid-template-columns: 1fr;
+    }
+
+    .shopfront-sidebar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+    }
+
+    .shopfront-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .shopfront-fact:nth-child(2) {
+        border-right: 0;
+    }
+
+    .shopfront-fact:nth-child(-n+2) {
+        border-bottom: 1px solid var(--shopfront-border, #eef2f6);
+    }
+
+    .shopfront-product-detail-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 26px;
+    }
+
+    .auth-shell,
+    .auth-shell-register {
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    }
+
+    .auth-form-side {
+        padding: 32px 26px;
+    }
+
+    .seller-plan-cards {
+        gap: 16px;
+    }
+
+    .shop-wizard-layout {
+        grid-template-columns: 1fr;
+        gap: 28px;
+    }
+
+    .shop-preview-panel {
+        position: static;
+    }
+
+    .buyer-timeline {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .buyer-detail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .buyer-fav-store-grid,
+    .shopfront-reviews-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Collapse Seller Admin & Platform Admin sidebars into drawer at <= 1024px */
+    .admin-shell {
+        display: block;
+    }
+
+    .admin-sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 280px;
+        max-width: 86vw;
+        height: 100dvh;
+        min-height: 100dvh;
+        transform: translateX(-105%);
+        transition: transform .24s ease;
+        box-shadow: 12px 0 36px rgba(17, 24, 39, .24);
+        z-index: 40;
+    }
+
+    .admin-sidebar.is-open {
+        transform: translateX(0);
+    }
+
+    .admin-sidebar-close {
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 34px;
+        height: 34px;
+        border: 1px solid #30394a;
+        border-radius: 9px;
+        background: #1b2433;
+        color: #cbd5e1;
+        cursor: pointer;
+    }
+
+    .admin-mobile-scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 35;
+        display: none;
+        border: 0;
+        border-radius: 0;
+        background: rgba(16, 24, 39, .55);
+        cursor: pointer;
+    }
+
+    .admin-mobile-scrim.is-visible {
+        display: block;
+    }
+
+    .admin-mobile-menu {
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 40px;
+        height: 40px;
+        margin-right: 10px;
+        border: 1px solid #e6eaf0;
+        border-radius: 10px;
+        color: #475569;
+        background: #fff;
+        cursor: pointer;
+    }
+
+    .admin-topbar {
+        justify-content: flex-start;
+        padding: 0 20px;
+        gap: 10px;
+    }
+
+    .admin-command-trigger {
+        flex: 1;
+        width: auto;
+        max-width: 420px;
+    }
+
+    .admin-topbar-actions {
+        margin-left: auto;
+        gap: 12px;
+    }
+
+    .admin-page-wrap,
+    .platform-admin-shell .admin-content {
+        padding: 24px 20px 52px;
+    }
+
+    .platform-admin-shell > .admin-main > .admin-flash {
+        margin: 14px 20px 0;
+    }
+
+    .admin-stat-grid,
+    .admin-stat-grid--compact {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .admin-setup-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-analytics-grid,
+    .admin-design-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-design-preview-wrap {
+        position: static;
+    }
+
+    .admin-order-card summary {
+        grid-template-columns: 1fr 1fr 0.6fr 0.8fr 0.8fr 16px;
+    }
+
+    .admin-order-card summary .admin-order-total {
+        display: none;
+    }
+
+    .admin-variant-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        padding: 10px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: #f8fafc;
+    }
+
+    .admin-list-toolbar {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .admin-filter-tabs {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 2px;
+    }
+
+    .admin-table th,
+    .admin-table td {
+        padding: 11px 10px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Tier 3: Small Tablet (641px - 820px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 820px) {
+    .nav-shell,
+    .section-shell,
+    .footer-shell {
+        width: calc(100% - 36px);
+        max-width: 780px;
+    }
+
+    .hero-shell {
+        width: calc(100% - 36px);
+        max-width: 780px;
+        grid-template-columns: 1fr;
+        gap: 32px;
+    }
+
+    .main-nav {
+        display: none !important;
+    }
+
+    .nav-mobile-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 40px;
+        height: 40px;
+        border: 1px solid #dbe7df;
+        border-radius: 11px;
+        background: #fff;
+        color: var(--ink, #173b32);
+        cursor: pointer;
+    }
+
+    .site-header {
+        height: 68px;
+    }
+
+    .brand-logo {
+        width: 44px;
+        height: 44px;
+        border-radius: 9px;
+    }
+
+    .nav-account-name {
+        display: none;
+    }
+
+    .nav-actions {
+        gap: 10px;
+    }
+
+    .how-shell {
+        grid-template-columns: 1fr;
+        gap: 28px;
+    }
+
+    .store-deck-stage {
+        width: 100%;
+        max-width: 600px;
+    }
+
+    .auth-shell,
+    .auth-shell-register {
+        grid-template-columns: 1fr;
+        min-height: 0;
+    }
+
+    .seller-plan-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .auth-story {
+        min-height: 240px;
+        padding: 24px;
+    }
+
+    .market-product-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .market-store-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .market-filter-bar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: center;
+        gap: 8px;
+    }
+
+    .market-filter-bar select,
+    .market-filter-bar input[type="number"] {
+        width: 100%;
+        min-height: 40px;
+    }
+
+    .catalog-promo-slide {
+        min-height: 290px;
+    }
+
+    .shopfront-product-detail-grid {
+        grid-template-columns: 1fr;
+        gap: 24px;
+    }
+
+    .shopfront-identity {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .shopfront-hero-actions {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .shopfront-checkout {
+        padding: 18px;
+    }
+
+    .shopfront-booking-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .buyer-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .buyer-search-form {
+        width: 100%;
+    }
+
+    .buyer-search-form input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .buyer-timeline {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .account-content-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .account-sidebar {
+        position: static;
+    }
+
+    .admin-view-link {
+        display: none;
+    }
+
+    .admin-page-heading {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .admin-heading-actions {
+        flex-wrap: wrap;
+    }
+
+    .admin-list-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .admin-list-toolbar > .admin-search-field,
+    .admin-list-toolbar form {
+        width: 100%;
+    }
+
+    .admin-dialog-backdrop {
+        padding: 5vh 16px 24px;
+    }
+
+    .admin-form-dialog {
+        max-height: 90dvh;
+    }
+
+    .admin-variant-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .notif-bell-menu {
+        width: min(340px, calc(100vw - 24px));
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Tier 4: Mobile (<= 640px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+    .nav-shell,
+    .section-shell,
+    .footer-shell,
+    .hero-shell {
+        width: calc(100% - 28px);
+        max-width: 100%;
+    }
+
+    .site-header {
+        height: 64px;
+    }
+
+    .brand-logo {
+        width: 38px;
+        height: 38px;
+    }
+
+    .brand-copy strong {
+        font-size: 15.5px;
+    }
+
+    .brand-copy small {
+        font-size: 7.5px;
+    }
+
+    .nav-actions {
+        gap: 8px;
+    }
+
+    .nav-cart,
+    .notif-bell-btn,
+    .nav-mobile-toggle {
+        width: 38px;
+        height: 38px;
+    }
+
+    .nav-login {
+        display: none;
+    }
+
+    .site-header .nav-actions > .button-dark {
+        padding: 0 11px;
+        min-height: 36px;
+        font-size: 11px;
+    }
+
+    .nav-mobile-drawer {
+        top: 68px;
+        left: 12px;
+        right: 12px;
+        max-height: calc(100dvh - 82px);
+    }
+
+    .storefront-shell-brand span {
+        max-width: 150px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .storefront-shell-back {
+        padding: 6px 10px;
+        font-size: 11px;
+    }
+
+    /* Viewport-locked popovers prevent horizontal clipping on phones */
+    .notif-bell-menu,
+    .nav-account-menu {
+        position: fixed;
+        top: 68px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        max-height: calc(100dvh - 84px);
+        overflow-y: auto;
+    }
+
+    .admin-topbar .notif-bell-menu {
+        top: 62px;
+    }
+
+    .footer-shell {
+        grid-template-columns: 1fr;
+        gap: 14px;
+        padding: 22px 0;
+    }
+
+    .footer-shell p {
+        grid-row: auto;
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    .hero-copy h1 {
+        font-size: clamp(38px, 11vw, 54px);
+        letter-spacing: -2px;
+    }
+
+    .hero-intro {
+        font-size: 15px;
+    }
+
+    .section-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .market-filter-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .market-filter-check {
+        grid-column: 1 / -1;
+        min-height: 36px;
+    }
+
+    .market-filter-bar .button {
+        grid-column: 1 / -1;
+        width: 100%;
+        justify-content: center;
+    }
+
+    .market-product-meta,
+    .market-price-row span {
+        font-size: 10.5px;
+    }
+
+    .market-product-card h3 {
+        font-size: 13px;
+    }
+
+    .campus-cart-item {
+        grid-template-columns: 56px minmax(0, 1fr) auto;
+        gap: 10px;
+    }
+
+    .campus-cart-item-quantity {
+        min-height: 36px;
+    }
+
+    .campus-cart-shop-footer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .campus-cart-shop-footer .button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .shopfront-sidebar {
+        grid-template-columns: 1fr;
+    }
+
+    .shopfront-contact-card,
+    .shopfront-hours-card {
+        grid-row: auto;
+    }
+
+    .shopfront-booking-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .shopfront-gallery-thumbs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .shopfront-gallery-thumb {
+        flex: 0 0 60px;
+    }
+
+    .shopfront-coupon-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .shopfront-coupon-row .button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .shopfront-checkout-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .shopfront-reviews-grid,
+    .buyer-fav-store-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .shopfront-trust-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .shopfront-trust-actions {
+        width: 100%;
+    }
+
+    .buyer-feature-page {
+        padding: 26px 0 54px;
+    }
+
+    .buyer-page-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .buyer-timeline {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .buyer-timeline-step {
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+    }
+
+    .buyer-order-card,
+    .shopfront-review-card {
+        padding: 15px;
+    }
+
+    .buyer-order-card-foot {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .buyer-order-card-links {
+        width: 100%;
+    }
+
+    .buyer-order-card-links .button {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    .order-chat-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .order-chat-controls .button,
+    .order-chat-controls .admin-button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .legal-links {
+        flex-wrap: wrap;
+        gap: 10px 16px;
+    }
+
+    .auth-field-pair {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .auth-field-pair input:not([type=checkbox]),
+    .auth-form input,
+    .buyer-inline-form input,
+    .buyer-inline-form select,
+    .buyer-inline-form textarea,
+    .admin-field input:not([type=checkbox]):not([type=file]),
+    .admin-field select,
+    .admin-field textarea {
+        font-size: 14px;
+    }
+
+    .shop-wizard-page {
+        padding: 14px 14px 42px;
+    }
+
+    .shop-wizard-stepper {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .admin-topbar {
+        min-height: 58px;
+        padding: 0 12px;
+        gap: 8px;
+    }
+
+    .admin-page-wrap,
+    .platform-admin-shell .admin-content {
+        padding: 18px 12px 48px;
+    }
+
+    .platform-admin-shell > .admin-main > .admin-flash {
+        margin: 12px 12px 0;
+    }
+
+    .admin-flash--banner {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .admin-page-heading {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .admin-heading-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .admin-heading-actions .admin-button {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    .admin-panel {
+        padding: 16px 13px;
+        border-radius: 13px;
+    }
+
+    .admin-section-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .admin-stat-grid,
+    .admin-stat-grid--compact {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .admin-setup-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-form-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .admin-field--wide {
+        grid-column: auto;
+    }
+
+    .admin-form-actions {
+        flex-wrap: wrap;
+    }
+
+    .admin-form-actions .admin-button {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    .admin-dialog-backdrop {
+        padding: 12px;
+        align-items: center;
+    }
+
+    .admin-form-dialog {
+        padding: 18px 14px;
+        max-height: calc(100dvh - 24px);
+        border-radius: 15px;
+    }
+
+    .admin-variant-row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .admin-variant-row > input:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .admin-variant-row > button {
+        grid-column: 1 / -1;
+        justify-self: end;
+    }
+
+    .admin-settings-section {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        padding: 16px 13px;
+    }
+
+    .admin-hours-row {
+        flex-wrap: wrap;
+        padding: 9px 0;
+        gap: 8px;
+    }
+
+    .admin-hours-closed {
+        min-width: 0;
+        text-align: left;
+    }
+
+    .admin-settings-savebar {
+        flex-wrap: wrap;
+        gap: 10px;
+        bottom: 8px;
+    }
+
+    .admin-settings-savebar .admin-button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .admin-inventory-input {
+        width: 76px;
+    }
+
+    .admin-inventory-variant-cell {
+        padding-left: 16px !important;
+    }
+
+    .admin-table th {
+        font-size: 10px;
+        padding: 9px;
+    }
+
+    .admin-table td {
+        font-size: 12px;
+        padding: 11px 9px;
+    }
+
+    .admin-pagination {
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .platform-recovery-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Tier 4b: Compact Mobile (<= 480px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 480px) {
+    .site-header .nav-actions > .button-dark {
+        display: none;
+    }
+
+    .platform-admin-shell .admin-status-pill {
+        display: none;
+    }
+
+    .hero-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .hero-actions .button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .shopfront-hero-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .shopfront-facts {
+        grid-template-columns: 1fr;
+    }
+
+    .shopfront-fact {
+        border-right: 0 !important;
+        border-bottom: 1px solid var(--shopfront-border, #eef2f6);
+    }
+
+    .shopfront-fact:last-child {
+        border-bottom: 0;
+    }
+
+    .admin-zone-row {
+        grid-template-columns: minmax(0, 1fr) 92px 32px;
+        gap: 6px;
+    }
+
+    .admin-welcome-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .admin-welcome-actions .admin-button {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Tier 4c: Small Mobile (<= 380px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 380px) {
+    .admin-stat-grid,
+    .admin-stat-grid--compact {
+        grid-template-columns: 1fr;
+    }
+
+    .market-filter-bar {
+        grid-template-columns: 1fr;
+    }
+
+    .brand-copy small {
+        display: none;
+    }
+}

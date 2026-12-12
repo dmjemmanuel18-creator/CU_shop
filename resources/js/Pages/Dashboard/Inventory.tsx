@@ -140,7 +140,7 @@ export default function Inventory({ activeStore, stores, filter, items, lowStock
                             disabled={hasVariants}
                             value={state.stock}
                             onChange={(e) => setProductStock((prev) => ({ ...prev, [item.id]: { ...state, stock: Number(e.target.value) } }))}
-                            style={{ width: 92 }}
+                            className="admin-inventory-input"
                           />
                         </td>
                         <td>
@@ -149,7 +149,7 @@ export default function Inventory({ activeStore, stores, filter, items, lowStock
                             min={0}
                             value={state.threshold}
                             onChange={(e) => setProductStock((prev) => ({ ...prev, [item.id]: { ...state, threshold: Number(e.target.value) } }))}
-                            style={{ width: 92 }}
+                            className="admin-inventory-input"
                           />
                         </td>
                         <td>
@@ -162,7 +162,7 @@ export default function Inventory({ activeStore, stores, filter, items, lowStock
                         const vState = variantStock[variant.id] ?? { stock: variant.stock, threshold: variant.lowStockThreshold };
                         return (
                           <tr key={`v-${variant.id}`}>
-                            <td style={{ paddingLeft: 28 }}>
+                            <td className="admin-inventory-variant-cell">
                               <strong>↳ {variant.name}</strong>
                               <small>{[variant.size, variant.color, variant.sku].filter(Boolean).join(' · ') || 'Variant'}</small>
                             </td>
@@ -172,7 +172,7 @@ export default function Inventory({ activeStore, stores, filter, items, lowStock
                                 min={0}
                                 value={vState.stock}
                                 onChange={(e) => setVariantStock((prev) => ({ ...prev, [variant.id]: { ...vState, stock: Number(e.target.value) } }))}
-                                style={{ width: 92 }}
+                                className="admin-inventory-input"
                               />
                             </td>
                             <td>
@@ -181,7 +181,7 @@ export default function Inventory({ activeStore, stores, filter, items, lowStock
                                 min={0}
                                 value={vState.threshold}
                                 onChange={(e) => setVariantStock((prev) => ({ ...prev, [variant.id]: { ...vState, threshold: Number(e.target.value) } }))}
-                                style={{ width: 92 }}
+                                className="admin-inventory-input"
                               />
                             </td>
                             <td>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent, PropsWithChildren } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import Icon from './Icon';
@@ -83,6 +83,20 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
   const { auth, flash, errors } = usePage<SharedProps>().props;
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileOpen]);
+
   const navItems = [
     { key: 'overview', label: 'Overview', href: '/admin', icon: 'home' as const, badge: 0 },
     { key: 'users', label: 'Users', href: '/admin/users', icon: 'users' as const, badge: 0 },
@@ -105,10 +119,15 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
       <button className={`admin-mobile-scrim${mobileOpen ? ' is-visible' : ''}`} aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
 
       <aside className={`admin-sidebar${mobileOpen ? ' is-open' : ''}`}>
-        <Link className="admin-brand" href="/admin">
-          <img src="/images/campus-store-logo.png" alt="" />
-          <span><strong>Campus Store</strong><small>Platform Admin</small></span>
-        </Link>
+        <div className="admin-sidebar-head">
+          <Link className="admin-brand" href="/admin">
+            <img src="/images/campus-store-logo.png" alt="" />
+            <span><strong>Campus Store</strong><small>Platform Admin</small></span>
+          </Link>
+          <button type="button" className="admin-sidebar-close" aria-label="Close navigation" onClick={() => setMobileOpen(false)}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
 
         <nav className="admin-nav" aria-label="Platform administration">
           <section className="admin-nav-group">
@@ -155,7 +174,7 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
           <div className="admin-flash is-error" role="alert">{String(errorList[0])}</div>
         )}
         {auth.user && !auth.user.twoFactorEnabled && active !== 'security' && (
-          <div className="admin-flash" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div className="admin-flash admin-flash--banner">
             <span>Two-factor authentication is off for your admin account. Protect console access with opt-in 2FA.</span>
             <Link className="admin-button admin-button--outline" href="/admin/security">Set up 2FA</Link>
           </div>

@@ -123,12 +123,25 @@ export default function AdminLayout({ title, active, stores, activeStore, action
     };
   }, [searchOpen]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileOpen]);
+
   const storeHref = (href: string) => `${href}?store=${encodeURIComponent(activeStore.slug)}`;
   const planHref = `/seller-plan?from=seller-admin&store=${encodeURIComponent(activeStore.slug)}`;
   const openShopEditor = (event: ReactMouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     setMobileOpen(false);
+    if (window.innerWidth <= 1024) {
+      window.location.assign(storeHref('/seller-admin/design'));
+      return;
+    }
     const width = Math.max(800, Math.min(1800, window.screen.availWidth || 1200));
     const height = Math.max(600, Math.min(1200, window.screen.availHeight || 800));
     const popup = window.open(
@@ -151,10 +164,15 @@ export default function AdminLayout({ title, active, stores, activeStore, action
       </Head>
       <button className={`admin-mobile-scrim${mobileOpen ? ' is-visible' : ''}`} aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
       <aside className={`admin-sidebar${mobileOpen ? ' is-open' : ''}`}>
-        <Link className="admin-brand" href="/seller-admin">
-          <img src="/images/campus-store-logo.png" alt="" />
-          <span><strong>Campus Store</strong><small>Seller workspace</small></span>
-        </Link>
+        <div className="admin-sidebar-head">
+          <Link className="admin-brand" href="/seller-admin">
+            <img src="/images/campus-store-logo.png" alt="" />
+            <span><strong>Campus Store</strong><small>Seller workspace</small></span>
+          </Link>
+          <button type="button" className="admin-sidebar-close" aria-label="Close navigation" onClick={() => setMobileOpen(false)}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
 
         <label className="admin-store-switcher-label" htmlFor="admin-store-switcher">Your shop</label>
         <div className="admin-store-switcher-wrap">

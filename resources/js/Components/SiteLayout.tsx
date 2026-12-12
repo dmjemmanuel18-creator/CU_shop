@@ -41,11 +41,30 @@ export default function SiteLayout({ title, headerVariant, children, description
   const { auth, flash } = usePage<SharedProps>().props;
   const { count: cartCount } = useCampusCart();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const showHeader = headerVariant !== 'auth';
   const isPublicPage = ['home', 'explore', 'stores', 'shops', 'cart', 'profile', 'storefront'].includes(headerVariant);
   const userInitial = (auth.user?.name?.trim().charAt(0) || 'U').toUpperCase();
   const firstName = auth.user?.name?.trim().split(/\s+/)[0] || 'Account';
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [headerVariant]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileNavOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     if (!accountMenuOpen) return;
@@ -168,7 +187,10 @@ export default function SiteLayout({ title, headerVariant, children, description
                   className="nav-account-trigger"
                   aria-haspopup="menu"
                   aria-expanded={accountMenuOpen}
-                  onClick={() => setAccountMenuOpen((open) => !open)}
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setAccountMenuOpen((open) => !open);
+                  }}
                 >
                   <span className="nav-account-avatar" aria-hidden="true">{userInitial}</span>
                   <span className="nav-account-name">{firstName}</span>
@@ -226,9 +248,110 @@ export default function SiteLayout({ title, headerVariant, children, description
                 <Link className="button button-small button-dark" href="/register">Open your shop <span aria-hidden="true">↗</span></Link>
               </>
             )}
+            {headerVariant !== 'storefront' && (
+              <button
+                type="button"
+                className="nav-mobile-toggle"
+                aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobileNavOpen}
+                aria-controls="site-mobile-nav"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  setMobileNavOpen((open) => !open);
+                }}
+              >
+                <Icon name={mobileNavOpen ? 'close' : 'menu'} size={20} />
+              </button>
+            )}
           </div>
         </div>
       </header>}
+      {showHeader && headerVariant !== 'storefront' && mobileNavOpen && (
+        <>
+          <button
+            type="button"
+            className="nav-mobile-backdrop"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <nav id="site-mobile-nav" className="nav-mobile-drawer" aria-label="Mobile navigation">
+            <div className="nav-mobile-section-label">Browse</div>
+            <div className="nav-mobile-links">
+              {headerVariant === 'home' && <>
+                <Link href="/explore" onClick={() => setMobileNavOpen(false)}>Explore</Link>
+                <Link href="/stores" onClick={() => setMobileNavOpen(false)}>All products</Link>
+                <Link href="/shops" onClick={() => setMobileNavOpen(false)}>All shops</Link>
+                <a href="/#how-it-works" onClick={() => setMobileNavOpen(false)}>How it works</a>
+              </>}
+              {headerVariant === 'explore' && <>
+                <Link href="/" onClick={() => setMobileNavOpen(false)}>Home</Link>
+                <Link className="is-active" href="/explore" aria-current="page" onClick={() => setMobileNavOpen(false)}>Explore</Link>
+                <Link href="/stores" onClick={() => setMobileNavOpen(false)}>All products</Link>
+                <Link href="/shops" onClick={() => setMobileNavOpen(false)}>All shops</Link>
+              </>}
+              {headerVariant === 'stores' && <>
+                <Link href="/" onClick={() => setMobileNavOpen(false)}>Home</Link>
+                <Link href="/explore" onClick={() => setMobileNavOpen(false)}>Explore</Link>
+                <Link className="is-active" href="/stores" aria-current="page" onClick={() => setMobileNavOpen(false)}>All products</Link>
+                <Link href="/shops" onClick={() => setMobileNavOpen(false)}>All shops</Link>
+              </>}
+              {headerVariant === 'shops' && <>
+                <Link href="/" onClick={() => setMobileNavOpen(false)}>Home</Link>
+                <Link href="/explore" onClick={() => setMobileNavOpen(false)}>Explore</Link>
+                <Link href="/stores" onClick={() => setMobileNavOpen(false)}>All products</Link>
+                <Link className="is-active" href="/shops" aria-current="page" onClick={() => setMobileNavOpen(false)}>All shops</Link>
+              </>}
+              {headerVariant === 'dashboard' && <>
+                <Link href="/explore" onClick={() => setMobileNavOpen(false)}>Marketplace</Link>
+                <Link className="is-active" href="/dashboard" aria-current="page" onClick={() => setMobileNavOpen(false)}>Dashboard</Link>
+              </>}
+              {headerVariant === 'shop-setup' && <Link href="/dashboard" onClick={() => setMobileNavOpen(false)}>Seller dashboard</Link>}
+              {(headerVariant === 'cart' || headerVariant === 'profile') && <>
+                <Link href="/explore" onClick={() => setMobileNavOpen(false)}>Explore</Link>
+                <Link href="/stores" onClick={() => setMobileNavOpen(false)}>All products</Link>
+                <Link href="/shops" onClick={() => setMobileNavOpen(false)}>All shops</Link>
+              </>}
+              <Link href="/track-order" onClick={() => setMobileNavOpen(false)}>Track an order</Link>
+              <Link href="/cart" onClick={() => setMobileNavOpen(false)}>
+                <span>Cart{cartCount > 0 ? ` (${cartCount > 99 ? '99+' : cartCount})` : ''}</span>
+              </Link>
+            </div>
+
+            {auth.user ? (
+              <>
+                <div className="nav-mobile-section-label">Account · {firstName}</div>
+                <div className="nav-mobile-links">
+                  <Link href="/profile" onClick={() => setMobileNavOpen(false)}>Profile</Link>
+                  <Link href="/orders" onClick={() => setMobileNavOpen(false)}>My orders</Link>
+                  <Link href="/favorites" onClick={() => setMobileNavOpen(false)}>Favorites</Link>
+                  <Link href="/notifications" onClick={() => setMobileNavOpen(false)}>Notifications</Link>
+                  {isPublicPage && auth.user.role === 'vendor' && (
+                    <Link href="/seller-admin" onClick={() => setMobileNavOpen(false)}>Seller dashboard</Link>
+                  )}
+                  {auth.user.role === 'admin' && (
+                    <Link href="/admin" onClick={() => setMobileNavOpen(false)}>Admin console</Link>
+                  )}
+                  <button
+                    type="button"
+                    className="nav-mobile-logout"
+                    onClick={() => {
+                      setMobileNavOpen(false);
+                      router.post('/logout');
+                    }}
+                  >
+                    Log out
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="nav-mobile-auth">
+                <Link className="button button-light" href="/login" onClick={() => setMobileNavOpen(false)}>Log in</Link>
+                <Link className="button button-dark" href="/register" onClick={() => setMobileNavOpen(false)}>Open your shop <span aria-hidden="true">↗</span></Link>
+              </div>
+            )}
+          </nav>
+        </>
+      )}
       {flash.status && <div className="flash-message" role="status">{flash.status}</div>}
       <main>{children}</main>
       {headerVariant === 'storefront' && storefrontChrome ? (
