@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -23,6 +24,11 @@ class PasswordResetController extends Controller
         $request->validate([
             'email' => ['required', 'email'],
         ]);
+
+        $normalized = strtolower(trim((string) $request->input('email')));
+        if (User::whereRaw('LOWER(email) = ?', [$normalized])->where('is_suspended', true)->exists()) {
+            return back()->withErrors(['email' => 'This account has been deactivated. Password reset is disabled.'])->onlyInput('email');
+        }
 
         $status = Password::broker()->sendResetLink(
             $request->only('email')
@@ -55,6 +61,11 @@ class PasswordResetController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
+
+        $normalized = strtolower(trim((string) $request->input('email')));
+        if (User::whereRaw('LOWER(email) = ?', [$normalized])->where('is_suspended', true)->exists()) {
+            return back()->withErrors(['email' => 'This account has been deactivated. Password reset is disabled.'])->onlyInput('email');
+        }
 
         $status = Password::broker()->reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),

@@ -23,7 +23,7 @@ class DiscoveryCartAndBookingsTest extends TestCase
         Storage::fake('public');
         config()->set('filesystems.media_disk', 'public');
 
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Gallery Seller',
             'email' => 'gallery@gmail.com',
             'role' => 'vendor',
@@ -74,7 +74,7 @@ class DiscoveryCartAndBookingsTest extends TestCase
 
     public function test_marketplace_filters_and_sorting_work_on_stores_and_shops(): void
     {
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Filter Seller',
             'email' => 'filter@gmail.com',
             'role' => 'vendor',
@@ -142,7 +142,7 @@ class DiscoveryCartAndBookingsTest extends TestCase
 
     public function test_synced_cart_multi_store_checkout_and_service_booking_flow(): void
     {
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Service Seller',
             'email' => 'service@gmail.com',
             'role' => 'vendor',
@@ -150,7 +150,7 @@ class DiscoveryCartAndBookingsTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $buyer = User::create([
+        $buyer = $this->verifiedUser([
             'name' => 'Campus Buyer',
             'email' => 'buyer@gmail.com',
             'role' => 'customer',

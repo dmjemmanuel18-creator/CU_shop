@@ -43,6 +43,7 @@ class ProvisionPlatformAdmin extends Command
                 'suspended_at' => null,
                 'suspension_reason' => null,
                 'seller_plan_selected' => true,
+                'email_verified_at' => $existing->email_verified_at ?? now(),
                 'password' => $password,
             ])->save();
             $admin = $existing;
@@ -56,6 +57,7 @@ class ProvisionPlatformAdmin extends Command
                 'seller_plan_selected' => true,
                 'password' => $password,
             ]);
+            $admin->forceFill(['email_verified_at' => now()])->save();
             $action = 'admin.provisioned';
         }
 

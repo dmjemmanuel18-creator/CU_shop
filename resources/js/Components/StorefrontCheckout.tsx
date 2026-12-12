@@ -1,7 +1,9 @@
+import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Icon from './Icon';
 import { formatNaira, formatPercent } from '../lib/format';
+import type { SharedProps } from '../types';
 
 export interface CheckoutCartItem {
   id: number;
@@ -70,9 +72,10 @@ export default function StorefrontCheckout({
   onQuantityChange,
   onClose,
 }: CheckoutProps) {
-  const [buyerName, setBuyerName] = useState('');
+  const { auth } = usePage<SharedProps>().props;
+  const [buyerName, setBuyerName] = useState(auth.user?.name ?? '');
   const [buyerPhone, setBuyerPhone] = useState('');
-  const [buyerEmail, setBuyerEmail] = useState('');
+  const [buyerEmail, setBuyerEmail] = useState(auth.user?.email ?? '');
   const [fulfillmentType, setFulfillmentType] = useState(offersPickup ? 'campus_pickup' : 'hostel_delivery');
   const [deliveryZone, setDeliveryZone] = useState(deliveryZones[0]?.name ?? '');
   const [notes, setNotes] = useState('');
@@ -126,6 +129,11 @@ export default function StorefrontCheckout({
         },
         body: JSON.stringify({ code: trimmed, subtotal }),
       });
+      if (response.status === 401) {
+        window.location.assign(`/login?redirect=${encodeURIComponent(`/${storeSlug}/checkout`)}`);
+        return;
+      }
+
       const data = await response.json();
       if (!response.ok) {
         const message = data.errors ? Object.values(data.errors).flat()[0] : data.message;
@@ -184,6 +192,11 @@ export default function StorefrontCheckout({
           variant_quantities: variantQuantities,
         }),
       });
+      if (response.status === 401) {
+        window.location.assign(`/login?redirect=${encodeURIComponent(`/${storeSlug}/checkout`)}`);
+        return;
+      }
+
       const data = await response.json();
 
       if (!response.ok) {

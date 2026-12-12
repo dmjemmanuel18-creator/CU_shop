@@ -8,6 +8,8 @@ use App\Services\AuditLogger;
 use App\Support\AdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -29,10 +31,13 @@ class AdminUserController extends Controller
             $role = 'all';
         }
 
-        if ($status === 'suspended') {
+        if ($status === 'suspended' || $status === 'deactivated') {
             $query->where('is_suspended', true);
+            $status = 'suspended';
+        } elseif ($status === 'unverified') {
+            $query->where('is_suspended', false)->whereNull('email_verified_at');
         } elseif ($status === 'active') {
-            $query->where('is_suspended', false);
+            $query->where('is_suspended', false)->whereNotNull('email_verified_at');
         } else {
             $status = 'all';
         }
@@ -52,6 +57,8 @@ class AdminUserController extends Controller
             'role' => $user->role,
             'studentId' => $user->student_id,
             'sellerTier' => $user->seller_tier,
+            'emailVerified' => $user->hasVerifiedEmail(),
+            'emailVerifiedAt' => $user->email_verified_at?->toIso8601String(),
             'isSuspended' => (bool) $user->is_suspended,
             'suspensionReason' => $user->suspension_reason,
             'suspendedAt' => $user->suspended_at?->toIso8601String(),
@@ -72,7 +79,7 @@ class AdminUserController extends Controller
     public function suspend(Request $request, User $user, AuditLogger $audit): RedirectResponse
     {
         if ($user->is($request->user())) {
-            throw ValidationException::withMessages(['reason' => 'You cannot suspend your own administrator account.']);
+            throw ValidationException::withMessages(['reason' => 'You cannot deactivate your own administrator account.']);
         }
 
         $validated = $request->validate([
@@ -80,11 +87,31 @@ class AdminUserController extends Controller
         ]);
 
         $before = ['is_suspended' => (bool) $user->is_suspended];
-        $user->forceFill([
-            'is_suspended' => true,
-            'suspended_at' => now(),
-            'suspension_reason' => $validated['reason'],
-        ])->save();
+        $storesDisabled = 0;
+
+        DB::transaction(function () use ($user, $validated, &$storesDisabled): void {
+            $user->forceFill([
+                'is_suspended' => true,
+                'suspended_at' => now(),
+                'suspension_reason' => $validated['reason'],
+                'remember_token' => null,
+            ])->save();
+
+            if (Schema::hasTable('sessions')) {
+                DB::table('sessions')->where('user_id', $user->id)->delete();
+            }
+
+            $user->cartItems()->delete();
+
+            $storesDisabled = $user->stores()
+                ->whereNull('suspended_at')
+                ->update([
+                    'is_active' => false,
+                    'suspended_at' => now(),
+                    'suspension_reason' => 'Account deactivated: ' . $validated['reason'],
+                ]);
+            $user->stores()->where('is_active', true)->update(['is_active' => false]);
+        });
 
         $audit->log(
             actor: $request->user(),
@@ -93,11 +120,11 @@ class AdminUserController extends Controller
             targetId: (int) $user->id,
             reason: $validated['reason'],
             before: $before,
-            after: ['is_suspended' => true],
+            after: ['is_suspended' => true, 'stores_disabled' => $storesDisabled],
             request: $request,
         );
 
-        return back()->with('status', "User {$user->email} has been suspended.");
+        return back()->with('status', "Account {$user->email} has been deactivated and all usage has been disabled.");
     }
 
     public function reactivate(Request $request, User $user, AuditLogger $audit): RedirectResponse
@@ -107,11 +134,22 @@ class AdminUserController extends Controller
         ]);
 
         $before = ['is_suspended' => (bool) $user->is_suspended];
-        $user->forceFill([
-            'is_suspended' => false,
-            'suspended_at' => null,
-            'suspension_reason' => null,
-        ])->save();
+
+        DB::transaction(function () use ($user): void {
+            $user->forceFill([
+                'is_suspended' => false,
+                'suspended_at' => null,
+                'suspension_reason' => null,
+            ])->save();
+
+            $user->stores()
+                ->where('suspension_reason', 'like', 'Account deactivated:%')
+                ->update([
+                    'is_active' => true,
+                    'suspended_at' => null,
+                    'suspension_reason' => null,
+                ]);
+        });
 
         $audit->log(
             actor: $request->user(),
@@ -125,6 +163,35 @@ class AdminUserController extends Controller
         );
 
         return back()->with('status', "User {$user->email} has been reactivated.");
+    }
+
+    public function activate(Request $request, User $user, AuditLogger $audit): RedirectResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        if ($user->is_suspended) {
+            throw ValidationException::withMessages([
+                'reason' => 'Reactivate this deactivated account before activating its email.',
+            ]);
+        }
+
+        $before = ['email_verified_at' => $user->email_verified_at?->toIso8601String()];
+        $user->markEmailAsVerified();
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'user.activated',
+            targetType: 'user',
+            targetId: (int) $user->id,
+            reason: $validated['reason'],
+            before: $before,
+            after: ['email_verified_at' => $user->fresh()?->email_verified_at?->toIso8601String()],
+            request: $request,
+        );
+
+        return back()->with('status', "Account {$user->email} has been activated.");
     }
 
     public function updateRole(Request $request, User $user, AuditLogger $audit): RedirectResponse

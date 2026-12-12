@@ -10,6 +10,7 @@ type AdminUserRow = {
   role: string;
   studentId: string | null;
   sellerTier: string;
+  emailVerified: boolean;
   isSuspended: boolean;
   suspensionReason: string | null;
   storesCount: number;
@@ -26,7 +27,7 @@ type Props = {
 
 export default function Users({ badges, users, search, roleFilter, statusFilter }: Props) {
   const [query, setQuery] = useState(search);
-  const [pendingAction, setPendingAction] = useState<{ user: AdminUserRow; mode: 'suspend' | 'reactivate' | 'role'; nextRole?: string } | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ user: AdminUserRow; mode: 'deactivate' | 'reactivate' | 'activate' | 'role'; nextRole?: string } | null>(null);
 
   function filter(nextRole = roleFilter, nextStatus = statusFilter, q = query) {
     router.get('/admin/users', { role: nextRole, status: nextStatus, q: q || undefined }, { preserveState: true, replace: true });
@@ -45,7 +46,8 @@ export default function Users({ badges, users, search, roleFilter, statusFilter 
             {['all', 'customer', 'vendor', 'admin'].map((r) => (
               <button key={r} type="button" className={roleFilter === r ? 'is-active' : ''} onClick={() => filter(r, statusFilter)}>{r}</button>
             ))}
-            <button type="button" className={statusFilter === 'suspended' ? 'is-active' : ''} onClick={() => filter(roleFilter, statusFilter === 'suspended' ? 'all' : 'suspended')}>Suspended</button>
+            <button type="button" className={statusFilter === 'unverified' ? 'is-active' : ''} onClick={() => filter(roleFilter, statusFilter === 'unverified' ? 'all' : 'unverified')}>Pending activation</button>
+            <button type="button" className={statusFilter === 'suspended' ? 'is-active' : ''} onClick={() => filter(roleFilter, statusFilter === 'suspended' ? 'all' : 'suspended')}>Deactivated</button>
           </div>
           <form className="admin-search-field" onSubmit={submitSearch}>
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email, Matric/Reg No." />
@@ -64,8 +66,8 @@ export default function Users({ badges, users, search, roleFilter, statusFilter 
                   <td><span>{user.role}</span><small>{user.role === 'vendor' ? user.sellerTier : ''}</small></td>
                   <td>{user.storesCount} shops · {user.ordersCount} orders</td>
                   <td>
-                    <span className={`admin-tag ${user.isSuspended ? 'admin-tag--cancelled' : 'admin-tag--live'}`}>
-                      {user.isSuspended ? 'Suspended' : 'Active'}
+                    <span className={`admin-tag ${user.isSuspended ? 'admin-tag--cancelled' : user.emailVerified ? 'admin-tag--live' : 'admin-tag--pending'}`}>
+                      {user.isSuspended ? 'Deactivated' : user.emailVerified ? 'Active' : 'Pending activation'}
                     </span>
                     {user.suspensionReason && <small>{user.suspensionReason}</small>}
                   </td>
@@ -85,10 +87,13 @@ export default function Users({ badges, users, search, roleFilter, statusFilter 
                         <option value="vendor">vendor</option>
                         <option value="admin">admin</option>
                       </select>
+                      {!user.isSuspended && !user.emailVerified && (
+                        <button type="button" className="admin-button admin-button--outline" onClick={() => setPendingAction({ user, mode: 'activate' })}>Activate</button>
+                      )}
                       {user.isSuspended ? (
                         <button type="button" className="admin-button admin-button--outline" onClick={() => setPendingAction({ user, mode: 'reactivate' })}>Reactivate</button>
                       ) : user.role !== 'admin' ? (
-                        <button type="button" className="admin-button admin-button--outline" onClick={() => setPendingAction({ user, mode: 'suspend' })}>Suspend</button>
+                        <button type="button" className="admin-button admin-button--outline" onClick={() => setPendingAction({ user, mode: 'deactivate' })}>Deactivate</button>
                       ) : null}
                     </div>
                   </td>
@@ -110,23 +115,29 @@ export default function Users({ badges, users, search, roleFilter, statusFilter 
         title={
           pendingAction?.mode === 'role'
             ? `Change ${pendingAction.user.name} role to ${pendingAction.nextRole}`
-            : pendingAction?.mode === 'suspend'
-              ? `Suspend ${pendingAction.user.name}`
-              : `Reactivate ${pendingAction?.user.name ?? ''}`
+            : pendingAction?.mode === 'deactivate'
+              ? `Deactivate ${pendingAction.user.name}`
+              : pendingAction?.mode === 'activate'
+                ? `Activate ${pendingAction.user.name}`
+                : `Reactivate ${pendingAction?.user.name ?? ''}`
         }
         description={
           pendingAction?.mode === 'role'
             ? 'Updates platform privileges and records the change in the audit log.'
-            : pendingAction?.mode === 'suspend'
-              ? 'Suspended accounts are immediately signed out and blocked from logging in.'
-              : 'Restores account access.'
+            : pendingAction?.mode === 'deactivate'
+              ? 'Deactivated accounts are immediately signed out across all sessions, blocked from logging in or resetting passwords, and all of their storefronts and listings are disabled.'
+              : pendingAction?.mode === 'activate'
+                ? 'Marks this account as email-verified so the user can sign in.'
+                : 'Restores account access and any stores automatically disabled during deactivation.'
         }
         confirmLabel={
           pendingAction?.mode === 'role'
             ? 'Update role'
-            : pendingAction?.mode === 'suspend'
-              ? 'Suspend user'
-              : 'Reactivate user'
+            : pendingAction?.mode === 'deactivate'
+              ? 'Deactivate account'
+              : pendingAction?.mode === 'activate'
+                ? 'Activate account'
+                : 'Reactivate account'
         }
         onClose={() => setPendingAction(null)}
         onConfirm={(reason) => {

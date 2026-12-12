@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import Icon from '../Components/Icon';
@@ -32,7 +32,9 @@ interface CartProps {
 export default function Cart({ stores }: CartProps) {
   const { auth } = usePage<SharedProps>().props;
   const { items, count, setQuantity, clearCart } = useCampusCart();
-  const [multiOpen, setMultiOpen] = useState(false);
+  const [multiOpen, setMultiOpen] = useState(
+    () => typeof window !== 'undefined' && Boolean(auth.user) && new URLSearchParams(window.location.search).get('multi') === '1',
+  );
   const [buyerName, setBuyerName] = useState(auth.user?.name ?? '');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [buyerEmail, setBuyerEmail] = useState(auth.user?.email ?? '');
@@ -95,6 +97,11 @@ export default function Cart({ stores }: CartProps) {
           shops: shopsConfig,
         }),
       });
+
+      if (response.status === 401) {
+        router.visit(`/login?redirect=${encodeURIComponent('/cart?multi=1')}`);
+        return;
+      }
 
       const data = await response.json();
       if (!response.ok || !data.group_url) {
@@ -175,7 +182,17 @@ export default function Cart({ stores }: CartProps) {
 
             {groups.length >= 2 && (
               <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
-                <button type="button" className="button button-dark" onClick={() => setMultiOpen((v) => !v)}>
+                <button
+                  type="button"
+                  className="button button-dark"
+                  onClick={() => {
+                    if (!auth.user) {
+                      router.visit(`/login?redirect=${encodeURIComponent('/cart?multi=1')}`);
+                      return;
+                    }
+                    setMultiOpen((v) => !v);
+                  }}
+                >
                   {multiOpen ? 'Hide combined checkout' : `Checkout all ${groups.length} shops together`}
                 </button>
                 {multiOpen && (

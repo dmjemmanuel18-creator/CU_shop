@@ -49,7 +49,9 @@ Route::get('/explore', [MarketplaceController::class, 'index'])->name('explore')
 Route::get('/stores', [MarketplaceController::class, 'products'])->name('stores.list');
 Route::get('/shops', [MarketplaceController::class, 'shops'])->name('shops.list');
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
-Route::post('/cart/checkout-multi', [CartApiController::class, 'checkoutMulti'])->name('cart.checkout-multi');
+Route::post('/cart/checkout-multi', [CartApiController::class, 'checkoutMulti'])
+    ->middleware(['auth', 'verified'])
+    ->name('cart.checkout-multi');
 Route::get('/checkout-groups/{groupId}', [CartApiController::class, 'showGroup'])->name('checkout-groups.show');
 Route::post('/checkout-groups/{groupId}/orders/{orderNumber}/pay', [CartApiController::class, 'startGroupOrderPayment'])->name('checkout-groups.pay');
 Route::get('/terms', [LegalController::class, 'terms'])->name('legal.terms');
@@ -69,6 +71,18 @@ Route::post('/payments/paystack/webhook', [PaystackController::class, 'webhook']
 Route::get('/seller-verification/confirm/{verificationRequest}/{token}', [StoreVerificationController::class, 'confirmEmail'])
     ->name('seller-verification.confirm');
 
+Route::get('/api/auth/check-email', [AuthController::class, 'checkEmail'])
+    ->middleware('throttle:30,1')
+    ->name('auth.email-check');
+
+Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
+Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+    ->middleware(['signed', 'throttle:6,1'])
+    ->name('verification.verify');
+Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+    ->middleware('throttle:6,1')
+    ->name('verification.send');
+
 Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register.show');
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login.show');
@@ -87,15 +101,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
 
-Route::middleware('auth')->group(function () {
-    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
-    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
-        ->middleware(['signed', 'throttle:6,1'])
-        ->name('verification.verify');
-    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
-        ->middleware('throttle:6,1')
-        ->name('verification.send');
-
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/seller-plan', [SellerPlanController::class, 'show'])->name('seller-plan.show');
     Route::post('/seller-plan', [SellerPlanController::class, 'choose'])->name('seller-plan.choose');
 
@@ -186,7 +192,7 @@ Route::middleware('auth')->group(function () {
         ->name('dashboard.index');
 });
 
-Route::middleware(['auth', 'platform.admin'])
+Route::middleware(['auth', 'verified', 'platform.admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -194,7 +200,7 @@ Route::middleware(['auth', 'platform.admin'])
         Route::post('/2fa', [AdminSecurityController::class, 'verifyChallenge'])->name('2fa.verify');
     });
 
-Route::middleware(['auth', 'platform.admin', 'admin.2fa'])
+Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -208,7 +214,9 @@ Route::middleware(['auth', 'platform.admin', 'admin.2fa'])
         Route::get('/users', [AdminUserController::class, 'index'])->name('users');
         Route::post('/users/{user}/role', [AdminUserController::class, 'updateRole'])->name('users.role');
         Route::post('/users/{user}/suspend', [AdminUserController::class, 'suspend'])->name('users.suspend');
+        Route::post('/users/{user}/deactivate', [AdminUserController::class, 'suspend'])->name('users.deactivate');
         Route::post('/users/{user}/reactivate', [AdminUserController::class, 'reactivate'])->name('users.reactivate');
+        Route::post('/users/{user}/activate', [AdminUserController::class, 'activate'])->name('users.activate');
 
         Route::get('/stores', [AdminStoreController::class, 'index'])->name('stores');
         Route::post('/stores/{store:slug}/verify', [AdminStoreController::class, 'verify'])->name('stores.verify');
@@ -247,11 +255,15 @@ Route::middleware(['auth', 'platform.admin', 'admin.2fa'])
     });
 
 // Public Storefront routes MUST stay at the bottom so static routes take precedence.
-Route::get('/{store:slug}/checkout', [StorefrontController::class, 'checkout'])->name('storefront.checkout');
+Route::get('/{store:slug}/checkout', [StorefrontController::class, 'checkout'])
+    ->middleware(['auth', 'verified'])
+    ->name('storefront.checkout');
 Route::post('/{store:slug}/coupons/validate', [StorefrontController::class, 'validateCoupon'])->name('storefront.coupons.validate');
 Route::post('/{store:slug}/products/{product}/bookings', [StorefrontController::class, 'createBooking'])->name('storefront.bookings.store');
 Route::get('/{store:slug}/products/{productSlug}', [StorefrontController::class, 'product'])->name('storefront.products.show');
 Route::get('/{store:slug}', [StorefrontController::class, 'show'])->name('storefront.show');
-Route::post('/{store:slug}/orders', [StorefrontController::class, 'placeOrder'])->name('storefront.orders.store');
+Route::post('/{store:slug}/orders', [StorefrontController::class, 'placeOrder'])
+    ->middleware(['auth', 'verified'])
+    ->name('storefront.orders.store');
 Route::get('/{store:slug}/orders/{order}/receipt', [StorefrontController::class, 'receipt'])->name('storefront.order-receipt');
 Route::get('/{store:slug}/orders/{order}', [StorefrontController::class, 'confirmation'])->name('storefront.order-confirmation');

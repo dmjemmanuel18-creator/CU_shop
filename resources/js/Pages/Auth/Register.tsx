@@ -1,15 +1,36 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
+import type { SharedProps } from '../../types';
 
 type SignupStage = 'role' | 'shop-preference' | 'details' | 'billing';
-type Props = { campusZones: string[] };
+type Props = { campusZones: string[]; checkoutRedirect?: boolean };
 
-export default function Register({ campusZones }: Props) {
-  const [stage, setStage] = useState<SignupStage>('role');
+function normalizeErrors(raw?: Record<string, string | string[]>): Record<string, string | undefined> {
+  if (!raw) return {};
+  const result: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first) result[key] = first;
+  }
+  return result;
+}
+
+export default function Register({ campusZones, checkoutRedirect = false }: Props) {
+  const { errors: rawPageErrors } = usePage<SharedProps>().props;
+  const pageErrors = normalizeErrors(rawPageErrors);
+  const initialStage: SignupStage = (pageErrors.billing_hostel || pageErrors.billing_room)
+    ? 'billing'
+    : (pageErrors.email || pageErrors.name || pageErrors.student_id || pageErrors.phone || pageErrors.password || pageErrors.password_confirmation)
+      ? 'details'
+      : 'role';
+
+  const [stage, setStage] = useState<SignupStage>(initialStage);
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
+  const [checkingEmail, setCheckingEmail] = useState(false);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
   const form = useForm({
     role: '' as '' | 'customer' | 'vendor',
     open_shop: null as boolean | null,
@@ -22,6 +43,16 @@ export default function Register({ campusZones }: Props) {
     password: '',
     password_confirmation: '',
   });
+  const errors: Record<string, string | undefined> = { ...pageErrors, ...form.errors };
+  const primaryError = errors.email
+    || errors.role
+    || errors.student_id
+    || errors.password
+    || errors.password_confirmation
+    || errors.name
+    || errors.billing_hostel
+    || errors.billing_room
+    || Object.values(errors).find(Boolean);
 
   function transitionTo(nextStage: SignupStage, nextDirection: 'forward' | 'backward' = 'forward') {
     setDirection(nextDirection);
@@ -29,18 +60,58 @@ export default function Register({ campusZones }: Props) {
   }
 
   function chooseRole(role: 'customer' | 'vendor') {
-    form.setData('role', role);
-    form.setData('open_shop', null);
+    form.clearErrors('role');
+    form.setData((current) => ({ ...current, role, open_shop: null }));
     transitionTo(role === 'vendor' ? 'shop-preference' : 'details');
   }
 
   function chooseShopPreference(openShop: boolean) {
-    form.setData('open_shop', openShop);
+    form.clearErrors('open_shop');
+    form.setData((current) => ({ ...current, open_shop: openShop }));
     transitionTo('details');
   }
 
-  function continueToBilling(event: FormEvent<HTMLFormElement>) {
+  async function continueToBilling(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    form.clearErrors('email', 'password', 'password_confirmation');
+
+    if (form.data.password.length < 8) {
+      form.setError('password', 'Password must be at least 8 characters.');
+      return;
+    }
+
+    if (form.data.password !== form.data.password_confirmation) {
+      form.setError('password_confirmation', 'The password confirmation does not match.');
+      return;
+    }
+
+    const trimmedEmail = form.data.email.trim();
+    if (!trimmedEmail) {
+      form.setError('email', 'Enter your email address.');
+      emailInputRef.current?.focus();
+      return;
+    }
+
+    setCheckingEmail(true);
+    try {
+      const response = await fetch(`/api/auth/check-email?email=${encodeURIComponent(trimmedEmail)}`, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+      if (response.ok) {
+        const result = (await response.json()) as { available?: boolean; message?: string | null };
+        if (result.available === false) {
+          form.setError('email', result.message || 'This email address is already in use by another account. Please log in instead.');
+          requestAnimationFrame(() => emailInputRef.current?.focus());
+          return;
+        }
+      }
+    } catch {
+      // Fall through to server-side validation on submit if offline check fails.
+    } finally {
+      setCheckingEmail(false);
+    }
+
     transitionTo('billing');
   }
 
@@ -50,9 +121,22 @@ export default function Register({ campusZones }: Props) {
       billing_hostel: '', billing_room: '',
     } : data);
     form.post('/register', {
-      onError: (errors) => {
-        const hasBillingError = Object.keys(errors).some((key) => key.startsWith('billing_'));
-        transitionTo(hasBillingError ? 'billing' : 'details', 'backward');
+      preserveState: true,
+      preserveScroll: true,
+      onError: (submitErrors) => {
+        const hasBillingError = Object.keys(submitErrors).some((key) => key.startsWith('billing_'));
+        if (hasBillingError) {
+          transitionTo('billing', 'backward');
+          return;
+        }
+        if (submitErrors.role && !form.data.role) {
+          transitionTo('role', 'backward');
+          return;
+        }
+        transitionTo('details', 'backward');
+        if (submitErrors.email) {
+          window.setTimeout(() => emailInputRef.current?.focus(), 0);
+        }
       },
     });
   }
@@ -90,7 +174,13 @@ export default function Register({ campusZones }: Props) {
                 <span className="eyebrow">YOUR CAMPUS, YOUR CALL</span>
                 <h2>How will you use Campus Store?</h2>
                 <p className="auth-subtitle">Choose an account type to get started.</p>
-                {form.errors.role && <div className="form-alert" role="alert">{form.errors.role}</div>}
+                {checkoutRedirect && <div className="form-alert" role="status">Sign in or create an account to continue your checkout. Your cart items are saved.</div>}
+                {primaryError && (
+                  <div className="form-alert" role="alert">
+                    {primaryError}
+                    {errors.email && <Link href="/login">Log in instead →</Link>}
+                  </div>
+                )}
                 <div className="signup-choice-list" aria-label="Choose your account type">
                   <button className="signup-choice-card" type="button" onClick={() => chooseRole('customer')}>
                     <span className="signup-choice-icon"><Icon name="shopping-bag" size={19} /></span>
@@ -110,7 +200,12 @@ export default function Register({ campusZones }: Props) {
                 <span className="eyebrow">SELL ON CAMPUS STORE</span>
                 <h2>Would you like to open a shop?</h2>
                 <p className="auth-subtitle">Choose whether to set up a storefront after your seller account is created.</p>
-                {form.errors.open_shop && <div className="form-alert" role="alert">{form.errors.open_shop}</div>}
+                {primaryError && (
+                  <div className="form-alert" role="alert">
+                    {primaryError}
+                    {errors.email && <Link href="/login">Log in instead →</Link>}
+                  </div>
+                )}
                 <div className="signup-choice-list" aria-label="Choose whether to open a shop">
                   <button className="signup-choice-card" type="button" onClick={() => chooseShopPreference(true)}>
                     <span className="signup-choice-icon"><Icon name="store" size={19} /></span>
@@ -130,28 +225,122 @@ export default function Register({ campusZones }: Props) {
                 <span className="eyebrow">{isSeller ? 'JOIN AS A SELLER' : 'JOIN AS A BUYER'}</span>
                 <h2>{isSeller ? 'Create your seller account' : 'Create your buyer account'}</h2>
                 <p className="auth-subtitle">Add your details to become part of Campus Store.</p>
-                {form.hasErrors && <div className="form-alert" role="alert">Please review the fields marked below.</div>}
+                {checkoutRedirect && <div className="form-alert" role="status">Create an account to continue your checkout. Your cart items are saved.</div>}
+                {primaryError && (
+                  <div className="form-alert" role="alert">
+                    {primaryError}
+                    {errors.email && <Link href="/login">Log in instead →</Link>}
+                  </div>
+                )}
 
                 <form onSubmit={continueToBilling} className="auth-form">
                   <input type="hidden" name="role" value={form.data.role} />
                   {isSeller && <input type="hidden" name="open_shop" value={String(form.data.open_shop)} />}
                   <label htmlFor="name">Full name</label>
-                  <input id="name" name="name" type="text" value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} placeholder="Your name" autoComplete="name" required autoFocus />
-                  {form.errors.name && <span className="field-error">{form.errors.name}</span>}
+                  <input
+                    id="name"
+                    name="name"
+                    type="text"
+                    value={form.data.name}
+                    onChange={(event) => {
+                      if (form.errors.name) form.clearErrors('name');
+                      form.setData('name', event.target.value);
+                    }}
+                    placeholder="Your name"
+                    autoComplete="name"
+                    aria-invalid={Boolean(errors.name)}
+                    required
+                    autoFocus
+                  />
+                  {errors.name && <span className="field-error">{errors.name}</span>}
                   <label htmlFor="email">Email address</label>
-                  <input id="email" name="email" type="email" value={form.data.email} onChange={(event) => form.setData('email', event.target.value)} placeholder="you@covenantuniversity.edu.ng" autoComplete="email" required />
-                  {form.errors.email && <span className="field-error">{form.errors.email}</span>}
+                  <input
+                    ref={emailInputRef}
+                    id="email"
+                    name="email"
+                    type="email"
+                    value={form.data.email}
+                    onChange={(event) => {
+                      if (form.errors.email) form.clearErrors('email');
+                      form.setData('email', event.target.value);
+                    }}
+                    placeholder="you@covenantuniversity.edu.ng"
+                    autoComplete="email"
+                    aria-invalid={Boolean(errors.email)}
+                    required
+                  />
+                  {errors.email && <span className="field-error">{errors.email}</span>}
                   <div className="auth-field-pair">
-                    <div><label htmlFor="student_id">Matric/Reg No. <span>(optional)</span></label><input id="student_id" name="student_id" type="text" value={form.data.student_id} onChange={(event) => form.setData('student_id', event.target.value)} placeholder="e.g. CU/2026/1234" autoComplete="off" />{form.errors.student_id && <span className="field-error">{form.errors.student_id}</span>}</div>
-                    <div><label htmlFor="phone">Phone <span>(optional)</span></label><input id="phone" name="phone" type="tel" value={form.data.phone} onChange={(event) => form.setData('phone', event.target.value)} placeholder="0800 000 0000" autoComplete="tel" />{form.errors.phone && <span className="field-error">{form.errors.phone}</span>}</div>
+                    <div>
+                      <label htmlFor="student_id">Matric/Reg No. <span>(optional)</span></label>
+                      <input
+                        id="student_id"
+                        name="student_id"
+                        type="text"
+                        value={form.data.student_id}
+                        onChange={(event) => {
+                          if (form.errors.student_id) form.clearErrors('student_id');
+                          form.setData('student_id', event.target.value);
+                        }}
+                        placeholder="e.g. CU/2026/1234"
+                        autoComplete="off"
+                        aria-invalid={Boolean(errors.student_id)}
+                      />
+                      {errors.student_id && <span className="field-error">{errors.student_id}</span>}
+                    </div>
+                    <div>
+                      <label htmlFor="phone">Phone <span>(optional)</span></label>
+                      <input
+                        id="phone"
+                        name="phone"
+                        type="tel"
+                        value={form.data.phone}
+                        onChange={(event) => {
+                          if (form.errors.phone) form.clearErrors('phone');
+                          form.setData('phone', event.target.value);
+                        }}
+                        placeholder="0800 000 0000"
+                        autoComplete="tel"
+                        aria-invalid={Boolean(errors.phone)}
+                      />
+                      {errors.phone && <span className="field-error">{errors.phone}</span>}
+                    </div>
                   </div>
                   <label htmlFor="password">Create a password</label>
-                  <input id="password" name="password" type="password" value={form.data.password} onChange={(event) => form.setData('password', event.target.value)} placeholder="At least 8 characters" autoComplete="new-password" required />
-                  {form.errors.password && <span className="field-error">{form.errors.password}</span>}
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    value={form.data.password}
+                    onChange={(event) => {
+                      if (form.errors.password) form.clearErrors('password');
+                      form.setData('password', event.target.value);
+                    }}
+                    placeholder="At least 8 characters"
+                    autoComplete="new-password"
+                    aria-invalid={Boolean(errors.password)}
+                    required
+                  />
+                  {errors.password && <span className="field-error">{errors.password}</span>}
                   <label htmlFor="password_confirmation">Confirm password</label>
-                  <input id="password_confirmation" name="password_confirmation" type="password" value={form.data.password_confirmation} onChange={(event) => form.setData('password_confirmation', event.target.value)} placeholder="Enter it again" autoComplete="new-password" required />
-                  {form.errors.password_confirmation && <span className="field-error">{form.errors.password_confirmation}</span>}
-                  <button className="button button-dark auth-submit" type="submit">Continue to billing details <Icon name="arrow-right" size={16} /></button>
+                  <input
+                    id="password_confirmation"
+                    name="password_confirmation"
+                    type="password"
+                    value={form.data.password_confirmation}
+                    onChange={(event) => {
+                      if (form.errors.password_confirmation) form.clearErrors('password_confirmation');
+                      form.setData('password_confirmation', event.target.value);
+                    }}
+                    placeholder="Enter it again"
+                    autoComplete="new-password"
+                    aria-invalid={Boolean(errors.password_confirmation)}
+                    required
+                  />
+                  {errors.password_confirmation && <span className="field-error">{errors.password_confirmation}</span>}
+                  <button className="button button-dark auth-submit" type="submit" disabled={checkingEmail}>
+                    {checkingEmail ? 'Checking email…' : 'Continue to billing details'} <Icon name="arrow-right" size={16} />
+                  </button>
                   <p className="terms-note">
                     By continuing, you agree to the <Link href="/terms">Terms of Service</Link>, <Link href="/privacy">Privacy Policy</Link>, and <Link href="/refund-policy">Refund Policy</Link>.
                   </p>
@@ -167,17 +356,17 @@ export default function Register({ campusZones }: Props) {
                 <h2>Add billing information</h2>
                 <p className="auth-subtitle">Use these details for billing records. You can update them anytime in your profile.</p>
                 <div className="signup-billing-account"><span><Icon name="user" size={17} /></span><div><b>{form.data.name}</b><small>{form.data.email}{form.data.phone ? ` · ${form.data.phone}` : ''}</small></div></div>
-                {form.hasErrors && <div className="form-alert" role="alert">{form.errors.billing_hostel || form.errors.billing_room || 'Please review the fields marked below.'}</div>}
+                {primaryError && <div className="form-alert" role="alert">{errors.billing_hostel || errors.billing_room || primaryError}</div>}
                 <form onSubmit={submit} className="auth-form signup-billing-form">
                   <label htmlFor="billing_hostel">Hostel / hall</label>
-                  <select id="billing_hostel" name="billing_hostel" value={form.data.billing_hostel} onChange={(event) => form.setData('billing_hostel', event.target.value)}>
+                  <select id="billing_hostel" name="billing_hostel" value={form.data.billing_hostel} aria-invalid={Boolean(errors.billing_hostel)} onChange={(event) => form.setData('billing_hostel', event.target.value)}>
                     <option value="">Choose your hostel</option>
                     {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
                   </select>
-                  {form.errors.billing_hostel && <span className="field-error">{form.errors.billing_hostel}</span>}
+                  {errors.billing_hostel && <span className="field-error">{errors.billing_hostel}</span>}
                   <label htmlFor="billing_room">Room number <span>(optional)</span></label>
-                  <input id="billing_room" name="billing_room" type="text" value={form.data.billing_room} onChange={(event) => form.setData('billing_room', event.target.value)} placeholder="e.g. A204" maxLength={40} />
-                  {form.errors.billing_room && <span className="field-error">{form.errors.billing_room}</span>}
+                  <input id="billing_room" name="billing_room" type="text" value={form.data.billing_room} aria-invalid={Boolean(errors.billing_room)} onChange={(event) => form.setData('billing_room', event.target.value)} placeholder="e.g. A204" maxLength={40} />
+                  {errors.billing_room && <span className="field-error">{errors.billing_room}</span>}
                   <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Creating account…' : 'Create account'} <Icon name="user-plus" size={16} /></button>
                 </form>
                 <div className="auth-currency"><span>₦</span> You can add or edit billing details from your profile later.</div>

@@ -18,30 +18,70 @@ use Throwable;
 
 class AuthController extends Controller
 {
-    public function showRegister()
+    public function showRegister(Request $request)
     {
+        $this->rememberSafeRedirect($request);
+
         return Inertia::render('Auth/Register', [
             'campusZones' => Store::CAMPUS_ZONES,
+            'checkoutRedirect' => $this->isCheckoutIntended($request),
         ]);
     }
 
-    public function showLogin()
+    public function showLogin(Request $request)
     {
-        return Inertia::render('Auth/Login');
+        $this->rememberSafeRedirect($request);
+
+        return Inertia::render('Auth/Login', [
+            'checkoutRedirect' => $this->isCheckoutIntended($request),
+        ]);
+    }
+
+    public function checkEmail(Request $request): JsonResponse
+    {
+        $email = strtolower(trim((string) $request->query('email', '')));
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return response()->json([
+                'available' => false,
+                'message' => 'Enter a valid email address.',
+            ]);
+        }
+
+        $exists = User::whereRaw('LOWER(email) = ?', [$email])->exists();
+
+        return response()->json([
+            'available' => ! $exists,
+            'message' => $exists
+                ? 'This email address is already in use by another account. Please log in instead.'
+                : null,
+        ]);
     }
 
     public function register(Request $request): JsonResponse|RedirectResponse
     {
-        // Keep the API's previous default for clients that have not yet sent a role.
+        // Keep the API's previous default for clients that omit role, while rejecting empty/invalid roles.
+        $normalizedEmail = strtolower(trim((string) $request->input('email', '')));
         $request->merge([
-            'role' => $request->input('role', 'vendor'),
+            'email' => $normalizedEmail,
+            'role' => $request->has('role') ? $request->input('role') : 'vendor',
         ]);
 
         $validated = $request->validate([
             'role' => ['required', Rule::in(['customer', 'vendor'])],
             'open_shop' => ['nullable', 'boolean'],
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $normalized = strtolower(trim((string) $value));
+                    if (User::whereRaw('LOWER(email) = ?', [$normalized])->exists()) {
+                        $fail('This email address is already in use by another account. Please log in instead.');
+                    }
+                },
+            ],
             'student_id' => ['nullable', 'string', 'max:50', 'unique:users,student_id'],
             'phone' => ['nullable', 'string', 'max:30'],
             'billing_hostel' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
@@ -57,9 +97,9 @@ class AuthController extends Controller
 
         $openShop = $validated['role'] === 'vendor' && $request->boolean('open_shop');
         $user = DB::transaction(fn () => User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'student_id' => $validated['student_id'] ?? null,
+            'name' => $validated['name'],
+            'email' => $normalizedEmail,
+            'student_id' => $validated['student_id'] ?? null,
                 'phone' => $validated['phone'] ?? null,
                 'billing_hostel' => $validated['billing_hostel'] ?? null,
                 'billing_room' => filled($validated['billing_hostel'] ?? null) ? ($validated['billing_room'] ?? null) : null,
@@ -68,34 +108,33 @@ class AuthController extends Controller
                 'password' => $validated['password'],
             ]));
 
-        Auth::login($user);
-        $request->session()->regenerate();
-
         try {
             $user->sendEmailVerificationNotification();
         } catch (Throwable $exception) {
             report($exception);
         }
 
+        $request->session()->put('pending_activation_email', $user->email);
+        $request->session()->put('pending_activation_user_id', (int) $user->id);
+
         if ($openShop) {
             $request->session()->put('shop_setup_available', true);
+            $request->session()->put('post_activation_open_shop', true);
         } else {
             $request->session()->forget('shop_setup_available');
+            $request->session()->forget('post_activation_open_shop');
         }
 
         if (! $request->expectsJson()) {
-            if ($openShop) {
-                return redirect()->route('seller-plan.show', ['from' => 'signup'])
-                    ->with('status', 'Your seller account is ready. Choose a shop plan to continue.');
-            }
-
-            return redirect()->route('explore')->with('status', 'Your Campus Store account is ready. Start exploring campus shops.');
+            return redirect()->route('verification.notice')
+                ->with('status', "Account created! Click the activation link sent to {$user->email} to activate your account.");
         }
 
         return response()->json([
             'user' => $user,
             'store' => null,
             'shop_setup_required' => $openShop,
+            'activation_required' => true,
         ], 201);
     }
 
@@ -106,7 +145,8 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $throttleKey = 'login:' . strtolower($credentials['email']) . '|' . $request->ip();
+        $normalizedEmail = strtolower(trim($credentials['email']));
+        $throttleKey = 'login:' . $normalizedEmail . '|' . $request->ip();
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
             $message = "Too many login attempts. Please wait {$seconds} seconds before trying again.";
@@ -120,7 +160,9 @@ class AuthController extends Controller
             return response()->json(['message' => $message], 429);
         }
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        $matchedEmail = User::whereRaw('LOWER(email) = ?', [$normalizedEmail])->value('email') ?? $normalizedEmail;
+
+        if (! Auth::attempt(['email' => $matchedEmail, 'password' => $credentials['password']], $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey, 60);
 
             if (! $request->expectsJson()) {
@@ -143,12 +185,29 @@ class AuthController extends Controller
 
             if (! $request->expectsJson()) {
                 return back()
-                    ->withErrors(['email' => 'Your account has been suspended. Please contact Campus Store support.'])
+                    ->withErrors(['email' => 'Your account has been deactivated. All platform access is disabled.'])
                     ->onlyInput('email');
             }
 
             return response()->json([
-                'message' => 'Your account has been suspended.',
+                'message' => 'Your account has been deactivated.',
+            ], 403);
+        }
+
+        if (! $request->user()?->hasVerifiedEmail()) {
+            $pendingUser = $request->user();
+            Auth::logout();
+            $request->session()->put('pending_activation_email', $pendingUser->email);
+            $request->session()->put('pending_activation_user_id', (int) $pendingUser->id);
+
+            if (! $request->expectsJson()) {
+                return redirect()->route('verification.notice')
+                    ->with('status', 'Please activate your account using the link sent to your email before logging in.');
+            }
+
+            return response()->json([
+                'message' => 'Please activate your account using the verification link sent to your email.',
+                'activation_required' => true,
             ], 403);
         }
 
@@ -185,5 +244,25 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Logged out.',
         ]);
+    }
+
+    private function rememberSafeRedirect(Request $request): void
+    {
+        $redirect = trim((string) $request->query('redirect', ''));
+        if ($redirect !== '' && str_starts_with($redirect, '/') && ! str_starts_with($redirect, '//')) {
+            $request->session()->put('url.intended', url($redirect));
+        }
+    }
+
+    private function isCheckoutIntended(Request $request): bool
+    {
+        $intended = (string) $request->session()->get('url.intended', '');
+        if ($intended === '') {
+            return false;
+        }
+
+        $path = parse_url($intended, PHP_URL_PATH) ?: '';
+
+        return str_ends_with($path, '/checkout') || $path === '/cart';
     }
 }

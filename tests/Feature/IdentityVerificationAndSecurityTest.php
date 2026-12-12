@@ -67,7 +67,7 @@ class IdentityVerificationAndSecurityTest extends TestCase
     {
         Storage::fake('local');
 
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Pro Seller',
             'email' => 'pro.seller@gmail.com',
             'role' => 'vendor',
@@ -150,7 +150,7 @@ class IdentityVerificationAndSecurityTest extends TestCase
             ->get("/admin/verification-requests/{$docReq->id}/document/document")
             ->assertForbidden();
 
-        $admin = User::create([
+        $admin = $this->verifiedUser([
             'name' => 'Admin',
             'email' => 'admin@cushop.edu',
             'role' => 'admin',
@@ -174,7 +174,7 @@ class IdentityVerificationAndSecurityTest extends TestCase
 
     public function test_opt_in_admin_2fa_and_role_management_work_with_audit_guards(): void
     {
-        $admin = User::create([
+        $admin = $this->verifiedUser([
             'name' => 'Main Admin',
             'email' => 'main.admin@cushop.edu',
             'role' => 'admin',
@@ -182,7 +182,7 @@ class IdentityVerificationAndSecurityTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $vendor = User::create([
+        $vendor = $this->verifiedUser([
             'name' => 'Helper User',
             'email' => 'helper@gmail.com',
             'role' => 'vendor',

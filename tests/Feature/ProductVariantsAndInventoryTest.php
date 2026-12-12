@@ -43,7 +43,14 @@ class ProductVariantsAndInventoryTest extends TestCase
         $variantM = ProductVariant::where('product_id', $product->id)->where('name', 'Black / M')->firstOrFail();
 
         // Buy 2 of Black / M -> variant stock drops to 2 (at threshold -> triggers low-stock email).
-        $this->postJson("/{$store->slug}/orders", [
+        $buyer = $this->verifiedUser([
+            'name' => 'Variant Buyer',
+            'email' => 'variant.buyer@example.test',
+            'role' => 'customer',
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($buyer)->postJson("/{$store->slug}/orders", [
             'buyer_name' => 'Kemi Ade',
             'buyer_phone' => '08022223333',
             'fulfillment_type' => 'campus_pickup',

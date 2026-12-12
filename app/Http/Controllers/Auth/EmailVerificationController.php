@@ -3,41 +3,139 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
+use App\Models\User;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class EmailVerificationController extends Controller
 {
     public function notice(Request $request): Response|RedirectResponse
     {
+        if ($request->user()?->is_suspended) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login.show')
+                ->withErrors(['email' => 'Your account has been deactivated. All platform access is disabled.']);
+        }
+
         if ($request->user()?->hasVerifiedEmail()) {
-            return redirect()->route('explore');
+            return redirect()->intended(route('explore'));
         }
 
         return Inertia::render('Auth/VerifyEmail', [
-            'email' => $request->user()?->email,
+            'email' => $request->user()?->email ?? $request->session()->get('pending_activation_email'),
+            'canSignOut' => (bool) $request->user(),
         ]);
     }
 
-    public function verify(EmailVerificationRequest $request): RedirectResponse
+    public function verify(Request $request, string $id, string $hash): RedirectResponse
     {
-        $request->fulfill();
+        $user = User::findOrFail($id);
 
-        return redirect()->route('explore')
-            ->with('status', 'Your email address has been verified.');
+        if (! hash_equals(sha1($user->getEmailForVerification()), (string) $hash)) {
+            abort(403, 'Invalid activation link.');
+        }
+
+        if ($user->is_suspended) {
+            Auth::logout();
+            $request->session()->forget(['pending_activation_email', 'pending_activation_user_id']);
+
+            return redirect()->route('login.show')
+                ->withErrors(['email' => 'Your account has been deactivated. All platform access is disabled.']);
+        }
+
+        if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
+            event(new Verified($user));
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+        $request->session()->forget(['pending_activation_email', 'pending_activation_user_id', 'admin_2fa_verified_user_id']);
+
+        if ($this->isCheckoutIntended($request)) {
+            $request->session()->forget('post_activation_open_shop');
+
+            return redirect()->intended(route('explore'))
+                ->with('status', 'Your account is now activated. You can continue your purchase.');
+        }
+
+        if ($request->session()->pull('post_activation_open_shop') === true
+            || ($user->role === 'vendor' && ! $user->seller_plan_selected && $request->session()->get('shop_setup_available') === true)) {
+            return redirect()->route('seller-plan.show', ['from' => 'signup'])
+                ->with('status', 'Your seller account is activated. Choose a shop plan to continue.');
+        }
+
+        if ($user->isAdmin()) {
+            return $user->hasTwoFactorEnabled()
+                ? redirect()->route('admin.2fa.show')
+                : redirect()->intended(route('admin.overview'));
+        }
+
+        return redirect()->intended(route('explore'))
+            ->with('status', 'Your email address has been verified and your account is now active.');
     }
 
     public function resend(Request $request): RedirectResponse
     {
-        if ($request->user()?->hasVerifiedEmail()) {
-            return redirect()->route('explore');
+        $targetUser = $request->user();
+
+        if (! $targetUser) {
+            $pendingId = $request->session()->get('pending_activation_user_id');
+            if ($pendingId) {
+                $targetUser = User::find($pendingId);
+            }
         }
 
-        $request->user()?->sendEmailVerificationNotification();
+        if (! $targetUser) {
+            $emailInput = strtolower(trim((string) $request->input('email', '')));
+            if ($emailInput !== '') {
+                $request->validate(['email' => ['required', 'email']]);
+                $targetUser = User::whereRaw('LOWER(email) = ?', [$emailInput])->first();
+                if ($targetUser) {
+                    $request->session()->put('pending_activation_email', $targetUser->email);
+                    $request->session()->put('pending_activation_user_id', (int) $targetUser->id);
+                }
+            }
+        }
 
-        return back()->with('status', 'A fresh verification link has been sent to your email address.');
+        if ($targetUser && $targetUser->is_suspended) {
+            return back()->withErrors([
+                'email' => 'This account has been deactivated. All platform access is disabled.',
+            ]);
+        }
+
+        if ($targetUser?->hasVerifiedEmail()) {
+            return redirect()->route('login.show')
+                ->with('status', 'This account is already activated. You can log in now.');
+        }
+
+        if ($targetUser && ! $targetUser->hasVerifiedEmail()) {
+            try {
+                $targetUser->sendEmailVerificationNotification();
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return back()->with('status', 'If that account is pending activation, a fresh activation link has been sent to its email address.');
+    }
+
+    private function isCheckoutIntended(Request $request): bool
+    {
+        $intended = (string) $request->session()->get('url.intended', '');
+        if ($intended === '') {
+            return false;
+        }
+
+        $path = parse_url($intended, PHP_URL_PATH) ?: '';
+
+        return str_ends_with($path, '/checkout') || $path === '/cart';
     }
 }

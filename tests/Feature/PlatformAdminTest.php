@@ -25,7 +25,7 @@ class PlatformAdminTest extends TestCase
 
         $this->get('/admin')->assertRedirect('/login');
 
-        $customer = User::create([
+        $customer = $this->verifiedUser([
             'name' => 'Regular Buyer',
             'email' => 'buyer@cushop.edu',
             'role' => 'customer',

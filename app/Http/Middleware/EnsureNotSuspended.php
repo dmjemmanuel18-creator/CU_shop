@@ -22,12 +22,12 @@ class EnsureNotSuspended
 
             if ($request->expectsJson()) {
                 return response()->json([
-                    'message' => 'Your account has been suspended.',
+                    'message' => 'Your account has been deactivated. All platform access is disabled.',
                 ], 403);
             }
 
             return redirect()->route('login.show')
-                ->withErrors(['email' => 'Your account has been suspended. Please contact Campus Store support.']);
+                ->withErrors(['email' => 'Your account has been deactivated. All platform access is disabled.']);
         }
 
         return $next($request);

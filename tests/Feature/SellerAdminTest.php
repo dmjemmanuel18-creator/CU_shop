@@ -227,7 +227,7 @@ class SellerAdminTest extends TestCase
 
     public function test_vendor_without_a_shop_is_sent_to_selling_options(): void
     {
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'New Seller',
             'email' => 'new-seller@cushop.edu',
             'role' => 'vendor',
@@ -239,7 +239,7 @@ class SellerAdminTest extends TestCase
 
     public function test_only_vendors_can_create_shops_and_launch_requires_agreement(): void
     {
-        $buyer = User::create([
+        $buyer = $this->verifiedUser([
             'name' => 'Campus Buyer',
             'email' => 'buyer@cushop.edu',
             'role' => 'customer',
@@ -254,7 +254,7 @@ class SellerAdminTest extends TestCase
             'whatsapp_number' => '+2348035550142',
         ])->assertForbidden();
 
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'New Seller',
             'email' => 'seller@cushop.edu',
             'role' => 'vendor',

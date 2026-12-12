@@ -17,7 +17,7 @@ class SellerPlanTest extends TestCase
 
     public function test_free_selection_marks_plan_selected_and_allows_shop_onboarding(): void
     {
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'New Seller',
             'email' => 'new-seller@cushop.edu',
             'role' => 'vendor',
@@ -97,7 +97,7 @@ class SellerPlanTest extends TestCase
     public function test_already_activated_pro_callback_returns_sellers_to_onboarding_or_admin(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $newSeller = User::create([
+        $newSeller = $this->verifiedUser([
             'name' => 'New Pro Seller',
             'email' => 'new-pro-seller@cushop.edu',
             'role' => 'vendor',
@@ -264,7 +264,7 @@ class SellerPlanTest extends TestCase
             'paystack.base_url' => 'https://api.paystack.co',
         ]);
 
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Signup Pro Seller',
             'email' => 'signup-pro@cushop.edu',
             'role' => 'vendor',
@@ -408,7 +408,7 @@ class SellerPlanTest extends TestCase
             'paystack.tier_commission_percentages.paid' => 15,
         ]);
 
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Plan Rate Seller',
             'email' => 'plan-rates@cushop.edu',
             'role' => 'vendor',
@@ -442,7 +442,15 @@ class SellerPlanTest extends TestCase
             'paystack_subaccount_code' => 'ACCT_test_subaccount',
         ]);
 
-        $this->get(route('storefront.checkout', ['store' => $store->slug]))
+        $buyer = $this->verifiedUser([
+            'name' => 'Plan Checkout Buyer',
+            'email' => 'plan.buyer@example.test',
+            'role' => 'customer',
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($buyer)
+            ->get(route('storefront.checkout', ['store' => $store->slug]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Storefront/Checkout')

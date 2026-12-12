@@ -18,7 +18,7 @@ class PlanBenefitsTest extends TestCase
 
     public function test_admin_can_crud_global_plan_benefits_and_protect_core_benefits(): void
     {
-        $admin = User::create([
+        $admin = $this->verifiedUser([
             'name' => 'Benefits Admin',
             'email' => 'benefits.admin@cushop.edu',
             'role' => 'admin',
@@ -26,7 +26,7 @@ class PlanBenefitsTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $vendor = User::create([
+        $vendor = $this->verifiedUser([
             'name' => 'Vendor',
             'email' => 'vendor.benefits@gmail.com',
             'role' => 'vendor',
@@ -81,7 +81,7 @@ class PlanBenefitsTest extends TestCase
 
     public function test_admin_can_override_benefits_for_specific_shops_and_enforce_live(): void
     {
-        $admin = User::create([
+        $admin = $this->verifiedUser([
             'name' => 'Override Admin',
             'email' => 'override.admin@cushop.edu',
             'role' => 'admin',
@@ -89,7 +89,7 @@ class PlanBenefitsTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Free Seller',
             'email' => 'free.seller@gmail.com',
             'role' => 'vendor',

@@ -255,9 +255,10 @@ class Store extends Model
 
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('is_active', true)
-            ->where('status', 'active')
-            ->whereNull('suspended_at');
+        return $query->where('stores.is_active', true)
+            ->where('stores.status', 'active')
+            ->whereNull('stores.suspended_at')
+            ->whereHas('user', fn (Builder $user) => $user->where('is_suspended', false));
     }
 
     public function scopeVerified(Builder $query): Builder

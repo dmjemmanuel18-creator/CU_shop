@@ -57,7 +57,7 @@ class ProductionDeliveryAndMediaTest extends TestCase
 
     public function test_checkout_dispatches_mail_whatsapp_and_telegram_when_available_and_records_failures_without_blocking(): void
     {
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Multi Channel Seller',
             'email' => 'seller.alerts@gmail.com',
             'phone' => '08031234567',
@@ -96,7 +96,14 @@ class ProductionDeliveryAndMediaTest extends TestCase
         config()->set('messaging.whatsapp.enabled', false);
         config()->set('messaging.telegram.enabled', false);
 
-        $this->postJson("/{$store->slug}/orders", [
+        $buyer = $this->verifiedUser([
+            'name' => 'Delivery Buyer',
+            'email' => 'delivery.buyer@example.test',
+            'role' => 'customer',
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($buyer)->postJson("/{$store->slug}/orders", [
             'buyer_name' => 'Chidi Obi',
             'buyer_phone' => '+2348099990001',
             'fulfillment_type' => 'campus_pickup',

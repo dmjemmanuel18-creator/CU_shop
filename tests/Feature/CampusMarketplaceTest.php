@@ -7,10 +7,13 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\PaystackService;
+use App\Notifications\VerifyAccountNotification;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class CampusMarketplaceTest extends TestCase
@@ -19,6 +22,8 @@ class CampusMarketplaceTest extends TestCase
 
     public function test_student_can_register_and_create_multiple_stores(): void
     {
+        Notification::fake();
+
         $this->postJson('/register', [
             'name' => 'Jordan Lee',
             'email' => 'jordan.lee@cushop.edu',
@@ -26,9 +31,21 @@ class CampusMarketplaceTest extends TestCase
             'phone' => '+15550999999',
             'password' => 'password123',
             'password_confirmation' => 'password123',
-        ])->assertCreated();
+        ])->assertCreated()
+            ->assertJsonPath('activation_required', true);
 
-        $this->assertAuthenticated();
+        $this->assertGuest();
+
+        $jordan = User::where('email', 'jordan.lee@cushop.edu')->firstOrFail();
+        Notification::assertSentTo($jordan, VerifyAccountNotification::class);
+
+        $activationUrl = URL::temporarySignedRoute('verification.verify', now()->addMinutes(30), [
+            'id' => $jordan->id,
+            'hash' => sha1($jordan->getEmailForVerification()),
+        ]);
+        $this->get($activationUrl)->assertRedirect();
+
+        $this->assertAuthenticatedAs($jordan->fresh());
         $this->post('/seller-plan', ['tier' => 'free'])
             ->assertRedirect(route('stores.create'));
 
@@ -58,7 +75,7 @@ class CampusMarketplaceTest extends TestCase
 
     public function test_reserved_store_slug_is_rejected(): void
     {
-        $user = User::create([
+        $user = $this->verifiedUser([
             'name' => 'Test User',
             'email' => 'test@cushop.edu',
             'role' => 'vendor',
@@ -185,7 +202,14 @@ class CampusMarketplaceTest extends TestCase
             ->assertJsonPath('store.slug', 'cu-tees')
             ->assertJsonFragment(['name' => $hoodie->name]);
 
-        $response = $this->postJson('/cu-tees/orders', [
+        $buyer = $this->verifiedUser([
+            'name' => 'Alex Buyer',
+            'email' => 'alex.buyer@example.test',
+            'role' => 'customer',
+            'password' => 'password123',
+        ]);
+
+        $response = $this->actingAs($buyer)->postJson('/cu-tees/orders', [
             'buyer_name' => 'Alex Rivera',
             'buyer_phone' => '+15550998877',
             'fulfillment_type' => 'campus_pickup',
@@ -237,7 +261,14 @@ class CampusMarketplaceTest extends TestCase
         ]);
         $hoodie = Product::where('store_id', $store->id)->where('slug', 'cu-crest-heavyweight-hoodie')->firstOrFail();
 
-        $response = $this->postJson('/cu-tees/orders', [
+        $buyer = $this->verifiedUser([
+            'name' => 'Paystack Buyer',
+            'email' => 'paystack.buyer@example.test',
+            'role' => 'customer',
+            'password' => 'password123',
+        ]);
+
+        $response = $this->actingAs($buyer)->postJson('/cu-tees/orders', [
             'buyer_name' => 'Alexandra Mary Smith',
             'buyer_phone' => '+15550998877',
             'buyer_email' => 'alexandra@example.test',

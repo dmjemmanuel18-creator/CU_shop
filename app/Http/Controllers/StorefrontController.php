@@ -28,7 +28,7 @@ class StorefrontController extends Controller
     {
         $editorPreview = $request->boolean('shop_editor_preview')
             && $request->user()?->id === $store->user_id;
-        abort_unless(($store->is_active && $store->status === 'active') || $editorPreview, 404);
+        abort_unless($this->isStoreAccessible($store, $editorPreview), 404);
 
         $products = $store->products()
             ->with(['variants' => fn ($query) => $query->where('is_active', true)->orderBy('id'), 'images'])
@@ -183,7 +183,7 @@ class StorefrontController extends Controller
 
     public function product(Request $request, Store $store, string $productSlug, PaystackService $paystack)
     {
-        abort_unless($store->is_active && $store->status === 'active', 404);
+        abort_unless($this->isStoreAccessible($store), 404);
 
         $product = $store->products()
             ->with(['variants' => fn ($query) => $query->where('is_active', true)->orderBy('id'), 'images'])
@@ -340,7 +340,7 @@ class StorefrontController extends Controller
 
     public function checkout(Request $request, Store $store, PaystackService $paystack)
     {
-        abort_unless($store->is_active && $store->status === 'active', 404);
+        abort_unless($this->isStoreAccessible($store), 404);
 
         $storeData = [
             'logoUrl' => $store->logo_url,
@@ -381,7 +381,7 @@ class StorefrontController extends Controller
 
     public function placeOrder(Request $request, Store $store, PaystackService $paystack, NotificationDispatcher $notifications): JsonResponse
     {
-        abort_unless($store->is_active && $store->status === 'active' && $store->suspended_at === null, 404);
+        abort_unless($this->isStoreAccessible($store), 404);
 
         $validated = $request->validate([
             'buyer_name' => ['required', 'string', 'max:120'],
@@ -651,7 +651,7 @@ class StorefrontController extends Controller
 
     public function validateCoupon(Request $request, Store $store, CouponService $coupons): JsonResponse
     {
-        abort_unless($store->is_active && $store->status === 'active' && $store->suspended_at === null, 404);
+        abort_unless($this->isStoreAccessible($store), 404);
 
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:40'],
@@ -674,7 +674,7 @@ class StorefrontController extends Controller
         Product $product,
         NotificationDispatcher $notifications,
     ): JsonResponse|\Illuminate\Http\RedirectResponse {
-        abort_unless($store->is_active && $store->status === 'active' && $store->suspended_at === null, 404);
+        abort_unless($this->isStoreAccessible($store), 404);
         abort_unless($product->store_id === $store->id && $product->is_active && $product->is_service, 404);
 
         $validated = $request->validate([
@@ -861,5 +861,14 @@ class StorefrontController extends Controller
             'Content-Type' => 'text/html; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="receipt-' . $order->order_number . '.html"',
         ]);
+    }
+
+    private function isStoreAccessible(Store $store, bool $editorPreview = false): bool
+    {
+        if ($store->relationLoaded('user') ? $store->user?->is_suspended : $store->user()->where('is_suspended', true)->exists()) {
+            return false;
+        }
+
+        return ($store->is_active && $store->status === 'active' && $store->suspended_at === null) || $editorPreview;
     }
 }

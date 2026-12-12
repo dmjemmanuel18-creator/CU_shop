@@ -1,14 +1,23 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
+import type { SharedProps } from '../../types';
 
-export default function Login() {
+export default function Login({ checkoutRedirect = false }: { checkoutRedirect?: boolean }) {
+  const { errors: pageErrors } = usePage<SharedProps>().props;
   const form = useForm({ email: '', password: '', remember: false });
+  const rawEmailErr = form.errors.email ?? pageErrors?.email;
+  const rawPasswordErr = form.errors.password ?? pageErrors?.password;
+  const emailError = Array.isArray(rawEmailErr) ? rawEmailErr[0] : rawEmailErr;
+  const passwordError = Array.isArray(rawPasswordErr) ? rawPasswordErr[0] : rawPasswordErr;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    form.post('/login');
+    form.post('/login', {
+      preserveState: true,
+      preserveScroll: true,
+    });
   }
 
   return (
@@ -31,14 +40,15 @@ export default function Login() {
               <span className="eyebrow">WELCOME BACK</span>
               <h2>Log in to your account</h2>
               <p className="auth-subtitle">Good to have you back. Your campus finds are waiting.</p>
-              {form.hasErrors && <div className="form-alert" role="alert">{form.errors.email || form.errors.password || 'Please check the details and try again.'}</div>}
+              {checkoutRedirect && <div className="form-alert" role="status">Please log in or create an account to continue your checkout. Your cart items are saved.</div>}
+              {(emailError || passwordError) && <div className="form-alert" role="alert">{emailError || passwordError}</div>}
               <form onSubmit={submit} className="auth-form">
                 <label htmlFor="email">Email address</label>
-                <input id="email" name="email" type="email" value={form.data.email} onChange={(event) => form.setData('email', event.target.value)} placeholder="you@covenantuniversity.edu.ng" autoComplete="email" required autoFocus />
-                {form.errors.email && <span className="field-error">{form.errors.email}</span>}
+                <input id="email" name="email" type="email" value={form.data.email} aria-invalid={Boolean(emailError)} onChange={(event) => { if (form.errors.email) form.clearErrors('email'); form.setData('email', event.target.value); }} placeholder="you@covenantuniversity.edu.ng" autoComplete="email" required autoFocus />
+                {emailError && <span className="field-error">{emailError}</span>}
                 <div className="label-row"><label htmlFor="password">Password</label><Link href="/forgot-password" className="text-link">Forgot password?</Link></div>
-                <input id="password" name="password" type="password" value={form.data.password} onChange={(event) => form.setData('password', event.target.value)} placeholder="Enter your password" autoComplete="current-password" required />
-                {form.errors.password && <span className="field-error">{form.errors.password}</span>}
+                <input id="password" name="password" type="password" value={form.data.password} aria-invalid={Boolean(passwordError)} onChange={(event) => { if (form.errors.password) form.clearErrors('password'); form.setData('password', event.target.value); }} placeholder="Enter your password" autoComplete="current-password" required />
+                {passwordError && <span className="field-error">{passwordError}</span>}
                 <label className="remember-row"><input type="checkbox" checked={form.data.remember} onChange={(event) => form.setData('remember', event.target.checked)} /><span>Keep me logged in</span></label>
                 <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Logging in…' : 'Log in'} <Icon name="arrow-right" size={15} /></button>
               </form>

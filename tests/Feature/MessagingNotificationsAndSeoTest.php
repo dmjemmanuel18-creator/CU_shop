@@ -22,7 +22,7 @@ class MessagingNotificationsAndSeoTest extends TestCase
     {
         Storage::fake('local');
 
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Chat Seller',
             'email' => 'chat.seller@gmail.com',
             'role' => 'vendor',
@@ -30,7 +30,7 @@ class MessagingNotificationsAndSeoTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $buyer = User::create([
+        $buyer = $this->verifiedUser([
             'name' => 'Chat Buyer',
             'email' => 'chat.buyer@gmail.com',
             'role' => 'customer',
@@ -38,7 +38,7 @@ class MessagingNotificationsAndSeoTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $stranger = User::create([
+        $stranger = $this->verifiedUser([
             'name' => 'Stranger',
             'email' => 'stranger@gmail.com',
             'role' => 'customer',
@@ -46,7 +46,7 @@ class MessagingNotificationsAndSeoTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $admin = User::create([
+        $admin = $this->verifiedUser([
             'name' => 'Mod Admin',
             'email' => 'mod@cushop.edu',
             'role' => 'admin',
@@ -121,7 +121,7 @@ class MessagingNotificationsAndSeoTest extends TestCase
 
     public function test_rich_opengraph_twitter_canonical_jsonld_and_legal_pages(): void
     {
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'SEO Seller',
             'email' => 'seo@gmail.com',
             'role' => 'vendor',

@@ -45,10 +45,13 @@ class UserSeeder extends Seeder
         ];
 
         foreach ($users as $user) {
-            User::updateOrCreate(
+            $record = User::updateOrCreate(
                 ['email' => $user['email']],
-                array_merge($user, ['email_verified_at' => now()]),
+                $user,
             );
+            if ($record->email_verified_at === null) {
+                $record->forceFill(['email_verified_at' => now()])->save();
+            }
         }
     }
 }

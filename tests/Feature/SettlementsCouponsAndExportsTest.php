@@ -19,7 +19,7 @@ class SettlementsCouponsAndExportsTest extends TestCase
 
     public function test_paystack_settlement_sync_and_chargeback_webhooks_reconcile_store_payouts(): void
     {
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Pay Seller',
             'email' => 'pay.seller@gmail.com',
             'role' => 'vendor',
@@ -107,7 +107,7 @@ class SettlementsCouponsAndExportsTest extends TestCase
 
     public function test_coupons_free_delivery_threshold_and_exports_work_end_to_end(): void
     {
-        $seller = User::create([
+        $seller = $this->verifiedUser([
             'name' => 'Promo Seller',
             'email' => 'promo@gmail.com',
             'role' => 'vendor',
@@ -115,7 +115,7 @@ class SettlementsCouponsAndExportsTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $admin = User::create([
+        $admin = $this->verifiedUser([
             'name' => 'Audit Admin',
             'email' => 'audit@cushop.edu',
             'role' => 'admin',
@@ -161,7 +161,14 @@ class SettlementsCouponsAndExportsTest extends TestCase
             'subtotal' => 6000,
         ])->assertOk()->assertJsonPath('discount', 1200);
 
-        $orderResponse = $this->postJson("/{$store->slug}/orders", [
+        $buyer = $this->verifiedUser([
+            'name' => 'Coupon Buyer',
+            'email' => 'coupon.buyer@example.test',
+            'role' => 'customer',
+            'password' => 'password123',
+        ]);
+
+        $orderResponse = $this->actingAs($buyer)->postJson("/{$store->slug}/orders", [
             'buyer_name' => '=malicious Buyer',
             'buyer_phone' => '+2348099988776',
             'fulfillment_type' => 'hostel_delivery',
