@@ -2,14 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\DeliverNotificationJob;
 use App\Models\NotificationLog;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\ImageUploadService;
+use App\Services\Messaging\MessengerGateway;
 use App\Services\NotificationDispatcher;
-use App\Services\Sms\SmsGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
@@ -21,47 +20,54 @@ class ProductionDeliveryAndMediaTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_sms_gateway_normalizes_phones_and_supports_termii_twilio_and_log(): void
+    public function test_messenger_gateway_supports_whatsapp_telegram_and_log(): void
     {
-        $gateway = app(SmsGateway::class);
+        $gateway = app(MessengerGateway::class);
         $this->assertSame('+2348035550142', $gateway->normalizePhone('0803 555 0142'));
         $this->assertSame('+2348091112222', $gateway->normalizePhone('2348091112222'));
 
         Http::fake([
-            'https://api.ng.termii.com/api/sms/send' => Http::response(['message_id' => 'tm_123'], 200),
-            'https://api.twilio.com/*' => Http::response(['sid' => 'SM123'], 201),
+            'https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.123']]], 200),
+            'https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 42]], 200),
         ]);
 
-        config()->set('sms.driver', 'termii');
-        config()->set('sms.termii.api_key', 'test-termii-key');
-        $termii = $gateway->send('08035550142', 'Order ready');
-        $this->assertSame('termii', $termii['driver']);
+        config()->set('messaging.driver', 'live');
+        config()->set('messaging.whatsapp.enabled', true);
+        config()->set('messaging.whatsapp.access_token', 'wa-token');
+        config()->set('messaging.whatsapp.phone_number_id', '100200300');
+        $wa = $gateway->sendWhatsApp('08035550142', 'Order ready');
+        $this->assertSame('whatsapp', $wa['channel']);
+        $this->assertSame('live', $wa['driver']);
 
-        config()->set('sms.driver', 'twilio');
-        config()->set('sms.twilio.sid', 'AC123');
-        config()->set('sms.twilio.token', 'secret');
-        config()->set('sms.twilio.from', '+15550001111');
-        $twilio = $gateway->send('+2348035550142', 'Order shipped');
-        $this->assertSame('twilio', $twilio['driver']);
+        config()->set('messaging.telegram.enabled', true);
+        config()->set('messaging.telegram.bot_token', 'bot-token');
+        $tg = $gateway->sendTelegram('987654321', 'Order shipped');
+        $this->assertSame('telegram', $tg['channel']);
+        $this->assertSame('live', $tg['driver']);
 
-        Http::assertSent(fn (Request $req) => str_contains($req->url(), 'api/sms/send') && $req['to'] === '2348035550142');
-        Http::assertSent(fn (Request $req) => str_contains($req->url(), 'api.twilio.com'));
+        Http::assertSent(fn (Request $req) => str_contains($req->url(), 'graph.facebook.com') && $req['to'] === '2348035550142');
+        Http::assertSent(fn (Request $req) => str_contains($req->url(), 'api.telegram.org') && $req['chat_id'] === '987654321');
 
-        config()->set('sms.driver', 'log');
-        $logged = $gateway->send('08035550142', 'Hello campus');
-        $this->assertSame('log', $logged['driver']);
+        config()->set('messaging.driver', 'log');
+        $loggedWa = $gateway->sendWhatsApp('08035550142', 'Hello WhatsApp');
+        $loggedTg = $gateway->sendTelegram('987654321', 'Hello Telegram');
+        $this->assertSame('log', $loggedWa['driver']);
+        $this->assertSame('log', $loggedTg['driver']);
     }
 
-    public function test_checkout_dispatches_sms_when_seller_enables_notify_sms_and_records_failures_without_blocking(): void
+    public function test_checkout_dispatches_mail_whatsapp_and_telegram_when_available_and_records_failures_without_blocking(): void
     {
         $seller = User::create([
-            'name' => 'SMS Seller',
-            'email' => 'sms.seller@example.com',
+            'name' => 'Multi Channel Seller',
+            'email' => 'seller.alerts@gmail.com',
             'phone' => '08031234567',
+            'whatsapp_number' => '+2348031234567',
+            'telegram_chat_id' => '555666777',
             'role' => 'vendor',
             'seller_plan_selected' => true,
             'notify_seller_orders' => true,
-            'notify_sms' => true,
+            'notify_whatsapp' => true,
+            'notify_telegram' => true,
             'password' => 'password123',
         ]);
 
@@ -86,8 +92,9 @@ class ProductionDeliveryAndMediaTest extends TestCase
             'is_active' => true,
         ]);
 
-        config()->set('sms.driver', 'termii');
-        config()->set('sms.termii.api_key', '');
+        config()->set('messaging.driver', 'live');
+        config()->set('messaging.whatsapp.enabled', false);
+        config()->set('messaging.telegram.enabled', false);
 
         $this->postJson("/{$store->slug}/orders", [
             'buyer_name' => 'Chidi Obi',
@@ -98,12 +105,20 @@ class ProductionDeliveryAndMediaTest extends TestCase
             'quantities' => [$product->id => 1],
         ])->assertCreated();
 
-        $smsLog = NotificationLog::where('channel', 'sms')->where('event_type', 'seller.order_placed_sms')->firstOrFail();
-        $this->assertSame('failed', $smsLog->status);
+        $mailLog = NotificationLog::where('channel', 'mail')->where('event_type', 'seller.order_placed')->firstOrFail();
+        $waLog = NotificationLog::where('channel', 'whatsapp')->where('event_type', 'seller.order_placed.whatsapp')->firstOrFail();
+        $tgLog = NotificationLog::where('channel', 'telegram')->where('event_type', 'seller.order_placed.telegram')->firstOrFail();
 
-        config()->set('sms.driver', 'log');
-        app(NotificationDispatcher::class)->retry($smsLog);
-        $this->assertSame('sent', $smsLog->fresh()->status);
+        $this->assertSame('sent', $mailLog->status);
+        $this->assertSame('failed', $waLog->status);
+        $this->assertSame('failed', $tgLog->status);
+
+        config()->set('messaging.driver', 'log');
+        app(NotificationDispatcher::class)->retry($waLog);
+        app(NotificationDispatcher::class)->retry($tgLog);
+
+        $this->assertSame('sent', $waLog->fresh()->status);
+        $this->assertSame('sent', $tgLog->fresh()->status);
     }
 
     public function test_image_upload_service_optimizes_oversized_images_to_webp(): void

@@ -114,7 +114,7 @@ preferences from `/profile`.
 - **Seller Admin**: `/seller-admin/inventory`, `/seller-admin/payouts`, `/seller-admin/coupons`, `/seller-admin/bookings`
 - **Platform Admin Console**: `/admin` (overview, users & roles, stores & verification, catalog moderation, orders & payouts, refunds & disputes, reports & reviews, operations, security & 2FA, audit logs)
 
-## Production Queues, Cron, SMS & Cloud Media
+## Production Queues, Cron, Messaging & Cloud Media
 
 - **Queue Worker** (recommended when `QUEUE_CONNECTION=database`):
   ```bash
@@ -124,7 +124,9 @@ preferences from `/profile`.
   ```cron
   * * * * * php /path/to/CU_shop/artisan schedule:run >> /dev/null 2>&1
   ```
-- **SMS Gateway**: Set `SMS_DRIVER=termii` (or `africastalking` / `twilio` / `log`) and configure `TERMII_API_KEY`, `TERMII_BASE_URL`, `SMS_SENDER_ID`.
+- **Messaging Channels (Gmail, WhatsApp & Telegram)**:
+  - **Gmail**: Set `MAIL_MAILER=smtp`, `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_ENCRYPTION=tls`, `MAIL_USERNAME=you@gmail.com`, `MAIL_PASSWORD="your-app-password"`, and `MAIL_FROM_ADDRESS=you@gmail.com`.
+  - **WhatsApp & Telegram**: Set `MESSAGING_DRIVER=live`, then enable `WHATSAPP_ENABLED=true` (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`) and/or `TELEGRAM_ENABLED=true` (`TELEGRAM_BOT_TOKEN`). Users with a phone/WhatsApp number and/or Telegram chat ID saved in `/profile` receive alerts via whichever channels are available (or both).
 - **Cloud Object Storage (S3 / Cloudflare R2)**: Uploaded product and store images are auto-oriented and converted to WebP when GD supports it. Set `MEDIA_DISK=s3` or `MEDIA_DISK=r2` (and install `league/flysystem-aws-s3-v3` in production) with your bucket credentials. Private seller verification documents always remain on the non-public `local` disk.
 
 ## Pro-Gated Shop Verification & Admin 2FA

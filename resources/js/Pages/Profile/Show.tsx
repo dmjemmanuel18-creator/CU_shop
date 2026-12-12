@@ -5,9 +5,9 @@ import SiteLayout from '../../Components/SiteLayout';
 import { formatNaira } from '../../lib/format';
 
 type ProfileData = {
-  name: string; email: string; phone: string | null; studentId: string | null; role: string;
+  name: string; email: string; phone: string | null; whatsappNumber: string | null; telegramChatId: string | null; studentId: string | null; role: string;
   billingHostel: string | null; billingRoom: string | null;
-  notifyOrderUpdates: boolean; notifySellerOrders: boolean; notifyLowStock: boolean; notifySms: boolean;
+  notifyOrderUpdates: boolean; notifySellerOrders: boolean; notifyLowStock: boolean; notifyWhatsapp: boolean; notifyTelegram: boolean;
 };
 type OrderActivity = {
   id: number; orderNumber: string; storeName: string; storeSlug: string | null; storeActive: boolean; status: string; paymentStatus: string;
@@ -35,7 +35,10 @@ export default function Show({ profile, orders, shops, campusZones }: Props) {
     notify_order_updates: profile.notifyOrderUpdates,
     notify_seller_orders: profile.notifySellerOrders,
     notify_low_stock: profile.notifyLowStock,
-    notify_sms: profile.notifySms,
+    notify_whatsapp: profile.notifyWhatsapp,
+    notify_telegram: profile.notifyTelegram,
+    whatsapp_number: profile.whatsappNumber ?? '',
+    telegram_chat_id: profile.telegramChatId ?? '',
   });
   const roleLabel = profile.role === 'vendor' ? 'Seller account' : 'Buyer account';
 
@@ -78,12 +81,15 @@ export default function Show({ profile, orders, shops, campusZones }: Props) {
               </form>
             </section>
 
-            <section className="account-panel" id="notifications"><div className="account-panel-heading"><span className="account-panel-icon"><Icon name="message" size={18} /></span><div><h2>Notification preferences</h2><p>Choose which email updates you want for orders and low-stock alerts.</p></div></div>
+            <section className="account-panel" id="notifications"><div className="account-panel-heading"><span className="account-panel-icon"><Icon name="message" size={18} /></span><div><h2>Notification preferences</h2><p>Receive updates via Gmail, WhatsApp, and Telegram (or both when configured).</p></div></div>
               <form className="account-form-grid" onSubmit={saveNotifications}>
+                <label>WhatsApp number <span>(optional)</span><input type="tel" value={notifications.data.whatsapp_number} onChange={(e) => notifications.setData('whatsapp_number', e.target.value)} placeholder="+234 800 000 0000" /></label>
+                <label>Telegram chat ID <span>(optional)</span><input value={notifications.data.telegram_chat_id} onChange={(e) => notifications.setData('telegram_chat_id', e.target.value)} placeholder="e.g. 123456789" /></label>
                 <label className="remember-row"><input type="checkbox" checked={notifications.data.notify_order_updates} onChange={(e) => notifications.setData('notify_order_updates', e.target.checked)} /><span>Order &amp; payment updates</span></label>
                 <label className="remember-row"><input type="checkbox" checked={notifications.data.notify_seller_orders} onChange={(e) => notifications.setData('notify_seller_orders', e.target.checked)} /><span>New seller order alerts</span></label>
                 <label className="remember-row"><input type="checkbox" checked={notifications.data.notify_low_stock} onChange={(e) => notifications.setData('notify_low_stock', e.target.checked)} /><span>Low-stock inventory alerts</span></label>
-                <label className="remember-row"><input type="checkbox" checked={notifications.data.notify_sms} onChange={(e) => notifications.setData('notify_sms', e.target.checked)} /><span>SMS alerts when available</span></label>
+                <label className="remember-row"><input type="checkbox" checked={notifications.data.notify_whatsapp} onChange={(e) => notifications.setData('notify_whatsapp', e.target.checked)} /><span>WhatsApp alerts when available</span></label>
+                <label className="remember-row"><input type="checkbox" checked={notifications.data.notify_telegram} onChange={(e) => notifications.setData('notify_telegram', e.target.checked)} /><span>Telegram alerts when available</span></label>
                 <div className="account-form-actions"><button className="button button-outline" type="submit" disabled={notifications.processing}>{notifications.processing ? 'Saving…' : 'Save preferences'}</button></div>
               </form>
             </section>

@@ -43,12 +43,14 @@ class NotificationDispatcher
             );
         }
 
-        if ($seller && $seller->notify_seller_orders && $seller->notify_sms && filled($seller->phone)) {
-            $this->dispatchSms(
+        if ($seller && $seller->notify_seller_orders) {
+            $whatsapp = $seller->whatsapp_number ?: $order->store?->whatsapp_number ?: $seller->phone;
+            $this->dispatchInstantAlerts(
                 user: $seller,
-                phone: $seller->phone,
-                eventType: 'seller.order_placed_sms',
-                idempotencyKey: "sms:seller.order_placed:{$order->id}",
+                whatsappPhone: $whatsapp,
+                telegramChatId: $seller->telegram_chat_id,
+                eventType: 'seller.order_placed',
+                idempotencyBase: "seller.order_placed:{$order->id}",
                 message: "Campus Store: New order {$order->order_number} (₦" . number_format((float) $order->total, 2) . ") for {$order->store->name}.",
             );
         }
@@ -142,13 +144,14 @@ class NotificationDispatcher
             actionUrl: $order->user ? route('orders.show', ['orderNumber' => $order->order_number]) : route('orders.track.form'),
         );
 
-        $buyerPhone = $order->buyer_phone ?: $order->user?->phone;
-        if ($order->user && $order->user->notify_order_updates && $order->user->notify_sms && filled($buyerPhone)) {
-            $this->dispatchSms(
+        $buyerPhone = $order->buyer_phone ?: $order->user?->whatsapp_number ?: $order->user?->phone;
+        if ($order->user && $order->user->notify_order_updates) {
+            $this->dispatchInstantAlerts(
                 user: $order->user,
-                phone: $buyerPhone,
-                eventType: "buyer.order_status_sms.{$order->status}",
-                idempotencyKey: "sms:buyer.order_status:{$order->id}:{$order->status}",
+                whatsappPhone: $buyerPhone,
+                telegramChatId: $order->user->telegram_chat_id,
+                eventType: "buyer.order_status.{$order->status}",
+                idempotencyBase: "buyer.order_status:{$order->id}:{$order->status}",
                 message: "Campus Store: Order {$order->order_number} from {$order->store?->name} is now {$statusLabel}.",
             );
         }
@@ -253,15 +256,15 @@ class NotificationDispatcher
             $product->forceFill(['low_stock_alerted_at' => now()])->save();
         }
 
-        if ($seller->notify_sms && filled($seller->phone)) {
-            $this->dispatchSms(
-                user: $seller,
-                phone: $seller->phone,
-                eventType: 'seller.low_stock_sms',
-                idempotencyKey: "sms:seller.low_stock:{$idempotencySuffix}:" . now()->format('Y-m-d-H'),
-                message: "Campus Store low stock alert: {$label} in {$product->store->name} has {$stock} unit(s) left.",
-            );
-        }
+        $whatsapp = $seller->whatsapp_number ?: $product->store?->whatsapp_number ?: $seller->phone;
+        $this->dispatchInstantAlerts(
+            user: $seller,
+            whatsappPhone: $whatsapp,
+            telegramChatId: $seller->telegram_chat_id,
+            eventType: 'seller.low_stock',
+            idempotencyBase: "seller.low_stock:{$idempotencySuffix}:" . now()->format('Y-m-d-H'),
+            message: "Campus Store low stock alert: {$label} in {$product->store->name} has {$stock} unit(s) left.",
+        );
     }
 
     public function sendStoreVerificationEmail(Store $store, string $studentEmail, string $confirmUrl): void
@@ -307,15 +310,14 @@ class NotificationDispatcher
             actionUrl: route('seller-admin.settings', ['store' => $store->slug]),
         );
 
-        if ($seller->notify_sms && filled($seller->phone)) {
-            $this->dispatchSms(
-                user: $seller,
-                phone: $seller->phone,
-                eventType: "seller.verification_{$status}_sms",
-                idempotencyKey: "sms:seller.verification:{$store->id}:{$status}:" . now()->format('Y-m-d-H-i'),
-                message: "Campus Store: {$store->name} verification status is now {$label}.",
-            );
-        }
+        $this->dispatchInstantAlerts(
+            user: $seller,
+            whatsappPhone: $seller->whatsapp_number ?: $store->whatsapp_number ?: $seller->phone,
+            telegramChatId: $seller->telegram_chat_id,
+            eventType: "seller.verification_{$status}",
+            idempotencyBase: "seller.verification:{$store->id}:{$status}:" . now()->format('Y-m-d-H-i'),
+            message: "Campus Store: {$store->name} verification status is now {$label}.",
+        );
     }
 
     public function notifyChargebackReceived(Store $store, PaystackChargeback $chargeback): void
@@ -340,6 +342,15 @@ class NotificationDispatcher
             ])),
             actionLabel: 'View Payouts',
             actionUrl: route('seller-admin.payouts.index', ['store' => $store->slug]),
+        );
+
+        $this->dispatchInstantAlerts(
+            user: $seller,
+            whatsappPhone: $seller->whatsapp_number ?: $store->whatsapp_number ?: $seller->phone,
+            telegramChatId: $seller->telegram_chat_id,
+            eventType: 'seller.chargeback_received',
+            idempotencyBase: "seller.chargeback:{$chargeback->id}:{$chargeback->status}",
+            message: "Campus Store chargeback alert for {$store->name}: ₦" . number_format((float) $chargeback->amount, 2) . " ({$chargeback->status}).",
         );
     }
 
@@ -501,9 +512,44 @@ class NotificationDispatcher
         return $log->fresh() ?? $log;
     }
 
-    public function dispatchSms(
+    public function dispatchInstantAlerts(
         ?User $user,
-        string $phone,
+        ?string $whatsappPhone,
+        ?string $telegramChatId,
+        string $eventType,
+        string $idempotencyBase,
+        string $message,
+    ): void {
+        $wantsWhatsApp = $user ? (bool) ($user->notify_whatsapp ?? true) : true;
+        $wantsTelegram = $user ? (bool) ($user->notify_telegram ?? true) : true;
+
+        if ($wantsWhatsApp && filled($whatsappPhone)) {
+            $this->dispatchChannelMessage(
+                user: $user,
+                channel: 'whatsapp',
+                recipient: (string) $whatsappPhone,
+                eventType: "{$eventType}.whatsapp",
+                idempotencyKey: "whatsapp:{$idempotencyBase}",
+                message: $message,
+            );
+        }
+
+        if ($wantsTelegram && filled($telegramChatId)) {
+            $this->dispatchChannelMessage(
+                user: $user,
+                channel: 'telegram',
+                recipient: (string) $telegramChatId,
+                eventType: "{$eventType}.telegram",
+                idempotencyKey: "telegram:{$idempotencyBase}",
+                message: $message,
+            );
+        }
+    }
+
+    public function dispatchChannelMessage(
+        ?User $user,
+        string $channel,
+        string $recipient,
         string $eventType,
         string $idempotencyKey,
         string $message,
@@ -515,12 +561,12 @@ class NotificationDispatcher
 
         $log = NotificationLog::create([
             'user_id' => $user?->id,
-            'recipient' => $phone,
-            'channel' => 'sms',
+            'recipient' => $recipient,
+            'channel' => $channel,
             'event_type' => $eventType,
             'idempotency_key' => $idempotencyKey,
             'subject' => mb_substr($message, 0, 120),
-            'payload' => ['smsBody' => $message],
+            'payload' => ['messageBody' => $message],
             'status' => 'queued',
             'attempts' => 0,
         ]);

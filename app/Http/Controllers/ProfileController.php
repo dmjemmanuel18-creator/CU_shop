@@ -58,6 +58,8 @@ class ProfileController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'phone' => $user->phone,
+                'whatsappNumber' => $user->whatsapp_number,
+                'telegramChatId' => $user->telegram_chat_id,
                 'studentId' => $user->student_id,
                 'role' => $user->role,
                 'billingHostel' => $user->billing_hostel,
@@ -65,7 +67,8 @@ class ProfileController extends Controller
                 'notifyOrderUpdates' => (bool) $user->notify_order_updates,
                 'notifySellerOrders' => (bool) $user->notify_seller_orders,
                 'notifyLowStock' => (bool) $user->notify_low_stock,
-                'notifySms' => (bool) $user->notify_sms,
+                'notifyWhatsapp' => (bool) ($user->notify_whatsapp ?? true),
+                'notifyTelegram' => (bool) ($user->notify_telegram ?? true),
             ],
             'orders' => $orders,
             'shops' => $shops,
@@ -123,18 +126,27 @@ class ProfileController extends Controller
 
     public function updateNotifications(Request $request): RedirectResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'notify_order_updates' => ['boolean'],
             'notify_seller_orders' => ['boolean'],
             'notify_low_stock' => ['boolean'],
+            'notify_whatsapp' => ['boolean'],
+            'notify_telegram' => ['boolean'],
             'notify_sms' => ['boolean'],
+            'whatsapp_number' => ['nullable', 'string', 'max:30'],
+            'telegram_chat_id' => ['nullable', 'string', 'max:64'],
         ]);
 
-        $request->user()->update([
+        $user = $request->user();
+        $user->update([
             'notify_order_updates' => $request->boolean('notify_order_updates'),
             'notify_seller_orders' => $request->boolean('notify_seller_orders'),
             'notify_low_stock' => $request->boolean('notify_low_stock'),
-            'notify_sms' => $request->boolean('notify_sms'),
+            'notify_whatsapp' => $request->has('notify_whatsapp') ? $request->boolean('notify_whatsapp') : (bool) ($user->notify_whatsapp ?? true),
+            'notify_telegram' => $request->has('notify_telegram') ? $request->boolean('notify_telegram') : (bool) ($user->notify_telegram ?? true),
+            'notify_sms' => $request->has('notify_sms') ? $request->boolean('notify_sms') : ($request->boolean('notify_whatsapp') || $request->boolean('notify_telegram')),
+            'whatsapp_number' => array_key_exists('whatsapp_number', $validated) ? ($validated['whatsapp_number'] ?: null) : $user->whatsapp_number,
+            'telegram_chat_id' => array_key_exists('telegram_chat_id', $validated) ? ($validated['telegram_chat_id'] ?: null) : $user->telegram_chat_id,
         ]);
 
         return back()->with('status', 'Notification preferences saved.');

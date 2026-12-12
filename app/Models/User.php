@@ -25,7 +25,11 @@ class User extends Authenticatable implements MustVerifyEmail
         'notify_seller_orders',
         'notify_low_stock',
         'notify_sms',
+        'notify_whatsapp',
+        'notify_telegram',
         'phone',
+        'whatsapp_number',
+        'telegram_chat_id',
         'billing_hostel',
         'billing_room',
         'seller_tier',
@@ -68,6 +72,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'notify_seller_orders' => 'boolean',
             'notify_low_stock' => 'boolean',
             'notify_sms' => 'boolean',
+            'notify_whatsapp' => 'boolean',
+            'notify_telegram' => 'boolean',
         ];
     }
 

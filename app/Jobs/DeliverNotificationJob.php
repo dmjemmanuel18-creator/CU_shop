@@ -4,7 +4,7 @@ namespace App\Jobs;
 
 use App\Mail\TransactionalMail;
 use App\Models\NotificationLog;
-use App\Services\Sms\SmsGateway;
+use App\Services\Messaging\MessengerGateway;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -26,7 +26,7 @@ class DeliverNotificationJob implements ShouldQueue
         public readonly int $notificationLogId,
     ) {}
 
-    public function handle(SmsGateway $sms): void
+    public function handle(MessengerGateway $messenger): void
     {
         $log = NotificationLog::find($this->notificationLogId);
         if (! $log || $log->status === 'sent') {
@@ -36,9 +36,12 @@ class DeliverNotificationJob implements ShouldQueue
         $payload = is_array($log->payload) ? $log->payload : [];
 
         try {
-            if ($log->channel === 'sms') {
-                $smsBody = (string) ($payload['smsBody'] ?? $log->subject ?? 'Campus Store update');
-                $sms->send($log->recipient, $smsBody);
+            if ($log->channel === 'whatsapp') {
+                $body = (string) ($payload['messageBody'] ?? $log->subject ?? 'Campus Store update');
+                $messenger->sendWhatsApp($log->recipient, $body);
+            } elseif ($log->channel === 'telegram') {
+                $body = (string) ($payload['messageBody'] ?? $log->subject ?? 'Campus Store update');
+                $messenger->sendTelegram($log->recipient, $body);
             } else {
                 Mail::to($log->recipient)->send(new TransactionalMail(
                     mailSubject: $log->subject ?? 'Campus Store notification',
