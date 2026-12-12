@@ -9,10 +9,23 @@ import type { StorePreview } from '../../types';
 
 interface ShopsProps {
   shops: StorePreview[];
+  pagination?: {
+    currentPage: number;
+    lastPage: number;
+    total: number;
+    links: { url: string | null; label: string; active: boolean }[];
+  };
   categories: string[];
+  campusZones?: string[];
   categoryImages: Record<string, string>;
   search: string;
   selectedCategory: string;
+  filters?: {
+    hall: string;
+    min_rating: string;
+    business_type: string;
+    sort: string;
+  };
 }
 
 function shopsHref(search: string, category: string): string {
@@ -22,12 +35,26 @@ function shopsHref(search: string, category: string): string {
   return `/shops${params.size ? `?${params.toString()}` : ''}`;
 }
 
-export default function Shops({ shops, categories, categoryImages, search, selectedCategory }: ShopsProps) {
+export default function Shops({ shops, pagination, categories, campusZones = [], categoryImages, search, selectedCategory, filters }: ShopsProps) {
   const [query, setQuery] = useState(search);
+  const [hall, setHall] = useState(filters?.hall ?? '');
+  const [minRating, setMinRating] = useState(filters?.min_rating ?? '');
+  const [sort, setSort] = useState(filters?.sort ?? 'featured');
+
+  function applyFilters(overrides: { q?: string; hall?: string; min_rating?: string; sort?: string } = {}) {
+    const nextSort = overrides.sort ?? sort;
+    router.get('/shops', {
+      q: (overrides.q ?? query) || undefined,
+      category: selectedCategory || undefined,
+      hall: (overrides.hall ?? hall) || undefined,
+      min_rating: (overrides.min_rating ?? minRating) || undefined,
+      sort: nextSort !== 'featured' ? nextSort : undefined,
+    }, { preserveState: true, preserveScroll: true, replace: true });
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    router.get('/shops', { q: query || undefined, category: selectedCategory || undefined }, { preserveState: true, preserveScroll: true, replace: true });
+    applyFilters();
   }
 
   return (
@@ -58,6 +85,25 @@ export default function Shops({ shops, categories, categoryImages, search, selec
           hrefForCategory={(category) => shopsHref(search, category)}
         />
 
+        <div className="market-filter-bar">
+          {campusZones.length > 0 && (
+            <select value={hall} onChange={(e) => { setHall(e.target.value); applyFilters({ hall: e.target.value }); }} aria-label="Filter shops by hall">
+              <option value="">All halls</option>
+              {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+            </select>
+          )}
+          <select value={minRating} onChange={(e) => { setMinRating(e.target.value); applyFilters({ min_rating: e.target.value }); }} aria-label="Minimum rating">
+            <option value="">Any rating</option>
+            <option value="4">4★ &amp; up</option>
+            <option value="3">3★ &amp; up</option>
+          </select>
+          <select value={sort} onChange={(e) => { setSort(e.target.value); applyFilters({ sort: e.target.value }); }} aria-label="Sort shops">
+            <option value="featured">Featured shops</option>
+            <option value="top_rated">Top rated</option>
+            <option value="newest">Newest</option>
+          </select>
+        </div>
+
         {shops.length > 0 ? <>
           <div className="market-store-list">
             {shops.map((shop) => <article className="shop-card-stack market-shop-card" key={shop.id}>
@@ -77,6 +123,16 @@ export default function Shops({ shops, categories, categoryImages, search, selec
           <p className="deck-hint"><span aria-hidden="true">✳</span> Hover over a shop to peek inside</p>
         </> : (
           <div className="market-empty"><span className="market-empty-icon"><Icon name="store" size={21} /></span><h3>No shops matched this search.</h3><p>Try another name or browse individual products from the store.</p><Link className="button button-dark" href="/stores"><Icon name="basket" size={15} />Browse products</Link></div>
+        )}
+
+        {pagination && pagination.lastPage > 1 && (
+          <nav className="account-pagination" aria-label="Shop pages">
+            {pagination.links.map((link, index) => link.url ? (
+              <Link key={index} href={link.url} className={link.active ? 'is-active' : ''}>{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>
+            ) : (
+              <span key={index} className="is-disabled">{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</span>
+            ))}
+          </nav>
         )}
 
         <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a Campus Store storefront and let campus find you.</p></div><Link className="button button-dark" href="/register"><Icon name="store" size={15} />Start selling</Link></div>

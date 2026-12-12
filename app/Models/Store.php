@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class Store extends Model
@@ -66,20 +67,39 @@ class Store extends Model
     ];
 
     public const RESERVED_SLUGS = [
+        'admin',
         'api',
         'assets',
         'build',
+        'cart',
         'checkout',
+        'checkout-groups',
         'dashboard',
+        'email',
         'explore',
+        'favorites',
+        'forgot-password',
         'login',
         'logout',
+        'notifications',
         'onboarding',
+        'order-messages',
+        'orders',
+        'privacy',
         'profile',
+        'refund-policy',
         'register',
+        'reports',
+        'reset-password',
         'seller-admin',
+        'seller-plan',
+        'seller-verification',
+        'selling-options',
+        'shops',
         'storage',
         'stores',
+        'terms',
+        'track-order',
         'up',
     ];
 
@@ -109,6 +129,7 @@ class Store extends Model
         'campus_zone',
         'pickup_location',
         'delivery_zones',
+        'free_delivery_threshold',
         'offers_pickup',
         'offers_delivery',
         'prep_or_delivery_time',
@@ -127,10 +148,13 @@ class Store extends Model
         'status',
         'billing_tier',
         'verification_status',
+        'verification_note',
         'logo_path',
         'cover_image_path',
         'landing_card_image_path',
         'is_active',
+        'suspended_at',
+        'suspension_reason',
     ];
 
     protected $appends = [
@@ -157,6 +181,7 @@ class Store extends Model
             'is_active' => 'boolean',
             'subcategories' => 'array',
             'delivery_zones' => 'array',
+            'free_delivery_threshold' => 'decimal:2',
             'operating_hours' => 'array',
             'layout_config' => 'array',
             'offers_pickup' => 'boolean',
@@ -164,6 +189,7 @@ class Store extends Model
             'accepts_whatsapp_orders' => 'boolean',
             'accepts_online_payment' => 'boolean',
             'account_number' => 'encrypted',
+            'suspended_at' => 'datetime',
         ];
     }
 
@@ -182,9 +208,51 @@ class Store extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    public function refundRequests(): HasMany
+    {
+        return $this->hasMany(RefundRequest::class);
+    }
+
+    public function disputes(): HasMany
+    {
+        return $this->hasMany(OrderDispute::class);
+    }
+
+    public function verificationRequests(): HasMany
+    {
+        return $this->hasMany(StoreVerificationRequest::class);
+    }
+
+    public function coupons(): HasMany
+    {
+        return $this->hasMany(Coupon::class);
+    }
+
+    public function paystackSettlements(): HasMany
+    {
+        return $this->hasMany(PaystackSettlement::class);
+    }
+
+    public function paystackChargebacks(): HasMany
+    {
+        return $this->hasMany(PaystackChargeback::class);
+    }
+
+    public function serviceBookings(): HasMany
+    {
+        return $this->hasMany(ServiceBooking::class);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('is_active', true)->where('status', 'active');
+        return $query->where('is_active', true)
+            ->where('status', 'active')
+            ->whereNull('suspended_at');
     }
 
     public function scopeVerified(Builder $query): Builder
@@ -220,6 +288,11 @@ class Store extends Model
 
         if (Str::startsWith($path, ['http://', 'https://', '/'])) {
             return $path;
+        }
+
+        $disk = (string) config('filesystems.media_disk', 'public');
+        if ($disk !== 'public') {
+            return Storage::disk($disk)->url($path);
         }
 
         return asset('storage/' . ltrim($path, '/'));

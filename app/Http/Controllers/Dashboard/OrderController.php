@@ -4,7 +4,12 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\OrderDispute;
+use App\Models\RefundRequest;
 use App\Models\Store;
+use App\Services\NotificationDispatcher;
+use App\Services\OrderIssueService;
+use App\Services\PaystackService;
 use App\Support\SellerAdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +27,7 @@ class OrderController extends Controller
         }
 
         $filter = (string) $request->query('filter', 'all');
-        $query = $store->orders()->with(['items', 'store'])->latest();
+        $query = $store->orders()->with(['items', 'store', 'refundRequests', 'disputes', 'messages.sender:id,name'])->latest();
 
         if ($filter === 'paid') {
             $query->where('payment_status', 'paid');
@@ -62,8 +67,36 @@ class OrderController extends Controller
             'createdAt' => $order->created_at?->toIso8601String(),
             'items' => $order->items->map(fn ($item) => [
                 'name' => $item->product_name,
+                'variantName' => $item->variant_name,
                 'quantity' => (int) $item->quantity,
                 'lineTotal' => (float) $item->line_total,
+            ])->values(),
+            'refundRequests' => $order->refundRequests->map(fn (RefundRequest $refund) => [
+                'id' => (int) $refund->id,
+                'amount' => (float) $refund->amount,
+                'reason' => $refund->reason,
+                'details' => $refund->details,
+                'status' => $refund->status,
+                'reviewNote' => $refund->review_note,
+                'createdAt' => $refund->created_at?->toIso8601String(),
+            ])->values(),
+            'disputes' => $order->disputes->map(fn (OrderDispute $dispute) => [
+                'id' => (int) $dispute->id,
+                'reason' => $dispute->reason,
+                'details' => $dispute->details,
+                'status' => $dispute->status,
+                'sellerResponse' => $dispute->seller_response,
+                'adminResolution' => $dispute->admin_resolution,
+                'createdAt' => $dispute->created_at?->toIso8601String(),
+            ])->values(),
+            'messages' => $order->messages->map(fn ($message) => [
+                'id' => (int) $message->id,
+                'senderRole' => $message->sender_role,
+                'senderName' => $message->sender?->name ?? ucfirst($message->sender_role),
+                'body' => $message->body,
+                'hasAttachment' => filled($message->attachment_path),
+                'attachmentUrl' => filled($message->attachment_path) ? route('order-messages.attachment', ['message' => $message->id]) : null,
+                'createdAt' => $message->created_at?->toIso8601String(),
             ])->values(),
         ]));
 
@@ -77,7 +110,7 @@ class OrderController extends Controller
         ));
     }
 
-    public function updateStatus(Request $request, Store $store, Order $order): RedirectResponse
+    public function updateStatus(Request $request, Store $store, Order $order, NotificationDispatcher $notifications): RedirectResponse
     {
         $this->authorizeOrder($request, $store, $order);
 
@@ -93,13 +126,53 @@ class OrderController extends Controller
 
         if ($validated['status'] === 'cancelled' && $order->payment_status === 'paid') {
             throw ValidationException::withMessages([
-                'status' => 'Paid orders cannot be cancelled here. Contact the buyer and handle any refund separately.',
+                'status' => 'Paid orders cannot be cancelled here. Approve a refund request or contact support.',
             ]);
         }
 
         $order->update(['status' => $validated['status']]);
+        $notifications->notifyOrderStatusChanged($order->fresh(['store', 'user']) ?? $order);
 
         return back()->with('status', 'Order status updated.');
+    }
+
+    public function approveRefund(Request $request, Store $store, RefundRequest $refundRequest, OrderIssueService $issues, PaystackService $paystack): RedirectResponse
+    {
+        abort_unless($store->user_id === $request->user()->id && $refundRequest->store_id === $store->id, 403);
+        $validated = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
+        $issues->approveRefund($refundRequest, $request->user(), $paystack, $validated['note'] ?? null);
+
+        return back()->with('status', 'Refund initiated through Paystack.');
+    }
+
+    public function rejectRefund(Request $request, Store $store, RefundRequest $refundRequest, OrderIssueService $issues): RedirectResponse
+    {
+        abort_unless($store->user_id === $request->user()->id && $refundRequest->store_id === $store->id, 403);
+        $validated = $request->validate(['note' => ['required', 'string', 'max:500']]);
+        $issues->rejectRefund($refundRequest, $request->user(), $validated['note']);
+
+        return back()->with('status', 'Refund request declined.');
+    }
+
+    public function respondDispute(Request $request, Store $store, OrderDispute $dispute, NotificationDispatcher $notifications): RedirectResponse
+    {
+        abort_unless($store->user_id === $request->user()->id && $dispute->store_id === $store->id, 403);
+        $validated = $request->validate([
+            'seller_response' => ['required', 'string', 'max:1500'],
+            'status' => ['nullable', Rule::in(['seller_responded', 'resolved'])],
+        ]);
+
+        $nextStatus = $validated['status'] ?? 'seller_responded';
+        $dispute->update([
+            'seller_response' => $validated['seller_response'],
+            'status' => $nextStatus,
+            'resolved_by' => $nextStatus === 'resolved' ? $request->user()->id : $dispute->resolved_by,
+            'resolved_at' => $nextStatus === 'resolved' ? now() : $dispute->resolved_at,
+        ]);
+
+        $notifications->notifyDisputeUpdated($dispute->fresh() ?? $dispute);
+
+        return back()->with('status', 'Response sent to buyer.');
     }
 
     private function authorizeOrder(Request $request, Store $store, Order $order): void

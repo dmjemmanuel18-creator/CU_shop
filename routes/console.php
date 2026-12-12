@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('orders:expire-paystack-checkouts')->everyFiveMinutes();
 Schedule::command('seller-plans:expire')->everyMinute();
+Schedule::command('paystack:sync-settlements')->hourly();

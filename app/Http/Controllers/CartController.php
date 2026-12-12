@@ -25,6 +25,7 @@ class CartController extends Controller
             'offersDelivery' => $store->offers_delivery,
             'pickupLocation' => $store->pickup_location,
             'deliveryZones' => $store->delivery_zones ?? [],
+            'freeDeliveryThreshold' => $store->free_delivery_threshold !== null ? (float) $store->free_delivery_threshold : null,
             'contacts' => collect($store->contactMethods())
                 ->map(fn (array $contact, string $key) => ['key' => $key, 'label' => $contact['label']])
                 ->values(),

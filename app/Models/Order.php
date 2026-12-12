@@ -21,6 +21,7 @@ class Order extends Model
         'store_id',
         'user_id',
         'order_number',
+        'checkout_group_id',
         'buyer_name',
         'buyer_phone',
         'buyer_email',
@@ -36,6 +37,8 @@ class Order extends Model
         'delivery_zone',
         'subtotal',
         'delivery_fee',
+        'discount_amount',
+        'coupon_code',
         'total',
         'payment_total',
         'payment_fee',
@@ -47,6 +50,7 @@ class Order extends Model
         return [
             'subtotal' => 'decimal:2',
             'delivery_fee' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
             'total' => 'decimal:2',
             'payment_total' => 'decimal:2',
             'payment_fee' => 'decimal:2',
@@ -69,6 +73,43 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function refundRequests(): HasMany
+    {
+        return $this->hasMany(RefundRequest::class);
+    }
+
+    public function disputes(): HasMany
+    {
+        return $this->hasMany(OrderDispute::class);
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(OrderMessage::class)->orderBy('id');
+    }
+
+    public function serviceBookings(): HasMany
+    {
+        return $this->hasMany(ServiceBooking::class);
+    }
+
+    public function isCancellableByBuyer(): bool
+    {
+        return $this->payment_status !== 'paid'
+            && in_array($this->status, ['pending', 'awaiting_payment', 'preparing'], true);
+    }
+
+    public function isRefundable(): bool
+    {
+        return $this->payment_status === 'paid'
+            && ! in_array($this->status, ['refunded', 'refund_pending'], true);
     }
 
     public function contactSummaryText(): string

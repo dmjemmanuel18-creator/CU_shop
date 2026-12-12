@@ -1,21 +1,45 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminCatalogController;
+use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminFinanceController;
+use App\Http\Controllers\Admin\AdminModerationController;
+use App\Http\Controllers\Admin\AdminOperationsController;
+use App\Http\Controllers\Admin\AdminSecurityController;
+use App\Http\Controllers\Admin\AdminStoreController;
+use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\BuyerOrderController;
+use App\Http\Controllers\CartApiController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\Dashboard\AnalyticsController;
+use App\Http\Controllers\Dashboard\BookingController;
+use App\Http\Controllers\Dashboard\CouponController;
 use App\Http\Controllers\Dashboard\CustomerController;
+use App\Http\Controllers\Dashboard\InventoryController;
 use App\Http\Controllers\Dashboard\OrderController;
+use App\Http\Controllers\Dashboard\PayoutController;
 use App\Http\Controllers\Dashboard\ProductController;
 use App\Http\Controllers\Dashboard\SellerAdminController;
 use App\Http\Controllers\Dashboard\StoreSettingsController;
+use App\Http\Controllers\Dashboard\StoreVerificationController;
+use App\Http\Controllers\ExportController;
+use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\LandingController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\MarketplaceController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OrderMessageController;
 use App\Http\Controllers\PaystackController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SellerPlanController;
+use App\Http\Controllers\SellingOptionsController;
 use App\Http\Controllers\StorefrontController;
 use App\Http\Controllers\StoreOnboardingController;
-use App\Http\Controllers\SellingOptionsController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [LandingController::class, 'index'])->name('home');
@@ -24,15 +48,38 @@ Route::get('/explore', [MarketplaceController::class, 'index'])->name('explore')
 Route::get('/stores', [MarketplaceController::class, 'products'])->name('stores.list');
 Route::get('/shops', [MarketplaceController::class, 'shops'])->name('shops.list');
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+Route::post('/cart/checkout-multi', [CartApiController::class, 'checkoutMulti'])->name('cart.checkout-multi');
+Route::get('/checkout-groups/{groupId}', [CartApiController::class, 'showGroup'])->name('checkout-groups.show');
+Route::post('/checkout-groups/{groupId}/orders/{orderNumber}/pay', [CartApiController::class, 'startGroupOrderPayment'])->name('checkout-groups.pay');
+Route::get('/terms', [LegalController::class, 'terms'])->name('legal.terms');
+Route::get('/privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
+Route::get('/refund-policy', [LegalController::class, 'refundPolicy'])->name('legal.refund-policy');
+Route::get('/track-order', [BuyerOrderController::class, 'showTrack'])->name('orders.track.form');
+Route::post('/track-order', [BuyerOrderController::class, 'track'])
+    ->middleware('throttle:10,1')
+    ->name('orders.track.lookup');
+Route::post('/reports', [ReportController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('reports.store');
+
 Route::get('/payments/paystack/callback', [PaystackController::class, 'callback'])->name('payments.paystack.callback');
 Route::get('/payments/paystack/subscription/callback', [SellerPlanController::class, 'callback'])->name('seller-plan.callback');
 Route::post('/payments/paystack/webhook', [PaystackController::class, 'webhook'])->name('payments.paystack.webhook');
+Route::get('/seller-verification/confirm/{verificationRequest}/{token}', [StoreVerificationController::class, 'confirmEmail'])
+    ->name('seller-verification.confirm');
 
 Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register.show');
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login.show');
     Route::post('/register', [AuthController::class, 'register'])->name('register');
     Route::post('/login', [AuthController::class, 'login'])->name('login');
+
+    Route::get('/forgot-password', [PasswordResetController::class, 'showForgot'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])
+        ->middleware('throttle:6,1')
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'reset'])->name('password.update');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])
@@ -40,12 +87,46 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:6,1')
+        ->name('verification.send');
+
     Route::get('/seller-plan', [SellerPlanController::class, 'show'])->name('seller-plan.show');
     Route::post('/seller-plan', [SellerPlanController::class, 'choose'])->name('seller-plan.choose');
+
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/billing', [ProfileController::class, 'updateBilling'])->name('profile.billing.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
+    Route::put('/profile/notifications', [ProfileController::class, 'updateNotifications'])->name('profile.notifications.update');
+
+    Route::get('/orders', [BuyerOrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{orderNumber}', [BuyerOrderController::class, 'show'])->name('orders.show');
+    Route::post('/orders/{orderNumber}/cancel', [BuyerOrderController::class, 'cancel'])->name('orders.cancel');
+    Route::post('/orders/{orderNumber}/refund-request', [BuyerOrderController::class, 'requestRefund'])->name('orders.refund');
+    Route::post('/orders/{orderNumber}/disputes', [BuyerOrderController::class, 'openDispute'])->name('orders.dispute');
+    Route::post('/orders/{orderNumber}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
+
+    Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites.index');
+    Route::post('/favorites/stores/{store:slug}', [FavoriteController::class, 'toggleStore'])->name('favorites.stores.toggle');
+    Route::post('/favorites/products/{product}', [FavoriteController::class, 'toggleProduct'])->name('favorites.products.toggle');
+
+    Route::get('/api/cart', [CartApiController::class, 'index'])->name('api.cart.index');
+    Route::put('/api/cart/items', [CartApiController::class, 'upsertItem'])->name('api.cart.upsert');
+    Route::post('/api/cart/merge', [CartApiController::class, 'merge'])->name('api.cart.merge');
+    Route::delete('/api/cart', [CartApiController::class, 'clear'])->name('api.cart.clear');
+
+    Route::get('/orders/{orderNumber}/messages', [OrderMessageController::class, 'index'])->name('order-messages.index');
+    Route::post('/orders/{orderNumber}/messages', [OrderMessageController::class, 'store'])->name('order-messages.store');
+    Route::get('/order-messages/{message}/attachment', [OrderMessageController::class, 'attachment'])->name('order-messages.attachment');
+
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 
     Route::get('/selling-options', [SellingOptionsController::class, 'show'])->name('selling-options.show');
     Route::post('/selling-options', [SellingOptionsController::class, 'choose'])->name('selling-options.choose');
@@ -67,9 +148,14 @@ Route::middleware('auth')->group(function () {
     Route::prefix('seller-admin')->name('seller-admin.')->group(function () {
         Route::get('/', [SellerAdminController::class, 'index'])->name('home');
         Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+        Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
         Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
         Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+        Route::get('/payouts', [PayoutController::class, 'index'])->name('payouts.index');
+        Route::post('/stores/{store:slug}/payouts/sync', [PayoutController::class, 'syncSettlements'])->name('payouts.sync');
+        Route::get('/coupons', [CouponController::class, 'index'])->name('coupons.index');
+        Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
         Route::get('/design', [StoreSettingsController::class, 'design'])->name('design');
         Route::get('/settings', [StoreSettingsController::class, 'settings'])->name('settings');
 
@@ -77,7 +163,20 @@ Route::middleware('auth')->group(function () {
         Route::put('/stores/{store:slug}/products/{product}', [ProductController::class, 'update'])->name('products.update');
         Route::patch('/stores/{store:slug}/products/{product}/active', [ProductController::class, 'toggleActive'])->name('products.active');
         Route::delete('/stores/{store:slug}/products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
+        Route::post('/stores/{store:slug}/inventory/bulk', [InventoryController::class, 'bulkUpdate'])->name('inventory.bulk');
         Route::patch('/stores/{store:slug}/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+        Route::post('/stores/{store:slug}/refunds/{refundRequest}/approve', [OrderController::class, 'approveRefund'])->name('refunds.approve');
+        Route::post('/stores/{store:slug}/refunds/{refundRequest}/reject', [OrderController::class, 'rejectRefund'])->name('refunds.reject');
+        Route::post('/stores/{store:slug}/disputes/{dispute}/respond', [OrderController::class, 'respondDispute'])->name('disputes.respond');
+        Route::post('/stores/{store:slug}/reviews/{review}/reply', [ReviewController::class, 'reply'])->name('reviews.reply');
+        Route::post('/stores/{store:slug}/coupons', [CouponController::class, 'store'])->name('coupons.store');
+        Route::patch('/stores/{store:slug}/coupons/{coupon}/toggle', [CouponController::class, 'toggle'])->name('coupons.toggle');
+        Route::delete('/stores/{store:slug}/coupons/{coupon}', [CouponController::class, 'destroy'])->name('coupons.destroy');
+        Route::patch('/stores/{store:slug}/bookings/{booking}', [BookingController::class, 'updateStatus'])->name('bookings.status');
+        Route::get('/stores/{store:slug}/export/orders.csv', [ExportController::class, 'sellerOrdersCsv'])->name('export.orders');
+        Route::get('/stores/{store:slug}/export/payouts.csv', [ExportController::class, 'sellerPayoutsCsv'])->name('export.payouts');
+        Route::get('/stores/{store:slug}/payouts/statement', [ExportController::class, 'sellerPayoutStatement'])->name('payouts.statement');
+        Route::post('/stores/{store:slug}/verification-request', [StoreVerificationController::class, 'submit'])->name('verification.submit');
         Route::post('/stores/{store:slug}/design', [StoreSettingsController::class, 'updateDesign'])->name('design.update');
         Route::put('/stores/{store:slug}/settings', [StoreSettingsController::class, 'updateSettings'])->name('settings.update');
     });
@@ -86,8 +185,64 @@ Route::middleware('auth')->group(function () {
         ->name('dashboard.index');
 });
 
+Route::middleware(['auth', 'platform.admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/2fa', [AdminSecurityController::class, 'showChallenge'])->name('2fa.show');
+        Route::post('/2fa', [AdminSecurityController::class, 'verifyChallenge'])->name('2fa.verify');
+    });
+
+Route::middleware(['auth', 'platform.admin', 'admin.2fa'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/', [AdminDashboardController::class, 'index'])->name('overview');
+        Route::get('/security', [AdminSecurityController::class, 'showSecurity'])->name('security');
+        Route::post('/security/2fa/start', [AdminSecurityController::class, 'startTwoFactor'])->name('security.2fa.start');
+        Route::post('/security/2fa/confirm', [AdminSecurityController::class, 'confirmTwoFactor'])->name('security.2fa.confirm');
+        Route::post('/security/2fa/recovery-codes', [AdminSecurityController::class, 'regenerateRecoveryCodes'])->name('security.2fa.recovery');
+        Route::post('/security/2fa/disable', [AdminSecurityController::class, 'disableTwoFactor'])->name('security.2fa.disable');
+
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users');
+        Route::post('/users/{user}/role', [AdminUserController::class, 'updateRole'])->name('users.role');
+        Route::post('/users/{user}/suspend', [AdminUserController::class, 'suspend'])->name('users.suspend');
+        Route::post('/users/{user}/reactivate', [AdminUserController::class, 'reactivate'])->name('users.reactivate');
+
+        Route::get('/stores', [AdminStoreController::class, 'index'])->name('stores');
+        Route::post('/stores/{store:slug}/verify', [AdminStoreController::class, 'verify'])->name('stores.verify');
+        Route::post('/stores/{store:slug}/suspend', [AdminStoreController::class, 'suspend'])->name('stores.suspend');
+        Route::post('/stores/{store:slug}/reactivate', [AdminStoreController::class, 'reactivate'])->name('stores.reactivate');
+        Route::get('/verification-requests/{verificationRequest}/document/{fileType}', [AdminStoreController::class, 'viewVerificationDocument'])
+            ->name('verification-requests.document');
+
+        Route::get('/catalog', [AdminCatalogController::class, 'index'])->name('catalog');
+        Route::post('/products/{product}/moderate', [AdminCatalogController::class, 'moderate'])->name('products.moderate');
+
+        Route::get('/orders', [AdminFinanceController::class, 'orders'])->name('orders');
+        Route::get('/payments', [AdminFinanceController::class, 'orders'])->name('payments');
+        Route::post('/payments/sync-settlements', [AdminFinanceController::class, 'syncSettlements'])->name('payments.sync');
+        Route::get('/export/orders.csv', [ExportController::class, 'adminOrdersCsv'])->name('export.orders');
+        Route::get('/export/audit-logs.csv', [ExportController::class, 'adminAuditLogsCsv'])->name('export.audit-logs');
+
+        Route::get('/disputes', [AdminFinanceController::class, 'disputes'])->name('disputes');
+        Route::post('/refunds/{refundRequest}/approve', [AdminFinanceController::class, 'approveRefund'])->name('refunds.approve');
+        Route::post('/refunds/{refundRequest}/reject', [AdminFinanceController::class, 'rejectRefund'])->name('refunds.reject');
+        Route::post('/disputes/{dispute}/resolve', [AdminFinanceController::class, 'resolveDispute'])->name('disputes.resolve');
+
+        Route::get('/moderation', [AdminModerationController::class, 'index'])->name('moderation');
+        Route::post('/reports/{report}/resolve', [AdminModerationController::class, 'resolveReport'])->name('reports.resolve');
+        Route::post('/reviews/{review}/moderate', [AdminModerationController::class, 'moderateReview'])->name('reviews.moderate');
+
+        Route::get('/operations', [AdminOperationsController::class, 'index'])->name('operations');
+        Route::post('/notifications/{notificationLog}/retry', [AdminOperationsController::class, 'retryNotification'])->name('notifications.retry');
+        Route::get('/audit-logs', [AdminOperationsController::class, 'auditLogs'])->name('audit-logs');
+    });
+
 // Public Storefront routes MUST stay at the bottom so static routes take precedence.
 Route::get('/{store:slug}/checkout', [StorefrontController::class, 'checkout'])->name('storefront.checkout');
+Route::post('/{store:slug}/coupons/validate', [StorefrontController::class, 'validateCoupon'])->name('storefront.coupons.validate');
+Route::post('/{store:slug}/products/{product}/bookings', [StorefrontController::class, 'createBooking'])->name('storefront.bookings.store');
 Route::get('/{store:slug}/products/{productSlug}', [StorefrontController::class, 'product'])->name('storefront.products.show');
 Route::get('/{store:slug}', [StorefrontController::class, 'show'])->name('storefront.show');
 Route::post('/{store:slug}/orders', [StorefrontController::class, 'placeOrder'])->name('storefront.orders.store');

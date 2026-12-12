@@ -1,4 +1,5 @@
-import { useForm } from '@inertiajs/react';
+import { useState } from 'react';
+import { router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
@@ -7,28 +8,70 @@ type Zone = { name: string; fee: number | string };
 type Hours = { open: boolean; start: string; end: string };
 type SettingsData = {
   name: string; whatsapp_number: string; accepts_whatsapp_orders: boolean; telegram_handle: string; snapchat_handle: string; instagram_handle: string;
-  campus_zone: string; offers_pickup: boolean; pickup_location: string; offers_delivery: boolean; delivery_zones: Zone[]; prep_or_delivery_time: string;
+  campus_zone: string; offers_pickup: boolean; pickup_location: string; offers_delivery: boolean; delivery_zones: Zone[]; free_delivery_threshold: string; prep_or_delivery_time: string;
   operating_hours: Record<string, Hours>; accepts_online_payment: boolean; bank_code: string; account_number: string; return_policy: string; order_instructions: string;
 };
-type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; campusZones: string[]; prepTimes: string[]; settings: {
+type VerificationInfo = {
+  billingTier: 'free' | 'paid';
+  status: string;
+  note: string | null;
+  latestRequest: {
+    id: number;
+    method: string;
+    status: string;
+    studentEmail: string | null;
+    documentType: string | null;
+    reviewNote: string | null;
+    createdAt: string | null;
+  } | null;
+};
+type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; campusZones: string[]; prepTimes: string[]; documentTypes: Record<string, string>; studentEmailDomains: string[]; verification: VerificationInfo; settings: {
   name: string; whatsappNumber: string | null; acceptsWhatsappOrders: boolean; telegramHandle: string | null; snapchatHandle: string | null; instagramHandle: string | null;
-  campusZone: string | null; offersPickup: boolean; pickupLocation: string | null; offersDelivery: boolean; deliveryZones: Zone[]; prepOrDeliveryTime: string | null;
+  campusZone: string | null; offersPickup: boolean; pickupLocation: string | null; offersDelivery: boolean; deliveryZones: Zone[]; freeDeliveryThreshold: number | null; prepOrDeliveryTime: string | null;
   operatingHours: Record<string, Hours>; acceptsOnlinePayment: boolean; onlineCheckoutAvailable: boolean; paystackSubaccountConnected: boolean; bankName: string | null; payoutAccountLastFour: string | null; paystackConfigured: boolean; paystackBanks: { name: string; code: string }[]; platformCommissionPercentage: number; returnPolicy: string | null; orderInstructions: string | null;
 } };
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const defaultHours = Object.fromEntries(weekdays.map((day) => [day.toLowerCase(), { open: false, start: '09:00', end: '17:00' }])) as Record<string, Hours>;
 
-export default function Settings({ activeStore, stores, campusZones, prepTimes, settings }: Props) {
+export default function Settings({ activeStore, stores, campusZones, prepTimes, documentTypes, studentEmailDomains, verification, settings }: Props) {
+  const [verifyMethod, setVerifyMethod] = useState<'student_email' | 'document'>('student_email');
+  const verificationForm = useForm<{
+    method: 'student_email' | 'document';
+    student_email: string;
+    document_type: string;
+    matric_number: string;
+    document: File | null;
+    selfie: File | null;
+    verification?: string;
+  }>({
+    method: 'student_email',
+    student_email: '',
+    document_type: Object.keys(documentTypes)[0] ?? 'student_id',
+    matric_number: '',
+    document: null,
+    selfie: null,
+  });
+
   const form = useForm<SettingsData>({
     name: settings.name, whatsapp_number: settings.whatsappNumber ?? '', accepts_whatsapp_orders: settings.acceptsWhatsappOrders,
     telegram_handle: settings.telegramHandle ?? '', snapchat_handle: settings.snapchatHandle ?? '', instagram_handle: settings.instagramHandle ?? '',
     campus_zone: settings.campusZone ?? '', offers_pickup: settings.offersPickup, pickup_location: settings.pickupLocation ?? '', offers_delivery: settings.offersDelivery,
-    delivery_zones: settings.deliveryZones?.length ? settings.deliveryZones : (settings.offersDelivery ? [{ name: '', fee: '' }] : []), prep_or_delivery_time: settings.prepOrDeliveryTime ?? '',
+    delivery_zones: settings.deliveryZones?.length ? settings.deliveryZones : (settings.offersDelivery ? [{ name: '', fee: '' }] : []),
+    free_delivery_threshold: settings.freeDeliveryThreshold !== null ? String(settings.freeDeliveryThreshold) : '',
+    prep_or_delivery_time: settings.prepOrDeliveryTime ?? '',
     operating_hours: { ...defaultHours, ...(settings.operatingHours ?? {}) }, accepts_online_payment: settings.acceptsOnlinePayment,
     bank_code: '', account_number: '',
     return_policy: settings.returnPolicy ?? '', order_instructions: settings.orderInstructions ?? '',
   });
   const submit = (event: FormEvent) => { event.preventDefault(); form.put(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/settings`); };
+  const submitVerification = (event: FormEvent) => {
+    event.preventDefault();
+    verificationForm.transform((data) => ({ ...data, method: verifyMethod }));
+    verificationForm.post(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/verification-request`, {
+      forceFormData: true,
+      preserveScroll: true,
+    });
+  };
   const setHour = (day: string, key: keyof Hours, value: string | boolean) => form.setData('operating_hours', { ...form.data.operating_hours, [day]: { ...form.data.operating_hours[day], [key]: value } });
   const setZone = (index: number, key: keyof Zone, value: string) => form.setData('delivery_zones', form.data.delivery_zones.map((zone, current) => current === index ? { ...zone, [key]: value } : zone));
   const contactCount = [form.data.accepts_whatsapp_orders && form.data.whatsapp_number, form.data.telegram_handle, form.data.snapchat_handle, form.data.instagram_handle].filter(Boolean).length;
@@ -41,7 +84,8 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
           <label className="admin-field">Telegram username<input value={form.data.telegram_handle} onChange={(event) => form.setData('telegram_handle', event.target.value)} placeholder="@username" />{form.errors.telegram_handle && <small className="admin-field-error">{form.errors.telegram_handle}</small>}</label><label className="admin-field">Instagram username<input value={form.data.instagram_handle} onChange={(event) => form.setData('instagram_handle', event.target.value)} placeholder="@username" />{form.errors.instagram_handle && <small className="admin-field-error">{form.errors.instagram_handle}</small>}</label><label className="admin-field">Snapchat username<input value={form.data.snapchat_handle} onChange={(event) => form.setData('snapchat_handle', event.target.value)} placeholder="username" />{form.errors.snapchat_handle && <small className="admin-field-error">{form.errors.snapchat_handle}</small>}</label></div><span className={`admin-contact-count${contactCount ? '' : ' is-error'}`}>{contactCount} contact method{contactCount === 1 ? '' : 's'} available</span></div></section>
 
       <section className="admin-panel admin-settings-section"><div className="admin-settings-section-icon"><Icon name="map-pin" size={20} /></div><div className="admin-settings-section-body"><span className="admin-eyebrow">FULFILLMENT</span><h2>Pickup and delivery</h2><p>Let buyers know where and how they can collect orders.</p><div className="admin-form-grid"><label className="admin-toggle-card admin-field--wide"><span><strong>Offer campus pickup</strong><small>Buyers can collect orders at a selected hall.</small></span><input type="checkbox" checked={form.data.offers_pickup} onChange={(event) => form.setData('offers_pickup', event.target.checked)} /></label>{form.data.offers_pickup && <label className="admin-field admin-field--wide">Pickup spot<select value={form.data.pickup_location} onChange={(event) => form.setData('pickup_location', event.target.value)}><option value="">Choose a hall</option>{campusZones.map((zone) => <option key={zone}>{zone}</option>)}</select>{form.errors.pickup_location && <small className="admin-field-error">{form.errors.pickup_location}</small>}</label>}
-          <label className="admin-toggle-card admin-field--wide"><span><strong>Offer campus delivery</strong><small>Set one or more delivery areas and fees.</small></span><input type="checkbox" checked={form.data.offers_delivery} onChange={(event) => form.setData('offers_delivery', event.target.checked)} /></label>{form.data.offers_delivery && <div className="admin-field admin-field--wide"><div className="admin-delivery-zones">{form.data.delivery_zones.map((zone, index) => <div className="admin-zone-row" key={index}><input aria-label="Delivery area" value={zone.name} onChange={(event) => setZone(index, 'name', event.target.value)} placeholder="Area or hall name" /><input aria-label="Delivery fee in naira" type="number" min="0" step="50" value={zone.fee} onChange={(event) => setZone(index, 'fee', event.target.value)} placeholder="Fee (₦)" />{form.data.delivery_zones.length > 1 && <button type="button" className="admin-icon-button" aria-label="Remove delivery area" onClick={() => form.setData('delivery_zones', form.data.delivery_zones.filter((_, current) => current !== index))}>×</button>}</div>)}<button type="button" className="admin-text-link" onClick={() => form.setData('delivery_zones', [...form.data.delivery_zones, { name: '', fee: '' }])}><Icon name="plus" size={15} />Add delivery area</button></div>{form.errors.delivery_zones && <small className="admin-field-error">{form.errors.delivery_zones}</small>}</div>}</div></div></section>
+          <label className="admin-toggle-card admin-field--wide"><span><strong>Offer campus delivery</strong><small>Set one or more delivery areas and fees.</small></span><input type="checkbox" checked={form.data.offers_delivery} onChange={(event) => form.setData('offers_delivery', event.target.checked)} /></label>{form.data.offers_delivery && <div className="admin-field admin-field--wide"><div className="admin-delivery-zones">{form.data.delivery_zones.map((zone, index) => <div className="admin-zone-row" key={index}><input aria-label="Delivery area" value={zone.name} onChange={(event) => setZone(index, 'name', event.target.value)} placeholder="Area or hall name" /><input aria-label="Delivery fee in naira" type="number" min="0" step="50" value={zone.fee} onChange={(event) => setZone(index, 'fee', event.target.value)} placeholder="Fee (₦)" />{form.data.delivery_zones.length > 1 && <button type="button" className="admin-icon-button" aria-label="Remove delivery area" onClick={() => form.setData('delivery_zones', form.data.delivery_zones.filter((_, current) => current !== index))}>×</button>}</div>)}<button type="button" className="admin-text-link" onClick={() => form.setData('delivery_zones', [...form.data.delivery_zones, { name: '', fee: '' }])}><Icon name="plus" size={15} />Add delivery area</button></div>{form.errors.delivery_zones && <small className="admin-field-error">{form.errors.delivery_zones}</small>}
+          <label className="admin-field" style={{ marginTop: 12 }}>Free delivery threshold (₦, optional)<input type="number" min="0" step="100" value={form.data.free_delivery_threshold} onChange={(event) => form.setData('free_delivery_threshold', event.target.value)} placeholder="Waive delivery fee at or above this subtotal" />{form.errors.free_delivery_threshold && <small className="admin-field-error">{form.errors.free_delivery_threshold}</small>}</label></div>}</div></div></section>
 
       <section className="admin-panel admin-settings-section"><div className="admin-settings-section-icon"><Icon name="chart" size={20} /></div><div className="admin-settings-section-body"><span className="admin-eyebrow">AVAILABILITY</span><h2>Operating hours</h2><p>Set the hours when buyers should expect a response.</p><div className="admin-hours-list">{weekdays.map((day) => { const key = day.toLowerCase(); const hours = form.data.operating_hours[key]; return <div className={`admin-hours-row${hours?.open ? '' : ' is-closed'}`} key={key}><label><input type="checkbox" checked={hours?.open ?? false} onChange={(event) => setHour(key, 'open', event.target.checked)} /><strong>{day}</strong></label>{hours?.open ? <span className="admin-hours-time"><input type="time" value={hours.start} onChange={(event) => setHour(key, 'start', event.target.value)} /><span>to</span><input type="time" value={hours.end} onChange={(event) => setHour(key, 'end', event.target.value)} /></span> : <span className="admin-hours-closed">Closed</span>}</div>; })}</div></div></section>
 
@@ -53,5 +97,126 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
       <section className="admin-panel admin-settings-section"><div className="admin-settings-section-icon"><Icon name="shield-check" size={20} /></div><div className="admin-settings-section-body"><span className="admin-eyebrow">ORDER POLICIES</span><h2>Buyer instructions</h2><p>Explain any useful conditions before a buyer places an order.</p><div className="admin-form-grid"><label className="admin-field admin-field--wide">Order instructions<textarea rows={3} maxLength={1000} value={form.data.order_instructions} onChange={(event) => form.setData('order_instructions', event.target.value)} placeholder="Optional notes about ordering, pickup or delivery." />{form.errors.order_instructions && <small className="admin-field-error">{form.errors.order_instructions}</small>}</label><label className="admin-field admin-field--wide">Return policy<textarea rows={3} maxLength={3000} value={form.data.return_policy} onChange={(event) => form.setData('return_policy', event.target.value)} placeholder="Share your shop's return or exchange policy." />{form.errors.return_policy && <small className="admin-field-error">{form.errors.return_policy}</small>}</label></div></div></section>
       <div className="admin-settings-savebar"><span>Changes are saved to <strong>{activeStore.name}</strong>.</span><button className="admin-button admin-button--primary" disabled={form.processing}>{form.processing ? 'Saving…' : 'Save settings'}</button></div>
     </form>
+
+    <section className="admin-panel admin-settings-section" style={{ marginTop: 18 }}>
+      <div className="admin-settings-section-icon"><Icon name="shield-check" size={20} /></div>
+      <div className="admin-settings-section-body">
+        <span className="admin-eyebrow">CAMPUS TRUST BADGE</span>
+        <h2>Shop verification</h2>
+        <p>
+          Current status: <strong style={{ textTransform: 'capitalize' }}>{verification.status}</strong>
+          {verification.note ? ` — ${verification.note}` : ''}
+        </p>
+
+        {verification.billingTier !== 'paid' ? (
+          <div className="seller-listing-notice is-full" style={{ marginTop: 12 }}>
+            <span>
+              <strong>Pro plan required for seller verification</strong>
+              <small>Upgrade {activeStore.name} to the Pro plan, then verify via your @{studentEmailDomains[0] ?? 'stu.cu.edu.ng'} student email or upload a student ID for admin approval.</small>
+            </span>
+            <button
+              type="button"
+              className="admin-button admin-button--primary"
+              onClick={() => router.get(`/seller-plan?from=seller-admin&store=${encodeURIComponent(activeStore.slug)}`)}
+            >
+              Upgrade to Pro
+            </button>
+          </div>
+        ) : (
+          <div style={{ marginTop: 12 }}>
+            {verification.latestRequest && (
+              <p style={{ marginBottom: 12, fontSize: 13 }}>
+                Latest request ({verification.latestRequest.method.replace('_', ' ')}):{' '}
+                <strong>{verification.latestRequest.status}</strong>
+                {verification.latestRequest.reviewNote ? ` — ${verification.latestRequest.reviewNote}` : ''}
+              </p>
+            )}
+
+            <div className="admin-filter-tabs" style={{ marginBottom: 14 }}>
+              <button
+                type="button"
+                className={verifyMethod === 'student_email' ? 'is-active' : ''}
+                onClick={() => setVerifyMethod('student_email')}
+              >
+                Student email link
+              </button>
+              <button
+                type="button"
+                className={verifyMethod === 'document' ? 'is-active' : ''}
+                onClick={() => setVerifyMethod('document')}
+              >
+                Upload student document
+              </button>
+            </div>
+
+            <form onSubmit={submitVerification} className="admin-form-grid">
+              {verifyMethod === 'student_email' ? (
+                <label className="admin-field admin-field--wide">
+                  Covenant University student email ({studentEmailDomains.map((d) => `@${d}`).join(', ')})
+                  <input
+                    type="email"
+                    value={verificationForm.data.student_email}
+                    onChange={(e) => verificationForm.setData('student_email', e.target.value)}
+                    placeholder={`yourname@${studentEmailDomains[0] ?? 'stu.cu.edu.ng'}`}
+                    required
+                  />
+                  {verificationForm.errors.student_email && <small className="admin-field-error">{verificationForm.errors.student_email}</small>}
+                </label>
+              ) : (
+                <>
+                  <label className="admin-field">
+                    Document type
+                    <select
+                      value={verificationForm.data.document_type}
+                      onChange={(e) => verificationForm.setData('document_type', e.target.value)}
+                    >
+                      {Object.entries(documentTypes).map(([key, label]) => (
+                        <option key={key} value={key}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="admin-field">
+                    Matric/Reg No. (optional)
+                    <input
+                      value={verificationForm.data.matric_number}
+                      onChange={(e) => verificationForm.setData('matric_number', e.target.value)}
+                      placeholder="e.g. 22CU012345"
+                    />
+                  </label>
+                  <label className="admin-field admin-field--wide">
+                    Student document (JPG, PNG, WebP, or PDF, max 5MB)
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      onChange={(e) => verificationForm.setData('document', e.target.files?.[0] ?? null)}
+                      required
+                    />
+                    {verificationForm.errors.document && <small className="admin-field-error">{verificationForm.errors.document}</small>}
+                  </label>
+                  <label className="admin-field admin-field--wide">
+                    Selfie holding document (optional)
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => verificationForm.setData('selfie', e.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                </>
+              )}
+              {verificationForm.errors.verification && <small className="admin-field-error admin-field--wide">{verificationForm.errors.verification}</small>}
+              <div className="admin-form-actions admin-field--wide">
+                <button type="submit" className="admin-button admin-button--primary" disabled={verificationForm.processing}>
+                  {verificationForm.processing
+                    ? 'Submitting…'
+                    : verifyMethod === 'student_email'
+                      ? 'Send verification link'
+                      : 'Submit for admin verification'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
+    </section>
   </AdminLayout>;
 }

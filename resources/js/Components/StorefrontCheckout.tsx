@@ -9,6 +9,8 @@ export interface CheckoutCartItem {
   price: number;
   quantity: number;
   stock: number;
+  variantId?: number | null;
+  variantName?: string | null;
 }
 
 export interface CheckoutContactMethod {
@@ -34,9 +36,10 @@ interface CheckoutProps {
   offersDelivery: boolean;
   pickupLocation: string | null;
   deliveryZones: DeliveryZone[];
+  freeDeliveryThreshold?: number | null;
   onOrderPlaced: () => void;
   onContactContinue?: () => void;
-  onQuantityChange: (productId: number, quantity: number) => void;
+  onQuantityChange: (productId: number, quantity: number, variantId?: number | null) => void;
   onClose?: () => void;
 }
 
@@ -61,6 +64,7 @@ export default function StorefrontCheckout({
   offersDelivery,
   pickupLocation,
   deliveryZones,
+  freeDeliveryThreshold = null,
   onOrderPlaced,
   onContactContinue,
   onQuantityChange,
@@ -72,6 +76,10 @@ export default function StorefrontCheckout({
   const [fulfillmentType, setFulfillmentType] = useState(offersPickup ? 'campus_pickup' : 'hostel_delivery');
   const [deliveryZone, setDeliveryZone] = useState(deliveryZones[0]?.name ?? '');
   const [notes, setNotes] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
+  const [couponFeedback, setCouponFeedback] = useState<{ error?: string; ok?: string }>({});
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'contact' | 'paystack'>(onlineCheckoutAvailable ? 'paystack' : 'contact');
   const [contactMethod, setContactMethod] = useState<CheckoutContactMethod['key']>(contacts[0]?.key ?? 'whatsapp');
   const [error, setError] = useState('');
@@ -81,8 +89,14 @@ export default function StorefrontCheckout({
 
   const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
   const selectedDeliveryZone = deliveryZones.find((zone) => zone.name === deliveryZone);
-  const deliveryFee = fulfillmentType === 'hostel_delivery' ? Number(selectedDeliveryZone?.fee ?? 0) : 0;
-  const sellerTotal = subtotal + deliveryFee;
+  const baseDeliveryFee = fulfillmentType === 'hostel_delivery' ? Number(selectedDeliveryZone?.fee ?? 0) : 0;
+  const qualifiesFreeDelivery = fulfillmentType === 'hostel_delivery'
+    && freeDeliveryThreshold !== null
+    && freeDeliveryThreshold > 0
+    && subtotal >= freeDeliveryThreshold;
+  const deliveryFee = qualifiesFreeDelivery ? 0 : baseDeliveryFee;
+  const discountAmount = appliedCoupon ? Math.min(subtotal, appliedCoupon.discount) : 0;
+  const sellerTotal = Math.max(0, subtotal - discountAmount + deliveryFee);
   const sellerTotalKobo = Math.round(sellerTotal * 100);
   const fullCommissionKobo = Math.round(sellerTotalKobo * paystackCommissionPercentage / 100);
   const buyerCommissionKobo = Math.round(fullCommissionKobo / 2);
@@ -95,6 +109,40 @@ export default function StorefrontCheckout({
       ? `Includes your ${formatPercent(buyerCommissionPercentage)}% buyer fee (VAT: ${formatNaira(buyerCommissionKobo / 100)}) added to the online checkout total.`
       : 'Secure card, bank transfer, or USSD checkout.';
 
+  async function applyCouponCode() {
+    const trimmed = couponInput.trim().toUpperCase();
+    if (!trimmed) return;
+    setApplyingCoupon(true);
+    setCouponFeedback({});
+    try {
+      const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
+      const response = await fetch(`/${encodeURIComponent(storeSlug)}/coupons/validate`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+        },
+        body: JSON.stringify({ code: trimmed, subtotal }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        const message = data.errors ? Object.values(data.errors).flat()[0] : data.message;
+        setAppliedCoupon(null);
+        setCouponFeedback({ error: String(message || 'Invalid promo code.') });
+        return;
+      }
+      setAppliedCoupon({ code: data.code, discount: Number(data.discount ?? 0) });
+      setCouponInput(data.code);
+      setCouponFeedback({ ok: `${data.code} applied (−${formatNaira(Number(data.discount ?? 0))})` });
+    } catch {
+      setCouponFeedback({ error: 'Could not validate promo code right now.' });
+    } finally {
+      setApplyingCoupon(false);
+    }
+  }
+
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
@@ -106,6 +154,13 @@ export default function StorefrontCheckout({
 
     setSubmitting(true);
     try {
+      const simpleQuantities = Object.fromEntries(
+        items.filter((item) => !item.variantId).map((item) => [item.id, item.quantity]),
+      );
+      const variantQuantities = Object.fromEntries(
+        items.filter((item) => Boolean(item.variantId)).map((item) => [item.variantId as number, item.quantity]),
+      );
+
       const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
       const response = await fetch(`/${encodeURIComponent(storeSlug)}/orders`, {
         method: 'POST',
@@ -122,9 +177,11 @@ export default function StorefrontCheckout({
           fulfillment_type: fulfillmentType,
           delivery_zone: fulfillmentType === 'hostel_delivery' ? deliveryZone : undefined,
           notes: notes || undefined,
+          coupon_code: appliedCoupon?.code || undefined,
           payment_method: paymentMethod,
           contact_method: paymentMethod === 'contact' ? contactMethod : undefined,
-          quantities: Object.fromEntries(items.map((item) => [item.id, item.quantity])),
+          quantities: simpleQuantities,
+          variant_quantities: variantQuantities,
         }),
       });
       const data = await response.json();
@@ -185,12 +242,12 @@ export default function StorefrontCheckout({
         </div>
       </div> : <>
         <div className="shopfront-checkout-items">
-          {items.map((item) => <div className="shopfront-checkout-item" key={item.id}>
-            <div><b>{item.name}</b><span>{formatNaira(item.price)} each</span></div>
+          {items.map((item) => <div className="shopfront-checkout-item" key={`${item.id}-${item.variantId ?? 'base'}`}>
+            <div><b>{item.name}{item.variantName ? ` (${item.variantName})` : ''}</b><span>{formatNaira(item.price)} each</span></div>
             <div className="shopfront-quantity-control">
-              <button type="button" onClick={() => onQuantityChange(item.id, item.quantity - 1)} aria-label={`Remove one ${item.name}`}>−</button>
+              <button type="button" onClick={() => onQuantityChange(item.id, item.quantity - 1, item.variantId)} aria-label={`Remove one ${item.name}`}>−</button>
               <span>{item.quantity}</span>
-              <button type="button" onClick={() => onQuantityChange(item.id, item.quantity + 1)} disabled={item.quantity >= item.stock} aria-label={`Add one ${item.name}`}>+</button>
+              <button type="button" onClick={() => onQuantityChange(item.id, item.quantity + 1, item.variantId)} disabled={item.quantity >= item.stock} aria-label={`Add one ${item.name}`}>+</button>
             </div>
             <b>{formatNaira(item.price * item.quantity)}</b>
           </div>)}
@@ -219,6 +276,34 @@ export default function StorefrontCheckout({
 
           <label className="shopfront-checkout-notes">Order notes (optional)<textarea rows={2} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Add a size, colour, or delivery note" /></label>
 
+          <div className="shopfront-coupon-block">
+            <label className="shopfront-checkout-notes">
+              Promo code (optional)
+              <span className="shopfront-coupon-row">
+                <input
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder="Enter code"
+                  maxLength={40}
+                />
+                <button type="button" className="button button-outline" onClick={() => void applyCouponCode()} disabled={applyingCoupon || !couponInput.trim()}>
+                  {applyingCoupon ? 'Checking…' : 'Apply'}
+                </button>
+                {appliedCoupon && (
+                  <button
+                    type="button"
+                    className="button button-outline"
+                    onClick={() => { setAppliedCoupon(null); setCouponInput(''); setCouponFeedback({}); }}
+                  >
+                    Remove
+                  </button>
+                )}
+              </span>
+            </label>
+            {couponFeedback.ok && <small style={{ color: '#047857' }}>{couponFeedback.ok}</small>}
+            {couponFeedback.error && <small className="shopfront-checkout-error">{couponFeedback.error}</small>}
+          </div>
+
           <fieldset className="shopfront-checkout-options shopfront-payment-options">
             <legend>Choose how to pay</legend>
             {contacts.length > 0 && <label><input type="radio" name="payment" checked={paymentMethod === 'contact'} onChange={() => setPaymentMethod('contact')} /><span><b>Contact the seller</b><small>Confirm and arrange payment directly through the seller’s selected channel.</small></span></label>}
@@ -231,7 +316,15 @@ export default function StorefrontCheckout({
           </fieldset>}
 
           <div className="shopfront-checkout-total"><span>Items</span><b>{formatNaira(subtotal)}</b></div>
-          {fulfillmentType === 'hostel_delivery' && <div className="shopfront-checkout-total"><span>Delivery</span><b>{formatNaira(deliveryFee)}</b></div>}
+          {discountAmount > 0 && (
+            <div className="shopfront-checkout-total"><span>Discount ({appliedCoupon?.code})</span><b>−{formatNaira(discountAmount)}</b></div>
+          )}
+          {fulfillmentType === 'hostel_delivery' && (
+            <div className="shopfront-checkout-total">
+              <span>{qualifiesFreeDelivery ? 'Delivery (Free threshold reached)' : 'Delivery'}</span>
+              <b>{formatNaira(deliveryFee)}</b>
+            </div>
+          )}
           {paymentMethod === 'paystack' && commissionAmount > 0 && <div className="shopfront-checkout-total"><span>VAT ({formatPercent(buyerCommissionPercentage)}%)</span><b>{formatNaira(commissionAmount)}</b></div>}
           <div className="shopfront-checkout-total is-grand-total"><span>Total</span><b>{formatNaira(total)}</b></div>
           {error && <p className="shopfront-checkout-error" role="alert">{error}</p>}
@@ -239,6 +332,9 @@ export default function StorefrontCheckout({
             <Icon name={paymentMethod === 'paystack' ? 'lock' : 'message'} size={16} />
             {submitting ? 'Preparing checkout…' : paymentMethod === 'paystack' ? `Continue to Paystack · ${formatNaira(total)}` : 'Place order and contact seller'}
           </button>
+          <p className="terms-note" style={{ marginTop: 8 }}>
+            By placing this order, you agree to our <a href="/terms">Terms</a> and <a href="/refund-policy">Refund &amp; Dispute Policy</a>.
+          </p>
         </form>
       </>}
     </section>

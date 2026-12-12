@@ -62,6 +62,10 @@ class ProfileController extends Controller
                 'role' => $user->role,
                 'billingHostel' => $user->billing_hostel,
                 'billingRoom' => $user->billing_room,
+                'notifyOrderUpdates' => (bool) $user->notify_order_updates,
+                'notifySellerOrders' => (bool) $user->notify_seller_orders,
+                'notifyLowStock' => (bool) $user->notify_low_stock,
+                'notifySms' => (bool) $user->notify_sms,
             ],
             'orders' => $orders,
             'shops' => $shops,
@@ -115,5 +119,24 @@ class ProfileController extends Controller
         $request->user()->update(['password' => $validated['password']]);
 
         return back()->with('status', 'Password updated.');
+    }
+
+    public function updateNotifications(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'notify_order_updates' => ['boolean'],
+            'notify_seller_orders' => ['boolean'],
+            'notify_low_stock' => ['boolean'],
+            'notify_sms' => ['boolean'],
+        ]);
+
+        $request->user()->update([
+            'notify_order_updates' => $request->boolean('notify_order_updates'),
+            'notify_seller_orders' => $request->boolean('notify_seller_orders'),
+            'notify_low_stock' => $request->boolean('notify_low_stock'),
+            'notify_sms' => $request->boolean('notify_sms'),
+        ]);
+
+        return back()->with('status', 'Notification preferences saved.');
     }
 }

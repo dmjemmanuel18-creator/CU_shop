@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
-import { Link } from '@inertiajs/react';
-import type { CSSProperties } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
+import type { CSSProperties, FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import Icon from '../../Components/Icon';
@@ -11,7 +11,7 @@ import { formatNaira, productHref } from '../../lib/format';
 import { useCampusCart } from '../../lib/cart';
 import { searchMatches } from '../../lib/search';
 import { elementCss, type ElementAppearance } from '../../lib/storefrontElements';
-import type { ProductPreview, StorePreview } from '../../types';
+import type { ProductPreview, SharedProps, StorePreview } from '../../types';
 
 interface StorefrontProps {
   editorPreview: boolean;
@@ -60,6 +60,17 @@ interface StorefrontProps {
     orderInstructions: string | null;
   };
   products: Omit<ProductPreview, 'store'>[];
+  ratingSummary?: { average: number; count: number };
+  reviews?: {
+    id: number;
+    rating: number;
+    title: string | null;
+    body: string | null;
+    authorName: string;
+    productName: string | null;
+    sellerReply: string | null;
+    createdAt: string | null;
+  }[];
 }
 
 type StorefrontLayoutSection = {
@@ -176,7 +187,11 @@ function addedElementTarget(sectionId: string): string {
   return `dom-${(hash >>> 0).toString(36)}`;
 }
 
-export default function Show({ editorPreview, store: initialStore, products, socialMeta, layout: initialLayout, storefrontChrome: initialChrome }: StorefrontProps) {
+export default function Show({ editorPreview, store: initialStore, products, socialMeta, layout: initialLayout, storefrontChrome: initialChrome, ratingSummary, reviews = [] }: StorefrontProps) {
+  const { auth, favorites } = usePage<SharedProps>().props;
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reportDetails, setReportDetails] = useState('');
   const [editorLayout, setEditorLayout] = useState<StorefrontLayoutConfig | null>(null);
   const [editorStoreOverrides, setEditorStoreOverrides] = useState<Partial<StorefrontProps['store']> | null>(null);
   const [editorSelection, setEditorSelection] = useState<EditorSelection | null>(null);
@@ -561,11 +576,75 @@ export default function Show({ editorPreview, store: initialStore, products, soc
     }
   }
 
+  const storeSaved = (favorites?.stores ?? []).includes(store.id);
+  function submitStoreReport(event: FormEvent) {
+    event.preventDefault();
+    router.post('/reports', {
+      reportable_type: 'store',
+      reportable_id: store.id,
+      reason: reportReason,
+      details: reportDetails || undefined,
+    }, {
+      preserveScroll: true,
+      onSuccess: () => {
+        setReportOpen(false);
+        setReportReason('');
+        setReportDetails('');
+      },
+    });
+  }
+
   return <SiteLayout title={store.name} headerVariant="storefront" themeStyle={storefrontStyle} storefrontChrome={renderedChrome} description={socialMeta.description} ogTitle={socialMeta.title} ogImage={socialMeta.imageUrl} ogUrl={socialMeta.url}>
     <div ref={pageRef} className="shopfront-page" style={storefrontStyle}>
       <div className="shopfront-builder-flow">{layout.sections.filter((section) => section.enabled).map((section) => <div key={section.id} data-shop-editor-section={section.id} data-shop-editor-section-type={section.type} data-shop-editor-selected-section={editorPreview && editorSelection?.target === 'section' && editorSelection.sectionId === section.id ? 'true' : undefined} className={'shopfront-builder-section shopfront-builder-section--' + section.type + ' shopfront-builder-section--layout-' + (section.style.layout || 'default') + ' shopfront-builder-section--align-' + (section.style.alignment || 'left') + ' shopfront-builder-section--space-' + (section.style.spacing || 'normal')} style={sectionStyle(section)}>{renderSection(section)}</div>)}</div>
       <div className="shopfront-layout-stickers" data-shop-editor-preview={editorPreview ? 'true' : undefined} aria-hidden={!editorPreview} onPointerMove={handleEditorStickerMove} onPointerUp={finishEditorStickerDrag} onPointerCancel={finishEditorStickerDrag}>{(layout.stickers ?? []).map((sticker) => <span key={sticker.id} data-shop-editor-target="sticker" data-shop-editor-sticker-id={sticker.id} data-shop-editor-selected={editorSelection?.stickerId === sticker.id ? 'true' : undefined} className={`shopfront-layout-sticker${editorSelection?.stickerId === sticker.id ? ' is-selected' : ''}`} style={{ left: sticker.x + '%', top: sticker.y + '%', fontSize: sticker.size + 'px', width: sticker.imageUrl ? sticker.size + 'px' : undefined, height: sticker.imageUrl ? sticker.size + 'px' : undefined, transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg)` }} onPointerDown={(event) => beginEditorStickerDrag(event, sticker, 'move')}>{sticker.imageUrl ? <img src={sticker.imageUrl} alt="" draggable={false} /> : sticker.emoji}{editorPreview && editorSelection?.stickerId === sticker.id && <><button type="button" className="shopfront-sticker-rotate" aria-label="Rotate sticker" onPointerDown={(event) => beginEditorStickerDrag(event, sticker, 'rotate')}>↻</button><button type="button" className="shopfront-sticker-resize" aria-label="Resize sticker" onPointerDown={(event) => beginEditorStickerDrag(event, sticker, 'resize')}>↘</button></>}</span>)}</div>
 
+      {!editorPreview && (
+        <section className="section-shell shopfront-trust-strip" aria-label="Store ratings and feedback">
+          <div className="shopfront-trust-header">
+            <div className="shopfront-trust-rating">
+              <span className="shopfront-section-kicker">VERIFIED REVIEWS</span>
+              <h2>{ratingSummary && ratingSummary.count > 0 ? `${ratingSummary.average} ★ (${ratingSummary.count} ${ratingSummary.count === 1 ? 'review' : 'reviews'})` : 'Verified campus reviews'}</h2>
+            </div>
+            <div className="shopfront-trust-actions">
+              {auth.user && (
+                <button
+                  type="button"
+                  className={`button button-outline shopfront-fav-button${storeSaved ? ' is-saved' : ''}`}
+                  onClick={() => router.post(`/favorites/stores/${encodeURIComponent(store.slug)}`, {}, { preserveScroll: true })}
+                >
+                  {storeSaved ? 'Saved shop' : 'Save shop'}
+                </button>
+              )}
+              <button type="button" className="text-link" onClick={() => setReportOpen((v) => !v)}>Report shop</button>
+            </div>
+          </div>
+
+          {reportOpen && (
+            <form className="shopfront-report-form" onSubmit={submitStoreReport}>
+              <input value={reportReason} onChange={(e) => setReportReason(e.target.value)} placeholder="Reason for reporting this shop" required />
+              <textarea rows={2} value={reportDetails} onChange={(e) => setReportDetails(e.target.value)} placeholder="Details (optional)" />
+              <button type="submit" className="button button-dark">Submit report</button>
+            </form>
+          )}
+
+          {reviews.length > 0 && (
+            <div className="shopfront-reviews-grid">
+              {reviews.map((review) => (
+                <article className="shopfront-review-card" key={review.id}>
+                  <div className="shopfront-review-top">
+                    <strong>{review.authorName}{review.productName ? ` · ${review.productName}` : ''}</strong>
+                    <span>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span>
+                  </div>
+                  {review.title && <b>{review.title}</b>}
+                  {review.body && <p>{review.body}</p>}
+                  {review.sellerReply && <div className="shopfront-review-reply"><small>Seller reply</small><p>{review.sellerReply}</p></div>}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   </SiteLayout>;
 }

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +32,15 @@ class ExpirePaystackCheckouts extends Command
                         }
 
                         foreach ($locked->items->sortBy('product_id') as $item) {
+                            if ($item->product_variant_id) {
+                                $variant = ProductVariant::query()->whereKey($item->product_variant_id)->lockForUpdate()->first();
+                                if ($variant) {
+                                    $variant->increment('stock', $item->quantity);
+                                    $variant->product?->syncStockFromVariants();
+                                    continue;
+                                }
+                            }
+
                             $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
                             $product?->increment('stock', $item->quantity);
                         }

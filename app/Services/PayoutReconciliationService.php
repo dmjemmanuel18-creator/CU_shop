@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Order;
+use App\Models\PaystackChargeback;
+use App\Models\PaystackSettlement;
+use App\Models\RefundRequest;
+use App\Models\Store;
+
+class PayoutReconciliationService
+{
+    public function __construct(
+        private readonly PaystackService $paystack,
+    ) {}
+
+    public function forStore(Store $store): array
+    {
+        $orders = $store->orders()
+            ->where('payment_method', 'paystack')
+            ->whereIn('payment_status', ['paid', 'refund_pending', 'refunded'])
+            ->latest()
+            ->get();
+
+        $paidOrders = $orders->where('payment_status', 'paid');
+        $grossSales = round((float) $paidOrders->sum('total'), 2);
+        $buyerVatCollected = round((float) $paidOrders->sum(fn (Order $order) => $order->payment_total !== null
+            ? max(0, (float) $order->payment_total - (float) $order->total)
+            : 0), 2);
+        $paystackFees = round((float) $paidOrders->sum('payment_fee'), 2);
+
+        $commissionRate = $this->paystack->checkoutCommissionPercentage($store);
+        $fullPlatformCommission = 0.0;
+        $sellerCommissionShare = 0.0;
+
+        foreach ($paidOrders as $order) {
+            $sellerTotalKobo = (int) round((float) $order->total * 100);
+            $fullCommissionKobo = (int) round($sellerTotalKobo * $commissionRate / 100, 0, PHP_ROUND_HALF_UP);
+            $buyerShareKobo = $order->payment_total !== null
+                ? max(0, (int) round((float) $order->payment_total * 100) - $sellerTotalKobo)
+                : (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);
+            $sellerShareKobo = max(0, $fullCommissionKobo - $buyerShareKobo);
+
+            $fullPlatformCommission += $fullCommissionKobo / 100;
+            $sellerCommissionShare += $sellerShareKobo / 100;
+        }
+
+        $refundsTotal = round((float) RefundRequest::where('store_id', $store->id)
+            ->where('status', 'refunded')
+            ->sum('amount'), 2);
+
+        $estimatedNetSellerPayout = round(max(0, $grossSales - $sellerCommissionShare - $paystackFees), 2);
+
+        $settlements = PaystackSettlement::query()
+            ->where('store_id', $store->id)
+            ->orderByDesc('settlement_date')
+            ->latest()
+            ->take(20)
+            ->get();
+
+        $chargebacks = PaystackChargeback::query()
+            ->where('store_id', $store->id)
+            ->latest()
+            ->take(20)
+            ->get();
+
+        $providerAvailable = $settlements->isNotEmpty();
+
+        return [
+            'summary' => [
+                'grossSales' => $grossSales,
+                'buyerVatCollected' => $buyerVatCollected,
+                'platformCommission' => round($fullPlatformCommission, 2),
+                'sellerCommissionShare' => round($sellerCommissionShare, 2),
+                'paystackFees' => $paystackFees,
+                'refundsTotal' => $refundsTotal,
+                'estimatedNetSellerPayout' => $estimatedNetSellerPayout,
+                'commissionRate' => $commissionRate,
+                'subaccountConnected' => filled($store->paystack_subaccount_code),
+                'bankName' => $store->bank_name,
+                'accountLastFour' => $store->account_number ? substr((string) $store->account_number, -4) : null,
+                'providerSettlementAvailable' => $providerAvailable,
+                'providerSettlementNote' => $providerAvailable
+                    ? "Showing {$settlements->count()} synced Paystack settlement batch(es) alongside internal Campus Store order, fee, commission, and refund records."
+                    : 'No Paystack bank settlement batches synced yet. Click Sync settlements or run paystack:sync-settlements when settlements exist.',
+            ],
+            'settlements' => $settlements->map(fn (PaystackSettlement $settlement) => [
+                'id' => (int) $settlement->id,
+                'settlementId' => $settlement->paystack_settlement_id,
+                'status' => $settlement->status,
+                'currency' => $settlement->currency,
+                'totalAmount' => (float) $settlement->total_amount,
+                'totalFees' => (float) $settlement->total_fees,
+                'totalProcessed' => (float) $settlement->total_processed,
+                'settlementDate' => $settlement->settlement_date?->toIso8601String(),
+            ])->values(),
+            'chargebacks' => $chargebacks->map(fn (PaystackChargeback $chargeback) => [
+                'id' => (int) $chargeback->id,
+                'disputeId' => $chargeback->paystack_dispute_id,
+                'paymentReference' => $chargeback->payment_reference,
+                'amount' => (float) $chargeback->amount,
+                'status' => $chargeback->status,
+                'reason' => $chargeback->reason,
+                'dueAt' => $chargeback->due_at?->toIso8601String(),
+                'resolvedAt' => $chargeback->resolved_at?->toIso8601String(),
+            ])->values(),
+            'ledger' => $orders->take(30)->map(function (Order $order) use ($commissionRate) {
+                $buyerVat = $order->payment_total !== null
+                    ? round(max(0, (float) $order->payment_total - (float) $order->total), 2)
+                    : 0.0;
+                $sellerShare = round((float) $order->total * ($commissionRate / 2) / 100, 2);
+
+                return [
+                    'id' => (int) $order->id,
+                    'orderNumber' => $order->order_number,
+                    'paymentStatus' => $order->payment_status,
+                    'paymentReference' => $order->payment_reference,
+                    'grossTotal' => (float) $order->total,
+                    'buyerVat' => $buyerVat,
+                    'sellerCommission' => $sellerShare,
+                    'paymentFee' => (float) $order->payment_fee,
+                    'estimatedPayout' => $order->payment_status === 'paid'
+                        ? round(max(0, (float) $order->total - $sellerShare - (float) $order->payment_fee), 2)
+                        : 0.0,
+                    'paidAt' => $order->paid_at?->toIso8601String(),
+                ];
+            })->values(),
+        ];
+    }
+
+    public function forPlatform(): array
+    {
+        $paidOrders = Order::with('store')
+            ->where('payment_method', 'paystack')
+            ->where('payment_status', 'paid')
+            ->get();
+
+        $grossSales = round((float) $paidOrders->sum('total'), 2);
+        $buyerVat = round((float) $paidOrders->sum(fn (Order $order) => $order->payment_total !== null
+            ? max(0, (float) $order->payment_total - (float) $order->total)
+            : 0), 2);
+        $paystackFees = round((float) $paidOrders->sum('payment_fee'), 2);
+        $platformCommission = round((float) $paidOrders->sum(function (Order $order) {
+            if (! $order->store) {
+                return 0;
+            }
+
+            return $this->paystack->transactionCharge((float) $order->total, $order->store) / 100;
+        }), 2);
+        $refundsTotal = round((float) RefundRequest::where('status', 'refunded')->sum('amount'), 2);
+
+        $settlements = PaystackSettlement::with('store:id,name,slug')
+            ->orderByDesc('settlement_date')
+            ->latest()
+            ->take(20)
+            ->get();
+
+        $chargebacks = PaystackChargeback::with('store:id,name,slug')
+            ->latest()
+            ->take(20)
+            ->get();
+
+        return [
+            'grossSales' => $grossSales,
+            'buyerVatCollected' => $buyerVat,
+            'platformCommission' => $platformCommission,
+            'paystackFees' => $paystackFees,
+            'refundsTotal' => $refundsTotal,
+            'paidOrdersCount' => $paidOrders->count(),
+            'providerSettlementAvailable' => $settlements->isNotEmpty(),
+            'providerSettlementNote' => $settlements->isNotEmpty()
+                ? "Synced {$settlements->count()} Paystack settlement batch(es)."
+                : 'No Paystack settlement batches synced yet. Run Sync settlements to pull recent batches from Paystack.',
+            'settlements' => $settlements->map(fn (PaystackSettlement $settlement) => [
+                'id' => (int) $settlement->id,
+                'settlementId' => $settlement->paystack_settlement_id,
+                'storeName' => $settlement->store?->name ?? ($settlement->subaccount_code ?: 'Platform'),
+                'status' => $settlement->status,
+                'totalAmount' => (float) $settlement->total_amount,
+                'totalFees' => (float) $settlement->total_fees,
+                'settlementDate' => $settlement->settlement_date?->toIso8601String(),
+            ])->values(),
+            'chargebacks' => $chargebacks->map(fn (PaystackChargeback $chargeback) => [
+                'id' => (int) $chargeback->id,
+                'disputeId' => $chargeback->paystack_dispute_id,
+                'storeName' => $chargeback->store?->name ?? 'Unknown',
+                'paymentReference' => $chargeback->payment_reference,
+                'amount' => (float) $chargeback->amount,
+                'status' => $chargeback->status,
+                'reason' => $chargeback->reason,
+                'dueAt' => $chargeback->due_at?->toIso8601String(),
+            ])->values(),
+        ];
+    }
+}

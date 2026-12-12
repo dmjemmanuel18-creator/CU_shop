@@ -252,6 +252,21 @@ class PaystackService
         return $this->client()->post('/refund', ['transaction' => $reference])->throw()->json('data', []);
     }
 
+    public function listSettlements(?string $subaccount = null, int $perPage = 50): array
+    {
+        $query = array_filter([
+            'perPage' => $perPage,
+            'subaccount' => $subaccount,
+        ], fn ($value) => $value !== null && $value !== '');
+
+        return $this->client()->get('/settlement', $query)->throw()->json('data', []);
+    }
+
+    public function fetchDispute(string $disputeId): array
+    {
+        return $this->client()->get('/dispute/' . rawurlencode($disputeId))->throw()->json('data', []);
+    }
+
     private function client(): PendingRequest
     {
         if (! $this->isConfigured()) {

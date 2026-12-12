@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import type { SharedProps } from '../types';
 import Icon from './Icon';
+import NotificationBell from './NotificationBell';
 import { useCampusCart } from '../lib/cart';
 import { elementCss, type ElementAppearance } from '../lib/storefrontElements';
 
@@ -155,6 +156,7 @@ export default function SiteLayout({ title, headerVariant, children, description
             </>}
           </nav>}
           <div className="nav-actions">
+            <NotificationBell />
             {headerVariant === 'storefront' && <Link className="storefront-shell-back" href="/shops"><Icon name="arrow-left" size={15} />All shops</Link>}
             {headerVariant !== 'cart' && <Link className="nav-cart" href="/cart" aria-label={`Cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : ''}`}>
               <Icon name="cart" size={19} />{cartCount > 0 && <span className="nav-cart-count">{cartCount > 99 ? '99+' : cartCount}</span>}
@@ -182,10 +184,24 @@ export default function SiteLayout({ title, headerVariant, children, description
                       <Icon name="user" size={15} />
                       <span>Profile</span>
                     </Link>
+                    <Link className="nav-account-item" href="/orders" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                      <Icon name="bag" size={15} />
+                      <span>My orders</span>
+                    </Link>
+                    <Link className="nav-account-item" href="/favorites" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                      <Icon name="sparkles" size={15} />
+                      <span>Favorites</span>
+                    </Link>
                     {isPublicPage && auth.user.role === 'vendor' && (
                       <Link className="nav-account-item" href="/seller-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
                         <Icon name="store" size={15} />
                         <span>Seller dashboard</span>
+                      </Link>
+                    )}
+                    {auth.user.role === 'admin' && (
+                      <Link className="nav-account-item" href="/admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                        <Icon name="shield-check" size={15} />
+                        <span>Admin console</span>
                       </Link>
                     )}
                     <div className="nav-account-divider" role="separator" />
@@ -235,7 +251,16 @@ export default function SiteLayout({ title, headerVariant, children, description
         <footer className="site-footer">
           <div className="footer-shell">
             <Brand footer />
-            <p>Made for campus life at Covenant University, Ota, Ogun State.</p>
+            <p>
+              Made for campus life at Covenant University, Ota, Ogun State.{' '}
+              <Link className="text-link" href="/track-order">Track an order</Link>
+              {' · '}
+              <Link className="text-link" href="/terms">Terms</Link>
+              {' · '}
+              <Link className="text-link" href="/privacy">Privacy</Link>
+              {' · '}
+              <Link className="text-link" href="/refund-policy">Refund policy</Link>
+            </p>
             <div className="hero-note"><span className="avatar-stack" aria-hidden="true"><i>CU</i><i>+</i><i>₦</i></span><span>Campus sellers<br /></span></div>
           </div>
         </footer>

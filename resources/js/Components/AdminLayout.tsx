@@ -2,6 +2,7 @@ import type { MouseEvent as ReactMouseEvent, PropsWithChildren, ReactNode } from
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import Icon from './Icon';
+import NotificationBell from './NotificationBell';
 import type { SharedProps } from '../types';
 
 export type AdminStore = {
@@ -39,8 +40,12 @@ const navGroups = [
     { key: 'home', label: 'Home', href: '/seller-admin', icon: 'home' },
     { key: 'orders', label: 'Orders', href: '/seller-admin/orders', icon: 'bag' },
     { key: 'products', label: 'Products', href: '/seller-admin/products', icon: 'box' },
+    { key: 'inventory', label: 'Inventory', href: '/seller-admin/inventory', icon: 'package' },
     { key: 'customers', label: 'Customers', href: '/seller-admin/customers', icon: 'users' },
     { key: 'analytics', label: 'Analytics', href: '/seller-admin/analytics', icon: 'chart' },
+    { key: 'payouts', label: 'Payouts', href: '/seller-admin/payouts', icon: 'wallet' },
+    { key: 'coupons', label: 'Promo codes', href: '/seller-admin/coupons', icon: 'sparkles' },
+    { key: 'bookings', label: 'Bookings', href: '/seller-admin/bookings', icon: 'message' },
   ] },
   { label: 'Sales channels', links: [
     { key: 'design', label: 'Shop editor', href: '/seller-admin/design', icon: 'store' },
@@ -187,7 +192,7 @@ export default function AdminLayout({ title, active, stores, activeStore, action
         <header className="admin-topbar">
           <button className="admin-mobile-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Icon name="menu" size={21} /></button>
           <button ref={searchTriggerRef} className="admin-command-trigger" type="button" onClick={() => setSearchOpen(true)}><Icon name="search" size={17} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
-          <div className="admin-topbar-actions">{activeStore.billingTier === 'paid' && <span className="admin-status-pill is-live"><Icon name="sparkles" size={13} />Pro</span>}<span className={`admin-status-pill ${isLive ? 'is-live' : 'is-draft'}`}><i />{isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">View store <Icon name="external" size={15} /></a></div>
+          <div className="admin-topbar-actions"><NotificationBell />{activeStore.billingTier === 'paid' && <span className="admin-status-pill is-live"><Icon name="sparkles" size={13} />Pro</span>}<span className={`admin-status-pill ${isLive ? 'is-live' : 'is-draft'}`}><i />{isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">View store <Icon name="external" size={15} /></a></div>
         </header>
 
         <div className="admin-page-wrap">

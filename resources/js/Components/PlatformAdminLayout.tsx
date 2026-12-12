@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import type { FormEvent, PropsWithChildren } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import Icon from './Icon';
+import NotificationBell from './NotificationBell';
+import type { SharedProps } from '../types';
+
+export type AdminBadges = {
+  pendingVerifications: number;
+  openReports: number;
+  openRefunds: number;
+  openDisputes: number;
+  failedNotifications: number;
+};
+
+type Props = PropsWithChildren<{
+  title: string;
+  active: 'overview' | 'users' | 'stores' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'operations' | 'audit' | 'security';
+  badges: AdminBadges;
+}>;
+
+export function AdminReasonModal({
+  open,
+  title,
+  description,
+  confirmLabel,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel: string;
+  onClose: () => void;
+  onConfirm: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState('');
+
+  if (!open) return null;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!reason.trim()) return;
+    onConfirm(reason.trim());
+    setReason('');
+  }
+
+  return (
+    <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="admin-dialog-heading">
+          <div>
+            <span className="admin-eyebrow">AUDITED ACTION</span>
+            <h2>{title}</h2>
+          </div>
+          <button type="button" className="admin-dialog-close" onClick={onClose} aria-label="Close">×</button>
+        </div>
+        <p className="platform-modal-desc">{description}</p>
+        <form onSubmit={submit} className="admin-form-grid">
+          <label className="admin-field admin-field--wide">
+            Reason (recorded in audit log)
+            <textarea
+              rows={3}
+              required
+              minLength={3}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Explain why this action is being taken..."
+              autoFocus
+            />
+          </label>
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={onClose}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary">{confirmLabel}</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+export default function PlatformAdminLayout({ title, active, badges, children }: Props) {
+  const { auth, flash, errors } = usePage<SharedProps>().props;
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navItems = [
+    { key: 'overview', label: 'Overview', href: '/admin', icon: 'home' as const, badge: 0 },
+    { key: 'users', label: 'Users', href: '/admin/users', icon: 'users' as const, badge: 0 },
+    { key: 'stores', label: 'Stores & verification', href: '/admin/stores', icon: 'store' as const, badge: badges.pendingVerifications },
+    { key: 'catalog', label: 'Catalog moderation', href: '/admin/catalog', icon: 'box' as const, badge: 0 },
+    { key: 'orders', label: 'Orders & payouts', href: '/admin/orders', icon: 'wallet' as const, badge: 0 },
+    { key: 'disputes', label: 'Refunds & disputes', href: '/admin/disputes', icon: 'bag' as const, badge: badges.openRefunds + badges.openDisputes },
+    { key: 'moderation', label: 'Reports & reviews', href: '/admin/moderation', icon: 'shield-check' as const, badge: badges.openReports },
+    { key: 'operations', label: 'Subscriptions & mail', href: '/admin/operations', icon: 'message' as const, badge: badges.failedNotifications },
+    { key: 'security', label: 'Security & 2FA', href: '/admin/security', icon: 'lock' as const, badge: 0 },
+    { key: 'audit', label: 'Audit logs', href: '/admin/audit-logs', icon: 'chart' as const, badge: 0 },
+  ];
+
+  const errorList = Object.values(errors ?? {}).flat();
+
+  return (
+    <div className="admin-shell platform-admin-shell">
+      <Head title={`${title} · Platform Admin`} />
+      <button className={`admin-mobile-scrim${mobileOpen ? ' is-visible' : ''}`} aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
+
+      <aside className={`admin-sidebar${mobileOpen ? ' is-open' : ''}`}>
+        <Link className="admin-brand" href="/admin">
+          <img src="/images/campus-store-logo.png" alt="" />
+          <span><strong>Campus Store</strong><small>Platform Admin</small></span>
+        </Link>
+
+        <nav className="admin-nav" aria-label="Platform administration">
+          <section className="admin-nav-group">
+            <div className="admin-nav-label">Operations</div>
+            {navItems.map((item) => (
+              <Link
+                key={item.key}
+                href={item.href}
+                className={`admin-nav-link${active === item.key ? ' is-active' : ''}`}
+                onClick={() => setMobileOpen(false)}
+              >
+                <Icon name={item.icon} size={18} />
+                <span>{item.label}</span>
+                {item.badge > 0 && <small>{item.badge}</small>}
+              </Link>
+            ))}
+          </section>
+        </nav>
+
+        <div className="admin-sidebar-bottom">
+          <Link className="admin-nav-link" href="/explore"><Icon name="external" size={18} /><span>Marketplace</span></Link>
+          <div className="admin-account">
+            <span className="admin-account-avatar">{(auth.user?.name ?? 'A').slice(0, 1).toUpperCase()}</span>
+            <Link className="admin-account-copy" href="/profile"><strong>{auth.user?.name ?? 'Admin'}</strong><small>Platform admin</small></Link>
+            <button type="button" className="admin-account-menu" aria-label="Log out" onClick={() => router.post('/logout')}>↗</button>
+          </div>
+        </div>
+      </aside>
+
+      <main className="admin-main">
+        <header className="admin-topbar">
+          <button className="admin-mobile-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}>
+            <Icon name="menu" size={21} />
+          </button>
+          <strong className="platform-topbar-title">{title}</strong>
+          <div className="admin-topbar-actions">
+            <NotificationBell />
+            <span className="admin-status-pill is-live"><i />Platform Admin</span>
+          </div>
+        </header>
+
+        {flash.status && <div className="admin-flash" role="status">{flash.status}</div>}
+        {errorList.length > 0 && (
+          <div className="admin-flash is-error" role="alert">{String(errorList[0])}</div>
+        )}
+        {auth.user && !auth.user.twoFactorEnabled && active !== 'security' && (
+          <div className="admin-flash" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <span>Two-factor authentication is off for your admin account. Protect console access with opt-in 2FA.</span>
+            <Link className="admin-button admin-button--outline" href="/admin/security">Set up 2FA</Link>
+          </div>
+        )}
+
+        <div className="admin-content">{children}</div>
+      </main>
+    </div>
+  );
+}

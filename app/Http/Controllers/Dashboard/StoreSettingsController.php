@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\Store;
+use App\Models\StoreVerificationRequest;
+use App\Services\ImageUploadService;
 use App\Services\PaystackService;
 use App\Support\SellerAdminContext;
 use App\Support\StorefrontLayout;
@@ -81,8 +83,9 @@ class StoreSettingsController extends Controller
                 'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             ]);
             $previousLogo = $store->logo_path;
+            $images = app(ImageUploadService::class);
             $newLogo = $request->hasFile('logo')
-                ? $request->file('logo')->store('stores/logos', 'public')
+                ? $images->store($request->file('logo'), 'stores/logos', 512)
                 : null;
 
             try {
@@ -93,7 +96,7 @@ class StoreSettingsController extends Controller
                 $store->save();
             } catch (\Throwable $exception) {
                 if ($newLogo) {
-                    Storage::disk('public')->delete($newLogo);
+                    $images->delete($newLogo);
                 }
                 throw $exception;
             }
@@ -175,16 +178,16 @@ class StoreSettingsController extends Controller
         ]);
 
         foreach ([
-            'logo' => ['logo_path', 'stores/logos'],
-            'cover_image' => ['cover_image_path', 'stores/covers'],
-            'landing_card_image' => ['landing_card_image_path', 'stores/landing-cards'],
-        ] as $input => [$column, $directory]) {
+            'logo' => ['logo_path', 'stores/logos', 512],
+            'cover_image' => ['cover_image_path', 'stores/covers', 1600],
+            'landing_card_image' => ['landing_card_image_path', 'stores/landing-cards', 1200],
+        ] as $input => [$column, $directory, $maxWidth]) {
             if (! $request->hasFile($input)) {
                 continue;
             }
 
             $this->deleteStoredImage($store->{$column});
-            $store->{$column} = $request->file($input)->store($directory, 'public');
+            $store->{$column} = app(ImageUploadService::class)->store($request->file($input), $directory, $maxWidth);
         }
 
         if ($layoutConfig !== null) {
@@ -193,7 +196,7 @@ class StoreSettingsController extends Controller
                 $sectionId = $section['id'];
                 $file = data_get($files, $sectionId);
                 if ($file) {
-                    $path = $file->store('stores/sections/' . $store->id, 'public');
+                    $path = app(ImageUploadService::class)->store($file, 'stores/sections/' . $store->id, 1600);
                     $uploadedSectionImages[] = $path;
                     $section['content']['imagePath'] = $path;
                 }
@@ -209,7 +212,7 @@ class StoreSettingsController extends Controller
             foreach ($layoutConfig['stickers'] as &$sticker) {
                 $file = $stickerFiles[$sticker['id']] ?? null;
                 if ($file) {
-                    $path = $file->store('stores/stickers/' . $store->id, 'public');
+                    $path = app(ImageUploadService::class)->store($file, 'stores/stickers/' . $store->id, 800);
                     $uploadedStickerImages[] = $path;
                     $sticker['imagePath'] = $path;
                 }
@@ -265,11 +268,29 @@ class StoreSettingsController extends Controller
             }
         }
 
+        $latestVerification = $store->verificationRequests()->latest()->first();
+
         return Inertia::render('Dashboard/Settings', array_merge(
             SellerAdminContext::pageProps($request, $store),
             [
                 'campusZones' => Store::CAMPUS_ZONES,
                 'prepTimes' => Store::PREP_TIMES,
+                'documentTypes' => StoreVerificationRequest::DOCUMENT_TYPES,
+                'studentEmailDomains' => config('campus.student_email_domains', ['stu.cu.edu.ng']),
+                'verification' => [
+                    'billingTier' => $store->billing_tier,
+                    'status' => $store->verification_status,
+                    'note' => $store->verification_note,
+                    'latestRequest' => $latestVerification ? [
+                        'id' => (int) $latestVerification->id,
+                        'method' => $latestVerification->method,
+                        'status' => $latestVerification->status,
+                        'studentEmail' => $latestVerification->student_email,
+                        'documentType' => $latestVerification->document_type,
+                        'reviewNote' => $latestVerification->review_note,
+                        'createdAt' => $latestVerification->created_at?->toIso8601String(),
+                    ] : null,
+                ],
                 'settings' => [
                     'name' => $store->name,
                     'whatsappNumber' => $store->whatsapp_number,
@@ -282,6 +303,7 @@ class StoreSettingsController extends Controller
                     'pickupLocation' => $store->pickup_location,
                     'offersDelivery' => (bool) $store->offers_delivery,
                     'deliveryZones' => $store->delivery_zones ?? [],
+                    'freeDeliveryThreshold' => $store->free_delivery_threshold !== null ? (float) $store->free_delivery_threshold : null,
                     'prepOrDeliveryTime' => $store->prep_or_delivery_time,
                     'operatingHours' => $store->operating_hours ?? [],
                     'acceptsOnlinePayment' => (bool) $store->accepts_online_payment,
@@ -321,6 +343,7 @@ class StoreSettingsController extends Controller
             'delivery_zones' => ['nullable', 'array', 'max:30'],
             'delivery_zones.*.name' => ['required', 'string', 'max:120'],
             'delivery_zones.*.fee' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'free_delivery_threshold' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'prep_or_delivery_time' => ['nullable', Rule::in(Store::PREP_TIMES)],
             'operating_hours' => ['nullable', 'array'],
             'operating_hours.*.open' => ['required', 'boolean'],
@@ -433,6 +456,7 @@ class StoreSettingsController extends Controller
             'pickup_location' => $validated['pickup_location'] ?? null,
             'offers_delivery' => $request->boolean('offers_delivery'),
             'delivery_zones' => $zones,
+            'free_delivery_threshold' => filled($validated['free_delivery_threshold'] ?? null) ? $validated['free_delivery_threshold'] : null,
             'prep_or_delivery_time' => $validated['prep_or_delivery_time'] ?? null,
             'operating_hours' => $validated['operating_hours'] ?? [],
             'accepts_online_payment' => $request->boolean('accepts_online_payment'),
@@ -749,8 +773,6 @@ class StoreSettingsController extends Controller
 
     private function deleteStoredImage(?string $path): void
     {
-        if ($path && ! Str::startsWith($path, ['http://', 'https://', '/'])) {
-            Storage::disk('public')->delete($path);
-        }
+        app(ImageUploadService::class)->delete($path);
     }
 }

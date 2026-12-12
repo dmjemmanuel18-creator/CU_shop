@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\UserNotification;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -45,8 +46,29 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'appName' => config('app.name'),
             'auth' => [
-                'user' => fn () => $user ? [...$user->only('id', 'name', 'email', 'role'), 'storeSlug' => $storeSlug] : null,
+                'user' => fn () => $user ? [
+                    ...$user->only('id', 'name', 'email', 'role'),
+                    'storeSlug' => $storeSlug,
+                    'emailVerified' => $user->hasVerifiedEmail(),
+                    'twoFactorEnabled' => $user->hasTwoFactorEnabled(),
+                ] : null,
             ],
+            'favorites' => fn () => $user ? [
+                'stores' => $user->favorites()->where('favoritable_type', 'store')->pluck('favoritable_id')->map(fn ($id) => (int) $id)->values(),
+                'products' => $user->favorites()->where('favoritable_type', 'product')->pluck('favoritable_id')->map(fn ($id) => (int) $id)->values(),
+            ] : ['stores' => [], 'products' => []],
+            'notifications' => fn () => $user ? [
+                'unreadCount' => (int) $user->userNotifications()->whereNull('read_at')->count(),
+                'recent' => $user->userNotifications()->take(8)->get()->map(fn (UserNotification $n) => [
+                    'id' => (int) $n->id,
+                    'type' => $n->type,
+                    'title' => $n->title,
+                    'body' => $n->body,
+                    'actionUrl' => $n->action_url,
+                    'readAt' => $n->read_at?->toIso8601String(),
+                    'createdAt' => $n->created_at?->toIso8601String(),
+                ])->values(),
+            ] : ['unreadCount' => 0, 'recent' => []],
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
             ],

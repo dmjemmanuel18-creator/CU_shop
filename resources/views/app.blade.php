@@ -9,12 +9,24 @@
     @isset($socialMeta)
         <title data-inertia="">{{ $socialMeta['title'] }}</title>
         <meta data-inertia="description" name="description" content="{{ $socialMeta['description'] }}">
-        <meta data-inertia="og-type" property="og:type" content="website">
+        <link rel="canonical" href="{{ $socialMeta['url'] }}">
+        <meta data-inertia="og-type" property="og:type" content="{{ $socialMeta['type'] ?? 'website' }}">
         <meta data-inertia="og-site-name" property="og:site_name" content="Campus Marketplace">
         <meta data-inertia="og-title" property="og:title" content="{{ $socialMeta['title'] }}">
         <meta data-inertia="og-description" property="og:description" content="{{ $socialMeta['description'] }}">
         <meta data-inertia="og-image" property="og:image" content="{{ $socialMeta['imageUrl'] }}">
         <meta data-inertia="og-url" property="og:url" content="{{ $socialMeta['url'] }}">
+        @if (!empty($socialMeta['priceAmount']))
+            <meta property="product:price:amount" content="{{ $socialMeta['priceAmount'] }}">
+            <meta property="product:price:currency" content="{{ $socialMeta['priceCurrency'] ?? 'NGN' }}">
+        @endif
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:title" content="{{ $socialMeta['title'] }}">
+        <meta name="twitter:description" content="{{ $socialMeta['description'] }}">
+        <meta name="twitter:image" content="{{ $socialMeta['imageUrl'] }}">
+        @if (!empty($socialMeta['jsonLd']))
+            <script type="application/ld+json">{!! json_encode($socialMeta['jsonLd'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+        @endif
     @endisset
     @viteReactRefresh
     @vite(['resources/css/app.css', 'resources/js/app.tsx'])

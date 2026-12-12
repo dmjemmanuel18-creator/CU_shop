@@ -1,0 +1,598 @@
+<?php
+
+namespace App\Services;
+
+use App\Jobs\DeliverNotificationJob;
+use App\Mail\TransactionalMail;
+use App\Models\NotificationLog;
+use App\Models\Order;
+use App\Models\OrderDispute;
+use App\Models\OrderMessage;
+use App\Models\PaystackChargeback;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\RefundRequest;
+use App\Models\ServiceBooking;
+use App\Models\Store;
+use App\Models\User;
+use App\Models\UserNotification;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
+
+class NotificationDispatcher
+{
+    public function notifyOrderPlaced(Order $order): void
+    {
+        $order->loadMissing(['store.user', 'user', 'items']);
+        $seller = $order->store?->user;
+
+        if ($seller && $seller->notify_seller_orders && filled($seller->email)) {
+            $this->dispatchMail(
+                user: $seller,
+                recipient: $seller->email,
+                eventType: 'seller.order_placed',
+                idempotencyKey: "seller.order_placed:{$order->id}",
+                subject: "New order {$order->order_number} for {$order->store->name}",
+                headline: "You received a new order (#{$order->order_number})",
+                lines: [
+                    "{$order->buyer_name} ({$order->buyer_phone}) placed an order totaling ₦" . number_format((float) $order->total, 2) . '.',
+                    'Fulfillment: ' . ($order->fulfillment_type === 'hostel_delivery' ? 'Hostel Delivery' : 'Campus Pickup'),
+                ],
+                actionLabel: 'View in Seller Admin',
+                actionUrl: route('seller-admin.orders.index', ['store' => $order->store->slug]),
+            );
+        }
+
+        if ($seller && $seller->notify_seller_orders && $seller->notify_sms && filled($seller->phone)) {
+            $this->dispatchSms(
+                user: $seller,
+                phone: $seller->phone,
+                eventType: 'seller.order_placed_sms',
+                idempotencyKey: "sms:seller.order_placed:{$order->id}",
+                message: "Campus Store: New order {$order->order_number} (₦" . number_format((float) $order->total, 2) . ") for {$order->store->name}.",
+            );
+        }
+
+        $buyerEmail = $order->buyer_email ?: $order->user?->email;
+        $buyerWantsUpdates = $order->user ? (bool) $order->user->notify_order_updates : true;
+        if ($buyerWantsUpdates && filled($buyerEmail)) {
+            $this->dispatchMail(
+                user: $order->user,
+                recipient: $buyerEmail,
+                eventType: 'buyer.order_placed',
+                idempotencyKey: "buyer.order_placed:{$order->id}",
+                subject: "Order {$order->order_number} received by {$order->store?->name}",
+                headline: "Order {$order->order_number} has been placed",
+                lines: [
+                    "Thank you for shopping with {$order->store?->name}.",
+                    'Order total: ₦' . number_format((float) ($order->payment_total ?? $order->total), 2),
+                    'Track your order anytime using your order number and contact details.',
+                ],
+                actionLabel: 'Track Order',
+                actionUrl: route('orders.track.form'),
+            );
+        }
+    }
+
+    public function notifyPaymentConfirmed(Order $order): void
+    {
+        $order->loadMissing(['store.user', 'user']);
+        $buyerEmail = $order->buyer_email ?: $order->user?->email;
+        $buyerWantsUpdates = $order->user ? (bool) $order->user->notify_order_updates : true;
+
+        if ($buyerWantsUpdates && filled($buyerEmail)) {
+            $this->dispatchMail(
+                user: $order->user,
+                recipient: $buyerEmail,
+                eventType: 'buyer.payment_confirmed',
+                idempotencyKey: "buyer.payment_confirmed:{$order->id}",
+                subject: "Payment confirmed for order {$order->order_number}",
+                headline: "Payment confirmed for {$order->order_number}",
+                lines: [
+                    "Your payment of ₦" . number_format((float) ($order->payment_total ?? $order->total), 2) . " to {$order->store?->name} is confirmed.",
+                    'You can download or print your receipt from your order confirmation page.',
+                ],
+                actionLabel: 'View Order Receipt',
+                actionUrl: route('storefront.order-confirmation', [
+                    'store' => $order->store->slug,
+                    'order' => $order->order_number,
+                ]),
+            );
+        }
+
+        $seller = $order->store?->user;
+        if ($seller && $seller->notify_seller_orders && filled($seller->email)) {
+            $this->dispatchMail(
+                user: $seller,
+                recipient: $seller->email,
+                eventType: 'seller.payment_confirmed',
+                idempotencyKey: "seller.payment_confirmed:{$order->id}",
+                subject: "Paid order {$order->order_number} is ready to fulfill",
+                headline: "Payment confirmed for order #{$order->order_number}",
+                lines: [
+                    "{$order->buyer_name}'s online payment cleared. You can now mark the order as preparing or ready for pickup.",
+                ],
+                actionLabel: 'Manage Order',
+                actionUrl: route('seller-admin.orders.index', ['store' => $order->store->slug]),
+            );
+        }
+    }
+
+    public function notifyOrderStatusChanged(Order $order): void
+    {
+        $order->loadMissing(['store', 'user']);
+        $buyerEmail = $order->buyer_email ?: $order->user?->email;
+        $buyerWantsUpdates = $order->user ? (bool) $order->user->notify_order_updates : true;
+        if (! $buyerWantsUpdates || blank($buyerEmail)) {
+            return;
+        }
+
+        $statusLabel = str_replace('_', ' ', $order->status);
+        $this->dispatchMail(
+            user: $order->user,
+            recipient: $buyerEmail,
+            eventType: "buyer.order_status.{$order->status}",
+            idempotencyKey: "buyer.order_status:{$order->id}:{$order->status}",
+            subject: "Order {$order->order_number} is now {$statusLabel}",
+            headline: "Order {$order->order_number} update",
+            lines: [
+                "{$order->store?->name} updated your order status to: {$statusLabel}.",
+            ],
+            actionLabel: 'Track Order',
+            actionUrl: $order->user ? route('orders.show', ['orderNumber' => $order->order_number]) : route('orders.track.form'),
+        );
+
+        $buyerPhone = $order->buyer_phone ?: $order->user?->phone;
+        if ($order->user && $order->user->notify_order_updates && $order->user->notify_sms && filled($buyerPhone)) {
+            $this->dispatchSms(
+                user: $order->user,
+                phone: $buyerPhone,
+                eventType: "buyer.order_status_sms.{$order->status}",
+                idempotencyKey: "sms:buyer.order_status:{$order->id}:{$order->status}",
+                message: "Campus Store: Order {$order->order_number} from {$order->store?->name} is now {$statusLabel}.",
+            );
+        }
+    }
+
+    public function notifyRefundStatusChanged(RefundRequest $refund): void
+    {
+        $refund->loadMissing(['order', 'store.user', 'user']);
+        $buyerEmail = $refund->order?->buyer_email ?: $refund->user?->email;
+
+        if (filled($buyerEmail)) {
+            $this->dispatchMail(
+                user: $refund->user,
+                recipient: $buyerEmail,
+                eventType: "buyer.refund.{$refund->status}",
+                idempotencyKey: "buyer.refund:{$refund->id}:{$refund->status}",
+                subject: "Refund update for order {$refund->order?->order_number}",
+                headline: 'Refund request status: ' . ucfirst($refund->status),
+                lines: array_values(array_filter([
+                    "Amount: ₦" . number_format((float) $refund->amount, 2) . " ({$refund->store?->name}).",
+                    $refund->review_note ? "Note: {$refund->review_note}" : null,
+                ])),
+            );
+        }
+    }
+
+    public function notifyDisputeUpdated(OrderDispute $dispute): void
+    {
+        $dispute->loadMissing(['order', 'store.user', 'user']);
+        $seller = $dispute->store?->user;
+
+        if ($dispute->status === 'open' && $seller && filled($seller->email)) {
+            $this->dispatchMail(
+                user: $seller,
+                recipient: $seller->email,
+                eventType: 'seller.dispute_opened',
+                idempotencyKey: "seller.dispute_opened:{$dispute->id}",
+                subject: "Dispute opened on order {$dispute->order?->order_number}",
+                headline: "A buyer opened an order issue (#{$dispute->order?->order_number})",
+                lines: [
+                    "Reason: {$dispute->reason}",
+                    $dispute->details,
+                ],
+                actionLabel: 'Review Order Issues',
+                actionUrl: route('seller-admin.orders.index', ['store' => $dispute->store->slug]),
+            );
+        }
+
+        $buyerEmail = $dispute->order?->buyer_email ?: $dispute->user?->email;
+        if (in_array($dispute->status, ['seller_responded', 'resolved', 'closed'], true) && filled($buyerEmail)) {
+            $this->dispatchMail(
+                user: $dispute->user,
+                recipient: $buyerEmail,
+                eventType: "buyer.dispute.{$dispute->status}",
+                idempotencyKey: "buyer.dispute:{$dispute->id}:{$dispute->status}",
+                subject: "Update on your order issue ({$dispute->order?->order_number})",
+                headline: 'Order issue update: ' . str_replace('_', ' ', $dispute->status),
+                lines: array_values(array_filter([
+                    $dispute->seller_response ? "Seller response: {$dispute->seller_response}" : null,
+                    $dispute->admin_resolution ? "Platform resolution: {$dispute->admin_resolution}" : null,
+                ])),
+            );
+        }
+    }
+
+    public function notifyLowStock(Product $product, ?ProductVariant $variant = null): void
+    {
+        $product->loadMissing('store.user');
+        $seller = $product->store?->user;
+        if (! $seller || ! $seller->notify_low_stock || blank($seller->email)) {
+            return;
+        }
+
+        $stock = $variant ? $variant->stock : $product->stock;
+        $threshold = $variant ? $variant->low_stock_threshold : $product->low_stock_threshold;
+        if ($stock > $threshold) {
+            return;
+        }
+
+        if ($variant === null && $product->low_stock_alerted_at !== null && $product->low_stock_alerted_at->gt(now()->subHours(12))) {
+            return;
+        }
+
+        $label = $variant ? "{$product->name} ({$variant->name})" : $product->name;
+        $idempotencySuffix = $variant ? "variant:{$variant->id}:{$stock}" : "product:{$product->id}:{$stock}";
+
+        $this->dispatchMail(
+            user: $seller,
+            recipient: $seller->email,
+            eventType: 'seller.low_stock',
+            idempotencyKey: "seller.low_stock:{$idempotencySuffix}:" . now()->format('Y-m-d-H'),
+            subject: "Low stock alert: {$label}",
+            headline: "Low stock alert for {$label}",
+            lines: [
+                "{$label} in {$product->store->name} has {$stock} unit(s) remaining (threshold: {$threshold}).",
+            ],
+            actionLabel: 'Restock Inventory',
+            actionUrl: route('seller-admin.inventory.index', ['store' => $product->store->slug]),
+        );
+
+        if ($variant === null) {
+            $product->forceFill(['low_stock_alerted_at' => now()])->save();
+        }
+
+        if ($seller->notify_sms && filled($seller->phone)) {
+            $this->dispatchSms(
+                user: $seller,
+                phone: $seller->phone,
+                eventType: 'seller.low_stock_sms',
+                idempotencyKey: "sms:seller.low_stock:{$idempotencySuffix}:" . now()->format('Y-m-d-H'),
+                message: "Campus Store low stock alert: {$label} in {$product->store->name} has {$stock} unit(s) left.",
+            );
+        }
+    }
+
+    public function sendStoreVerificationEmail(Store $store, string $studentEmail, string $confirmUrl): void
+    {
+        $store->loadMissing('user');
+        $this->dispatchMail(
+            user: $store->user,
+            recipient: $studentEmail,
+            eventType: 'seller.store_verification_link',
+            idempotencyKey: 'seller.store_verification_link:' . hash('sha256', $confirmUrl),
+            subject: "Verify {$store->name} on Campus Store",
+            headline: "Verify {$store->name} with your student email",
+            lines: [
+                "Click the button below to verify your Covenant University student status for {$store->name}.",
+                'This verification link expires in ' . (int) config('campus.verification_token_ttl_hours', 24) . ' hours.',
+            ],
+            actionLabel: 'Verify my shop',
+            actionUrl: $confirmUrl,
+        );
+    }
+
+    public function notifyStoreVerificationStatus(Store $store, string $status, ?string $note = null): void
+    {
+        $store->loadMissing('user');
+        $seller = $store->user;
+        if (! $seller || blank($seller->email)) {
+            return;
+        }
+
+        $label = ucfirst($status);
+        $this->dispatchMail(
+            user: $seller,
+            recipient: $seller->email,
+            eventType: "seller.verification_{$status}",
+            idempotencyKey: "seller.verification:{$store->id}:{$status}:" . now()->format('Y-m-d-H-i'),
+            subject: "{$store->name} verification {$label}",
+            headline: "Shop verification status: {$label}",
+            lines: array_values(array_filter([
+                "Your verification review for {$store->name} was updated to: {$label}.",
+                $note ? "Reviewer note: {$note}" : null,
+            ])),
+            actionLabel: 'Open Shop Settings',
+            actionUrl: route('seller-admin.settings', ['store' => $store->slug]),
+        );
+
+        if ($seller->notify_sms && filled($seller->phone)) {
+            $this->dispatchSms(
+                user: $seller,
+                phone: $seller->phone,
+                eventType: "seller.verification_{$status}_sms",
+                idempotencyKey: "sms:seller.verification:{$store->id}:{$status}:" . now()->format('Y-m-d-H-i'),
+                message: "Campus Store: {$store->name} verification status is now {$label}.",
+            );
+        }
+    }
+
+    public function notifyChargebackReceived(Store $store, PaystackChargeback $chargeback): void
+    {
+        $store->loadMissing('user');
+        $seller = $store->user;
+        if (! $seller || blank($seller->email)) {
+            return;
+        }
+
+        $this->dispatchMail(
+            user: $seller,
+            recipient: $seller->email,
+            eventType: 'seller.chargeback_received',
+            idempotencyKey: "seller.chargeback:{$chargeback->id}:{$chargeback->status}",
+            subject: "Paystack dispute alert ({$chargeback->status}) for {$store->name}",
+            headline: "Paystack chargeback update ({$chargeback->paystack_dispute_id})",
+            lines: array_values(array_filter([
+                'Amount: ₦' . number_format((float) $chargeback->amount, 2) . " ({$chargeback->status}).",
+                $chargeback->reason ? "Reason: {$chargeback->reason}" : null,
+                $chargeback->payment_reference ? "Reference: {$chargeback->payment_reference}" : null,
+            ])),
+            actionLabel: 'View Payouts',
+            actionUrl: route('seller-admin.payouts.index', ['store' => $store->slug]),
+        );
+    }
+
+    public function notifyOrderMessage(Order $order, OrderMessage $message): void
+    {
+        $order->loadMissing(['store.user', 'user']);
+        $senderLabel = ucfirst($message->sender_role);
+
+        if ($message->sender_role === 'buyer') {
+            $seller = $order->store?->user;
+            if ($seller) {
+                $actionUrl = route('seller-admin.orders.index', ['store' => $order->store->slug]);
+                $this->createInAppNotification(
+                    user: $seller,
+                    type: 'order.message',
+                    title: "New message on order #{$order->order_number}",
+                    body: mb_substr($message->body, 0, 140),
+                    actionUrl: $actionUrl,
+                );
+                if (filled($seller->email)) {
+                    $this->dispatchMail(
+                        user: $seller,
+                        recipient: $seller->email,
+                        eventType: 'order.message_received',
+                        idempotencyKey: "order.message:{$message->id}:seller",
+                        subject: "New message on order {$order->order_number}",
+                        headline: "Buyer replied on order #{$order->order_number}",
+                        lines: [$message->body],
+                        actionLabel: 'Open Seller Orders',
+                        actionUrl: $actionUrl,
+                    );
+                }
+            }
+
+            return;
+        }
+
+        if ($order->user) {
+            $actionUrl = route('orders.show', ['orderNumber' => $order->order_number]);
+            $this->createInAppNotification(
+                user: $order->user,
+                type: 'order.message',
+                title: "{$senderLabel} reply on order #{$order->order_number}",
+                body: mb_substr($message->body, 0, 140),
+                actionUrl: $actionUrl,
+            );
+            $buyerEmail = $order->buyer_email ?: $order->user->email;
+            if (filled($buyerEmail)) {
+                $this->dispatchMail(
+                    user: $order->user,
+                    recipient: $buyerEmail,
+                    eventType: 'order.message_received',
+                    idempotencyKey: "order.message:{$message->id}:buyer",
+                    subject: "Reply on order {$order->order_number}",
+                    headline: "{$senderLabel} sent a message on order #{$order->order_number}",
+                    lines: [$message->body],
+                    actionLabel: 'View Order Conversation',
+                    actionUrl: $actionUrl,
+                );
+            }
+        }
+    }
+
+    public function notifyBookingCreated(ServiceBooking $booking): void
+    {
+        $booking->loadMissing(['store.user', 'product']);
+        $seller = $booking->store?->user;
+        if (! $seller) {
+            return;
+        }
+
+        $dateStr = $booking->scheduled_date?->format('M j, Y') ?? '';
+        $actionUrl = route('seller-admin.bookings.index', ['store' => $booking->store->slug]);
+        $this->createInAppNotification(
+            user: $seller,
+            type: 'booking.requested',
+            title: "New service booking: {$booking->product?->name}",
+            body: "{$booking->buyer_name} requested {$dateStr} ({$booking->time_slot}).",
+            actionUrl: $actionUrl,
+        );
+
+        if (filled($seller->email)) {
+            $this->dispatchMail(
+                user: $seller,
+                recipient: $seller->email,
+                eventType: 'seller.booking_requested',
+                idempotencyKey: "booking.requested:{$booking->id}",
+                subject: "New booking request for {$booking->product?->name}",
+                headline: "Service booking requested by {$booking->buyer_name}",
+                lines: [
+                    "Service: {$booking->product?->name}",
+                    "Slot: {$dateStr} · {$booking->time_slot}",
+                ],
+                actionLabel: 'Manage Bookings',
+                actionUrl: $actionUrl,
+            );
+        }
+    }
+
+    public function notifyBookingStatus(ServiceBooking $booking): void
+    {
+        $booking->loadMissing(['store', 'product', 'user']);
+        $dateStr = $booking->scheduled_date?->format('M j, Y') ?? '';
+        $recipientEmail = $booking->buyer_email ?: $booking->user?->email;
+        $statusLabel = ucfirst($booking->status);
+
+        if ($booking->user) {
+            $this->createInAppNotification(
+                user: $booking->user,
+                type: 'booking.updated',
+                title: "Booking {$statusLabel}: {$booking->product?->name}",
+                body: "{$booking->store?->name} updated your slot ({$dateStr} · {$booking->time_slot}).",
+                actionUrl: route('orders.index'),
+            );
+        }
+
+        if (filled($recipientEmail)) {
+            $this->dispatchMail(
+                user: $booking->user,
+                recipient: $recipientEmail,
+                eventType: "buyer.booking_{$booking->status}",
+                idempotencyKey: "booking.status:{$booking->id}:{$booking->status}:" . now()->format('Y-m-d-H-i'),
+                subject: "Service booking {$statusLabel}: {$booking->product?->name}",
+                headline: "Your booking status is now {$statusLabel}",
+                lines: array_values(array_filter([
+                    "Shop: {$booking->store?->name}",
+                    "Slot: {$dateStr} · {$booking->time_slot}",
+                    $booking->seller_note ? "Note: {$booking->seller_note}" : null,
+                ])),
+            );
+        }
+    }
+
+    public function createInAppNotification(
+        ?User $user,
+        string $type,
+        string $title,
+        ?string $body = null,
+        ?string $actionUrl = null,
+    ): void {
+        if (! $user) {
+            return;
+        }
+
+        UserNotification::create([
+            'user_id' => $user->id,
+            'type' => $type,
+            'title' => mb_substr($title, 0, 160),
+            'body' => $body ? mb_substr($body, 0, 500) : null,
+            'action_url' => $actionUrl ? mb_substr($actionUrl, 0, 500) : null,
+        ]);
+    }
+
+    public function retry(NotificationLog $log): NotificationLog
+    {
+        $log->forceFill(['status' => 'queued'])->save();
+        DeliverNotificationJob::dispatchSync($log->id);
+
+        return $log->fresh() ?? $log;
+    }
+
+    public function dispatchSms(
+        ?User $user,
+        string $phone,
+        string $eventType,
+        string $idempotencyKey,
+        string $message,
+    ): NotificationLog {
+        $existing = NotificationLog::where('idempotency_key', $idempotencyKey)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $log = NotificationLog::create([
+            'user_id' => $user?->id,
+            'recipient' => $phone,
+            'channel' => 'sms',
+            'event_type' => $eventType,
+            'idempotency_key' => $idempotencyKey,
+            'subject' => mb_substr($message, 0, 120),
+            'payload' => ['smsBody' => $message],
+            'status' => 'queued',
+            'attempts' => 0,
+        ]);
+
+        try {
+            DeliverNotificationJob::dispatch($log->id);
+        } catch (Throwable $exception) {
+            report($exception);
+            $log->forceFill([
+                'status' => 'failed',
+                'error_message' => mb_substr($exception->getMessage(), 0, 1000),
+            ])->save();
+        }
+
+        return $log->fresh() ?? $log;
+    }
+
+    private function dispatchMail(
+        ?User $user,
+        string $recipient,
+        string $eventType,
+        string $idempotencyKey,
+        string $subject,
+        string $headline,
+        array $lines,
+        ?string $actionLabel = null,
+        ?string $actionUrl = null,
+    ): NotificationLog {
+        $existing = NotificationLog::where('idempotency_key', $idempotencyKey)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $payload = [
+            'headline' => $headline,
+            'lines' => $lines,
+            'actionLabel' => $actionLabel,
+            'actionUrl' => $actionUrl,
+        ];
+
+        $log = NotificationLog::create([
+            'user_id' => $user?->id,
+            'recipient' => $recipient,
+            'channel' => 'mail',
+            'event_type' => $eventType,
+            'idempotency_key' => $idempotencyKey,
+            'subject' => $subject,
+            'payload' => $payload,
+            'status' => 'queued',
+            'attempts' => 0,
+        ]);
+
+        if ($user && $eventType !== 'order.message_received') {
+            $this->createInAppNotification(
+                user: $user,
+                type: $eventType,
+                title: $headline,
+                body: implode(' ', array_slice($lines, 0, 2)),
+                actionUrl: $actionUrl,
+            );
+        }
+
+        try {
+            DeliverNotificationJob::dispatch($log->id);
+        } catch (Throwable $exception) {
+            report($exception);
+            $log->forceFill([
+                'status' => 'failed',
+                'error_message' => mb_substr($exception->getMessage(), 0, 1000),
+            ])->save();
+        }
+
+        return $log->fresh() ?? $log;
+    }
+}

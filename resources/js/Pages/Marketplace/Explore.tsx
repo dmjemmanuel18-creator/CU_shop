@@ -12,9 +12,11 @@ interface ExploreProps {
   stores: StorePreview[];
   products: ProductPreview[];
   categories: string[];
+  campusZones?: string[];
   categoryImages: Record<string, string>;
   search: string;
   selectedCategory: string;
+  filters?: { hall: string; sort: string; in_stock: boolean };
 }
 
 function exploreHref(search: string, category: string): string {
@@ -24,9 +26,20 @@ function exploreHref(search: string, category: string): string {
   return `/explore${params.size ? `?${params.toString()}` : ''}`;
 }
 
-export default function Explore({ stores, products, categories, categoryImages, search, selectedCategory }: ExploreProps) {
+export default function Explore({ stores, products, categories, campusZones = [], categoryImages, search, selectedCategory, filters }: ExploreProps) {
   const [query, setQuery] = useState(search);
+  const [hall, setHall] = useState(filters?.hall ?? '');
+  const [sort, setSort] = useState(filters?.sort ?? 'featured');
   const [pendingPage, setPendingPage] = useState<string | null>(null);
+
+  function applyExploreFilter(nextHall = hall, nextSort = sort) {
+    router.get('/explore', {
+      q: query || undefined,
+      category: selectedCategory || undefined,
+      hall: nextHall || undefined,
+      sort: nextSort !== 'featured' ? nextSort : undefined,
+    }, { preserveState: true, preserveScroll: true, replace: true });
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,6 +112,21 @@ export default function Explore({ stores, products, categories, categoryImages, 
             ariaLabel="Browse marketplace categories"
             hrefForCategory={(category) => exploreHref(search, category)}
           />
+
+          <div className="market-filter-bar">
+            {campusZones.length > 0 && (
+              <select value={hall} onChange={(e) => { setHall(e.target.value); applyExploreFilter(e.target.value, sort); }} aria-label="Filter by campus hall">
+                <option value="">All halls</option>
+                {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+              </select>
+            )}
+            <select value={sort} onChange={(e) => { setSort(e.target.value); applyExploreFilter(hall, e.target.value); }} aria-label="Sort results">
+              <option value="featured">Featured</option>
+              <option value="newest">Newest</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+            </select>
+          </div>
 
           {products.length > 0 ? <div className="market-product-grid">{products.map((product, index) => <ProductCard product={product} index={index} key={product.id} />)}</div> : (
             <div className="market-empty"><span className="market-empty-icon"><Icon name="search" size={21} /></span><h3>No finds matched this search.</h3><p>Try a different word or browse all shops on campus.</p><Link className="button button-dark" href="/explore"><Icon name="basket" size={15} />Browse everything</Link></div>

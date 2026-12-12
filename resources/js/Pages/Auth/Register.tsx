@@ -152,7 +152,9 @@ export default function Register({ campusZones }: Props) {
                   <input id="password_confirmation" name="password_confirmation" type="password" value={form.data.password_confirmation} onChange={(event) => form.setData('password_confirmation', event.target.value)} placeholder="Enter it again" autoComplete="new-password" required />
                   {form.errors.password_confirmation && <span className="field-error">{form.errors.password_confirmation}</span>}
                   <button className="button button-dark auth-submit" type="submit">Continue to billing details <Icon name="arrow-right" size={16} /></button>
-                  <p className="terms-note">By continuing, you agree to keep Campus Store a friendly place for the campus community.</p>
+                  <p className="terms-note">
+                    By continuing, you agree to the <Link href="/terms">Terms of Service</Link>, <Link href="/privacy">Privacy Policy</Link>, and <Link href="/refund-policy">Refund Policy</Link>.
+                  </p>
                 </form>
 
                 <p className="auth-switch">Already have an account? <Link href="/login">Log in</Link></p>

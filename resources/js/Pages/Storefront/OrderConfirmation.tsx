@@ -32,6 +32,8 @@ interface OrderConfirmationProps {
     buyerPhone?: string | null;
     buyerEmail?: string | null;
     subtotal?: number;
+    couponCode?: string | null;
+    discountAmount?: number;
     vatAmount: number;
     paymentFee?: number;
     amountPaid: number;
@@ -142,6 +144,7 @@ export default function OrderConfirmation({ store, order }: OrderConfirmationPro
             {order.paymentReference && <div className="shopfront-order-confirmation-row"><span>Reference</span><b className="shopfront-order-reference">{order.paymentReference}</b></div>}
             <div className="shopfront-order-confirmation-row"><span>Fulfillment</span><b>{order.fulfillmentType === 'hostel_delivery' ? `Delivery · ${order.deliveryZone ?? 'Campus'}` : `Pickup · ${order.pickupLocation ?? 'Campus'}`}</b></div>
             {order.items.map((item, index) => <div className="shopfront-order-confirmation-row" key={`${item.name}-${index}`}><span>{item.quantity} × {item.name}</span><b>{formatNaira(item.lineTotal)}</b></div>)}
+            {(order.discountAmount ?? 0) > 0 && <div className="shopfront-order-confirmation-row"><span>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</span><b>−{formatNaira(order.discountAmount ?? 0)}</b></div>}
             {order.deliveryFee > 0 && <div className="shopfront-order-confirmation-row"><span>Delivery fee</span><b>{formatNaira(order.deliveryFee)}</b></div>}
             {order.vatAmount > 0 && <div className="shopfront-order-confirmation-row"><span>VAT</span><b>{formatNaira(order.vatAmount)}</b></div>}
             {(order.paymentFee ?? 0) > 0 && <div className="shopfront-order-confirmation-row"><span>Payment processing fee</span><b>{formatNaira(order.paymentFee ?? 0)}</b></div>}

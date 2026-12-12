@@ -62,11 +62,13 @@ class CampusMarketplaceTest extends TestCase
             'name' => 'Test User',
             'email' => 'test@cushop.edu',
             'role' => 'vendor',
+            'seller_plan_selected' => true,
             'password' => 'password123',
         ]);
 
         $this->actingAs($user)
             ->postJson('/stores', [
+                'agreement' => true,
                 'name' => 'Explore Hack',
                 'slug' => 'explore',
                 'category' => 'Apparel',

@@ -47,7 +47,7 @@ class UserSeeder extends Seeder
         foreach ($users as $user) {
             User::updateOrCreate(
                 ['email' => $user['email']],
-                $user
+                array_merge($user, ['email_verified_at' => now()]),
             );
         }
     }

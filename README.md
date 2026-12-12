@@ -80,3 +80,54 @@ subaccounts, set `PAYSTACK_ALLOW_TEST_CHECKOUT_WITHOUT_SUBACCOUNT=true` while
 using an `sk_test_...` secret key. This routes test charges through the platform
 test account and is only honored in local or testing environments. Keep it false
 in production, where shops must use their verified seller subaccounts.
+
+## Platform Admin Provisioning
+
+Platform administrators (`role = 'admin'`) cannot be created via public signup.
+Provision or promote an admin out-of-band using:
+
+```bash
+php artisan platform:provision-admin admin@campusstore.edu --name="Platform Admin" --password="change-me"
+```
+
+If `--password` is omitted, a random 16-character password is generated and
+printed once in the terminal. Existing admins can also promote or demote accounts
+from the Platform Admin Console (`/admin/users`) with an audit-logged reason.
+
+## Mail & Notification Configuration
+
+Password resets and transactional order/inventory/dispute emails use standard
+Laravel mail configuration:
+
+```env
+MAIL_MAILER=log
+MAIL_FROM_ADDRESS="hello@campusstore.edu"
+```
+
+When `MAIL_MAILER=log`, outgoing emails are written to `storage/logs/laravel.log`
+and recorded in `notification_logs`. Users can manage their notification
+preferences from `/profile`.
+
+## Key Feature Routes
+
+- **Buyer & Account Recovery**: `/forgot-password`, `/reset-password/{token}`, `/email/verify`, `/orders`, `/orders/{orderNumber}`, `/track-order`, `/favorites`, `/notifications`, `/checkout-groups/{groupId}`, `/terms`, `/privacy`, `/refund-policy`
+- **Seller Admin**: `/seller-admin/inventory`, `/seller-admin/payouts`, `/seller-admin/coupons`, `/seller-admin/bookings`
+- **Platform Admin Console**: `/admin` (overview, users & roles, stores & verification, catalog moderation, orders & payouts, refunds & disputes, reports & reviews, operations, security & 2FA, audit logs)
+
+## Production Queues, Cron, SMS & Cloud Media
+
+- **Queue Worker** (recommended when `QUEUE_CONNECTION=database`):
+  ```bash
+  php artisan queue:work --tries=3 --backoff=10
+  ```
+- **Scheduler Cron** (handles checkout expiry, Pro plan expiry, and hourly `paystack:sync-settlements`):
+  ```cron
+  * * * * * php /path/to/CU_shop/artisan schedule:run >> /dev/null 2>&1
+  ```
+- **SMS Gateway**: Set `SMS_DRIVER=termii` (or `africastalking` / `twilio` / `log`) and configure `TERMII_API_KEY`, `TERMII_BASE_URL`, `SMS_SENDER_ID`.
+- **Cloud Object Storage (S3 / Cloudflare R2)**: Uploaded product and store images are auto-oriented and converted to WebP when GD supports it. Set `MEDIA_DISK=s3` or `MEDIA_DISK=r2` (and install `league/flysystem-aws-s3-v3` in production) with your bucket credentials. Private seller verification documents always remain on the non-public `local` disk.
+
+## Pro-Gated Shop Verification & Admin 2FA
+
+- Anyone can register with any valid email address. Verifying a storefront requires an active **Pro** shop plan, followed by either a verification link sent to a Covenant University student email (`@stu.cu.edu.ng`, configurable via `CAMPUS_STUDENT_EMAIL_DOMAINS`) or uploading a student document in `/seller-admin/settings` for admin review in `/admin/stores`.
+- Platform administrators can opt into authenticator-based TOTP two-factor authentication and recovery codes from `/admin/security`.

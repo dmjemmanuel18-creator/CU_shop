@@ -3,8 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\PaystackChargeback;
 use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Services\NotificationDispatcher;
+use App\Services\OrderIssueService;
 use App\Services\PaystackService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -79,12 +84,47 @@ class PaystackController extends Controller
         }
 
         if ($event === 'refund.processed' && $reference !== '') {
-            Order::where('payment_reference', $reference)
-                ->where('payment_status', 'refund_pending')
-                ->update(['payment_status' => 'refunded', 'status' => 'refunded']);
+            app(OrderIssueService::class)->reconcileRefundWebhook($reference, true);
+        } elseif ($event === 'refund.failed' && $reference !== '') {
+            app(OrderIssueService::class)->reconcileRefundWebhook($reference, false);
+        } elseif (in_array($event, ['charge.dispute.create', 'charge.dispute.remind', 'charge.dispute.resolve'], true) && is_array($data)) {
+            $this->reconcileChargebackWebhook((string) $event, $data);
         }
 
         return response()->json(['received' => true]);
+    }
+
+    private function reconcileChargebackWebhook(string $event, array $data): void
+    {
+        $disputeId = (string) ($data['id'] ?? $data['dispute_id'] ?? '');
+        if ($disputeId === '') {
+            return;
+        }
+
+        $txReference = (string) (data_get($data, 'transaction.reference') ?? data_get($data, 'reference') ?? '');
+        $order = $txReference !== ''
+            ? Order::with('store')->where('payment_reference', $txReference)->first()
+            : null;
+
+        $status = strtolower((string) ($data['status'] ?? ($event === 'charge.dispute.resolve' ? 'resolved' : 'awaiting-merchant-feedback')));
+        $chargeback = PaystackChargeback::updateOrCreate(
+            ['paystack_dispute_id' => $disputeId],
+            [
+                'order_id' => $order?->id,
+                'store_id' => $order?->store_id,
+                'payment_reference' => $txReference ?: null,
+                'amount' => round(((float) ($data['amount'] ?? 0)) / 100, 2),
+                'status' => $status,
+                'reason' => data_get($data, 'reason') ?: data_get($data, 'category'),
+                'due_at' => filled($data['dueAt'] ?? null) ? Carbon::parse((string) $data['dueAt']) : null,
+                'resolved_at' => $event === 'charge.dispute.resolve' ? now() : null,
+                'raw_payload' => $data,
+            ],
+        );
+
+        if ($order?->store) {
+            app(NotificationDispatcher::class)->notifyChargebackReceived($order->store, $chargeback);
+        }
     }
 
     private function validWebhookSignature(Request $request, string $secret): bool
@@ -165,9 +205,21 @@ class PaystackController extends Controller
                         ->lockForUpdate()
                         ->get()
                         ->keyBy('id');
+                    $variantIds = $items->pluck('product_variant_id')->filter()->all();
+                    $variants = $variantIds !== []
+                        ? ProductVariant::query()->whereIn('id', $variantIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id')
+                        : collect();
 
-                    $canReserve = $products->count() === $items->count()
-                        && $items->every(fn ($item) => $products[$item->product_id]->stock >= $item->quantity);
+                    $canReserve = $products->count() === $items->pluck('product_id')->unique()->count()
+                        && $items->every(function ($item) use ($products, $variants) {
+                            if ($item->product_variant_id) {
+                                $variant = $variants->get($item->product_variant_id);
+
+                                return $variant && $variant->stock >= $item->quantity;
+                            }
+
+                            return $products[$item->product_id]->stock >= $item->quantity;
+                        });
 
                     if (! $canReserve) {
                         $lockedOrder->update([
@@ -175,11 +227,17 @@ class PaystackController extends Controller
                             'payment_status' => 'refund_pending',
                         ]);
 
-                        return ['refund' => true];
+                        return ['refund' => true, 'paid' => false];
                     }
 
                     foreach ($items as $item) {
-                        $products[$item->product_id]->decrement('stock', $item->quantity);
+                        if ($item->product_variant_id && $variants->has($item->product_variant_id)) {
+                            $variant = $variants[$item->product_variant_id];
+                            $variant->decrement('stock', $item->quantity);
+                            $products[$item->product_id]->syncStockFromVariants();
+                        } else {
+                            $products[$item->product_id]->decrement('stock', $item->quantity);
+                        }
                     }
                 }
 
@@ -191,7 +249,7 @@ class PaystackController extends Controller
                     'stock_reserved' => false,
                 ]);
 
-                return ['refund' => false];
+                return ['refund' => false, 'paid' => true];
             }
 
             if (in_array($transaction['status'] ?? null, ['failed', 'abandoned'], true)) {
@@ -203,8 +261,12 @@ class PaystackController extends Controller
                 ]);
             }
 
-            return ['refund' => false];
+            return ['refund' => false, 'paid' => false];
         });
+
+        if ($result['paid'] ?? false) {
+            app(NotificationDispatcher::class)->notifyPaymentConfirmed($order->fresh(['store.user', 'user']) ?? $order);
+        }
 
         if ($result['refund']) {
             try {
@@ -229,6 +291,15 @@ class PaystackController extends Controller
         }
 
         foreach ($order->items->sortBy('product_id') as $item) {
+            if ($item->product_variant_id) {
+                $variant = ProductVariant::query()->whereKey($item->product_variant_id)->lockForUpdate()->first();
+                if ($variant) {
+                    $variant->increment('stock', $item->quantity);
+                    $variant->product?->syncStockFromVariants();
+                    continue;
+                }
+            }
+
             $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
             $product?->increment('stock', $item->quantity);
         }

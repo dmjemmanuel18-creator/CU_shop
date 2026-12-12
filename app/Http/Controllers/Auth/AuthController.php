@@ -10,9 +10,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -69,6 +71,12 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
         if ($openShop) {
             $request->session()->put('shop_setup_available', true);
         } else {
@@ -98,7 +106,23 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $throttleKey = 'login:' . strtolower($credentials['email']) . '|' . $request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $message = "Too many login attempts. Please wait {$seconds} seconds before trying again.";
+
+            if (! $request->expectsJson()) {
+                return back()
+                    ->withErrors(['email' => $message])
+                    ->onlyInput('email');
+            }
+
+            return response()->json(['message' => $message], 429);
+        }
+
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            RateLimiter::hit($throttleKey, 60);
+
             if (! $request->expectsJson()) {
                 return back()
                     ->withErrors(['email' => 'Those details did not match an account. Try again.'])
@@ -110,9 +134,36 @@ class AuthController extends Controller
             ], 422);
         }
 
+        RateLimiter::clear($throttleKey);
+
+        if ($request->user()?->is_suspended) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            if (! $request->expectsJson()) {
+                return back()
+                    ->withErrors(['email' => 'Your account has been suspended. Please contact Campus Store support.'])
+                    ->onlyInput('email');
+            }
+
+            return response()->json([
+                'message' => 'Your account has been suspended.',
+            ], 403);
+        }
+
         $request->session()->regenerate();
+        $request->session()->forget('admin_2fa_verified_user_id');
 
         if (! $request->expectsJson()) {
+            if ($request->user()?->isAdmin()) {
+                if ($request->user()->hasTwoFactorEnabled()) {
+                    return redirect()->route('admin.2fa.show');
+                }
+
+                return redirect()->intended(route('admin.overview'));
+            }
+
             return redirect()->intended(route('explore'));
         }
 

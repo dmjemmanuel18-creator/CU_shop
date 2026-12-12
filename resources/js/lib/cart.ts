@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react';
-import type { ProductPreview } from '../types';
+import { usePage } from '@inertiajs/react';
+import type { ProductPreview, SharedProps } from '../types';
 
 export interface CampusCartItem extends ProductPreview {
   quantity: number;
+  variantId?: number | null;
+  variantName?: string | null;
 }
 
 const CART_KEY = 'campus-store-cart-v1';
 const CART_EVENT = 'campus-store-cart-updated';
+let syncedForUserId: number | null = null;
+
+function matchesCartLine(item: CampusCartItem, storeSlug: string, productId: number, variantId?: number | null): boolean {
+  return item.store.slug === storeSlug
+    && item.id === productId
+    && (item.variantId ?? null) === (variantId ?? null);
+}
 
 function readCart(): CampusCartItem[] {
   try {
@@ -28,7 +38,30 @@ function persistCart(items: CampusCartItem[]): void {
   window.dispatchEvent(new Event(CART_EVENT));
 }
 
+async function apiCartRequest(url: string, method: 'PUT' | 'POST' | 'DELETE', body?: unknown): Promise<CampusCartItem[] | null> {
+  try {
+    const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
+    const response = await fetch(url, {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return Array.isArray(data.items) ? (data.items as CampusCartItem[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useCampusCart() {
+  const page = usePage<SharedProps>();
+  const authUserId = page.props.auth?.user?.id ?? null;
   const [items, setItems] = useState<CampusCartItem[]>([]);
 
   useEffect(() => {
@@ -42,39 +75,112 @@ export function useCampusCart() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!authUserId) {
+      syncedForUserId = null;
+      return;
+    }
+    if (syncedForUserId === authUserId) {
+      return;
+    }
+    syncedForUserId = authUserId;
+    const guestItems = readCart().map((item) => ({
+      id: item.id,
+      variantId: item.variantId ?? null,
+      quantity: item.quantity,
+    }));
+
+    void (async () => {
+      const merged = guestItems.length > 0
+        ? await apiCartRequest('/api/cart/merge', 'POST', { items: guestItems })
+        : null;
+      if (merged) {
+        persistCart(merged);
+        setItems(merged);
+        return;
+      }
+      const res = await fetch('/api/cart', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.items)) {
+          persistCart(data.items as CampusCartItem[]);
+          setItems(data.items as CampusCartItem[]);
+        }
+      }
+    })();
+  }, [authUserId]);
+
   function updateCart(update: (current: CampusCartItem[]) => CampusCartItem[]) {
     const next = update(readCart());
     persistCart(next);
     setItems(next);
   }
 
-  function addItem(product: ProductPreview, quantity = 1) {
+  function addItem(
+    product: ProductPreview,
+    quantity = 1,
+    variant?: { id: number; name: string; price?: number | null; stock: number } | null,
+  ) {
+    let addedQty = quantity;
     updateCart((current) => {
-      const existing = current.find((item) => item.id === product.id && item.store.slug === product.store.slug);
-      const nextQuantity = Math.min(product.stock, (existing?.quantity ?? 0) + quantity);
+      const variantId = variant?.id ?? null;
+      const maxStock = variant ? variant.stock : product.stock;
+      const unitPrice = variant?.price !== undefined && variant?.price !== null ? variant.price : product.price;
+      const existing = current.find((item) => matchesCartLine(item, product.store.slug, product.id, variantId));
+      const nextQuantity = Math.min(maxStock, (existing?.quantity ?? 0) + quantity);
       if (nextQuantity <= 0) return current;
+      addedQty = nextQuantity;
 
-      const nextItem: CampusCartItem = { ...product, quantity: nextQuantity };
+      const nextItem: CampusCartItem = {
+        ...product,
+        price: unitPrice,
+        stock: maxStock,
+        variantId,
+        variantName: variant?.name ?? null,
+        quantity: nextQuantity,
+      };
       return existing
-        ? current.map((item) => item.id === product.id && item.store.slug === product.store.slug ? nextItem : item)
+        ? current.map((item) => matchesCartLine(item, product.store.slug, product.id, variantId) ? nextItem : item)
         : [...current, nextItem];
     });
+
+    if (authUserId) {
+      void apiCartRequest('/api/cart/items', 'PUT', {
+        product_id: product.id,
+        variant_id: variant?.id ?? null,
+        quantity: addedQty,
+      });
+    }
   }
 
-  function setQuantity(storeSlug: string, productId: number, quantity: number) {
+  function setQuantity(storeSlug: string, productId: number, quantity: number, variantId?: number | null) {
     updateCart((current) => quantity <= 0
-      ? current.filter((item) => !(item.id === productId && item.store.slug === storeSlug))
-      : current.map((item) => item.id === productId && item.store.slug === storeSlug
+      ? current.filter((item) => !matchesCartLine(item, storeSlug, productId, variantId))
+      : current.map((item) => matchesCartLine(item, storeSlug, productId, variantId)
         ? { ...item, quantity: Math.min(item.stock, quantity) }
         : item));
+
+    if (authUserId) {
+      void apiCartRequest('/api/cart/items', 'PUT', {
+        product_id: productId,
+        variant_id: variantId ?? null,
+        quantity: Math.max(0, quantity),
+      });
+    }
   }
 
   function clearStore(storeSlug: string) {
     updateCart((current) => current.filter((item) => item.store.slug !== storeSlug));
+    if (authUserId) {
+      void apiCartRequest(`/api/cart?store_slug=${encodeURIComponent(storeSlug)}`, 'DELETE');
+    }
   }
 
   function clearCart() {
     updateCart(() => []);
+    if (authUserId) {
+      void apiCartRequest('/api/cart', 'DELETE');
+    }
   }
 
   return {

@@ -6,11 +6,25 @@ export interface UserSummary {
   email: string;
   role: string;
   storeSlug?: string | null;
+  emailVerified?: boolean;
+  twoFactorEnabled?: boolean;
+}
+
+export interface NotificationItem {
+  id: number;
+  type: string;
+  title: string;
+  body: string | null;
+  actionUrl: string | null;
+  readAt: string | null;
+  createdAt: string | null;
 }
 
 export interface SharedProps extends InertiaPageProps {
   appName: string;
   auth: { user: UserSummary | null };
+  favorites?: { stores: number[]; products: number[] };
+  notifications?: { unreadCount: number; recent: NotificationItem[] };
   flash: { status: string | null };
   errors?: Record<string, string | string[]>;
 }
@@ -21,12 +35,24 @@ export interface StorePreview {
   slug: string;
   bio: string | null;
   category: string;
+  campusZone?: string | null;
+  ratingAvg?: number;
+  reviewsCount?: number;
   verified: boolean;
   billingTier?: 'free' | 'paid';
   productsCount: number;
   coverImageUrl?: string | null;
   landingCardImageUrl?: string | null;
   logoUrl?: string | null;
+}
+
+export interface ProductVariantPreview {
+  id: number;
+  name: string;
+  size: string | null;
+  color: string | null;
+  price: number | null;
+  stock: number;
 }
 
 export interface ProductPreview {
@@ -39,5 +65,10 @@ export interface ProductPreview {
   price: number;
   stock: number;
   imageUrl: string | null;
+  galleryUrls?: string[];
+  isService?: boolean;
+  serviceDurationMinutes?: number | null;
+  requiresBookingSlot?: boolean;
+  variants?: ProductVariantPreview[];
   store: Pick<StorePreview, 'name' | 'slug' | 'category' | 'verified' | 'billingTier'>;
 }

@@ -14,8 +14,8 @@ class LandingController extends Controller
     {
         $featuredStores = Store::query()
             ->active()
-            ->with(['products' => fn ($query) => $query->where('is_active', true)->inRandomOrder()])
-            ->withCount(['products' => fn ($query) => $query->where('is_active', true)])
+            ->with(['products' => fn ($query) => $query->where('is_active', true)->where('moderation_status', '!=', 'hidden')->inRandomOrder()])
+            ->withCount(['products' => fn ($query) => $query->where('is_active', true)->where('moderation_status', '!=', 'hidden')])
             ->orderByRaw("CASE WHEN billing_tier = 'paid' THEN 0 ELSE 1 END")
             ->inRandomOrder()
             ->take(5)
@@ -26,8 +26,10 @@ class LandingController extends Controller
             ->join('stores', 'stores.id', '=', 'products.store_id')
             ->with('store')
             ->where('products.is_active', true)
+            ->where('products.moderation_status', '!=', 'hidden')
             ->where('stores.is_active', true)
             ->where('stores.status', 'active')
+            ->whereNull('stores.suspended_at')
             ->orderByRaw("CASE WHEN stores.billing_tier = 'paid' THEN 0 ELSE 1 END")
             ->inRandomOrder()
             ->take(4)
@@ -75,6 +77,12 @@ class LandingController extends Controller
                     'billingTier' => $product->store->billing_tier,
                 ],
             ])->values(),
+        ])->withViewData('socialMeta', [
+            'type' => 'website',
+            'title' => 'Campus Store — Covenant University Student Marketplace',
+            'description' => 'Discover student-run storefronts, snacks, study essentials, tech, and campus services across Covenant University.',
+            'imageUrl' => url('/images/campus-store-logo.png'),
+            'url' => route('home'),
         ]);
     }
 }

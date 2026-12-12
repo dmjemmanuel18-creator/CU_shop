@@ -5,11 +5,13 @@ import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
 import { formatNaira } from '../../lib/format';
 
-type Product = { id: number; name: string; slug: string; description: string | null; subcategory: string | null; promoTag: string | null; price: number; stock: number; imageUrl: string | null; active: boolean };
-type ProductData = { name: string; description: string; subcategory: string; promo_tag: string; price: string; stock: string; is_active: boolean; image: File | null; listing_limit?: string };
+type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
+type GalleryImage = { id: number; url: string; isPrimary: boolean };
+type Product = { id: number; name: string; slug: string; description: string | null; subcategory: string | null; promoTag: string | null; price: number; stock: number; lowStockThreshold?: number; moderationStatus?: string; imageUrl: string | null; images?: GalleryImage[]; isService?: boolean; serviceDurationMinutes?: number | null; requiresBookingSlot?: boolean; active: boolean; variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[] };
+type ProductData = { name: string; description: string; subcategory: string; promo_tag: string; price: string; stock: string; low_stock_threshold: string; is_active: boolean; is_service: boolean; service_duration_minutes: string; requires_booking_slot: boolean; image: File | null; images: File[]; remove_image_ids: number[]; primary_image_id: number | null; variants: VariantDraft[]; listing_limit?: string };
 type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; products: Product[]; subcategories: string[]; billingTier: 'free' | 'paid'; listingLimit: number | null };
 
-const initialData = (): ProductData => ({ name: '', description: '', subcategory: '', promo_tag: '', price: '', stock: '1', is_active: true, image: null });
+const initialData = (): ProductData => ({ name: '', description: '', subcategory: '', promo_tag: '', price: '', stock: '1', low_stock_threshold: '5', is_active: true, is_service: false, service_duration_minutes: '60', requires_booking_slot: true, image: null, images: [], remove_image_ids: [], primary_image_id: null, variants: [] });
 
 export default function Products({ activeStore, stores, products, subcategories, billingTier, listingLimit }: Props) {
   const [modalOpen, setModalOpen] = useState(false);
@@ -24,7 +26,35 @@ export default function Products({ activeStore, stores, products, subcategories,
 
   const openCreate = () => { setEditing(null); form.clearErrors(); form.setData(initialData()); setModalOpen(true); };
   const openEdit = (product: Product) => {
-    setEditing(product); form.clearErrors(); form.setData({ name: product.name, description: product.description ?? '', subcategory: product.subcategory ?? '', promo_tag: product.promoTag ?? '', price: String(product.price), stock: String(product.stock), is_active: product.active, image: null }); setModalOpen(true);
+    setEditing(product);
+    form.clearErrors();
+    form.setData({
+      name: product.name,
+      description: product.description ?? '',
+      subcategory: product.subcategory ?? '',
+      promo_tag: product.promoTag ?? '',
+      price: String(product.price),
+      stock: String(product.stock),
+      low_stock_threshold: String(product.lowStockThreshold ?? 5),
+      is_active: product.active,
+      is_service: Boolean(product.isService),
+      service_duration_minutes: String(product.serviceDurationMinutes ?? 60),
+      requires_booking_slot: product.requiresBookingSlot ?? true,
+      image: null,
+      images: [],
+      remove_image_ids: [],
+      primary_image_id: product.images?.find((img) => img.isPrimary)?.id ?? null,
+      variants: (product.variants ?? []).map((v) => ({
+        id: v.id,
+        name: v.name,
+        size: v.size ?? '',
+        color: v.color ?? '',
+        price: v.price !== null ? String(v.price) : '',
+        stock: String(v.stock),
+        low_stock_threshold: String(v.lowStockThreshold ?? 5),
+      })),
+    });
+    setModalOpen(true);
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -55,9 +85,60 @@ export default function Products({ activeStore, stores, products, subcategories,
         <label className="admin-field admin-field--wide">Description<textarea value={form.data.description} onChange={(event) => form.setData('description', event.target.value)} rows={3} maxLength={1000} placeholder="What should buyers know?" />{form.errors.description && <small className="admin-field-error">{form.errors.description}</small>}</label>
         <label className="admin-field">Price (₦)<input type="number" min="0.01" step="0.01" value={form.data.price} onChange={(event) => form.setData('price', event.target.value)} required placeholder="0.00" />{form.errors.price && <small className="admin-field-error">{form.errors.price}</small>}</label>
         <label className="admin-field">Quantity in stock<input type="number" min="0" step="1" value={form.data.stock} onChange={(event) => form.setData('stock', event.target.value)} required />{form.errors.stock && <small className="admin-field-error">{form.errors.stock}</small>}</label>
-        {subcategories.length > 0 && <label className="admin-field admin-field--wide">Category<select value={form.data.subcategory} onChange={(event) => form.setData('subcategory', event.target.value)}><option value="">Uncategorized</option>{subcategories.map((category) => <option key={category}>{category}</option>)}</select>{form.errors.subcategory && <small className="admin-field-error">{form.errors.subcategory}</small>}</label>}
+        <label className="admin-field">Low-stock alert threshold<input type="number" min="0" step="1" value={form.data.low_stock_threshold} onChange={(event) => form.setData('low_stock_threshold', event.target.value)} /></label>
+        {subcategories.length > 0 && <label className="admin-field">Category<select value={form.data.subcategory} onChange={(event) => form.setData('subcategory', event.target.value)}><option value="">Uncategorized</option>{subcategories.map((category) => <option key={category}>{category}</option>)}</select>{form.errors.subcategory && <small className="admin-field-error">{form.errors.subcategory}</small>}</label>}
         {billingTier === 'paid' && <label className="admin-field admin-field--wide">Promo tag (optional)<input value={form.data.promo_tag} onChange={(event) => form.setData('promo_tag', event.target.value)} maxLength={40} placeholder="e.g. New, Limited offer" />{form.errors.promo_tag && <small className="admin-field-error">{form.errors.promo_tag}</small>}</label>}
-        <label className="admin-field admin-field--wide">Product image<span className="admin-file-upload"><Icon name="plus" size={17} /><span>{form.data.image?.name || 'Choose an image (optional)'}</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => form.setData('image', event.target.files?.[0] ?? null)} /></span>{form.errors.image && <small className="admin-field-error">{form.errors.image}</small>}</label>
+        <div className="admin-field admin-field--wide">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <span>Variants (optional — sizes / colours)</span>
+            <button type="button" className="admin-text-link" onClick={() => form.setData('variants', [...form.data.variants, { name: '', size: '', color: '', price: '', stock: '5', low_stock_threshold: '3' }])}>+ Add variant</button>
+          </div>
+          {form.data.variants.map((variant, idx) => (
+            <div key={idx} className="admin-variant-row">
+              <input placeholder="Option name (e.g. Black / L)" value={variant.name} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, name: e.target.value }; form.setData('variants', next); }} required />
+              <input placeholder="Size" value={variant.size} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, size: e.target.value }; form.setData('variants', next); }} />
+              <input placeholder="Color" value={variant.color} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, color: e.target.value }; form.setData('variants', next); }} />
+              <input type="number" min="0.01" step="0.01" placeholder="Price" value={variant.price} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, price: e.target.value }; form.setData('variants', next); }} />
+              <input type="number" min="0" placeholder="Stock" value={variant.stock} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, stock: e.target.value }; form.setData('variants', next); }} required />
+              <button type="button" className="admin-icon-button" aria-label="Remove variant" onClick={() => form.setData('variants', form.data.variants.filter((_, i) => i !== idx))}>×</button>
+            </div>
+          ))}
+        </div>
+        <label className="admin-field admin-field--wide">Primary image<span className="admin-file-upload"><Icon name="plus" size={17} /><span>{form.data.image?.name || 'Choose cover image (optional)'}</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => form.setData('image', event.target.files?.[0] ?? null)} /></span>{form.errors.image && <small className="admin-field-error">{form.errors.image}</small>}</label>
+        <label className="admin-field admin-field--wide">Additional gallery images (up to 6)<span className="admin-file-upload"><Icon name="image" size={17} /><span>{form.data.images.length > 0 ? `${form.data.images.length} gallery photo(s) queued` : 'Select multiple photos (optional)'}</span><input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={(event) => form.setData('images', Array.from(event.target.files ?? []).slice(0, 6))} /></span></label>
+        {editing?.images && editing.images.length > 0 && (
+          <div className="admin-field admin-field--wide">
+            <span>Current gallery ({editing.images.length})</span>
+            <div className="admin-gallery-grid">
+              {editing.images.map((img) => {
+                const markedRemoved = form.data.remove_image_ids.includes(img.id);
+                const isPrimary = form.data.primary_image_id === img.id;
+                return (
+                  <div key={img.id} className={`admin-gallery-card${markedRemoved ? ' is-removed' : ''}`}>
+                    <img src={img.url} alt="" />
+                    <div className="admin-gallery-actions">
+                      <button type="button" onClick={() => form.setData('primary_image_id', img.id)}>
+                        {isPrimary ? 'Primary' : 'Make primary'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => form.setData('remove_image_ids', markedRemoved
+                          ? form.data.remove_image_ids.filter((id) => id !== img.id)
+                          : [...form.data.remove_image_ids, img.id])}
+                      >
+                        {markedRemoved ? 'Undo' : 'Remove'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={form.data.is_service} onChange={(event) => form.setData('is_service', event.target.checked)} /><span><strong>Bookable campus service</strong><small>Allows buyers to request a date and time slot (e.g. tutoring, hair, laundry, repairs).</small></span></label>
+        {form.data.is_service && (
+          <label className="admin-field">Service duration (minutes)<input type="number" min="5" max="1440" value={form.data.service_duration_minutes} onChange={(e) => form.setData('service_duration_minutes', e.target.value)} /></label>
+        )}
         <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={form.data.is_active} onChange={(event) => form.setData('is_active', event.target.checked)} /><span><strong>Show this product in my store</strong><small>You can pause it later without deleting the listing.</small></span></label>
         <div className="admin-form-actions admin-field--wide"><button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button><button type="submit" className="admin-button admin-button--primary" disabled={form.processing}>{form.processing ? 'Saving…' : editing ? 'Save changes' : 'Add product'}</button></div>
       </form>

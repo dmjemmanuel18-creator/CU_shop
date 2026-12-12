@@ -2,9 +2,16 @@ import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
+import OrderChatPanel, { type OrderChatMessage } from '../../Components/OrderChatPanel';
 import { formatNaira } from '../../lib/format';
 
-type Order = { id: number; orderNumber: string; buyerName: string; buyerPhone: string; buyerWhatsAppUrl: string | null; status: string; paymentStatus: string; paymentMethod: string | null; fulfillmentType: string; pickupLocation: string | null; deliveryZone: string | null; total: number; paymentFee: number; notes: string | null; createdAt: string | null; items: { name: string; quantity: number; lineTotal: number }[] };
+type Order = {
+  id: number; orderNumber: string; buyerName: string; buyerPhone: string; buyerWhatsAppUrl: string | null; status: string; paymentStatus: string; paymentMethod: string | null; fulfillmentType: string; pickupLocation: string | null; deliveryZone: string | null; total: number; paymentFee: number; notes: string | null; createdAt: string | null;
+  items: { name: string; variantName?: string | null; quantity: number; lineTotal: number }[];
+  refundRequests?: { id: number; amount: number; reason: string; status: string; reviewNote: string | null }[];
+  disputes?: { id: number; reason: string; details: string; status: string; sellerResponse: string | null }[];
+  messages?: OrderChatMessage[];
+};
 type PaginationLink = { url: string | null; label: string; active: boolean };
 type PaginatedOrders = { data: Order[]; links: PaginationLink[]; current_page: number; last_page: number; total: number; per_page: number };
 type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; orders: PaginatedOrders; filter: string; search: string };
@@ -18,11 +25,43 @@ export default function Orders({ activeStore, stores, orders, filter, search }: 
   const isPaymentLocked = (order: Order) => !['contact_pending', 'paid'].includes(order.paymentStatus);
   const currentOrders = orders.data;
 
-  return <AdminLayout title="Orders" active="orders" stores={stores} activeStore={activeStore}>
+  return <AdminLayout
+    title="Orders"
+    active="orders"
+    stores={stores}
+    activeStore={activeStore}
+    actions={<a className="admin-button admin-button--outline" href={`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/export/orders.csv`}>Export orders CSV</a>}
+  >
     <section className="admin-stat-grid admin-stat-grid--compact"><article className="admin-stat-card"><span className="admin-stat-label">Total matching orders</span><strong>{orders.total}</strong><small>Page {orders.current_page} of {orders.last_page}</small></article><article className="admin-stat-card"><span className="admin-stat-label">Payment not confirmed</span><strong>{currentOrders.filter((order) => isPaymentLocked(order)).length}</strong><small>On this page</small></article><article className="admin-stat-card"><span className="admin-stat-label">Needs fulfillment</span><strong>{currentOrders.filter((order) => ['paid', 'contact_pending'].includes(order.paymentStatus) && !['completed', 'cancelled'].includes(order.status)).length}</strong><small>On this page</small></article></section>
     <section className="admin-panel"><div className="admin-list-toolbar admin-list-toolbar--orders"><div className="admin-filter-tabs admin-filter-tabs--scroll">{filters.map(([key, label]) => <button key={key} onClick={() => navigate(key)} className={filter === key ? 'is-active' : ''}>{label}</button>)}</div><form className="admin-search-field" onSubmit={(event) => { event.preventDefault(); navigate(filter); }}><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search orders or buyers" /></form></div>
       {currentOrders.length ? <><div className="admin-order-list">{currentOrders.map((order) => <details className="admin-order-card" key={order.id}><summary><span className="admin-order-number"><strong>#{order.orderNumber}</strong><small>{dateFormat(order.createdAt)}</small></span><span className="admin-order-buyer"><strong>{order.buyerName}</strong><small>{order.buyerPhone}</small></span><span className="admin-order-items">{order.items.reduce((sum, item) => sum + item.quantity, 0)} items</span><span className={`admin-tag admin-order-payment-tag admin-tag--${order.paymentStatus}`}>{order.paymentStatus.replaceAll('_', ' ')}</span><strong className="admin-order-total">{formatNaira(order.total)}</strong><span className={`admin-tag admin-order-status-tag admin-tag--${order.status}`}>{order.status.replaceAll('_', ' ')}</span><span className="admin-order-chevron">⌄</span></summary>
-        <div className="admin-order-detail"><div className="admin-order-lines">{order.items.map((item, index) => <div key={`${order.id}-${index}`}><span>{item.quantity} × {item.name}</span><strong>{formatNaira(item.lineTotal)}</strong></div>)}</div><div className="admin-order-info"><div><span>Fulfillment</span><strong>{order.fulfillmentType === 'hostel_delivery' ? `Delivery · ${order.deliveryZone || 'Area not specified'}` : `Pickup · ${order.pickupLocation || 'Location not specified'}`}</strong></div><div><span>Payment method</span><strong>{order.paymentMethod || 'Contact seller'}</strong></div>{order.notes && <div><span>Buyer note</span><strong>{order.notes}</strong></div>}</div><div className="admin-order-actions">{order.buyerWhatsAppUrl && <a className="admin-button admin-button--outline" href={order.buyerWhatsAppUrl} target="_blank" rel="noreferrer"><Icon name="message" size={16} />Contact buyer</a>}{isPaymentLocked(order) ? <span className="admin-muted-note">This order cannot be fulfilled until payment is confirmed.</span> : <label className="admin-status-select">Update status<select value={order.status} onChange={(event) => router.patch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/orders/${order.id}/status`, { status: event.target.value })}><option value={order.status}>{order.status.replaceAll('_', ' ')}</option>{['preparing', 'ready_for_pickup', 'completed', ...(order.paymentStatus === 'paid' ? [] : ['cancelled'])].filter((status) => status !== order.status).map((status) => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}</select></label>}</div></div>
+        <div className="admin-order-detail"><div className="admin-order-lines">{order.items.map((item, index) => <div key={`${order.id}-${index}`}><span>{item.quantity} × {item.name}{item.variantName ? ` (${item.variantName})` : ''}</span><strong>{formatNaira(item.lineTotal)}</strong></div>)}</div><div className="admin-order-info"><div><span>Fulfillment</span><strong>{order.fulfillmentType === 'hostel_delivery' ? `Delivery · ${order.deliveryZone || 'Area not specified'}` : `Pickup · ${order.pickupLocation || 'Location not specified'}`}</strong></div><div><span>Payment method</span><strong>{order.paymentMethod || 'Contact seller'}</strong></div>{order.notes && <div><span>Buyer note</span><strong>{order.notes}</strong></div>}</div><div className="admin-order-actions">{order.buyerWhatsAppUrl && <a className="admin-button admin-button--outline" href={order.buyerWhatsAppUrl} target="_blank" rel="noreferrer"><Icon name="message" size={16} />Contact buyer</a>}{isPaymentLocked(order) ? <span className="admin-muted-note">This order cannot be fulfilled until payment is confirmed.</span> : <label className="admin-status-select">Update status<select value={order.status} onChange={(event) => router.patch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/orders/${order.id}/status`, { status: event.target.value })}><option value={order.status}>{order.status.replaceAll('_', ' ')}</option>{['preparing', 'ready_for_pickup', 'completed', ...(order.paymentStatus === 'paid' ? [] : ['cancelled'])].filter((status) => status !== order.status).map((status) => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}</select></label>}</div>
+          {(order.refundRequests ?? []).map((refund) => (
+            <div className="admin-issue-box" key={`r-${refund.id}`}>
+              <strong>Refund request: {formatNaira(refund.amount)} · {refund.status}</strong>
+              <p>{refund.reason}</p>
+              {['requested', 'failed'].includes(refund.status) && (
+                <div className="admin-order-actions">
+                  <button type="button" className="admin-button admin-button--primary" onClick={() => router.post(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/refunds/${refund.id}/approve`, { note: 'Approved by seller' })}>Approve &amp; refund</button>
+                  <button type="button" className="admin-button admin-button--outline" onClick={() => { const note = window.prompt('Reason for declining refund?'); if (note) router.post(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/refunds/${refund.id}/reject`, { note }); }}>Decline</button>
+                </div>
+              )}
+            </div>
+          ))}
+          {(order.disputes ?? []).map((dispute) => (
+            <div className="admin-issue-box" key={`d-${dispute.id}`}>
+              <strong>Dispute: {dispute.reason} · {dispute.status.replaceAll('_', ' ')}</strong>
+              <p>{dispute.details}</p>
+              {dispute.sellerResponse && <small>Your response: {dispute.sellerResponse}</small>}
+              {['open', 'seller_responded'].includes(dispute.status) && (
+                <div className="admin-order-actions">
+                  <button type="button" className="admin-button admin-button--outline" onClick={() => { const reply = window.prompt('Enter your response to the buyer:'); if (reply) router.post(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/disputes/${dispute.id}/respond`, { seller_response: reply }); }}>Respond to dispute</button>
+                </div>
+              )}
+            </div>
+          ))}
+          <OrderChatPanel orderNumber={order.orderNumber} messages={order.messages ?? []} />
+        </div>
       </details>)}</div>
       {orders.last_page > 1 && <nav className="admin-pagination" aria-label="Order pages">{orders.links.map((page, index) => <Link key={`${page.label}-${index}`} href={page.url ?? '#'} preserveScroll aria-current={page.active ? 'page' : undefined} className={`${page.active ? 'is-active' : ''}${page.url ? '' : ' is-disabled'}`}>{page.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>)}</nav>}</> : <div className="admin-empty-state"><span><Icon name="bag" size={22} /></span><h3>No orders found</h3><p>Try a different filter or search term. New orders will appear here.</p></div>}
     </section>

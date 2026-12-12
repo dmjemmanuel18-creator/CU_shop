@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Store;
+use App\Services\ImageUploadService;
 use App\Services\PaystackService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -338,15 +339,15 @@ class StoreOnboardingController extends Controller
         ];
 
         if ($proPlan && $request->hasFile('cover_image')) {
-            $storeData['cover_image_path'] = $request->file('cover_image')->store('stores/covers', 'public');
+            $storeData['cover_image_path'] = app(ImageUploadService::class)->store($request->file('cover_image'), 'stores/covers', 1600);
         }
 
         if ($proPlan && $request->hasFile('landing_card_image')) {
-            $storeData['landing_card_image_path'] = $request->file('landing_card_image')->store('stores/landing-cards', 'public');
+            $storeData['landing_card_image_path'] = app(ImageUploadService::class)->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
         }
 
         if ($request->hasFile('logo')) {
-            $storeData['logo_path'] = $request->file('logo')->store('stores/logos', 'public');
+            $storeData['logo_path'] = app(ImageUploadService::class)->store($request->file('logo'), 'stores/logos', 512);
         }
 
         if ($draft) {
@@ -392,19 +393,19 @@ class StoreOnboardingController extends Controller
         ]);
 
         if ($proPlan && $request->hasFile('cover_image')) {
-            $store->cover_image_path = $request->file('cover_image')->store('stores/covers', 'public');
+            $store->cover_image_path = app(ImageUploadService::class)->store($request->file('cover_image'), 'stores/covers', 1600);
         } elseif ($proPlan && isset($validated['cover_image_url'])) {
             $store->cover_image_path = $validated['cover_image_url'];
         }
 
         if ($proPlan && $request->hasFile('landing_card_image')) {
-            $store->landing_card_image_path = $request->file('landing_card_image')->store('stores/landing-cards', 'public');
+            $store->landing_card_image_path = app(ImageUploadService::class)->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
         } elseif ($proPlan && isset($validated['landing_card_image_url'])) {
             $store->landing_card_image_path = $validated['landing_card_image_url'];
         }
 
         if ($request->hasFile('logo')) {
-            $store->logo_path = $request->file('logo')->store('stores/logos', 'public');
+            $store->logo_path = app(ImageUploadService::class)->store($request->file('logo'), 'stores/logos', 512);
         } elseif (isset($validated['logo_url'])) {
             $store->logo_path = $validated['logo_url'];
         }

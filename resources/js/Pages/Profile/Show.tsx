@@ -7,6 +7,7 @@ import { formatNaira } from '../../lib/format';
 type ProfileData = {
   name: string; email: string; phone: string | null; studentId: string | null; role: string;
   billingHostel: string | null; billingRoom: string | null;
+  notifyOrderUpdates: boolean; notifySellerOrders: boolean; notifyLowStock: boolean; notifySms: boolean;
 };
 type OrderActivity = {
   id: number; orderNumber: string; storeName: string; storeSlug: string | null; storeActive: boolean; status: string; paymentStatus: string;
@@ -30,11 +31,18 @@ export default function Show({ profile, orders, shops, campusZones }: Props) {
     billing_hostel: profile.billingHostel ?? '', billing_room: profile.billingRoom ?? '',
   });
   const password = useForm<PasswordData>({ current_password: '', password: '', password_confirmation: '' });
+  const notifications = useForm({
+    notify_order_updates: profile.notifyOrderUpdates,
+    notify_seller_orders: profile.notifySellerOrders,
+    notify_low_stock: profile.notifyLowStock,
+    notify_sms: profile.notifySms,
+  });
   const roleLabel = profile.role === 'vendor' ? 'Seller account' : 'Buyer account';
 
   const saveAccount = (event: FormEvent) => { event.preventDefault(); account.put('/profile', { preserveScroll: true }); };
   const saveBilling = (event: FormEvent) => { event.preventDefault(); billing.put('/profile/billing', { preserveScroll: true }); };
   const savePassword = (event: FormEvent) => { event.preventDefault(); password.put('/profile/password', { preserveScroll: true, onSuccess: () => password.reset() }); };
+  const saveNotifications = (event: FormEvent) => { event.preventDefault(); notifications.put('/profile/notifications', { preserveScroll: true }); };
 
   return <SiteLayout title="Your profile" headerVariant="profile">
     <section className="account-page">
@@ -46,7 +54,7 @@ export default function Show({ profile, orders, shops, campusZones }: Props) {
         <div className="account-content-grid">
           <aside className="account-sidebar">
             <div className="account-identity"><span className="account-avatar">{profile.name.trim().slice(0, 1).toUpperCase()}</span><strong>{profile.name}</strong><small>{profile.email}</small></div>
-            <nav aria-label="Profile sections"><a href="#account-details">Account details</a><a href="#billing-details">Billing information</a><a href="#security">Password & security</a><a href="#activity">Order activity</a></nav>
+            <nav aria-label="Profile sections"><a href="#account-details">Account details</a><a href="#billing-details">Billing information</a><a href="#notifications">Notifications</a><a href="#security">Password & security</a><a href="#activity">Order activity</a><Link href="/orders">Order tracking</Link><Link href="/favorites">Saved favorites</Link></nav>
             {shops.length > 0 && <div className="account-shops"><h2>Your shops</h2>{shops.map((shop) => <Link href={shop.isActive && shop.status === 'active' ? `/${encodeURIComponent(shop.slug)}` : `/seller-admin?store=${encodeURIComponent(shop.slug)}`} key={shop.id}><span><b>{shop.name}</b><small>{readableStatus(shop.status)}</small></span><Icon name="arrow-up-right" size={15} /></Link>)}</div>}
             {profile.role === 'vendor' && shops.length === 0 && <div className="account-shop-prompt"><b>Ready to open a shop?</b><p>Choose how you want to start selling on campus.</p><Link href="/selling-options">View selling options <Icon name="arrow-right" size={14} /></Link></div>}
           </aside>
@@ -67,6 +75,16 @@ export default function Show({ profile, orders, shops, campusZones }: Props) {
                 <label>Hostel / hall<select value={billing.data.billing_hostel} onChange={(event) => billing.setData('billing_hostel', event.target.value)}><option value="">Choose your hostel</option>{campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}</select>{billing.errors.billing_hostel && <small className="account-field-error">{billing.errors.billing_hostel}</small>}</label>
                 <label>Room number <span>(optional)</span><input value={billing.data.billing_room} onChange={(event) => billing.setData('billing_room', event.target.value)} maxLength={40} placeholder="e.g. A204" />{billing.errors.billing_room && <small className="account-field-error">{billing.errors.billing_room}</small>}</label>
                 <div className="account-form-actions"><button className="button button-dark" type="submit" disabled={billing.processing}>{billing.processing ? 'Saving…' : 'Save billing information'}</button></div>
+              </form>
+            </section>
+
+            <section className="account-panel" id="notifications"><div className="account-panel-heading"><span className="account-panel-icon"><Icon name="message" size={18} /></span><div><h2>Notification preferences</h2><p>Choose which email updates you want for orders and low-stock alerts.</p></div></div>
+              <form className="account-form-grid" onSubmit={saveNotifications}>
+                <label className="remember-row"><input type="checkbox" checked={notifications.data.notify_order_updates} onChange={(e) => notifications.setData('notify_order_updates', e.target.checked)} /><span>Order &amp; payment updates</span></label>
+                <label className="remember-row"><input type="checkbox" checked={notifications.data.notify_seller_orders} onChange={(e) => notifications.setData('notify_seller_orders', e.target.checked)} /><span>New seller order alerts</span></label>
+                <label className="remember-row"><input type="checkbox" checked={notifications.data.notify_low_stock} onChange={(e) => notifications.setData('notify_low_stock', e.target.checked)} /><span>Low-stock inventory alerts</span></label>
+                <label className="remember-row"><input type="checkbox" checked={notifications.data.notify_sms} onChange={(e) => notifications.setData('notify_sms', e.target.checked)} /><span>SMS alerts when available</span></label>
+                <div className="account-form-actions"><button className="button button-outline" type="submit" disabled={notifications.processing}>{notifications.processing ? 'Saving…' : 'Save preferences'}</button></div>
               </form>
             </section>
 

@@ -36,7 +36,7 @@ export default function Login() {
                 <label htmlFor="email">Email address</label>
                 <input id="email" name="email" type="email" value={form.data.email} onChange={(event) => form.setData('email', event.target.value)} placeholder="you@covenantuniversity.edu.ng" autoComplete="email" required autoFocus />
                 {form.errors.email && <span className="field-error">{form.errors.email}</span>}
-                <div className="label-row"><label htmlFor="password">Password</label></div>
+                <div className="label-row"><label htmlFor="password">Password</label><Link href="/forgot-password" className="text-link">Forgot password?</Link></div>
                 <input id="password" name="password" type="password" value={form.data.password} onChange={(event) => form.setData('password', event.target.value)} placeholder="Enter your password" autoComplete="current-password" required />
                 {form.errors.password && <span className="field-error">{form.errors.password}</span>}
                 <label className="remember-row"><input type="checkbox" checked={form.data.remember} onChange={(event) => form.setData('remember', event.target.checked)} /><span>Keep me logged in</span></label>

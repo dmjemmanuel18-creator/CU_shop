@@ -33,6 +33,7 @@ interface CheckoutPageProps {
     offersDelivery: boolean;
     pickupLocation: string | null;
     deliveryZones: { name: string; fee: number }[];
+    freeDeliveryThreshold?: number | null;
     contacts: CheckoutContactMethod[];
   };
 }
@@ -49,12 +50,14 @@ export default function Checkout({ store }: CheckoutPageProps) {
   } as CSSProperties;
 
   const storeCart = savedCart.filter((item) => item.store.slug === store.slug);
-  const cartItems: CheckoutCartItem[] = storeCart.map(({ id, name, price, quantity, stock }) => ({
+  const cartItems: CheckoutCartItem[] = storeCart.map(({ id, name, price, quantity, stock, variantId, variantName }) => ({
     id,
     name,
     price,
     stock,
     quantity,
+    variantId,
+    variantName,
   }));
 
   return (
@@ -83,9 +86,10 @@ export default function Checkout({ store }: CheckoutPageProps) {
               offersDelivery={store.offersDelivery}
               pickupLocation={store.pickupLocation}
               deliveryZones={store.deliveryZones}
+              freeDeliveryThreshold={store.freeDeliveryThreshold ?? null}
               onOrderPlaced={() => {}}
               onContactContinue={() => clearStore(store.slug)}
-              onQuantityChange={(productId, quantity) => setQuantity(store.slug, productId, quantity)}
+              onQuantityChange={(productId, quantity, variantId) => setQuantity(store.slug, productId, quantity, variantId)}
             />
           ) : (
             <section className="campus-cart-empty">

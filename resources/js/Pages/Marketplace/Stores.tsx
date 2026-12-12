@@ -9,10 +9,25 @@ import type { ProductPreview } from '../../types';
 
 interface StoresProps {
   products: ProductPreview[];
+  pagination?: {
+    currentPage: number;
+    lastPage: number;
+    total: number;
+    links: { url: string | null; label: string; active: boolean }[];
+  };
   categories: string[];
+  campusZones?: string[];
   categoryImages: Record<string, string>;
   search: string;
   selectedCategory: string;
+  filters?: {
+    hall: string;
+    min_price: string;
+    max_price: string;
+    in_stock: boolean;
+    business_type: string;
+    sort: string;
+  };
 }
 
 const promos = [
@@ -30,8 +45,13 @@ function storesHref(search: string, category: string): string {
   return `/stores${params.size ? `?${params.toString()}` : ''}`;
 }
 
-export default function Stores({ products, categories, categoryImages, search, selectedCategory }: StoresProps) {
+export default function Stores({ products, pagination, categories, campusZones = [], categoryImages, search, selectedCategory, filters }: StoresProps) {
   const [query, setQuery] = useState(search);
+  const [hall, setHall] = useState(filters?.hall ?? '');
+  const [minPrice, setMinPrice] = useState(filters?.min_price ?? '');
+  const [maxPrice, setMaxPrice] = useState(filters?.max_price ?? '');
+  const [inStock, setInStock] = useState(Boolean(filters?.in_stock));
+  const [sort, setSort] = useState(filters?.sort ?? 'featured');
   const [slide, setSlide] = useState(1);
   const [transitioning, setTransitioning] = useState(true);
   const [paused, setPaused] = useState(false);
@@ -42,9 +62,23 @@ export default function Stores({ products, categories, categoryImages, search, s
     return () => window.clearTimeout(timer);
   }, [paused, slide]);
 
+  function applyFilters(overrides: { q?: string; hall?: string; min_price?: string; max_price?: string; in_stock?: boolean; sort?: string } = {}) {
+    const nextSort = overrides.sort ?? sort;
+    const nextInStock = overrides.in_stock ?? inStock;
+    router.get('/stores', {
+      q: (overrides.q ?? query) || undefined,
+      category: selectedCategory || undefined,
+      hall: (overrides.hall ?? hall) || undefined,
+      min_price: (overrides.min_price ?? minPrice) || undefined,
+      max_price: (overrides.max_price ?? maxPrice) || undefined,
+      in_stock: nextInStock ? '1' : undefined,
+      sort: nextSort !== 'featured' ? nextSort : undefined,
+    }, { preserveState: true, preserveScroll: true, replace: true });
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    router.get('/stores', { q: query || undefined, category: selectedCategory || undefined }, { preserveState: true, preserveScroll: true, replace: true });
+    applyFilters();
   }
 
   function finishSlideTransition() {
@@ -115,8 +149,40 @@ export default function Stores({ products, categories, categoryImages, search, s
           hrefForCategory={(category) => storesHref(search, category)}
         />
 
+        <form className="market-filter-bar" onSubmit={(e) => { e.preventDefault(); applyFilters(); }}>
+          {campusZones.length > 0 && (
+            <select value={hall} onChange={(e) => { setHall(e.target.value); applyFilters({ hall: e.target.value }); }} aria-label="Filter by campus hall">
+              <option value="">All halls</option>
+              {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+            </select>
+          )}
+          <input type="number" min="0" placeholder="Min ₦" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} aria-label="Minimum price" />
+          <input type="number" min="0" placeholder="Max ₦" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} aria-label="Maximum price" />
+          <label className="market-filter-check">
+            <input type="checkbox" checked={inStock} onChange={(e) => { setInStock(e.target.checked); applyFilters({ in_stock: e.target.checked }); }} />
+            <span>In stock only</span>
+          </label>
+          <select value={sort} onChange={(e) => { setSort(e.target.value); applyFilters({ sort: e.target.value }); }} aria-label="Sort products">
+            <option value="featured">Featured</option>
+            <option value="newest">Newest</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+          </select>
+          <button type="submit" className="button button-outline">Apply</button>
+        </form>
+
         {products.length > 0 ? <div className="market-product-grid">{products.map((product, index) => <ProductCard product={product} index={index} key={product.id} />)}</div> : (
           <div className="market-empty"><span className="market-empty-icon"><Icon name="search" size={21} /></span><h3>No products matched this search.</h3><p>Try a different word or browse the full product catalog.</p><Link className="button button-dark" href="/stores"><Icon name="basket" size={15} />Browse products</Link></div>
+        )}
+
+        {pagination && pagination.lastPage > 1 && (
+          <nav className="account-pagination" aria-label="Product pages">
+            {pagination.links.map((link, index) => link.url ? (
+              <Link key={index} href={link.url} className={link.active ? 'is-active' : ''}>{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>
+            ) : (
+              <span key={index} className="is-disabled">{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</span>
+            ))}
+          </nav>
         )}
 
         <div className="market-seller-banner"><div><span className="eyebrow">LOOKING FOR A SHOP?</span><h2>Meet the people behind the products.</h2><p>Browse student-run stores across the Covenant University community.</p></div><Link className="button button-dark" href="/shops"><Icon name="store" size={15} />All shops</Link></div>

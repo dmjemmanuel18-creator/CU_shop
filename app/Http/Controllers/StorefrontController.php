@@ -5,9 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\Review;
+use App\Models\ServiceBooking;
 use App\Models\Store;
-use App\Support\StorefrontLayout;
+use App\Services\CouponService;
+use App\Services\NotificationDispatcher;
 use App\Services\PaystackService;
+use App\Support\StorefrontLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,10 +31,23 @@ class StorefrontController extends Controller
         abort_unless(($store->is_active && $store->status === 'active') || $editorPreview, 404);
 
         $products = $store->products()
+            ->with(['variants' => fn ($query) => $query->where('is_active', true)->orderBy('id'), 'images'])
             ->where('is_active', true)
+            ->where('moderation_status', '!=', 'hidden')
             ->orderByDesc('stock')
             ->latest()
             ->get();
+
+        $publishedReviews = Review::with(['user:id,name', 'product:id,name'])
+            ->where('store_id', $store->id)
+            ->published()
+            ->latest()
+            ->take(20)
+            ->get();
+        $ratingStats = Review::where('store_id', $store->id)
+            ->published()
+            ->selectRaw('COUNT(*) as review_count, COALESCE(AVG(rating), 0) as avg_rating')
+            ->first();
 
         $rawOgImageUrl = $store->cover_image_url
             ?? $products->first()?->imageUrl()
@@ -41,6 +59,7 @@ class StorefrontController extends Controller
                 ? $rawOgImageUrl
                 : url('/' . ltrim($rawOgImageUrl, '/')));
         $socialMeta = [
+            'type' => 'website',
             'title' => $store->name . ' — Campus Store',
             'description' => trim((string) $store->tagline) !== ''
                 ? $store->tagline
@@ -49,6 +68,19 @@ class StorefrontController extends Controller
                     : 'Discover ' . $store->name . ' on Campus Store, the Campus Marketplace for Covenant University.'),
             'imageUrl' => $ogImageUrl,
             'url' => route('storefront.show', ['store' => $store->slug]),
+            'jsonLd' => [
+                '@context' => 'https://schema.org',
+                '@type' => 'Store',
+                'name' => $store->name,
+                'url' => route('storefront.show', ['store' => $store->slug]),
+                'image' => $ogImageUrl,
+                'description' => $store->tagline ?: $store->bio,
+                'aggregateRating' => ((int) ($ratingStats?->review_count ?? 0)) > 0 ? [
+                    '@type' => 'AggregateRating',
+                    'ratingValue' => round((float) $ratingStats->avg_rating, 1),
+                    'reviewCount' => (int) $ratingStats->review_count,
+                ] : null,
+            ],
         ];
 
         $data = [
@@ -65,6 +97,21 @@ class StorefrontController extends Controller
             'socialMeta' => $socialMeta,
             'storefrontChrome' => StorefrontLayout::footerFor($store),
             'layout' => StorefrontLayout::forStore($store),
+            'ratingSummary' => [
+                'average' => round((float) ($ratingStats?->avg_rating ?? 0), 1),
+                'count' => (int) ($ratingStats?->review_count ?? 0),
+            ],
+            'reviews' => $publishedReviews->map(fn (Review $review) => [
+                'id' => (int) $review->id,
+                'rating' => (int) $review->rating,
+                'title' => $review->title,
+                'body' => $review->body,
+                'authorName' => $review->user?->name ?? 'Verified buyer',
+                'productName' => $review->product?->name,
+                'sellerReply' => $review->seller_reply,
+                'sellerRepliedAt' => $review->seller_replied_at?->toIso8601String(),
+                'createdAt' => $review->created_at?->toIso8601String(),
+            ])->values(),
             'store' => [
                 'id' => (int) $store->id,
                 'name' => $store->name,
@@ -95,6 +142,7 @@ class StorefrontController extends Controller
                 'campusZone' => $store->campus_zone,
                 'pickupLocation' => $store->pickup_location,
                 'deliveryZones' => $store->delivery_zones ?? [],
+                'freeDeliveryThreshold' => $store->free_delivery_threshold !== null ? (float) $store->free_delivery_threshold : null,
                 'offersPickup' => $store->offers_pickup,
                 'offersDelivery' => $store->offers_delivery,
                 'prepOrDeliveryTime' => $store->prep_or_delivery_time,
@@ -117,6 +165,18 @@ class StorefrontController extends Controller
                 'price' => (float) $product->price,
                 'stock' => (int) $product->stock,
                 'imageUrl' => $product->imageUrl(),
+                'galleryUrls' => $product->galleryUrls(),
+                'isService' => (bool) $product->is_service,
+                'serviceDurationMinutes' => $product->service_duration_minutes,
+                'requiresBookingSlot' => (bool) $product->requires_booking_slot,
+                'variants' => $product->variants->map(fn (ProductVariant $variant) => [
+                    'id' => (int) $variant->id,
+                    'name' => $variant->name,
+                    'size' => $variant->size,
+                    'color' => $variant->color,
+                    'price' => $variant->price !== null ? (float) $variant->price : null,
+                    'stock' => (int) $variant->stock,
+                ])->values(),
             ])->values(),
         ])->withViewData('socialMeta', $socialMeta);
     }
@@ -126,7 +186,9 @@ class StorefrontController extends Controller
         abort_unless($store->is_active && $store->status === 'active', 404);
 
         $product = $store->products()
+            ->with(['variants' => fn ($query) => $query->where('is_active', true)->orderBy('id'), 'images'])
             ->where('is_active', true)
+            ->where('moderation_status', '!=', 'hidden')
             ->where('slug', $productSlug)
             ->firstOrFail();
 
@@ -134,6 +196,7 @@ class StorefrontController extends Controller
             ->with('store')
             ->where('id', '!=', $product->id)
             ->where('is_active', true)
+            ->where('moderation_status', '!=', 'hidden')
             ->whereHas('store', fn ($query) => $query->active()->where('category', $store->category))
             ->when($product->subcategory, fn ($query) => $query->orderByRaw(
                 'CASE WHEN subcategory = ? THEN 0 WHEN store_id = ? THEN 1 ELSE 2 END',
@@ -153,12 +216,29 @@ class StorefrontController extends Controller
                 ? $imageUrl
                 : url('/' . ltrim($imageUrl, '/')));
         $socialMeta = [
+            'type' => 'product',
             'title' => $product->name . ' — ' . $store->name . ' | Campus Store',
             'description' => trim((string) $product->description) !== ''
                 ? $product->description
                 : $product->name . ' is available from ' . $store->name . ' on Campus Store.',
             'imageUrl' => $absoluteImageUrl,
             'url' => route('storefront.products.show', ['store' => $store->slug, 'productSlug' => $product->slug]),
+            'priceAmount' => number_format((float) $product->price, 2, '.', ''),
+            'priceCurrency' => 'NGN',
+            'jsonLd' => [
+                '@context' => 'https://schema.org',
+                '@type' => 'Product',
+                'name' => $product->name,
+                'description' => $product->description ?: $product->name,
+                'image' => $absoluteImageUrl,
+                'offers' => [
+                    '@type' => 'Offer',
+                    'priceCurrency' => 'NGN',
+                    'price' => number_format((float) $product->price, 2, '.', ''),
+                    'availability' => $product->stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+                    'url' => route('storefront.products.show', ['store' => $store->slug, 'productSlug' => $product->slug]),
+                ],
+            ],
         ];
 
         $storeData = [
@@ -183,6 +263,7 @@ class StorefrontController extends Controller
             'offersDelivery' => $store->offers_delivery,
             'pickupLocation' => $store->pickup_location,
             'deliveryZones' => $store->delivery_zones ?? [],
+            'freeDeliveryThreshold' => $store->free_delivery_threshold !== null ? (float) $store->free_delivery_threshold : null,
             'contacts' => collect($store->contactMethods())
                 ->map(fn (array $contact, string $key) => ['key' => $key, 'label' => $contact['label']])
                 ->values(),
@@ -197,7 +278,35 @@ class StorefrontController extends Controller
             'price' => (float) $product->price,
             'stock' => (int) $product->stock,
             'imageUrl' => $product->imageUrl(),
+            'galleryUrls' => $product->galleryUrls(),
+            'isService' => (bool) $product->is_service,
+            'serviceDurationMinutes' => $product->service_duration_minutes,
+            'requiresBookingSlot' => (bool) $product->requires_booking_slot,
+            'variants' => $product->variants->map(fn (ProductVariant $variant) => [
+                'id' => (int) $variant->id,
+                'name' => $variant->name,
+                'size' => $variant->size,
+                'color' => $variant->color,
+                'price' => $variant->price !== null ? (float) $variant->price : null,
+                'stock' => (int) $variant->stock,
+            ])->values(),
         ];
+        $productReviews = Review::with('user:id,name')
+            ->where('store_id', $store->id)
+            ->where(fn ($query) => $query->where('product_id', $product->id)->orWhereNull('product_id'))
+            ->published()
+            ->latest()
+            ->take(10)
+            ->get()
+            ->map(fn (Review $review) => [
+                'id' => (int) $review->id,
+                'rating' => (int) $review->rating,
+                'title' => $review->title,
+                'body' => $review->body,
+                'authorName' => $review->user?->name ?? 'Verified buyer',
+                'sellerReply' => $review->seller_reply,
+                'createdAt' => $review->created_at?->toIso8601String(),
+            ])->values();
         $relatedProducts = $moreLikeThis->map(fn (Product $related) => [
             'id' => (int) $related->id,
             'name' => $related->name,
@@ -224,6 +333,7 @@ class StorefrontController extends Controller
         return Inertia::render('Storefront/Product', [
             'store' => $storeData,
             'product' => $productData,
+            'reviews' => $productReviews,
             'moreLikeThis' => $relatedProducts,
         ])->withViewData('socialMeta', $socialMeta);
     }
@@ -254,6 +364,7 @@ class StorefrontController extends Controller
             'offersDelivery' => $store->offers_delivery,
             'pickupLocation' => $store->pickup_location,
             'deliveryZones' => $store->delivery_zones ?? [],
+            'freeDeliveryThreshold' => $store->free_delivery_threshold !== null ? (float) $store->free_delivery_threshold : null,
             'contacts' => collect($store->contactMethods())
                 ->map(fn (array $contact, string $key) => ['key' => $key, 'label' => $contact['label']])
                 ->values(),
@@ -268,9 +379,9 @@ class StorefrontController extends Controller
         ]);
     }
 
-    public function placeOrder(Request $request, Store $store, PaystackService $paystack): JsonResponse
+    public function placeOrder(Request $request, Store $store, PaystackService $paystack, NotificationDispatcher $notifications): JsonResponse
     {
-        abort_unless($store->is_active && $store->status === 'active', 404);
+        abort_unless($store->is_active && $store->status === 'active' && $store->suspended_at === null, 404);
 
         $validated = $request->validate([
             'buyer_name' => ['required', 'string', 'max:120'],
@@ -281,8 +392,11 @@ class StorefrontController extends Controller
             'notes' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['required', Rule::in(['contact', 'paystack'])],
             'contact_method' => ['required_if:payment_method,contact', 'nullable', Rule::in(array_keys($store->contactMethods()))],
-            'quantities' => ['required', 'array'],
+            'coupon_code' => ['nullable', 'string', 'max:40'],
+            'quantities' => ['nullable', 'array'],
             'quantities.*' => ['nullable', 'integer', 'min:0', 'max:99'],
+            'variant_quantities' => ['nullable', 'array'],
+            'variant_quantities.*' => ['nullable', 'integer', 'min:0', 'max:99'],
         ]);
 
         if ($validated['fulfillment_type'] === 'campus_pickup' && ! $store->offers_pickup) {
@@ -314,60 +428,133 @@ class StorefrontController extends Controller
             throw ValidationException::withMessages(['contact_method' => 'Choose a contact method currently offered by this shop.']);
         }
 
-        $selected = collect($validated['quantities'])
+        $selectedProducts = collect($validated['quantities'] ?? [])
+            ->map(fn ($qty) => (int) $qty)
+            ->filter(fn (int $qty) => $qty > 0);
+        $selectedVariants = collect($validated['variant_quantities'] ?? [])
             ->map(fn ($qty) => (int) $qty)
             ->filter(fn (int $qty) => $qty > 0);
 
-        if ($selected->isEmpty()) {
+        if ($selectedProducts->isEmpty() && $selectedVariants->isEmpty()) {
             throw ValidationException::withMessages([
                 'quantities' => 'Please select at least one product quantity to place an order.',
             ]);
         }
 
         $isPaystackCheckout = $validated['payment_method'] === 'paystack';
-        $order = DB::transaction(function () use ($request, $store, $validated, $selected, $deliveryZone, $deliveryFee, $isPaystackCheckout, $paystack): Order {
-            $products = Product::where('store_id', $store->id)
-                ->where('is_active', true)
-                ->whereIn('id', $selected->keys()->all())
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-
-            if ($products->count() !== $selected->count()) {
-                throw ValidationException::withMessages([
-                    'quantities' => 'One or more selected products are no longer available.',
-                ]);
-            }
-
+        $couponService = app(CouponService::class);
+        $lowStockAlerts = [];
+        $order = DB::transaction(function () use ($request, $store, $validated, $selectedProducts, $selectedVariants, $deliveryZone, $deliveryFee, $isPaystackCheckout, $paystack, $couponService, &$lowStockAlerts): Order {
             $subtotal = 0;
             $preparedItems = [];
 
-            foreach ($selected as $productId => $qty) {
-                /** @var Product $product */
-                $product = $products[$productId];
+            if ($selectedProducts->isNotEmpty()) {
+                $products = Product::where('store_id', $store->id)
+                    ->where('is_active', true)
+                    ->where('moderation_status', '!=', 'hidden')
+                    ->whereIn('id', $selectedProducts->keys()->all())
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
 
-                if ($product->stock < $qty) {
+                if ($products->count() !== $selectedProducts->count()) {
                     throw ValidationException::withMessages([
-                        'quantities' => "Not enough stock for {$product->name} (only {$product->stock} left).",
+                        'quantities' => 'One or more selected products are no longer available.',
                     ]);
                 }
 
-                $product->decrement('stock', $qty);
+                foreach ($selectedProducts as $productId => $qty) {
+                    /** @var Product $product */
+                    $product = $products[$productId];
 
-                $lineTotal = round((float) $product->price * $qty, 2);
-                $subtotal += $lineTotal;
+                    if ($product->stock < $qty) {
+                        throw ValidationException::withMessages([
+                            'quantities' => "Not enough stock for {$product->name} (only {$product->stock} left).",
+                        ]);
+                    }
 
-                $preparedItems[] = [
-                    'product_id' => $product->id,
-                    'product_name' => $product->name,
-                    'unit_price' => $product->price,
-                    'quantity' => $qty,
-                    'line_total' => $lineTotal,
-                ];
+                    $product->decrement('stock', $qty);
+                    $lowStockAlerts[] = [$product->fresh(), null];
+
+                    $lineTotal = round((float) $product->price * $qty, 2);
+                    $subtotal += $lineTotal;
+
+                    $preparedItems[] = [
+                        'product_id' => $product->id,
+                        'product_variant_id' => null,
+                        'product_name' => $product->name,
+                        'variant_name' => null,
+                        'unit_price' => $product->price,
+                        'quantity' => $qty,
+                        'line_total' => $lineTotal,
+                    ];
+                }
+            }
+
+            if ($selectedVariants->isNotEmpty()) {
+                $variants = ProductVariant::with('product')
+                    ->where('is_active', true)
+                    ->whereIn('id', $selectedVariants->keys()->all())
+                    ->whereHas('product', fn ($q) => $q->where('store_id', $store->id)->where('is_active', true)->where('moderation_status', '!=', 'hidden'))
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                if ($variants->count() !== $selectedVariants->count()) {
+                    throw ValidationException::withMessages([
+                        'variant_quantities' => 'One or more selected product options are no longer available.',
+                    ]);
+                }
+
+                foreach ($selectedVariants as $variantId => $qty) {
+                    /** @var ProductVariant $variant */
+                    $variant = $variants[$variantId];
+                    $product = $variant->product;
+
+                    if ($variant->stock < $qty) {
+                        throw ValidationException::withMessages([
+                            'variant_quantities' => "Not enough stock for {$product->name} ({$variant->name}) — only {$variant->stock} left.",
+                        ]);
+                    }
+
+                    $variant->decrement('stock', $qty);
+                    $product->syncStockFromVariants();
+                    $lowStockAlerts[] = [$product->fresh(), $variant->fresh()];
+
+                    $unitPrice = $variant->effectivePrice();
+                    $lineTotal = round($unitPrice * $qty, 2);
+                    $subtotal += $lineTotal;
+
+                    $preparedItems[] = [
+                        'product_id' => $product->id,
+                        'product_variant_id' => $variant->id,
+                        'product_name' => $product->name,
+                        'variant_name' => $variant->name,
+                        'unit_price' => $unitPrice,
+                        'quantity' => $qty,
+                        'line_total' => $lineTotal,
+                    ];
+                }
             }
 
             $subtotal = round($subtotal, 2);
-            $total = round($subtotal + $deliveryFee, 2);
+
+            if ($validated['fulfillment_type'] === 'hostel_delivery'
+                && $store->free_delivery_threshold !== null
+                && $subtotal >= (float) $store->free_delivery_threshold) {
+                $deliveryFee = 0.0;
+            }
+
+            $appliedCoupon = null;
+            $discountAmount = 0.0;
+            if (filled($validated['coupon_code'] ?? null)) {
+                $resolvedCoupon = $couponService->validateForStore($store, (string) $validated['coupon_code'], $subtotal, true);
+                $appliedCoupon = $resolvedCoupon['coupon'];
+                $discountAmount = $resolvedCoupon['discount'];
+                $appliedCoupon->increment('used_count');
+            }
+
+            $total = max(0.0, round($subtotal - $discountAmount + $deliveryFee, 2));
             $reference = $isPaystackCheckout ? 'CS-PAY-' . strtoupper(Str::random(24)) : null;
             $order = Order::create([
                 'store_id' => $store->id,
@@ -389,6 +576,8 @@ class StorefrontController extends Controller
                 'delivery_zone' => $deliveryZone['name'] ?? null,
                 'subtotal' => $subtotal,
                 'delivery_fee' => $deliveryFee,
+                'coupon_code' => $appliedCoupon?->code,
+                'discount_amount' => $discountAmount,
                 'total' => $total,
                 'payment_total' => $isPaystackCheckout ? $paystack->customerTotal($total, $store) : null,
                 'notes' => $validated['notes'] ?? null,
@@ -400,6 +589,13 @@ class StorefrontController extends Controller
 
             return $order->load(['items', 'store']);
         });
+
+        $notifications->notifyOrderPlaced($order);
+        foreach ($lowStockAlerts as [$lowProduct, $lowVariant]) {
+            if ($lowProduct) {
+                $notifications->notifyLowStock($lowProduct, $lowVariant);
+            }
+        }
 
         if ($isPaystackCheckout) {
             try {
@@ -421,6 +617,15 @@ class StorefrontController extends Controller
                     }
 
                     foreach ($locked->items->sortBy('product_id') as $item) {
+                        if ($item->product_variant_id) {
+                            $variant = ProductVariant::query()->whereKey($item->product_variant_id)->lockForUpdate()->first();
+                            if ($variant) {
+                                $variant->increment('stock', $item->quantity);
+                                $variant->product?->syncStockFromVariants();
+                                continue;
+                            }
+                        }
+
                         Product::query()->whereKey($item->product_id)->lockForUpdate()->first()?->increment('stock', $item->quantity);
                     }
 
@@ -442,6 +647,67 @@ class StorefrontController extends Controller
             'contact_url' => $store->contactUrl($contactMethod, $contactMethod === 'whatsapp' ? $summary : null),
             'order_summary' => $summary,
         ], 201);
+    }
+
+    public function validateCoupon(Request $request, Store $store, CouponService $coupons): JsonResponse
+    {
+        abort_unless($store->is_active && $store->status === 'active' && $store->suspended_at === null, 404);
+
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:40'],
+            'subtotal' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $resolved = $coupons->validateForStore($store, $validated['code'], (float) $validated['subtotal']);
+
+        return response()->json([
+            'code' => $resolved['coupon']->code,
+            'type' => $resolved['coupon']->type,
+            'value' => (float) $resolved['coupon']->value,
+            'discount' => (float) $resolved['discount'],
+        ]);
+    }
+
+    public function createBooking(
+        Request $request,
+        Store $store,
+        Product $product,
+        NotificationDispatcher $notifications,
+    ): JsonResponse|\Illuminate\Http\RedirectResponse {
+        abort_unless($store->is_active && $store->status === 'active' && $store->suspended_at === null, 404);
+        abort_unless($product->store_id === $store->id && $product->is_active && $product->is_service, 404);
+
+        $validated = $request->validate([
+            'buyer_name' => ['required', 'string', 'max:120'],
+            'buyer_phone' => ['required', 'string', 'max:30'],
+            'buyer_email' => ['nullable', 'email', 'max:255'],
+            'scheduled_date' => ['required', 'date', 'after_or_equal:today'],
+            'time_slot' => ['required', 'string', 'max:60'],
+            'location_note' => ['nullable', 'string', 'max:200'],
+            'custom_requirements' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $booking = ServiceBooking::create([
+            'store_id' => $store->id,
+            'product_id' => $product->id,
+            'user_id' => $request->user()?->id,
+            'buyer_name' => $validated['buyer_name'],
+            'buyer_phone' => $validated['buyer_phone'],
+            'buyer_email' => $validated['buyer_email'] ?? $request->user()?->email,
+            'scheduled_date' => $validated['scheduled_date'],
+            'time_slot' => $validated['time_slot'],
+            'location_note' => $validated['location_note'] ?? null,
+            'custom_requirements' => $validated['custom_requirements'] ?? null,
+            'status' => 'requested',
+        ]);
+
+        $notifications->notifyBookingCreated($booking);
+
+        if ($request->expectsJson()) {
+            return response()->json(['booking' => $booking], 201);
+        }
+
+        return back()->with('status', "Booking request submitted for {$validated['scheduled_date']} ({$validated['time_slot']}).");
     }
 
     public function confirmation(Request $request, Store $store, string $orderNumber)
@@ -481,6 +747,8 @@ class StorefrontController extends Controller
                 'buyerPhone' => $order->buyer_phone,
                 'buyerEmail' => $order->buyer_email,
                 'subtotal' => (float) $order->subtotal,
+                'couponCode' => $order->coupon_code,
+                'discountAmount' => (float) $order->discount_amount,
                 'total' => (float) $order->total,
                 'vatAmount' => $vatAmount,
                 'paymentFee' => (float) $order->payment_fee,
@@ -534,6 +802,9 @@ class StorefrontController extends Controller
             e($formatNaira((float) $item->line_total)),
         ))->implode('');
 
+        $discountRow = (float) $order->discount_amount > 0
+            ? '<tr><td>Discount' . ($order->coupon_code ? ' (' . e($order->coupon_code) . ')' : '') . '</td><td class="amt">−' . e($formatNaira((float) $order->discount_amount)) . '</td></tr>'
+            : '';
         $deliveryRow = $deliveryFee > 0
             ? '<tr><td>Delivery fee</td><td class="amt">' . e($formatNaira($deliveryFee)) . '</td></tr>'
             : '';
@@ -577,6 +848,7 @@ class StorefrontController extends Controller
             . '</div>'
             . '<table><tbody>'
             . $itemRows
+            . $discountRow
             . $deliveryRow
             . $vatRow
             . $feeRow
