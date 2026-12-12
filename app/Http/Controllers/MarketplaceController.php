@@ -6,8 +6,8 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\CategoryArtwork;
 use App\Support\CatalogSearch;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 
 class MarketplaceController extends Controller
@@ -34,6 +34,10 @@ class MarketplaceController extends Controller
             ->when($category !== '', fn ($q) => $q->where('category', $category))
             ->when($hall !== '', fn ($q) => $q->where('campus_zone', $hall))
             ->when($businessType !== '', fn ($q) => $q->where('business_type', $businessType))
+            ->when($minRating !== null && $minRating > 0, fn ($q) => $q->whereRaw(
+                '(SELECT COALESCE(AVG(rating), 0) FROM reviews WHERE reviews.store_id = stores.id AND reviews.is_hidden = 0) >= ?',
+                [$minRating],
+            ))
             ->orderByRaw("CASE WHEN billing_tier = 'paid' THEN 0 ELSE 1 END")
             ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 0 ELSE 1 END")
             ->latest();
@@ -50,37 +54,20 @@ class MarketplaceController extends Controller
         }
 
         $stores = $storesQuery->get();
-        if ($minRating !== null && $minRating > 0) {
-            $stores = $stores->filter(fn (Store $s) => (float) ($s->rating_avg ?? 0) >= $minRating)->values();
-        }
         if ($search !== '' && $stores->isEmpty()) {
             $stores = $this->findSimilarStores($search, $category);
         }
 
-        $productQuery = Product::query()
-            ->with(['store' => fn ($q) => $q->withAvg(['reviews as rating_avg' => fn ($r) => $r->published()], 'rating')])
-            ->where('is_active', true)
-            ->where('moderation_status', '!=', 'hidden')
-            ->whereHas('store', function ($query) use ($category, $hall, $businessType) {
-                $query->active()
-                    ->when($category !== '', fn ($q) => $q->where('category', $category))
-                    ->when($hall !== '', fn ($q) => $q->where('campus_zone', $hall))
-                    ->when($businessType !== '', fn ($q) => $q->where('business_type', $businessType));
-            })
-            ->when($search !== '', fn ($query) => $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
-            }))
-            ->when($inStock, fn ($q) => $q->where('stock', '>', 0))
-            ->when($minPrice !== null, fn ($q) => $q->where('price', '>=', $minPrice))
-            ->when($maxPrice !== null, fn ($q) => $q->where('price', '<=', $maxPrice));
-
-        match ($sort) {
-            'price_asc' => $productQuery->orderBy('price'),
-            'price_desc' => $productQuery->orderByDesc('price'),
-            'newest' => $productQuery->latest(),
-            default => $productQuery->orderByRaw("(SELECT billing_tier FROM stores WHERE stores.id = products.store_id) = 'paid' DESC")->latest(),
-        };
+        $productQuery = $this->activeCatalogProductsQuery(
+            search: $search,
+            category: $category,
+            hall: $hall,
+            businessType: $businessType,
+            sort: $sort,
+            inStock: $inStock,
+            minPrice: $minPrice,
+            maxPrice: $maxPrice,
+        );
 
         $catalogProducts = $productQuery->take(24)->get();
         if ($search !== '' && $catalogProducts->isEmpty()) {
@@ -101,39 +88,8 @@ class MarketplaceController extends Controller
         }
 
         return Inertia::render('Marketplace/Explore', [
-            'stores' => $stores->map(fn (Store $store) => [
-                'id' => (int) $store->id,
-                'name' => $store->name,
-                'slug' => $store->slug,
-                'bio' => $store->bio,
-                'category' => $store->category,
-                'campusZone' => $store->campus_zone,
-                'ratingAvg' => round((float) ($store->rating_avg ?? 0), 1),
-                'reviewsCount' => (int) ($store->reviews_count ?? 0),
-                'verified' => $store->isVerified(),
-                'billingTier' => $store->billing_tier,
-                'productsCount' => (int) $store->products_count,
-                'coverImageUrl' => $store->cover_image_url,
-                'logoUrl' => $store->logo_url,
-            ])->values(),
-            'products' => $catalogProducts->map(fn (Product $product) => [
-                'id' => (int) $product->id,
-                'name' => $product->name,
-                'slug' => $product->slug,
-                'description' => $product->description,
-                'price' => (float) $product->price,
-                'stock' => (int) $product->stock,
-                'imageUrl' => $product->imageUrl(),
-                'promoTag' => $product->promo_tag,
-                'isService' => (bool) $product->is_service,
-                'store' => [
-                    'name' => $product->store->name,
-                    'slug' => $product->store->slug,
-                    'category' => $product->store->category,
-                    'verified' => $product->store->isVerified(),
-                    'billingTier' => $product->store->billing_tier,
-                ],
-            ])->values(),
+            'stores' => $stores->map(fn (Store $store) => $this->formatStorePreview($store))->values(),
+            'products' => $catalogProducts->map(fn (Product $product) => $this->formatProductPreview($product))->values(),
             'categories' => Store::CATEGORIES,
             'campusZones' => Store::CAMPUS_ZONES,
             'categoryImages' => $categoryImages,
@@ -172,66 +128,26 @@ class MarketplaceController extends Controller
 
         $categoryImages = $this->categoryImages();
 
-        $query = Product::query()
-            ->with('store')
-            ->where('is_active', true)
-            ->where('moderation_status', '!=', 'hidden')
-            ->whereHas('store', function ($query) use ($category, $hall, $businessType) {
-                $query->active()
-                    ->when($category !== '', fn ($q) => $q->where('category', $category))
-                    ->when($hall !== '', fn ($q) => $q->where('campus_zone', $hall))
-                    ->when($businessType !== '', fn ($q) => $q->where('business_type', $businessType));
-            })
-            ->when($search !== '', fn ($query) => $query->where(function ($productQuery) use ($search) {
-                $productQuery->where('name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
-            }))
-            ->when($inStock, fn ($q) => $q->where('stock', '>', 0))
-            ->when($minPrice !== null, fn ($q) => $q->where('price', '>=', $minPrice))
-            ->when($maxPrice !== null, fn ($q) => $q->where('price', '<=', $maxPrice));
-
-        match ($sort) {
-            'price_asc' => $query->orderBy('price'),
-            'price_desc' => $query->orderByDesc('price'),
-            'newest' => $query->latest(),
-            default => $query->orderByRaw("(SELECT billing_tier FROM stores WHERE stores.id = products.store_id) = 'paid' DESC")->latest(),
-        };
+        $query = $this->activeCatalogProductsQuery(
+            search: $search,
+            category: $category,
+            hall: $hall,
+            businessType: $businessType,
+            sort: $sort,
+            inStock: $inStock,
+            minPrice: $minPrice,
+            maxPrice: $maxPrice,
+        );
 
         $paginated = $query->paginate(24)->withQueryString();
         $products = $paginated->getCollection();
-        $pagination = [
-            'currentPage' => $paginated->currentPage(),
-            'lastPage' => $paginated->lastPage(),
-            'total' => $paginated->total(),
-            'links' => $paginated->linkCollection()->map(fn ($link) => [
-                'url' => $link['url'],
-                'label' => $link['label'],
-                'active' => $link['active'],
-            ])->values(),
-        ];
+        $pagination = $this->formatPagination($paginated);
 
         if ($search !== '' && $products->isEmpty() && $paginated->currentPage() === 1) {
             $products = $this->findSimilarProducts($search, $category, 24);
         }
 
-        $productPreviews = $products->map(fn (Product $product) => [
-            'id' => (int) $product->id,
-            'name' => $product->name,
-            'slug' => $product->slug,
-            'description' => $product->description,
-            'promoTag' => $product->promo_tag,
-            'price' => (float) $product->price,
-            'stock' => (int) $product->stock,
-            'imageUrl' => $product->imageUrl(),
-            'isService' => (bool) $product->is_service,
-            'store' => [
-                'name' => $product->store->name,
-                'slug' => $product->store->slug,
-                'category' => $product->store->category,
-                'verified' => $product->store->isVerified(),
-                'billingTier' => $product->store->billing_tier,
-            ],
-        ])->values();
+        $productPreviews = $products->map(fn (Product $product) => $this->formatProductPreview($product))->values();
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -313,36 +229,13 @@ class MarketplaceController extends Controller
 
         $paginated = $query->paginate(18)->withQueryString();
         $stores = $paginated->getCollection();
-        $pagination = [
-            'currentPage' => $paginated->currentPage(),
-            'lastPage' => $paginated->lastPage(),
-            'total' => $paginated->total(),
-            'links' => $paginated->linkCollection()->map(fn ($link) => [
-                'url' => $link['url'],
-                'label' => $link['label'],
-                'active' => $link['active'],
-            ])->values(),
-        ];
+        $pagination = $this->formatPagination($paginated);
 
         if ($search !== '' && $stores->isEmpty() && $paginated->currentPage() === 1) {
             $stores = $this->findSimilarStores($search, $category);
         }
 
-        $storePreviews = $stores->map(fn (Store $store) => [
-            'id' => (int) $store->id,
-            'name' => $store->name,
-            'slug' => $store->slug,
-            'bio' => $store->bio,
-            'category' => $store->category,
-            'campusZone' => $store->campus_zone,
-            'ratingAvg' => round((float) ($store->rating_avg ?? 0), 1),
-            'reviewsCount' => (int) ($store->reviews_count ?? 0),
-            'verified' => $store->isVerified(),
-            'billingTier' => $store->billing_tier,
-            'productsCount' => (int) $store->products_count,
-            'coverImageUrl' => $store->cover_image_url,
-            'logoUrl' => $store->logo_url,
-        ])->values();
+        $storePreviews = $stores->map(fn (Store $store) => $this->formatStorePreview($store))->values();
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -378,6 +271,103 @@ class MarketplaceController extends Controller
             'imageUrl' => url('/images/campus-store-logo.png'),
             'url' => route('shops.list'),
         ]);
+    }
+
+    private function activeCatalogProductsQuery(
+        string $search,
+        string $category,
+        string $hall,
+        string $businessType,
+        string $sort,
+        bool $inStock,
+        ?float $minPrice,
+        ?float $maxPrice,
+    ) {
+        $query = Product::query()
+            ->select('products.*')
+            ->join('stores', 'stores.id', '=', 'products.store_id')
+            ->with('store')
+            ->where('products.is_active', true)
+            ->where('products.moderation_status', '!=', 'hidden')
+            ->where('stores.is_active', true)
+            ->where('stores.status', 'active')
+            ->whereNull('stores.suspended_at')
+            ->when($category !== '', fn ($q) => $q->where('stores.category', $category))
+            ->when($hall !== '', fn ($q) => $q->where('stores.campus_zone', $hall))
+            ->when($businessType !== '', fn ($q) => $q->where('stores.business_type', $businessType))
+            ->when($search !== '', fn ($q) => $q->where(function ($productQuery) use ($search) {
+                $productQuery->where('products.name', 'like', "%{$search}%")
+                    ->orWhere('products.description', 'like', "%{$search}%");
+            }))
+            ->when($inStock, fn ($q) => $q->where('products.stock', '>', 0))
+            ->when($minPrice !== null, fn ($q) => $q->where('products.price', '>=', $minPrice))
+            ->when($maxPrice !== null, fn ($q) => $q->where('products.price', '<=', $maxPrice));
+
+        return match ($sort) {
+            'price_asc' => $query->orderBy('products.price'),
+            'price_desc' => $query->orderByDesc('products.price'),
+            'newest' => $query->latest('products.created_at'),
+            default => $query->orderByRaw("CASE WHEN stores.billing_tier = 'paid' THEN 0 ELSE 1 END")
+                ->latest('products.created_at'),
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private function formatStorePreview(Store $store): array
+    {
+        return [
+            'id' => (int) $store->id,
+            'name' => $store->name,
+            'slug' => $store->slug,
+            'bio' => $store->bio,
+            'category' => $store->category,
+            'campusZone' => $store->campus_zone,
+            'ratingAvg' => round((float) ($store->rating_avg ?? 0), 1),
+            'reviewsCount' => (int) ($store->reviews_count ?? 0),
+            'verified' => $store->isVerified(),
+            'billingTier' => $store->billing_tier,
+            'productsCount' => (int) $store->products_count,
+            'coverImageUrl' => $store->cover_image_url,
+            'logoUrl' => $store->logo_url,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function formatProductPreview(Product $product): array
+    {
+        return [
+            'id' => (int) $product->id,
+            'name' => $product->name,
+            'slug' => $product->slug,
+            'description' => $product->description,
+            'promoTag' => $product->promo_tag,
+            'price' => (float) $product->price,
+            'stock' => (int) $product->stock,
+            'imageUrl' => $product->imageUrl(),
+            'isService' => (bool) $product->is_service,
+            'store' => [
+                'name' => $product->store->name,
+                'slug' => $product->store->slug,
+                'category' => $product->store->category,
+                'verified' => $product->store->isVerified(),
+                'billingTier' => $product->store->billing_tier,
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function formatPagination(LengthAwarePaginator $paginated): array
+    {
+        return [
+            'currentPage' => $paginated->currentPage(),
+            'lastPage' => $paginated->lastPage(),
+            'total' => $paginated->total(),
+            'links' => $paginated->linkCollection()->map(fn ($link) => [
+                'url' => $link['url'],
+                'label' => $link['label'],
+                'active' => $link['active'],
+            ])->values(),
+        ];
     }
 
     private function categoryImages(): array

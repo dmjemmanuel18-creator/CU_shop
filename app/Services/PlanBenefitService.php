@@ -10,9 +10,27 @@ use Throwable;
 
 class PlanBenefitService
 {
+    private ?bool $tablesReadyCache = null;
+
+    private bool $defaultsSeeded = false;
+
+    /** @var array<string, PlanBenefit>|null */
+    private ?array $benefitsByKey = null;
+
+    /** @var array<int, array<int, StoreBenefitOverride>> */
+    private array $overridesByStore = [];
+
+    public function flushCache(): void
+    {
+        $this->tablesReadyCache = null;
+        $this->defaultsSeeded = false;
+        $this->benefitsByKey = null;
+        $this->overridesByStore = [];
+    }
+
     public function ensureDefaultsSeeded(): void
     {
-        if (! $this->tablesReady()) {
+        if ($this->defaultsSeeded || ! $this->tablesReady()) {
             return;
         }
 
@@ -79,11 +97,20 @@ class PlanBenefitService
             ],
         ];
 
+        $createdAny = false;
         foreach ($defaults as $entry) {
-            PlanBenefit::firstOrCreate(
+            $benefit = PlanBenefit::firstOrCreate(
                 ['key' => $entry['key']],
                 array_merge($entry, ['is_customized' => false]),
             );
+            if ($benefit->wasRecentlyCreated) {
+                $createdAny = true;
+            }
+        }
+
+        $this->defaultsSeeded = true;
+        if ($createdAny) {
+            $this->benefitsByKey = null;
         }
     }
 
@@ -179,11 +206,8 @@ class PlanBenefitService
 
         $this->ensureDefaultsSeeded();
 
-        return PlanBenefit::query()
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get()
+        return collect($this->allBenefits())
+            ->filter(fn (PlanBenefit $benefit) => (bool) $benefit->is_active)
             ->map(function (PlanBenefit $benefit) use ($tier): ?string {
                 $raw = $tier === 'paid' ? $benefit->paid_value : $benefit->free_value;
                 if (! $benefit->is_customized) {
@@ -232,13 +256,19 @@ class PlanBenefitService
             return null;
         }
 
-        $override = StoreBenefitOverride::query()
-            ->where('store_id', $store->id)
-            ->where('plan_benefit_id', $benefit->id)
-            ->where(function ($query): void {
-                $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
-            })
-            ->first();
+        $storeId = (int) $store->id;
+        if (! array_key_exists($storeId, $this->overridesByStore)) {
+            $this->overridesByStore[$storeId] = StoreBenefitOverride::query()
+                ->where('store_id', $storeId)
+                ->where(function ($query): void {
+                    $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                })
+                ->get()
+                ->keyBy('plan_benefit_id')
+                ->all();
+        }
+
+        $override = $this->overridesByStore[$storeId][(int) $benefit->id] ?? null;
 
         if ($override) {
             return (string) $override->value;
@@ -253,13 +283,30 @@ class PlanBenefitService
             : (string) $benefit->free_value;
     }
 
-    private function findBenefit(string $key): ?PlanBenefit
+    /** @return array<string, PlanBenefit> */
+    private function allBenefits(): array
     {
-        if (! $this->tablesReady()) {
-            return null;
+        if ($this->benefitsByKey !== null) {
+            return $this->benefitsByKey;
         }
 
-        return PlanBenefit::where('key', $key)->first();
+        if (! $this->tablesReady()) {
+            return [];
+        }
+
+        $this->benefitsByKey = PlanBenefit::query()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->keyBy('key')
+            ->all();
+
+        return $this->benefitsByKey;
+    }
+
+    private function findBenefit(string $key): ?PlanBenefit
+    {
+        return $this->allBenefits()[$key] ?? null;
     }
 
     private function toBool(string $value): bool
@@ -269,8 +316,18 @@ class PlanBenefitService
 
     private function tablesReady(): bool
     {
+        if ($this->tablesReadyCache === true) {
+            return true;
+        }
+
         try {
-            return Schema::hasTable('plan_benefits') && Schema::hasTable('store_benefit_overrides');
+            if (Schema::hasTable('plan_benefits') && Schema::hasTable('store_benefit_overrides')) {
+                $this->tablesReadyCache = true;
+
+                return true;
+            }
+
+            return false;
         } catch (Throwable) {
             return false;
         }

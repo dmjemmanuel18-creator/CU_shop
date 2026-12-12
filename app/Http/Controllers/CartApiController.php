@@ -92,17 +92,42 @@ class CartApiController extends Controller
         ]);
 
         $userId = $request->user()->id;
-        foreach ($validated['items'] as $entry) {
-            $product = Product::where('is_active', true)->where('moderation_status', '!=', 'hidden')->find($entry['id']);
+        $entries = $validated['items'];
+        $productIds = array_values(array_unique(array_map(fn ($entry) => (int) $entry['id'], $entries)));
+        $variantIds = array_values(array_unique(array_filter(array_map(
+            fn ($entry) => isset($entry['variantId']) ? (int) $entry['variantId'] : null,
+            $entries,
+        ))));
+
+        $productsById = Product::where('is_active', true)
+            ->where('moderation_status', '!=', 'hidden')
+            ->whereIn('id', $productIds)
+            ->get()
+            ->keyBy('id');
+
+        $variantsById = $variantIds !== []
+            ? ProductVariant::where('is_active', true)
+                ->whereIn('id', $variantIds)
+                ->get()
+                ->keyBy('id')
+            : collect();
+
+        $existingByKey = CartItem::where('user_id', $userId)
+            ->whereIn('product_id', $productIds)
+            ->get()
+            ->keyBy(fn (CartItem $item) => $item->product_id . ':' . ($item->product_variant_id ?? '0'));
+
+        foreach ($entries as $entry) {
+            $product = $productsById->get((int) $entry['id']);
             if (! $product) {
                 continue;
             }
 
-            $variantId = $entry['variantId'] ?? null;
+            $variantId = isset($entry['variantId']) ? (int) $entry['variantId'] : null;
             $maxStock = $product->stock;
-            if ($variantId) {
-                $variant = ProductVariant::where('product_id', $product->id)->where('is_active', true)->find($variantId);
-                if (! $variant) {
+            if ($variantId !== null) {
+                $variant = $variantsById->get($variantId);
+                if (! $variant || (int) $variant->product_id !== (int) $product->id) {
                     continue;
                 }
                 $maxStock = $variant->stock;
@@ -112,22 +137,21 @@ class CartApiController extends Controller
                 continue;
             }
 
-            $existing = CartItem::where('user_id', $userId)
-                ->where('product_id', $product->id)
-                ->where('product_variant_id', $variantId)
-                ->first();
+            $key = $product->id . ':' . ($variantId ?? '0');
+            $existing = $existingByKey->get($key);
 
             $targetQty = min($maxStock, max($existing?->quantity ?? 0, (int) $entry['quantity']));
             if ($existing) {
                 $existing->update(['quantity' => $targetQty]);
             } else {
-                CartItem::create([
+                $created = CartItem::create([
                     'user_id' => $userId,
                     'store_id' => $product->store_id,
                     'product_id' => $product->id,
                     'product_variant_id' => $variantId,
                     'quantity' => $targetQty,
                 ]);
+                $existingByKey->put($key, $created);
             }
         }
 

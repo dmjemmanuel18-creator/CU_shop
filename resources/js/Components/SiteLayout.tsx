@@ -245,7 +245,7 @@ export default function SiteLayout({ title, headerVariant, children, description
             ) : headerVariant === 'storefront' ? null : (
               <>
                 <Link className="nav-login" href="/login">Log in</Link>
-                <Link className="button button-small button-dark" href="/register">Open your shop <span aria-hidden="true">↗</span></Link>
+                <Link className="button button-small button-dark" href="/register">Sign up <span aria-hidden="true">↗</span></Link>
               </>
             )}
             {headerVariant !== 'storefront' && (
@@ -346,7 +346,7 @@ export default function SiteLayout({ title, headerVariant, children, description
             ) : (
               <div className="nav-mobile-auth">
                 <Link className="button button-light" href="/login" onClick={() => setMobileNavOpen(false)}>Log in</Link>
-                <Link className="button button-dark" href="/register" onClick={() => setMobileNavOpen(false)}>Open your shop <span aria-hidden="true">↗</span></Link>
+                <Link className="button button-dark" href="/register" onClick={() => setMobileNavOpen(false)}>Sign up <span aria-hidden="true">↗</span></Link>
               </div>
             )}
           </nav>

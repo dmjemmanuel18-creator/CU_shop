@@ -3,8 +3,6 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
-use App\Models\Store;
 use App\Support\SellerAdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,15 +51,19 @@ class CustomerController extends Controller
             ->withQueryString();
 
         $phoneKeys = $customers->getCollection()->pluck('buyer_phone_normalized')->all();
-        $latestOrderIds = $store->orders()
-            ->whereIn('buyer_phone_normalized', $phoneKeys)
-            ->selectRaw('MAX(id) as latest_id')
-            ->groupBy('buyer_phone_normalized')
-            ->pluck('latest_id');
-        $latestOrders = $store->orders()
-            ->whereIn('id', $latestOrderIds)
-            ->get(['id', 'buyer_name', 'buyer_phone', 'buyer_phone_normalized', 'buyer_email'])
-            ->keyBy('buyer_phone_normalized');
+        if ($phoneKeys === []) {
+            $latestOrders = collect();
+        } else {
+            $latestOrderIds = $store->orders()
+                ->whereIn('buyer_phone_normalized', $phoneKeys)
+                ->selectRaw('MAX(id) as latest_id')
+                ->groupBy('buyer_phone_normalized')
+                ->pluck('latest_id');
+            $latestOrders = $store->orders()
+                ->whereIn('id', $latestOrderIds)
+                ->get(['id', 'buyer_name', 'buyer_phone', 'buyer_phone_normalized', 'buyer_email'])
+                ->keyBy('buyer_phone_normalized');
+        }
 
         $customers->setCollection($customers->getCollection()->map(function ($customer) use ($latestOrders) {
             $latest = $latestOrders->get($customer->buyer_phone_normalized);

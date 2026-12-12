@@ -27,7 +27,7 @@ class OrderController extends Controller
         }
 
         $filter = (string) $request->query('filter', 'all');
-        $query = $store->orders()->with(['items', 'store', 'refundRequests', 'disputes', 'messages.sender:id,name'])->latest();
+        $query = $store->orders()->with(['items', 'refundRequests', 'disputes', 'messages.sender:id,name'])->latest();
 
         if ($filter === 'paid') {
             $query->where('payment_status', 'paid');
@@ -54,7 +54,7 @@ class OrderController extends Controller
             'orderNumber' => $order->order_number,
             'buyerName' => $order->buyer_name,
             'buyerPhone' => $order->buyer_phone,
-            'buyerWhatsAppUrl' => $this->buyerWhatsAppUrl($order),
+            'buyerWhatsAppUrl' => $this->buyerWhatsAppUrl($order, $store->name),
             'status' => $order->status,
             'paymentStatus' => $order->payment_status,
             'paymentMethod' => $order->payment_method,
@@ -181,14 +181,14 @@ class OrderController extends Controller
         abort_unless($order->store_id === $store->id, 404);
     }
 
-    private function buyerWhatsAppUrl(Order $order): ?string
+    private function buyerWhatsAppUrl(Order $order, string $storeName): ?string
     {
         $number = preg_replace('/\D+/', '', $order->buyer_phone) ?? '';
         if ($number === '') {
             return null;
         }
 
-        $message = "Hi {$order->buyer_name}, this is {$order->store?->name}. I'm following up about your Campus Store order {$order->order_number}.";
+        $message = "Hi {$order->buyer_name}, this is {$storeName}. I'm following up about your Campus Store order {$order->order_number}.";
 
         return 'https://wa.me/' . $number . '?text=' . rawurlencode($message);
     }

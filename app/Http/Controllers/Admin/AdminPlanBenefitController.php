@@ -120,10 +120,12 @@ class AdminPlanBenefitController extends Controller
             request: $request,
         );
 
+        $benefitService->flushCache();
+
         return back()->with('status', "Plan benefit \"{$benefit->name}\" created.");
     }
 
-    public function update(Request $request, PlanBenefit $benefit, AuditLogger $audit): RedirectResponse
+    public function update(Request $request, PlanBenefit $benefit, PlanBenefitService $benefitService, AuditLogger $audit): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -160,10 +162,12 @@ class AdminPlanBenefitController extends Controller
             request: $request,
         );
 
+        $benefitService->flushCache();
+
         return back()->with('status', "Plan benefit \"{$benefit->name}\" updated.");
     }
 
-    public function destroy(Request $request, PlanBenefit $benefit, AuditLogger $audit): RedirectResponse
+    public function destroy(Request $request, PlanBenefit $benefit, PlanBenefitService $benefitService, AuditLogger $audit): RedirectResponse
     {
         if ($benefit->isCore()) {
             throw ValidationException::withMessages([
@@ -177,6 +181,7 @@ class AdminPlanBenefitController extends Controller
 
         $snapshot = $benefit->only(['id', 'key', 'name']);
         $benefit->delete();
+        $benefitService->flushCache();
 
         $audit->log(
             actor: $request->user(),
@@ -191,7 +196,7 @@ class AdminPlanBenefitController extends Controller
         return back()->with('status', "Plan benefit \"{$snapshot['name']}\" deleted.");
     }
 
-    public function upsertStoreOverride(Request $request, AuditLogger $audit): RedirectResponse
+    public function upsertStoreOverride(Request $request, PlanBenefitService $benefitService, AuditLogger $audit): RedirectResponse
     {
         $validated = $request->validate([
             'store_id' => ['required', 'integer', 'exists:stores,id'],
@@ -219,6 +224,7 @@ class AdminPlanBenefitController extends Controller
                 'expires_at' => $validated['expires_at'] ?? null,
             ],
         );
+        $benefitService->flushCache();
 
         $audit->log(
             actor: $request->user(),
@@ -234,7 +240,7 @@ class AdminPlanBenefitController extends Controller
         return back()->with('status', "Override saved for {$store->name} ({$benefit->name}).");
     }
 
-    public function destroyStoreOverride(Request $request, StoreBenefitOverride $override, AuditLogger $audit): RedirectResponse
+    public function destroyStoreOverride(Request $request, StoreBenefitOverride $override, PlanBenefitService $benefitService, AuditLogger $audit): RedirectResponse
     {
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:500'],
@@ -244,6 +250,7 @@ class AdminPlanBenefitController extends Controller
         $before = ['store_id' => $override->store_id, 'benefit' => $override->benefit?->key, 'value' => $override->value];
         $storeName = $override->store?->name ?? 'Shop';
         $override->delete();
+        $benefitService->flushCache();
 
         $audit->log(
             actor: $request->user(),

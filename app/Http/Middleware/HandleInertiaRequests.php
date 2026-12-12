@@ -37,10 +37,6 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
-        $storeSlug = $user?->stores()
-            ->where('status', 'active')
-            ->where('is_active', true)
-            ->value('slug');
 
         return [
             ...parent::share($request),
@@ -48,26 +44,42 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => fn () => $user ? [
                     ...$user->only('id', 'name', 'email', 'role'),
-                    'storeSlug' => $storeSlug,
+                    'storeSlug' => $user->stores()
+                        ->where('status', 'active')
+                        ->where('is_active', true)
+                        ->value('slug'),
                     'emailVerified' => $user->hasVerifiedEmail(),
                     'twoFactorEnabled' => $user->hasTwoFactorEnabled(),
                 ] : null,
             ],
-            'favorites' => fn () => $user ? [
-                'stores' => $user->favorites()->where('favoritable_type', 'store')->pluck('favoritable_id')->map(fn ($id) => (int) $id)->values(),
-                'products' => $user->favorites()->where('favoritable_type', 'product')->pluck('favoritable_id')->map(fn ($id) => (int) $id)->values(),
-            ] : ['stores' => [], 'products' => []],
+            'favorites' => fn () => $user ? (function () use ($user) {
+                $rows = $user->favorites()->get(['favoritable_type', 'favoritable_id']);
+                $stores = [];
+                $products = [];
+                foreach ($rows as $row) {
+                    if ($row->favoritable_type === 'store') {
+                        $stores[] = (int) $row->favoritable_id;
+                    } elseif ($row->favoritable_type === 'product') {
+                        $products[] = (int) $row->favoritable_id;
+                    }
+                }
+
+                return ['stores' => $stores, 'products' => $products];
+            })() : ['stores' => [], 'products' => []],
             'notifications' => fn () => $user ? [
                 'unreadCount' => (int) $user->userNotifications()->whereNull('read_at')->count(),
-                'recent' => $user->userNotifications()->take(8)->get()->map(fn (UserNotification $n) => [
-                    'id' => (int) $n->id,
-                    'type' => $n->type,
-                    'title' => $n->title,
-                    'body' => $n->body,
-                    'actionUrl' => $n->action_url,
-                    'readAt' => $n->read_at?->toIso8601String(),
-                    'createdAt' => $n->created_at?->toIso8601String(),
-                ])->values(),
+                'recent' => $user->userNotifications()
+                    ->take(8)
+                    ->get(['id', 'type', 'title', 'body', 'action_url', 'read_at', 'created_at'])
+                    ->map(fn (UserNotification $n) => [
+                        'id' => (int) $n->id,
+                        'type' => $n->type,
+                        'title' => $n->title,
+                        'body' => $n->body,
+                        'actionUrl' => $n->action_url,
+                        'readAt' => $n->read_at?->toIso8601String(),
+                        'createdAt' => $n->created_at?->toIso8601String(),
+                    ])->values(),
             ] : ['unreadCount' => 0, 'recent' => []],
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),

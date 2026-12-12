@@ -95,12 +95,16 @@ class Product extends Model
 
     public function syncStockFromVariants(): void
     {
-        $activeVariants = $this->variants()->where('is_active', true)->get();
-        if ($activeVariants->isEmpty()) {
+        $summary = $this->variants()
+            ->where('is_active', true)
+            ->selectRaw('COUNT(*) as active_count, COALESCE(SUM(stock), 0) as total_stock')
+            ->first();
+
+        if (! $summary || (int) $summary->active_count === 0) {
             return;
         }
 
-        $this->update(['stock' => (int) $activeVariants->sum('stock')]);
+        $this->update(['stock' => (int) $summary->total_stock]);
     }
 
     public function imageUrl(): ?string

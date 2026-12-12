@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Jobs\DeliverNotificationJob;
-use App\Mail\TransactionalMail;
 use App\Models\NotificationLog;
 use App\Models\Order;
 use App\Models\OrderDispute;
@@ -16,7 +15,6 @@ use App\Models\ServiceBooking;
 use App\Models\Store;
 use App\Models\User;
 use App\Models\UserNotification;
-use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 class NotificationDispatcher

@@ -37,6 +37,7 @@ class SellerAdminContext
     public static function pageProps(Request $request, Store $activeStore): array
     {
         $stores = $request->user()->stores()->withCount(['products', 'orders'])->latest()->get();
+        $matched = $stores->firstWhere('id', $activeStore->id);
 
         return [
             'stores' => $stores->map(fn (Store $store) => [
@@ -62,8 +63,8 @@ class SellerAdminContext
                 'tagline' => $activeStore->tagline,
                 'subcategories' => $activeStore->subcategories ?? [],
                 'logoUrl' => $activeStore->logo_url,
-                'productsCount' => (int) $activeStore->products()->count(),
-                'ordersCount' => (int) $activeStore->orders()->count(),
+                'productsCount' => (int) ($matched?->products_count ?? $activeStore->products()->count()),
+                'ordersCount' => (int) ($matched?->orders_count ?? $activeStore->orders()->count()),
             ],
         ];
     }

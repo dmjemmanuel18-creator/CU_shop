@@ -11,6 +11,7 @@ export interface CampusCartItem extends ProductPreview {
 const CART_KEY = 'campus-store-cart-v1';
 const CART_EVENT = 'campus-store-cart-updated';
 let syncedForUserId: number | null = null;
+let cachedCart: CampusCartItem[] | null = null;
 
 function matchesCartLine(item: CampusCartItem, storeSlug: string, productId: number, variantId?: number | null): boolean {
   return item.store.slug === storeSlug
@@ -18,22 +19,32 @@ function matchesCartLine(item: CampusCartItem, storeSlug: string, productId: num
     && (item.variantId ?? null) === (variantId ?? null);
 }
 
-function readCart(): CampusCartItem[] {
+function readCart(forceRefresh = false): CampusCartItem[] {
+  if (!forceRefresh && cachedCart !== null) {
+    return cachedCart;
+  }
+
   try {
     const value: unknown = JSON.parse(window.localStorage.getItem(CART_KEY) ?? '[]');
-    if (!Array.isArray(value)) return [];
+    if (!Array.isArray(value)) {
+      cachedCart = [];
+      return cachedCart;
+    }
 
-    return value.filter((item): item is CampusCartItem => Boolean(
+    cachedCart = value.filter((item): item is CampusCartItem => Boolean(
       item && typeof item.id === 'number' && typeof item.name === 'string'
       && typeof item.slug === 'string' && typeof item.quantity === 'number'
       && item.quantity > 0 && item.store && typeof item.store.slug === 'string'
     ));
+    return cachedCart;
   } catch {
-    return [];
+    cachedCart = [];
+    return cachedCart;
   }
 }
 
 function persistCart(items: CampusCartItem[]): void {
+  cachedCart = items;
   window.localStorage.setItem(CART_KEY, JSON.stringify(items));
   window.dispatchEvent(new Event(CART_EVENT));
 }
@@ -65,13 +76,18 @@ export function useCampusCart() {
   const [items, setItems] = useState<CampusCartItem[]>([]);
 
   useEffect(() => {
-    const sync = () => setItems(readCart());
-    sync();
-    window.addEventListener(CART_EVENT, sync);
-    window.addEventListener('storage', sync);
+    const syncLocal = () => setItems(readCart());
+    const syncStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === CART_KEY) {
+        setItems(readCart(true));
+      }
+    };
+    syncLocal();
+    window.addEventListener(CART_EVENT, syncLocal);
+    window.addEventListener('storage', syncStorage);
     return () => {
-      window.removeEventListener(CART_EVENT, sync);
-      window.removeEventListener('storage', sync);
+      window.removeEventListener(CART_EVENT, syncLocal);
+      window.removeEventListener('storage', syncStorage);
     };
   }, []);
 
@@ -91,29 +107,29 @@ export function useCampusCart() {
     }));
 
     void (async () => {
-      const merged = guestItems.length > 0
-        ? await apiCartRequest('/api/cart/merge', 'POST', { items: guestItems })
-        : null;
-      if (merged) {
-        persistCart(merged);
-        setItems(merged);
-        return;
-      }
-      const res = await fetch('/api/cart', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.items)) {
-          persistCart(data.items as CampusCartItem[]);
-          setItems(data.items as CampusCartItem[]);
+      try {
+        const merged = guestItems.length > 0
+          ? await apiCartRequest('/api/cart/merge', 'POST', { items: guestItems })
+          : null;
+        if (merged) {
+          persistCart(merged);
+          return;
         }
+        const res = await fetch('/api/cart', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.items)) {
+            persistCart(data.items as CampusCartItem[]);
+          }
+        }
+      } catch {
+        // Ignore transient network errors when syncing cart in background.
       }
     })();
   }, [authUserId]);
 
   function updateCart(update: (current: CampusCartItem[]) => CampusCartItem[]) {
-    const next = update(readCart());
-    persistCart(next);
-    setItems(next);
+    persistCart(update(readCart()));
   }
 
   function addItem(

@@ -20,7 +20,7 @@ class PayoutReconciliationService
             ->where('payment_method', 'paystack')
             ->whereIn('payment_status', ['paid', 'refund_pending', 'refunded'])
             ->latest()
-            ->get();
+            ->get(['id', 'order_number', 'payment_status', 'payment_reference', 'total', 'payment_total', 'payment_fee', 'paid_at', 'created_at']);
 
         $paidOrders = $orders->where('payment_status', 'paid');
         $grossSales = round((float) $paidOrders->sum('total'), 2);
@@ -130,10 +130,10 @@ class PayoutReconciliationService
 
     public function forPlatform(): array
     {
-        $paidOrders = Order::with('store')
+        $paidOrders = Order::with('store:id,billing_tier')
             ->where('payment_method', 'paystack')
             ->where('payment_status', 'paid')
-            ->get();
+            ->get(['id', 'store_id', 'total', 'payment_total', 'payment_fee']);
 
         $grossSales = round((float) $paidOrders->sum('total'), 2);
         $buyerVat = round((float) $paidOrders->sum(fn (Order $order) => $order->payment_total !== null

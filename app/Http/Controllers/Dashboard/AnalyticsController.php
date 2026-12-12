@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
-use App\Models\Store;
 use App\Support\SellerAdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,10 +20,18 @@ class AnalyticsController extends Controller
             return $store;
         }
 
-        $paidOrders = $store->orders()->where('payment_status', 'paid');
-        $paidCount = (clone $paidOrders)->count();
-        $paidSales = (float) (clone $paidOrders)->sum('total');
-        $salesByDay = (clone $paidOrders)
+        $orderStats = $store->orders()
+            ->selectRaw("
+                COUNT(*) as all_orders,
+                COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN 1 ELSE 0 END), 0) as paid_orders,
+                COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total ELSE 0 END), 0) as paid_sales
+            ")
+            ->first();
+        $paidCount = (int) ($orderStats?->paid_orders ?? 0);
+        $paidSales = (float) ($orderStats?->paid_sales ?? 0);
+
+        $salesByDay = $store->orders()
+            ->where('payment_status', 'paid')
             ->where('paid_at', '>=', now()->subDays(6)->startOfDay())
             ->get(['paid_at', 'total'])
             ->groupBy(fn (Order $order) => $order->paid_at?->toDateString())
@@ -41,9 +48,11 @@ class AnalyticsController extends Controller
         })->values();
 
         $topProducts = OrderItem::query()
-            ->whereHas('order', fn ($query) => $query->where('store_id', $store->id)->where('payment_status', 'paid'))
-            ->selectRaw('product_name, SUM(quantity) as units_sold, SUM(line_total) as sales_total')
-            ->groupBy('product_name')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.store_id', $store->id)
+            ->where('orders.payment_status', 'paid')
+            ->selectRaw('order_items.product_name, SUM(order_items.quantity) as units_sold, SUM(order_items.line_total) as sales_total')
+            ->groupBy('order_items.product_name')
             ->orderByDesc('units_sold')
             ->take(5)
             ->get()
@@ -68,7 +77,7 @@ class AnalyticsController extends Controller
                     'paidOrders' => $paidCount,
                     'averageOrderValue' => $paidCount > 0 ? round($paidSales / $paidCount, 2) : 0,
                     'lowStockCount' => (clone $store->products())->where('is_active', true)->where('stock', '<=', 5)->count(),
-                    'allOrders' => $store->orders()->count(),
+                    'allOrders' => (int) ($orderStats?->all_orders ?? 0),
                 ],
                 'dailySales' => $dailySales,
                 'topProducts' => $topProducts,

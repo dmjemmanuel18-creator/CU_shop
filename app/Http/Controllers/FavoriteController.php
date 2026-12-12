@@ -21,49 +21,53 @@ class FavoriteController extends Controller
         $storeIds = $favorites->where('favoritable_type', 'store')->pluck('favoritable_id')->all();
         $productIds = $favorites->where('favoritable_type', 'product')->pluck('favoritable_id')->all();
 
-        $stores = Store::query()
-            ->active()
-            ->whereIn('id', $storeIds)
-            ->withCount(['products' => fn ($query) => $query->where('is_active', true)])
-            ->get()
-            ->map(fn (Store $store) => [
-                'id' => (int) $store->id,
-                'name' => $store->name,
-                'slug' => $store->slug,
-                'bio' => $store->bio,
-                'category' => $store->category,
-                'verified' => $store->isVerified(),
-                'billingTier' => $store->billing_tier,
-                'productsCount' => (int) $store->products_count,
-                'logoUrl' => $store->logo_url,
-                'coverImageUrl' => $store->cover_image_url,
-            ])->values();
+        $stores = $storeIds === []
+            ? collect()
+            : Store::query()
+                ->active()
+                ->whereIn('id', $storeIds)
+                ->withCount(['products' => fn ($query) => $query->where('is_active', true)])
+                ->get()
+                ->map(fn (Store $store) => [
+                    'id' => (int) $store->id,
+                    'name' => $store->name,
+                    'slug' => $store->slug,
+                    'bio' => $store->bio,
+                    'category' => $store->category,
+                    'verified' => $store->isVerified(),
+                    'billingTier' => $store->billing_tier,
+                    'productsCount' => (int) $store->products_count,
+                    'logoUrl' => $store->logo_url,
+                    'coverImageUrl' => $store->cover_image_url,
+                ])->values();
 
-        $products = Product::query()
-            ->with('store')
-            ->whereIn('id', $productIds)
-            ->where('is_active', true)
-            ->where('moderation_status', '!=', 'hidden')
-            ->whereHas('store', fn ($query) => $query->active())
-            ->get()
-            ->map(fn (Product $product) => [
-                'id' => (int) $product->id,
-                'name' => $product->name,
-                'slug' => $product->slug,
-                'description' => $product->description,
-                'subcategory' => $product->subcategory,
-                'promoTag' => $product->promo_tag,
-                'price' => (float) $product->price,
-                'stock' => (int) $product->stock,
-                'imageUrl' => $product->imageUrl(),
-                'store' => [
-                    'name' => $product->store->name,
-                    'slug' => $product->store->slug,
-                    'category' => $product->store->category,
-                    'verified' => $product->store->isVerified(),
-                    'billingTier' => $product->store->billing_tier,
-                ],
-            ])->values();
+        $products = $productIds === []
+            ? collect()
+            : Product::query()
+                ->with('store')
+                ->whereIn('id', $productIds)
+                ->where('is_active', true)
+                ->where('moderation_status', '!=', 'hidden')
+                ->whereHas('store', fn ($query) => $query->active())
+                ->get()
+                ->map(fn (Product $product) => [
+                    'id' => (int) $product->id,
+                    'name' => $product->name,
+                    'slug' => $product->slug,
+                    'description' => $product->description,
+                    'subcategory' => $product->subcategory,
+                    'promoTag' => $product->promo_tag,
+                    'price' => (float) $product->price,
+                    'stock' => (int) $product->stock,
+                    'imageUrl' => $product->imageUrl(),
+                    'store' => [
+                        'name' => $product->store->name,
+                        'slug' => $product->store->slug,
+                        'category' => $product->store->category,
+                        'verified' => $product->store->isVerified(),
+                        'billingTier' => $product->store->billing_tier,
+                    ],
+                ])->values();
 
         return Inertia::render('Favorites/Index', [
             'stores' => $stores,

@@ -2,22 +2,27 @@
 
 namespace App\Support;
 
-use App\Models\ModerationReport;
-use App\Models\NotificationLog;
-use App\Models\OrderDispute;
-use App\Models\RefundRequest;
-use App\Models\Store;
+use Illuminate\Support\Facades\DB;
 
 class AdminContext
 {
     public static function badges(): array
     {
+        $row = DB::selectOne("
+            SELECT
+                (SELECT COUNT(*) FROM stores WHERE verification_status = 'pending') AS pending_verifications,
+                (SELECT COUNT(*) FROM moderation_reports WHERE status = 'open') AS open_reports,
+                (SELECT COUNT(*) FROM refund_requests WHERE status IN ('requested', 'failed')) AS open_refunds,
+                (SELECT COUNT(*) FROM order_disputes WHERE status IN ('open', 'seller_responded')) AS open_disputes,
+                (SELECT COUNT(*) FROM notification_logs WHERE status = 'failed') AS failed_notifications
+        ");
+
         return [
-            'pendingVerifications' => Store::where('verification_status', 'pending')->count(),
-            'openReports' => ModerationReport::where('status', 'open')->count(),
-            'openRefunds' => RefundRequest::whereIn('status', ['requested', 'failed'])->count(),
-            'openDisputes' => OrderDispute::whereIn('status', ['open', 'seller_responded'])->count(),
-            'failedNotifications' => NotificationLog::where('status', 'failed')->count(),
+            'pendingVerifications' => (int) ($row->pending_verifications ?? 0),
+            'openReports' => (int) ($row->open_reports ?? 0),
+            'openRefunds' => (int) ($row->open_refunds ?? 0),
+            'openDisputes' => (int) ($row->open_disputes ?? 0),
+            'failedNotifications' => (int) ($row->failed_notifications ?? 0),
         ];
     }
 }

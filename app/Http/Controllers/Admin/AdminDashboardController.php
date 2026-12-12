@@ -4,12 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdminAuditLog;
-use App\Models\Order;
-use App\Models\Product;
-use App\Models\Store;
-use App\Models\User;
 use App\Services\PayoutReconciliationService;
 use App\Support\AdminContext;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,6 +16,18 @@ class AdminDashboardController extends Controller
     {
         $badges = AdminContext::badges();
         $finance = $reconciliation->forPlatform();
+
+        $kpiRow = DB::selectOne("
+            SELECT
+                (SELECT COUNT(*) FROM users) AS total_users,
+                (SELECT COUNT(*) FROM users WHERE role = 'vendor') AS vendors_count,
+                (SELECT COUNT(*) FROM users WHERE is_suspended = 1) AS suspended_users,
+                (SELECT COUNT(*) FROM stores WHERE is_active = 1 AND status = 'active' AND suspended_at IS NULL) AS active_stores,
+                (SELECT COUNT(*) FROM stores) AS total_stores,
+                (SELECT COUNT(*) FROM stores WHERE billing_tier = 'paid') AS pro_stores,
+                (SELECT COUNT(*) FROM products WHERE is_active = 1 AND moderation_status != 'hidden') AS active_products,
+                (SELECT COUNT(*) FROM orders) AS total_orders
+        ");
 
         $recentAuditLogs = AdminAuditLog::with('actor:id,name,email')
             ->latest('id')
@@ -37,14 +46,14 @@ class AdminDashboardController extends Controller
         return Inertia::render('Admin/Overview', [
             'badges' => $badges,
             'kpis' => [
-                'totalUsers' => User::count(),
-                'vendorsCount' => User::where('role', 'vendor')->count(),
-                'suspendedUsers' => User::where('is_suspended', true)->count(),
-                'activeStores' => Store::active()->count(),
-                'totalStores' => Store::count(),
-                'proStores' => Store::where('billing_tier', 'paid')->count(),
-                'activeProducts' => Product::where('is_active', true)->where('moderation_status', '!=', 'hidden')->count(),
-                'totalOrders' => Order::count(),
+                'totalUsers' => (int) ($kpiRow->total_users ?? 0),
+                'vendorsCount' => (int) ($kpiRow->vendors_count ?? 0),
+                'suspendedUsers' => (int) ($kpiRow->suspended_users ?? 0),
+                'activeStores' => (int) ($kpiRow->active_stores ?? 0),
+                'totalStores' => (int) ($kpiRow->total_stores ?? 0),
+                'proStores' => (int) ($kpiRow->pro_stores ?? 0),
+                'activeProducts' => (int) ($kpiRow->active_products ?? 0),
+                'totalOrders' => (int) ($kpiRow->total_orders ?? 0),
                 'grossSales' => $finance['grossSales'],
                 'platformCommission' => $finance['platformCommission'],
                 'refundsTotal' => $finance['refundsTotal'],
