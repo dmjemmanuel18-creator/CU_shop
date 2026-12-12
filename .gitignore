@@ -16,3 +16,4 @@
 /bootstrap/cache/*
 /database/*.sqlite
 /coverage
+.phpunit.result.cache
