@@ -21,7 +21,7 @@ class AdminOperationsController extends Controller
         $subscriptions = User::query()
             ->where('role', 'vendor')
             ->where(function ($query): void {
-                $query->where('seller_tier', 'paid')
+                $query->whereIn('seller_tier', ['basic', 'paid'])
                     ->orWhereNotNull('paystack_subscription_status');
             })
             ->latest('updated_at')

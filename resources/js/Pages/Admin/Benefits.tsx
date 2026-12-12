@@ -130,8 +130,8 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
         <div className="admin-section-heading">
           <div>
             <span className="admin-eyebrow">GLOBAL TIER BENEFITS</span>
-            <h2>Free &amp; Pro plan benefits ({benefits.length})</h2>
-            <p>Manage what Free and Pro shops receive across the marketplace, or add new perks.</p>
+            <h2>Basic &amp; Pro plan benefits ({benefits.length})</h2>
+            <p>Manage what Basic and Pro shops receive across the marketplace, or add new perks.</p>
           </div>
         </div>
 
@@ -141,7 +141,7 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
               <tr>
                 <th>Benefit</th>
                 <th>Type</th>
-                <th>Free tier</th>
+                <th>Basic tier</th>
                 <th>Pro tier</th>
                 <th>Status</th>
                 <th className="is-right">Actions</th>
@@ -205,7 +205,7 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
             </select>
           </label>
           <label className="admin-field">
-            Free tier value
+            Basic tier value
             <input value={createForm.data.free_value} onChange={(e) => createForm.setData('free_value', e.target.value)} placeholder="false / 10 / Standard" />
           </label>
           <label className="admin-field">
@@ -334,7 +334,7 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
                 <input value={editForm.data.description} onChange={(e) => editForm.setData('description', e.target.value)} />
               </label>
               <label className="admin-field">
-                Free tier value
+                Basic tier value
                 <input value={editForm.data.free_value} onChange={(e) => editForm.setData('free_value', e.target.value)} />
               </label>
               <label className="admin-field">
@@ -381,7 +381,7 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
       <AdminReasonModal
         open={Boolean(deletingOverride)}
         title={deletingOverride ? `Remove "${deletingOverride.benefitName}" override for ${deletingOverride.storeName}` : ''}
-        description="This shop will revert to its default Free/Pro plan benefit value."
+        description="This shop will revert to its default Basic/Pro plan benefit value."
         confirmLabel="Remove override"
         onClose={() => setDeletingOverride(null)}
         onConfirm={(reason) => {

@@ -19,4 +19,22 @@ abstract class TestCase extends BaseTestCase
 
         return $user;
     }
+
+    /**
+     * Create an email-verified vendor with an active Basic or Pro shop subscription.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    protected function subscribedVendor(array $attributes = [], string $tier = 'basic'): User
+    {
+        $isPro = in_array($tier, ['pro', 'paid'], true);
+
+        return $this->verifiedUser(array_merge([
+            'role' => 'vendor',
+            'seller_tier' => $isPro ? 'paid' : 'basic',
+            'seller_plan_selected' => true,
+            'paystack_subscription_status' => 'active',
+            'paystack_subscription_next_payment_at' => now()->addMonth(),
+        ], $attributes));
+    }
 }

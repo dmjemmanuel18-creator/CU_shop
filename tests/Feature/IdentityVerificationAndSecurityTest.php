@@ -67,22 +67,19 @@ class IdentityVerificationAndSecurityTest extends TestCase
     {
         Storage::fake('local');
 
-        $seller = $this->verifiedUser([
+        $seller = $this->subscribedVendor([
             'name' => 'Pro Seller',
             'email' => 'pro.seller@gmail.com',
-            'role' => 'vendor',
-            'seller_plan_selected' => true,
-            'seller_tier' => 'free',
             'password' => 'password123',
         ]);
 
         $freeStore = Store::create([
             'user_id' => $seller->id,
-            'name' => 'Free Crafts',
+            'name' => 'Basic Crafts',
             'slug' => 'free-crafts',
             'whatsapp_number' => '+2348011112222',
             'category' => 'Apparel',
-            'billing_tier' => 'free',
+            'billing_tier' => 'basic',
             'verification_status' => 'pending',
             'status' => 'active',
             'is_active' => true,

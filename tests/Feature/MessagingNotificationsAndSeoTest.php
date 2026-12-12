@@ -22,11 +22,9 @@ class MessagingNotificationsAndSeoTest extends TestCase
     {
         Storage::fake('local');
 
-        $seller = $this->verifiedUser([
+        $seller = $this->subscribedVendor([
             'name' => 'Chat Seller',
             'email' => 'chat.seller@gmail.com',
-            'role' => 'vendor',
-            'seller_plan_selected' => true,
             'password' => 'password123',
         ]);
 
@@ -121,11 +119,9 @@ class MessagingNotificationsAndSeoTest extends TestCase
 
     public function test_rich_opengraph_twitter_canonical_jsonld_and_legal_pages(): void
     {
-        $seller = $this->verifiedUser([
+        $seller = $this->subscribedVendor([
             'name' => 'SEO Seller',
             'email' => 'seo@gmail.com',
-            'role' => 'vendor',
-            'seller_plan_selected' => true,
             'password' => 'password123',
         ]);
 

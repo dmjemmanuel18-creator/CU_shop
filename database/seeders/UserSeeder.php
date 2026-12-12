@@ -24,6 +24,10 @@ class UserSeeder extends Seeder
                 'student_id' => 'CU-2026-0142',
                 'role' => 'vendor',
                 'phone' => '+2348035550142',
+                'seller_tier' => 'basic',
+                'seller_plan_selected' => true,
+                'paystack_subscription_status' => 'active',
+                'paystack_subscription_next_payment_at' => now()->addMonth(),
                 'password' => 'password',
             ],
             [
@@ -32,6 +36,10 @@ class UserSeeder extends Seeder
                 'student_id' => 'CU-2026-0289',
                 'role' => 'vendor',
                 'phone' => '+2348028928901',
+                'seller_tier' => 'basic',
+                'seller_plan_selected' => true,
+                'paystack_subscription_status' => 'active',
+                'paystack_subscription_next_payment_at' => now()->addMonth(),
                 'password' => 'password',
             ],
             [
@@ -40,6 +48,10 @@ class UserSeeder extends Seeder
                 'student_id' => 'CU-2026-0315',
                 'role' => 'vendor',
                 'phone' => '+2348031531531',
+                'seller_tier' => 'basic',
+                'seller_plan_selected' => true,
+                'paystack_subscription_status' => 'active',
+                'paystack_subscription_next_payment_at' => now()->addMonth(),
                 'password' => 'password',
             ],
         ];

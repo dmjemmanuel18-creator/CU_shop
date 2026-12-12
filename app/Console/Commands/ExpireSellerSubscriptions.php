@@ -9,12 +9,12 @@ class ExpireSellerSubscriptions extends Command
 {
     protected $signature = 'seller-plans:expire';
 
-    protected $description = 'Downgrade Pro sellers whose paid subscription period has ended';
+    protected $description = 'Deactivate seller subscriptions whose paid period has ended';
 
     public function handle(SellerPlanController $sellerPlans): int
     {
         $count = $sellerPlans->expireSubscriptions();
-        $this->info("Downgraded {$count} expired Pro subscription(s).");
+        $this->info("Deactivated {$count} expired seller subscription(s).");
 
         return self::SUCCESS;
     }

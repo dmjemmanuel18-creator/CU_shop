@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\PaystackService;
+use App\Services\PlanBenefitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,10 +23,27 @@ class AuthController extends Controller
     public function showRegister(Request $request)
     {
         $this->rememberSafeRedirect($request);
+        $paystack = app(PaystackService::class);
+        $benefits = app(PlanBenefitService::class);
 
         return Inertia::render('Auth/Register', [
             'campusZones' => Store::CAMPUS_ZONES,
             'checkoutRedirect' => $this->isCheckoutIntended($request),
+            'sellerPlans' => [
+                'basic' => [
+                    'price' => (int) config('paystack.basic_plan_price', 3500),
+                    'commissionPercentage' => $paystack->commissionPercentageForTier('basic'),
+                    'listingLimit' => $benefits->basicListingLimit(),
+                    'benefits' => $benefits->summaryBulletsForTier('basic'),
+                    'available' => $paystack->isConfigured() && filled(config('paystack.basic_plan_code')),
+                ],
+                'pro' => [
+                    'price' => (int) config('paystack.pro_plan_price', 5000),
+                    'commissionPercentage' => $paystack->commissionPercentageForTier('paid'),
+                    'benefits' => $benefits->summaryBulletsForTier('paid'),
+                    'available' => $paystack->isConfigured() && filled(config('paystack.pro_plan_code')),
+                ],
+            ],
         ]);
     }
 
@@ -69,6 +88,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'role' => ['required', Rule::in(['customer', 'vendor'])],
             'open_shop' => ['nullable', 'boolean'],
+            'selected_plan' => ['nullable', Rule::in(['basic', 'pro'])],
             'name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',
@@ -104,6 +124,7 @@ class AuthController extends Controller
                 'billing_hostel' => $validated['billing_hostel'] ?? null,
                 'billing_room' => filled($validated['billing_hostel'] ?? null) ? ($validated['billing_room'] ?? null) : null,
                 'role' => $validated['role'],
+                'seller_tier' => 'none',
                 'seller_plan_selected' => $validated['role'] !== 'vendor',
                 'password' => $validated['password'],
             ]));
@@ -120,9 +141,13 @@ class AuthController extends Controller
         if ($openShop) {
             $request->session()->put('shop_setup_available', true);
             $request->session()->put('post_activation_open_shop', true);
+            if (filled($validated['selected_plan'] ?? null)) {
+                $request->session()->put('post_activation_plan', $validated['selected_plan']);
+            } else {
+                $request->session()->forget('post_activation_plan');
+            }
         } else {
-            $request->session()->forget('shop_setup_available');
-            $request->session()->forget('post_activation_open_shop');
+            $request->session()->forget(['shop_setup_available', 'post_activation_open_shop', 'post_activation_plan']);
         }
 
         if (! $request->expectsJson()) {

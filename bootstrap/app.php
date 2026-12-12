@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureActiveShopPlan;
 use App\Http\Middleware\EnsureAdminTwoFactorVerified;
 use App\Http\Middleware\EnsureNotSuspended;
 use App\Http\Middleware\EnsurePlatformAdmin;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'platform.admin' => EnsurePlatformAdmin::class,
             'admin.2fa' => EnsureAdminTwoFactorVerified::class,
+            'shop.plan' => EnsureActiveShopPlan::class,
         ]);
         $middleware->validateCsrfTokens(except: ['payments/paystack/webhook']);
     })

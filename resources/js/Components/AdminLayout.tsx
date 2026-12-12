@@ -12,13 +12,13 @@ export type AdminStore = {
   status: string;
   isActive: boolean;
   verificationStatus: string;
-  billingTier?: 'free' | 'paid';
+  billingTier?: 'basic' | 'paid' | 'free';
   productsCount: number;
   ordersCount: number;
 };
 
 export type ActiveAdminStore = Pick<AdminStore, 'id' | 'name' | 'slug' | 'status' | 'isActive' | 'verificationStatus'> & {
-  billingTier: 'free' | 'paid';
+  billingTier: 'basic' | 'paid' | 'free';
   category: string;
   tagline: string | null;
   subcategories: string[];
@@ -189,7 +189,7 @@ export default function AdminLayout({ title, active, stores, activeStore, action
             {group.links.map((item) => item.key === 'design' && activeStore.billingTier === 'paid' ? <a key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} href={storeHref(item.href)} onClick={openShopEditor}>
               <Icon name={item.icon as never} size={18} /><span>{activeStore.billingTier === 'paid' ? item.label : 'Store appearance'}</span>
             </a> : <Link key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} href={item.key === 'plan' ? planHref : storeHref(item.href)} onClick={() => setMobileOpen(false)}>
-              <Icon name={item.icon as never} size={18} /><span>{item.key === 'design' && activeStore.billingTier === 'free' ? 'Store appearance' : item.key === 'plan' && activeStore.billingTier === 'free' ? 'Upgrade to Pro' : item.label}</span>
+              <Icon name={item.icon as never} size={18} /><span>{item.key === 'design' && activeStore.billingTier !== 'paid' ? 'Store appearance' : item.key === 'plan' && activeStore.billingTier !== 'paid' ? 'Upgrade to Pro' : item.label}</span>
               {item.key === 'orders' && stores.length > 0 && activeStore.ordersCount > 0 && <small>{activeStore.ordersCount}</small>}
             </Link>)}
           </section>)}
@@ -210,7 +210,7 @@ export default function AdminLayout({ title, active, stores, activeStore, action
         <header className="admin-topbar">
           <button className="admin-mobile-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Icon name="menu" size={21} /></button>
           <button ref={searchTriggerRef} className="admin-command-trigger" type="button" onClick={() => setSearchOpen(true)}><Icon name="search" size={17} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
-          <div className="admin-topbar-actions"><NotificationBell />{activeStore.billingTier === 'paid' && <span className="admin-status-pill is-live"><Icon name="sparkles" size={13} />Pro</span>}<span className={`admin-status-pill ${isLive ? 'is-live' : 'is-draft'}`}><i />{isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">View store <Icon name="external" size={15} /></a></div>
+          <div className="admin-topbar-actions"><NotificationBell /><span className="admin-status-pill is-live"><Icon name={activeStore.billingTier === 'paid' ? 'sparkles' : 'store'} size={13} />{activeStore.billingTier === 'paid' ? 'Pro' : 'Basic'}</span><span className={`admin-status-pill ${isLive ? 'is-live' : 'is-draft'}`}><i />{isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">View store <Icon name="external" size={15} /></a></div>
         </header>
 
         <div className="admin-page-wrap">

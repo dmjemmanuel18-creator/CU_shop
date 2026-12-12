@@ -39,7 +39,7 @@ export interface StorePreview {
   ratingAvg?: number;
   reviewsCount?: number;
   verified: boolean;
-  billingTier?: 'free' | 'paid';
+  billingTier?: 'basic' | 'paid' | 'free';
   productsCount: number;
   coverImageUrl?: string | null;
   landingCardImageUrl?: string | null;

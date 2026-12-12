@@ -40,12 +40,12 @@ export default function SellingOptions() {
               <div className="signup-choice-list" aria-label="Choose how to start selling">
                 <button className="signup-choice-card" type="button" onClick={() => choose('with_shop')} disabled={processing !== null}>
                   <span className="signup-choice-icon"><Icon name="store" size={19} /></span>
-                  <span><b>{processing === 'with_shop' ? 'Opening shop setup…' : 'With a shop'}</b><small>Go straight to the Create your shop page.</small></span>
+                  <span><b>{processing === 'with_shop' ? 'Opening shop setup…' : 'With a shop'}</b><small>Choose Basic (₦3,500/mo) or Pro (₦5,000/mo) to open your storefront.</small></span>
                   <Icon name="arrow-right" size={16} />
                 </button>
                 <button className="signup-choice-card" type="button" onClick={() => choose('without_shop')} disabled={processing !== null}>
                   <span className="signup-choice-icon"><Icon name="user" size={19} /></span>
-                  <span><b>{processing === 'without_shop' ? 'Saving seller profile…' : 'Without a shop'}</b><small>Set up a seller profile and open a shop later.</small></span>
+                  <span><b>{processing === 'without_shop' ? 'Saving account…' : 'Without a shop'}</b><small>Continue without shop access. You can subscribe anytime later.</small></span>
                   <Icon name="arrow-right" size={16} />
                 </button>
               </div>

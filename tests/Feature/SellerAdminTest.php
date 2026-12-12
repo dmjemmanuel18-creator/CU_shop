@@ -22,7 +22,7 @@ class SellerAdminTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $seller = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
 
-        $this->actingAs($seller)->get('/seller-admin')
+        $this->actingAs($seller)->get('/seller-admin?store=cu-tees')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Dashboard/Home')
@@ -254,11 +254,9 @@ class SellerAdminTest extends TestCase
             'whatsapp_number' => '+2348035550142',
         ])->assertForbidden();
 
-        $seller = $this->verifiedUser([
+        $seller = $this->subscribedVendor([
             'name' => 'New Seller',
             'email' => 'seller@cushop.edu',
-            'role' => 'vendor',
-            'seller_plan_selected' => true,
             'password' => 'password123',
         ]);
 

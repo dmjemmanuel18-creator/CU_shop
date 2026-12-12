@@ -29,7 +29,7 @@ export default function Operations({ badges, subscriptions, notifications }: Pro
     <PlatformAdminLayout title="Subscriptions & notifications" active="operations" badges={badges}>
       <section className="admin-panel">
         <div className="admin-section-heading">
-          <div><span className="admin-eyebrow">PRO BILLING</span><h2>Seller subscriptions ({subscriptions.length})</h2></div>
+          <div><span className="admin-eyebrow">SUBSCRIPTION BILLING</span><h2>Seller subscriptions ({subscriptions.length})</h2></div>
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">

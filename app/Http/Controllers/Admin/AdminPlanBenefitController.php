@@ -49,7 +49,7 @@ class AdminPlanBenefitController extends Controller
                 'storeId' => (int) $override->store_id,
                 'storeName' => $override->store?->name ?? 'Unknown store',
                 'storeSlug' => $override->store?->slug ?? '',
-                'storeTier' => $override->store?->billing_tier ?? 'free',
+                'storeTier' => $override->store?->billing_tier ?? 'basic',
                 'benefitId' => (int) $override->plan_benefit_id,
                 'benefitKey' => $override->benefit?->key ?? '',
                 'benefitName' => $override->benefit?->name ?? 'Benefit',

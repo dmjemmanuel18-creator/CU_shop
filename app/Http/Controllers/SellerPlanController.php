@@ -8,6 +8,7 @@ use App\Services\PaystackService;
 use App\Services\PlanBenefitService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -32,18 +33,28 @@ class SellerPlanController extends Controller
             $request->session()->forget('seller_plan_store_slug');
         }
 
+        $requestedSelection = trim((string) $request->query('selected', (string) $request->session()->get('post_activation_plan', '')));
+        $preselectedTier = in_array($requestedSelection, ['basic', 'pro'], true) ? $requestedSelection : null;
+
         $paystack = app(PaystackService::class);
         $benefits = app(PlanBenefitService::class);
 
+        $currentTier = $user->hasActiveProPlan()
+            ? 'pro'
+            : ($user->hasActiveBasicPlan() ? 'basic' : 'none');
+
         return Inertia::render('Auth/SellerPlan', [
-            'currentTier' => $this->hasActivePro($user) ? 'pro' : 'free',
-            'planSelected' => (bool) $user->seller_plan_selected,
+            'currentTier' => $currentTier,
+            'planSelected' => $user->hasActiveShopPlan(),
+            'preselectedTier' => $preselectedTier,
+            'basicPrice' => (int) config('paystack.basic_plan_price', 3500),
             'proPrice' => (int) config('paystack.pro_plan_price', 5000),
-            'freeListingLimit' => $benefits->freeListingLimit(),
-            'freeCommissionPercentage' => $paystack->commissionPercentageForTier('free'),
+            'basicListingLimit' => $benefits->basicListingLimit(),
+            'basicCommissionPercentage' => $paystack->commissionPercentageForTier('basic'),
             'proCommissionPercentage' => $paystack->commissionPercentageForTier('paid'),
-            'freeBenefits' => $benefits->summaryBulletsForTier('free'),
+            'basicBenefits' => $benefits->summaryBulletsForTier('basic'),
             'proBenefits' => $benefits->summaryBulletsForTier('paid'),
+            'basicAvailable' => $paystack->isConfigured() && filled(config('paystack.basic_plan_code')),
             'proAvailable' => $paystack->isConfigured() && filled(config('paystack.pro_plan_code')),
             'source' => $source,
             'storeSlug' => $storeSlug,
@@ -56,7 +67,7 @@ class SellerPlanController extends Controller
         abort_unless($user->role === 'vendor', 403);
 
         $validated = $request->validate([
-            'tier' => ['required', Rule::in(['free', 'pro'])],
+            'tier' => ['required', Rule::in(['basic', 'pro', 'none'])],
             'source' => ['nullable', Rule::in(['signup', 'seller-admin'])],
             'store_slug' => ['nullable', 'string', 'max:60'],
         ]);
@@ -73,51 +84,84 @@ class SellerPlanController extends Controller
             $request->session()->forget('seller_plan_store_slug');
         }
 
-        if ($tier === 'free') {
-            if ($this->hasActivePro($user)) {
-                return back()->with('status', 'Your Pro subscription remains active until its paid-through date.');
-            }
+        if ($tier === 'none') {
+            $request->session()->forget([
+                'shop_setup_available',
+                'post_activation_open_shop',
+                'post_activation_plan',
+                'seller_plan_source',
+                'seller_plan_store_slug',
+            ]);
 
-            $this->applyTier($user, 'free');
-            $user->forceFill([
-                'seller_plan_selected' => true,
-                'paystack_pending_plan_reference' => null,
-            ])->save();
-
-            if ($source === 'seller-admin') {
-                $store = $this->findTargetStore($user, $storeSlug);
-                if ($store) {
-                    return redirect()->route('seller-admin.home', ['store' => $store->slug])
-                        ->with('status', 'Your Free plan is active.');
+            if (! $user->hasActiveShopPlan()) {
+                $user->forceFill([
+                    'seller_tier' => 'none',
+                    'seller_plan_selected' => false,
+                    'paystack_pending_plan_reference' => null,
+                ])->save();
+                if (Auth::user()?->is($user)) {
+                    Auth::setUser($user->fresh());
                 }
             }
 
-            $request->session()->put('shop_setup_available', true);
-
-            return redirect()->route('stores.create')->with('status', 'Your Free plan is ready. Set up your campus shop.');
+            return redirect()->route('explore')
+                ->with('status', 'No shop plan selected. Subscribe to Basic or Pro anytime if you want to open a shop.');
         }
 
-        if ($this->hasActivePro($user)) {
-            return $this->afterPlanActivation($request, $user, null, $source, $storeSlug);
+        if ($tier === 'basic') {
+            if ($user->hasActiveProPlan()) {
+                return back()->with('status', 'Your Pro subscription remains active until its paid-through date.');
+            }
+
+            if ($user->hasActiveBasicPlan()) {
+                return $this->afterPlanActivation($request, $user, 'basic', null, $source, $storeSlug);
+            }
+
+            $reference = 'CS-BASIC-' . strtoupper(Str::random(24));
+            $user->forceFill([
+                'paystack_pending_plan_reference' => $reference,
+                'paystack_subscription_status' => 'pending',
+            ])->save();
+
+            try {
+                $payment = $paystack->initializeSubscription($user, 'basic', $reference, $source, $storeSlug);
+            } catch (Throwable $exception) {
+                $user->forceFill([
+                    'paystack_pending_plan_reference' => null,
+                    'paystack_subscription_status' => null,
+                ])->save();
+                report($exception);
+
+                return back()->withErrors([
+                    'tier' => 'Basic checkout could not be started. Please try again or continue without a shop.',
+                ]);
+            }
+
+            return Inertia::location($payment['authorization_url']);
+        }
+
+        if ($user->hasActiveProPlan()) {
+            return $this->afterPlanActivation($request, $user, 'paid', null, $source, $storeSlug);
         }
 
         $reference = 'CS-PRO-' . strtoupper(Str::random(24));
+        $hadActiveBasic = $user->hasActiveBasicPlan();
         $user->forceFill([
             'paystack_pending_plan_reference' => $reference,
-            'paystack_subscription_status' => 'pending',
+            ...(! $hadActiveBasic ? ['paystack_subscription_status' => 'pending'] : []),
         ])->save();
 
         try {
-            $payment = $paystack->initializeProSubscription($user, $reference, $source, $storeSlug);
+            $payment = $paystack->initializeSubscription($user, 'pro', $reference, $source, $storeSlug);
         } catch (Throwable $exception) {
             $user->forceFill([
                 'paystack_pending_plan_reference' => null,
-                'paystack_subscription_status' => null,
+                ...(! $hadActiveBasic ? ['paystack_subscription_status' => null] : []),
             ])->save();
             report($exception);
 
             return back()->withErrors([
-                'tier' => 'Pro checkout could not be started. Please try again or choose the Free plan.',
+                'tier' => 'Pro checkout could not be started. Please try again.',
             ]);
         }
 
@@ -128,7 +172,17 @@ class SellerPlanController extends Controller
     {
         $reference = (string) $request->query('reference', $request->query('trxref', ''));
         $authenticatedSeller = $request->user();
-        if ($authenticatedSeller?->role === 'vendor' && $this->hasActivePro($authenticatedSeller)) {
+
+        if ($authenticatedSeller?->role === 'vendor' && (
+            ($reference === '' && $authenticatedSeller->hasActiveShopPlan())
+            || $authenticatedSeller->hasActiveProPlan()
+            || (
+                $reference !== ''
+                && $authenticatedSeller->hasActiveBasicPlan()
+                && str_starts_with($reference, 'CS-BASIC-')
+                && $authenticatedSeller->paystack_pending_plan_reference === null
+            )
+        )) {
             $transaction = null;
             if ($reference !== '') {
                 try {
@@ -138,12 +192,14 @@ class SellerPlanController extends Controller
                 }
             }
 
-            return $this->afterPlanActivation($request, $authenticatedSeller, $transaction);
+            $activeTier = $authenticatedSeller->hasActiveProPlan() ? 'paid' : 'basic';
+
+            return $this->afterPlanActivation($request, $authenticatedSeller, $activeTier, $transaction);
         }
 
         if ($reference === '') {
             return redirect()->route('seller-plan.show')
-                ->withErrors(['tier' => 'We could not match this payment to a pending Pro plan.']);
+                ->withErrors(['tier' => 'We could not match this payment to a pending seller subscription.']);
         }
 
         try {
@@ -157,18 +213,23 @@ class SellerPlanController extends Controller
                     ->withErrors(['tier' => 'We could not match this payment to a seller account.']);
             }
 
-            if (! $this->validProTransaction($transaction, $user, $reference)) {
+            $tier = $this->resolvePlanFromTransaction($transaction, $reference);
+
+            if (! $this->validSubscriptionTransaction($transaction, $user, $reference, $tier)) {
                 if ($user->paystack_pending_plan_reference === $reference) {
                     $this->failPendingPlan($user);
                 }
 
+                $planLabel = $tier === 'paid' ? 'Pro' : 'Basic';
+
                 return redirect()->route('seller-plan.show')
-                    ->withErrors(['tier' => 'The Pro subscription payment could not be verified. No Pro access was granted.']);
+                    ->withErrors(['tier' => "The {$planLabel} subscription payment could not be verified. No shop plan access was granted."]);
             }
 
             $subscription = is_array($transaction['subscription'] ?? null) ? $transaction['subscription'] : [];
-            $this->activatePro(
+            $this->activatePlan(
                 $user,
+                $tier,
                 $subscription['subscription_code'] ?? $subscription['code'] ?? null,
                 $subscription['next_payment_date'] ?? null,
             );
@@ -176,18 +237,22 @@ class SellerPlanController extends Controller
             if (! Auth::check() && $matchedPendingUser?->is($user)) {
                 Auth::login($user);
                 $request->session()->regenerate();
+            } elseif (Auth::user()?->is($user)) {
+                Auth::setUser($user->fresh());
             }
 
-            return $this->afterPlanActivation($request, $user, $transaction);
+            return $this->afterPlanActivation($request, $user, $tier, $transaction);
         } catch (Throwable $exception) {
             report($exception);
             $refreshedSeller = $authenticatedSeller?->fresh();
-            if ($refreshedSeller instanceof User && $refreshedSeller->role === 'vendor' && $this->hasActivePro($refreshedSeller)) {
-                return $this->afterPlanActivation($request, $refreshedSeller);
+            if ($refreshedSeller instanceof User && $refreshedSeller->role === 'vendor' && $refreshedSeller->hasActiveShopPlan()) {
+                $activeTier = $refreshedSeller->hasActiveProPlan() ? 'paid' : 'basic';
+
+                return $this->afterPlanActivation($request, $refreshedSeller, $activeTier);
             }
 
             return redirect()->route('seller-plan.show')
-                ->withErrors(['tier' => 'We could not verify the Pro payment yet. Please refresh or contact support before retrying.']);
+                ->withErrors(['tier' => 'We could not verify the subscription payment yet. Please refresh or contact support before retrying.']);
         }
     }
 
@@ -198,10 +263,12 @@ class SellerPlanController extends Controller
             $user = User::where('paystack_pending_plan_reference', $reference)->first();
             if ($user && $reference !== '') {
                 $transaction = $paystack->verify($reference);
-                if ($this->validProTransaction($transaction, $user, $reference)) {
+                $tier = $this->resolvePlanFromTransaction($transaction, $reference);
+                if ($this->validSubscriptionTransaction($transaction, $user, $reference, $tier)) {
                     $subscription = is_array($transaction['subscription'] ?? null) ? $transaction['subscription'] : [];
-                    $this->activatePro(
+                    $this->activatePlan(
                         $user,
+                        $tier,
                         $subscription['subscription_code'] ?? $subscription['code'] ?? null,
                         $subscription['next_payment_date'] ?? null,
                     );
@@ -222,7 +289,8 @@ class SellerPlanController extends Controller
             return;
         }
 
-        if (! $this->webhookMatchesProPlan($data)) {
+        $matchedTier = $this->webhookMatchedTier($data);
+        if ($matchedTier === null) {
             return;
         }
 
@@ -238,14 +306,10 @@ class SellerPlanController extends Controller
             if ($event === 'subscription.create' && filled($subscriptionCode)) {
                 $user->paystack_subscription_code = $subscriptionCode;
             }
-            if ($nextPaymentAt) {
-                $user->paystack_subscription_next_payment_at = $nextPaymentAt;
-            } else {
-                $user->paystack_subscription_next_payment_at = now()->addMonth();
-            }
+            $user->paystack_subscription_next_payment_at = $nextPaymentAt ?? now()->addMonth();
             $user->paystack_subscription_status = 'active';
             $user->paystack_pending_plan_reference = null;
-            $this->applyTier($user, 'paid');
+            $this->applyTier($user, $matchedTier);
             $user->seller_plan_selected = true;
             $user->save();
 
@@ -263,7 +327,11 @@ class SellerPlanController extends Controller
         }
 
         if ($event === 'subscription.disable' || $event === 'invoice.payment_failed') {
-            $this->deactivatePro($user, $event === 'invoice.payment_failed' ? 'past_due' : 'disabled');
+            if ($subscriptionCode !== '' && filled($user->paystack_subscription_code) && ! hash_equals((string) $user->paystack_subscription_code, $subscriptionCode)) {
+                return;
+            }
+
+            $this->deactivateSubscription($user, $event === 'invoice.payment_failed' ? 'past_due' : 'disabled');
         }
     }
 
@@ -271,14 +339,14 @@ class SellerPlanController extends Controller
     {
         $count = 0;
         User::query()
-            ->where('seller_tier', 'paid')
+            ->whereIn('seller_tier', ['basic', 'paid'])
             ->whereIn('paystack_subscription_status', ['active', 'non_renewing'])
             ->whereNotNull('paystack_subscription_next_payment_at')
             ->where('paystack_subscription_next_payment_at', '<=', now())
             ->orderBy('id')
             ->chunkById(100, function ($users) use (&$count): void {
                 foreach ($users as $user) {
-                    $this->deactivatePro($user, 'expired');
+                    $this->deactivateSubscription($user, 'expired');
                     $count++;
                 }
             });
@@ -286,12 +354,46 @@ class SellerPlanController extends Controller
         return $count;
     }
 
-    private function validProTransaction(array $transaction, User $user, string $reference): bool
+    private function resolvePlanFromTransaction(array $transaction, string $reference): string
     {
-        $expectedAmount = (int) config('paystack.pro_plan_price', 5000) * 100;
+        $metadataPlan = data_get($transaction, 'metadata.seller_plan');
+        if ($metadataPlan === 'basic') {
+            return 'basic';
+        }
+        if (in_array($metadataPlan, ['pro', 'paid'], true)) {
+            return 'paid';
+        }
+
+        $transactionPlanCode = data_get($transaction, 'plan_object.plan_code', data_get($transaction, 'plan'));
+        if (is_string($transactionPlanCode) && $transactionPlanCode !== '') {
+            $basicPlanCode = (string) config('paystack.basic_plan_code');
+            $proPlanCode = (string) config('paystack.pro_plan_code');
+            if ($basicPlanCode !== '' && hash_equals($basicPlanCode, $transactionPlanCode)) {
+                return 'basic';
+            }
+            if ($proPlanCode !== '' && hash_equals($proPlanCode, $transactionPlanCode)) {
+                return 'paid';
+            }
+        }
+
+        if (str_starts_with($reference, 'CS-BASIC-')) {
+            return 'basic';
+        }
+
+        return 'paid';
+    }
+
+    private function validSubscriptionTransaction(array $transaction, User $user, string $reference, string $tier): bool
+    {
+        $expectedAmount = $tier === 'basic'
+            ? (int) config('paystack.basic_plan_price', 3500) * 100
+            : (int) config('paystack.pro_plan_price', 5000) * 100;
+        $configuredPlanCode = $tier === 'basic'
+            ? (string) config('paystack.basic_plan_code')
+            : (string) config('paystack.pro_plan_code');
+
         $transactionAmount = (int) ($transaction['amount'] ?? 0);
         $transactionFee = max(0, (int) ($transaction['fees'] ?? 0));
-        $configuredPlanCode = (string) config('paystack.pro_plan_code');
         $transactionPlanCode = data_get($transaction, 'plan_object.plan_code', data_get($transaction, 'plan'));
         $planMatches = $configuredPlanCode !== ''
             && is_string($transactionPlanCode)
@@ -310,17 +412,29 @@ class SellerPlanController extends Controller
             && mb_strtolower($email) === mb_strtolower($user->email);
     }
 
-    private function webhookMatchesProPlan(array $data): bool
+    private function webhookMatchedTier(array $data): ?string
     {
         $planCode = data_get($data, 'plan.plan_code', data_get($data, 'plan_code'));
-        if (is_string($planCode) && $planCode !== '' && hash_equals((string) config('paystack.pro_plan_code'), $planCode)) {
-            return true;
+        if (is_string($planCode) && $planCode !== '') {
+            $proPlanCode = (string) config('paystack.pro_plan_code');
+            $basicPlanCode = (string) config('paystack.basic_plan_code');
+            if ($proPlanCode !== '' && hash_equals($proPlanCode, $planCode)) {
+                return 'paid';
+            }
+            if ($basicPlanCode !== '' && hash_equals($basicPlanCode, $planCode)) {
+                return 'basic';
+            }
         }
 
         $subscriptionCode = $this->subscriptionCode($data);
+        if ($subscriptionCode !== '') {
+            $user = User::where('paystack_subscription_code', $subscriptionCode)->first();
+            if ($user) {
+                return $user->seller_tier === 'paid' ? 'paid' : 'basic';
+            }
+        }
 
-        return $subscriptionCode !== ''
-            && User::where('paystack_subscription_code', $subscriptionCode)->exists();
+        return null;
     }
 
     private function findSubscriptionUser(array $data): ?User
@@ -342,7 +456,7 @@ class SellerPlanController extends Controller
             ->where('email', $email)
             ->where(function ($query): void {
                 $query->whereNotNull('paystack_pending_plan_reference')
-                    ->orWhere('seller_tier', 'paid');
+                    ->orWhereIn('seller_tier', ['basic', 'paid']);
             })
             ->first();
     }
@@ -368,6 +482,7 @@ class SellerPlanController extends Controller
     private function afterPlanActivation(
         Request $request,
         User $user,
+        string $tier,
         ?array $transaction = null,
         ?string $explicitSource = null,
         ?string $explicitStoreSlug = null,
@@ -384,23 +499,29 @@ class SellerPlanController extends Controller
             ?? (is_string($metadataStoreSlug) && $metadataStoreSlug !== '' ? $metadataStoreSlug : null)
             ?? (is_string($sessionStoreSlug) && $sessionStoreSlug !== '' ? $sessionStoreSlug : null);
 
+        $request->session()->forget(['post_activation_open_shop', 'post_activation_plan']);
+
+        $planLabel = $tier === 'paid' ? 'Pro' : 'Basic';
+
         if ($source === 'signup') {
             $request->session()->put('shop_setup_available', true);
 
             return redirect()->route('stores.create')
-                ->with('status', 'Your Pro plan is active. Set up your campus shop.');
+                ->with('status', "Your {$planLabel} plan is active. Set up your campus shop.");
         }
 
         $store = $this->findTargetStore($user, $storeSlug);
         if ($store) {
             return redirect()->route('seller-admin.home', ['store' => $store->slug])
-                ->with('status', 'Your Pro plan is active. All Pro seller benefits are now unlocked.');
+                ->with('status', $tier === 'paid'
+                    ? 'Your Pro plan is active. All Pro seller benefits are now unlocked.'
+                    : 'Your Basic plan is active. Your shop access is ready.');
         }
 
         $request->session()->put('shop_setup_available', true);
 
         return redirect()->route('stores.create')
-            ->with('status', 'Your Pro plan is active. Set up your campus shop.');
+            ->with('status', "Your {$planLabel} plan is active. Set up your campus shop.");
     }
 
     private function resolveSource(Request $request, User $user): string
@@ -461,12 +582,12 @@ class SellerPlanController extends Controller
         return is_string($code) ? $code : '';
     }
 
-    private function dateValue(mixed $value): ?\Illuminate\Support\Carbon
+    private function dateValue(mixed $value): ?Carbon
     {
-        return is_string($value) && $value !== '' ? \Illuminate\Support\Carbon::parse($value) : null;
+        return is_string($value) && $value !== '' ? Carbon::parse($value) : null;
     }
 
-    private function activatePro(User $user, mixed $subscriptionCode, mixed $nextPaymentDate): void
+    private function activatePlan(User $user, string $tier, mixed $subscriptionCode, mixed $nextPaymentDate): void
     {
         if (is_string($subscriptionCode) && $subscriptionCode !== '') {
             $user->paystack_subscription_code = $subscriptionCode;
@@ -475,33 +596,51 @@ class SellerPlanController extends Controller
         $user->paystack_subscription_next_payment_at = $this->dateValue($nextPaymentDate) ?? now()->addMonth();
         $user->paystack_pending_plan_reference = null;
         $user->seller_plan_selected = true;
-        $this->applyTier($user, 'paid');
+        $this->applyTier($user, $tier);
         $user->save();
+
+        if (Auth::user()?->is($user)) {
+            Auth::setUser($user->fresh());
+        }
     }
 
     private function failPendingPlan(User $user): void
     {
         $user->paystack_pending_plan_reference = null;
-        $user->paystack_subscription_status = 'failed';
-        if ($user->seller_tier !== 'paid') {
-            $user->seller_tier = 'free';
+        if (! $user->hasActiveShopPlan()) {
+            $user->paystack_subscription_status = 'failed';
+            $user->seller_tier = 'none';
+            $user->seller_plan_selected = false;
         }
         $user->save();
     }
 
-    private function deactivatePro(User $user, string $status): void
+    private function deactivateSubscription(User $user, string $status): void
     {
         $user->paystack_subscription_status = $status;
         $user->paystack_subscription_next_payment_at = null;
         $user->paystack_pending_plan_reference = null;
-        $this->applyTier($user, 'free');
+        $user->seller_plan_selected = false;
+        $this->applyTier($user, 'none');
         $user->save();
+
+        if (Auth::user()?->is($user)) {
+            Auth::setUser($user->fresh());
+        }
     }
 
     private function applyTier(User $user, string $tier): void
     {
         $user->seller_tier = $tier;
-        $storeChanges = ['billing_tier' => $tier === 'paid' ? 'paid' : 'free'];
+
+        $storeChanges = [
+            'billing_tier' => $tier === 'paid' ? 'paid' : 'basic',
+        ];
+
+        if ($tier === 'none') {
+            $storeChanges['is_active'] = false;
+        }
+
         if ($tier !== 'paid') {
             $storeChanges += [
                 'background_color' => '#F8FAFC',
@@ -517,16 +656,18 @@ class SellerPlanController extends Controller
                 'landing_card_image_path' => null,
             ];
         }
+
         $user->stores()->update($storeChanges);
+
+        if ($tier !== 'none') {
+            $user->stores()
+                ->where('status', 'active')
+                ->whereNull('suspended_at')
+                ->update(['is_active' => true]);
+        }
+
         if ($tier !== 'paid') {
             $user->stores()->each(fn (Store $store) => $store->products()->update(['promo_tag' => null]));
         }
-    }
-
-    private function hasActivePro(User $user): bool
-    {
-        return $user->seller_tier === 'paid'
-            && in_array($user->paystack_subscription_status, ['active', 'non_renewing'], true)
-            && $user->paystack_subscription_next_payment_at?->isFuture();
     }
 }

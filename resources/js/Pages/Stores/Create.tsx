@@ -419,7 +419,7 @@ export default function Create({
                   <label htmlFor="accent-color">Brand accent color</label>
                   <div className="shop-color-picker"><input id="accent-color" type="color" value={/^#[0-9A-Fa-f]{6}$/.test(form.data.accent_color) ? form.data.accent_color : '#059669'} onChange={(event) => form.setData('accent_color', event.target.value)} /><input aria-label="Accent color hex" value={form.data.accent_color} maxLength={7} onChange={(event) => form.setData('accent_color', event.target.value)} /></div>
                   {form.errors.accent_color && <small className="field-error">{form.errors.accent_color}</small>}
-                  <p className="shop-form-hint">Free shops use the clean default campus storefront, with your logo and accent color.</p>
+                  <p className="shop-form-hint">Basic shops use the clean default campus storefront, with your logo and accent color.</p>
                 </>}
               </div>}
 
@@ -472,7 +472,7 @@ export default function Create({
                     <input id="paystack-account-number" type="text" inputMode="numeric" autoComplete="off" maxLength={10} value={form.data.account_number} onChange={(event) => form.setData('account_number', event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="Enter account number" />
                     {form.errors.account_number && <small className="field-error">{form.errors.account_number}</small>}
                     {draftStore?.payoutAccountName && <small>Verified account name: {draftStore.payoutAccountName}</small>}
-                    <p className="shop-form-hint">Paystack verifies the account before enabling checkout. The {platformCommissionPercentage}% {proPlan ? 'Pro' : 'Free'}-tier commission is split equally: half is added to the buyer’s checkout total and half is deducted from the seller’s proceeds. Paystack processing charges are deducted separately from the seller payout.</p>
+                    <p className="shop-form-hint">Paystack verifies the account before enabling checkout. The {platformCommissionPercentage}% {proPlan ? 'Pro' : 'Basic'}-tier commission is split equally: half is added to the buyer’s checkout total and half is deducted from the seller’s proceeds. Paystack processing charges are deducted separately from the seller payout.</p>
                   </div>}
                   {!paystackAvailable && <p className="shop-form-hint">Contact checkout remains available through {primaryContactLabel}. Paystack credentials are required to enable online payments.</p>}
                 </fieldset>

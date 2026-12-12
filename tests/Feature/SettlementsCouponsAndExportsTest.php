@@ -19,11 +19,9 @@ class SettlementsCouponsAndExportsTest extends TestCase
 
     public function test_paystack_settlement_sync_and_chargeback_webhooks_reconcile_store_payouts(): void
     {
-        $seller = $this->verifiedUser([
+        $seller = $this->subscribedVendor([
             'name' => 'Pay Seller',
             'email' => 'pay.seller@gmail.com',
-            'role' => 'vendor',
-            'seller_plan_selected' => true,
             'password' => 'password123',
         ]);
 
@@ -107,11 +105,9 @@ class SettlementsCouponsAndExportsTest extends TestCase
 
     public function test_coupons_free_delivery_threshold_and_exports_work_end_to_end(): void
     {
-        $seller = $this->verifiedUser([
+        $seller = $this->subscribedVendor([
             'name' => 'Promo Seller',
             'email' => 'promo@gmail.com',
-            'role' => 'vendor',
-            'seller_plan_selected' => true,
             'password' => 'password123',
         ]);
 

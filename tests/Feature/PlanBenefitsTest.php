@@ -89,21 +89,19 @@ class PlanBenefitsTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $seller = $this->verifiedUser([
-            'name' => 'Free Seller',
+        $seller = $this->subscribedVendor([
+            'name' => 'Basic Seller',
             'email' => 'free.seller@gmail.com',
-            'role' => 'vendor',
-            'seller_plan_selected' => true,
             'password' => 'password123',
         ]);
 
-        $freeStore = Store::create([
+        $basicStore = Store::create([
             'user_id' => $seller->id,
-            'name' => 'Special Free Shop',
+            'name' => 'Special Basic Shop',
             'slug' => 'special-free-shop',
             'whatsapp_number' => '+2348011122233',
             'category' => 'Apparel',
-            'billing_tier' => 'free',
+            'billing_tier' => 'basic',
             'paystack_subaccount_code' => 'ACCT_free_123',
             'status' => 'active',
             'is_active' => true,
@@ -115,9 +113,9 @@ class PlanBenefitsTest extends TestCase
         $promoBenefit = PlanBenefit::where('key', 'promo_tags')->firstOrFail();
         $verifyBenefit = PlanBenefit::where('key', 'shop_verification')->firstOrFail();
 
-        // Grant special 5% commission, promo tags, and shop verification to this specific free shop.
+        // Grant special 5% commission, promo tags, and shop verification to this specific basic shop.
         $this->actingAs($admin)->post('/admin/store-benefits', [
-            'store_id' => $freeStore->id,
+            'store_id' => $basicStore->id,
             'plan_benefit_id' => $commissionBenefit->id,
             'value' => '5',
             'note' => 'Campus partner rate',
@@ -125,25 +123,25 @@ class PlanBenefitsTest extends TestCase
         ])->assertRedirect();
 
         $this->actingAs($admin)->post('/admin/store-benefits', [
-            'store_id' => $freeStore->id,
+            'store_id' => $basicStore->id,
             'plan_benefit_id' => $promoBenefit->id,
             'value' => 'true',
             'reason' => 'Enable promo tags for launch partner',
         ])->assertRedirect();
 
         $this->actingAs($admin)->post('/admin/store-benefits', [
-            'store_id' => $freeStore->id,
+            'store_id' => $basicStore->id,
             'plan_benefit_id' => $verifyBenefit->id,
             'value' => 'true',
-            'reason' => 'Allow verification without paid plan',
+            'reason' => 'Allow verification without Pro plan',
         ])->assertRedirect();
 
-        $this->assertEquals(5.0, app(PaystackService::class)->checkoutCommissionPercentage($freeStore));
-        $this->assertTrue(app(PlanBenefitService::class)->hasPromoTags($freeStore));
-        $this->assertTrue(app(PlanBenefitService::class)->hasShopVerification($freeStore));
+        $this->assertEquals(5.0, app(PaystackService::class)->checkoutCommissionPercentage($basicStore));
+        $this->assertTrue(app(PlanBenefitService::class)->hasPromoTags($basicStore));
+        $this->assertTrue(app(PlanBenefitService::class)->hasShopVerification($basicStore));
 
-        // Product creation with promo_tag now succeeds for this free shop.
-        $this->actingAs($seller)->postJson("/seller-admin/stores/{$freeStore->slug}/products", [
+        // Product creation with promo_tag now succeeds for this basic shop.
+        $this->actingAs($seller)->postJson("/seller-admin/stores/{$basicStore->slug}/products", [
             'name' => 'Partner Hoodie',
             'price' => 5000,
             'stock' => 4,
@@ -151,10 +149,10 @@ class PlanBenefitsTest extends TestCase
             'is_active' => true,
         ])->assertCreated();
 
-        $this->assertDatabaseHas('products', ['store_id' => $freeStore->id, 'promo_tag' => 'Partner Pick']);
+        $this->assertDatabaseHas('products', ['store_id' => $basicStore->id, 'promo_tag' => 'Partner Pick']);
 
-        // Removing the commission override reverts the shop back to the Free tier rate.
-        $override = StoreBenefitOverride::where('store_id', $freeStore->id)
+        // Removing the commission override reverts the shop back to the Basic tier rate.
+        $override = StoreBenefitOverride::where('store_id', $basicStore->id)
             ->where('plan_benefit_id', $commissionBenefit->id)
             ->firstOrFail();
 
@@ -163,8 +161,8 @@ class PlanBenefitsTest extends TestCase
         ])->assertRedirect();
 
         $this->assertEquals(
-            (float) config('paystack.tier_commission_percentages.free'),
-            app(PaystackService::class)->checkoutCommissionPercentage($freeStore),
+            (float) config('paystack.tier_commission_percentages.basic'),
+            app(PaystackService::class)->checkoutCommissionPercentage($basicStore),
         );
     }
 }

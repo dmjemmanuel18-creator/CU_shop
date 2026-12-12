@@ -31,7 +31,7 @@ interface ProductDetailProps {
     };
     category: string;
     verified: boolean;
-    billingTier: 'free' | 'paid';
+    billingTier: 'basic' | 'paid' | 'free';
     accentColor: string;
     backgroundColor: string;
     surfaceColor: string;

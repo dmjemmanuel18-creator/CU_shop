@@ -1633,6 +1633,62 @@
     font-size: 9px
 }
 
+.seller-plan-decline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+    padding: 13px 16px;
+    border: 1px dashed #cfd9d2;
+    border-radius: 12px;
+    background: #f8fbf9
+}
+
+.seller-plan-decline strong {
+    display: block;
+    color: #1b3025;
+    font-size: 12px
+}
+
+.seller-plan-decline small {
+    display: block;
+    margin-top: 2px;
+    color: #6b7b70;
+    font-size: 10.5px;
+    line-height: 1.4
+}
+
+.signup-plan-pill {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 10px 13px;
+    border: 1px solid #d7e8dc;
+    border-radius: 10px;
+    background: #f5fbf7;
+    color: #1b3025;
+    font-size: 12px
+}
+
+.signup-plan-pill button {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: #087b58;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer
+}
+
+.signup-plan-pill button:hover {
+    text-decoration: underline
+}
+
 .seller-listing-notice {
     display: flex;
     align-items: center;

@@ -57,14 +57,12 @@ class ProductionDeliveryAndMediaTest extends TestCase
 
     public function test_checkout_dispatches_mail_whatsapp_and_telegram_when_available_and_records_failures_without_blocking(): void
     {
-        $seller = $this->verifiedUser([
+        $seller = $this->subscribedVendor([
             'name' => 'Multi Channel Seller',
             'email' => 'seller.alerts@gmail.com',
             'phone' => '08031234567',
             'whatsapp_number' => '+2348031234567',
             'telegram_chat_id' => '555666777',
-            'role' => 'vendor',
-            'seller_plan_selected' => true,
             'notify_seller_orders' => true,
             'notify_whatsapp' => true,
             'notify_telegram' => true,

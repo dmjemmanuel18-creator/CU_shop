@@ -207,16 +207,31 @@ class PaystackService
         return $data;
     }
 
-    public function initializeProSubscription(User $user, string $reference, string $source = 'signup', ?string $storeSlug = null): array
+    public function initializeSubscription(User $user, string $plan, string $reference, string $source = 'signup', ?string $storeSlug = null): array
     {
-        $planCode = (string) config('paystack.pro_plan_code');
-        $amount = (int) config('paystack.pro_plan_price', 5000) * 100;
+        $normalizedPlan = $plan === 'paid' ? 'pro' : $plan;
+        if (! in_array($normalizedPlan, ['basic', 'pro'], true)) {
+            throw new RuntimeException('The selected seller subscription plan is not supported.');
+        }
+
+        $planCode = $normalizedPlan === 'basic'
+            ? (string) config('paystack.basic_plan_code')
+            : (string) config('paystack.pro_plan_code');
+        $priceNaira = $normalizedPlan === 'basic'
+            ? (int) config('paystack.basic_plan_price', 3500)
+            : (int) config('paystack.pro_plan_price', 5000);
+        $amount = $priceNaira * 100;
+
         if ($planCode === '' || $amount <= 0) {
-            throw new RuntimeException('The Campus Store Pro Paystack plan is not configured.');
+            throw new RuntimeException(
+                $normalizedPlan === 'basic'
+                    ? 'The Campus Store Basic Paystack plan is not configured.'
+                    : 'The Campus Store Pro Paystack plan is not configured.'
+            );
         }
 
         $metadata = array_filter([
-            'seller_plan' => 'pro',
+            'seller_plan' => $normalizedPlan,
             'seller_user_id' => $user->id,
             'source' => $source,
             'store_slug' => $storeSlug,
@@ -232,10 +247,15 @@ class PaystackService
         ])->throw();
         $data = $response->json('data', []);
         if (! $response->json('status') || ! filled($data['authorization_url'] ?? null)) {
-            throw new RuntimeException('Paystack did not return a Pro subscription authorization URL.');
+            throw new RuntimeException("Paystack did not return a {$normalizedPlan} subscription authorization URL.");
         }
 
         return $data;
+    }
+
+    public function initializeProSubscription(User $user, string $reference, string $source = 'signup', ?string $storeSlug = null): array
+    {
+        return $this->initializeSubscription($user, 'pro', $reference, $source, $storeSlug);
     }
 
     public function verify(string $reference): array

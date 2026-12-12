@@ -67,9 +67,13 @@ class EmailVerificationController extends Controller
         }
 
         if ($request->session()->pull('post_activation_open_shop') === true
-            || ($user->role === 'vendor' && ! $user->seller_plan_selected && $request->session()->get('shop_setup_available') === true)) {
-            return redirect()->route('seller-plan.show', ['from' => 'signup'])
-                ->with('status', 'Your seller account is activated. Choose a shop plan to continue.');
+            || ($user->role === 'vendor' && ! $user->hasActiveShopPlan() && $request->session()->get('shop_setup_available') === true)) {
+            $selectedPlan = $request->session()->get('post_activation_plan');
+
+            return redirect()->route('seller-plan.show', array_filter([
+                'from' => 'signup',
+                'selected' => in_array($selectedPlan, ['basic', 'pro'], true) ? $selectedPlan : null,
+            ]))->with('status', 'Your seller account is activated. Complete your Basic or Pro subscription to open your shop.');
         }
 
         if ($user->isAdmin()) {

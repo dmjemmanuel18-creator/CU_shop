@@ -14,6 +14,10 @@ class User extends Authenticatable implements MustVerifyEmail
 {
     use HasFactory, Notifiable;
 
+    protected $attributes = [
+        'seller_tier' => 'none',
+    ];
+
     protected $fillable = [
         'name',
         'email',
@@ -91,6 +95,25 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isDeactivated(): bool
     {
         return (bool) $this->is_suspended;
+    }
+
+    public function hasActiveProPlan(): bool
+    {
+        return $this->seller_tier === 'paid'
+            && in_array($this->paystack_subscription_status, ['active', 'non_renewing'], true)
+            && (bool) $this->paystack_subscription_next_payment_at?->isFuture();
+    }
+
+    public function hasActiveBasicPlan(): bool
+    {
+        return $this->seller_tier === 'basic'
+            && in_array($this->paystack_subscription_status, ['active', 'non_renewing'], true)
+            && (bool) $this->paystack_subscription_next_payment_at?->isFuture();
+    }
+
+    public function hasActiveShopPlan(): bool
+    {
+        return $this->hasActiveBasicPlan() || $this->hasActiveProPlan();
     }
 
     public function sendEmailVerificationNotification(): void

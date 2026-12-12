@@ -40,7 +40,7 @@ class PlanBenefitService
                 'name' => 'Product listing limit',
                 'description' => 'Maximum number of active/draft products a shop can list (use "unlimited" for no cap).',
                 'value_type' => 'number',
-                'free_value' => (string) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT),
+                'free_value' => (string) config('paystack.basic_product_limit', config('paystack.free_product_limit', Store::BASIC_PRODUCT_LIMIT)),
                 'paid_value' => 'unlimited',
                 'sort_order' => 1,
                 'is_active' => true,
@@ -50,7 +50,7 @@ class PlanBenefitService
                 'name' => 'Checkout commission percentage',
                 'description' => 'Total Paystack platform commission (%) split equally between buyer VAT and seller proceeds.',
                 'value_type' => 'number',
-                'free_value' => (string) config('paystack.tier_commission_percentages.free', 15),
+                'free_value' => (string) config('paystack.tier_commission_percentages.basic', config('paystack.tier_commission_percentages.free', 15)),
                 'paid_value' => (string) config('paystack.tier_commission_percentages.paid', 10),
                 'sort_order' => 2,
                 'is_active' => true,
@@ -118,7 +118,7 @@ class PlanBenefitService
     {
         $raw = $this->rawValueForStore($store, 'listing_limit');
         if ($raw === null) {
-            $limit = (int) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT);
+            $limit = (int) config('paystack.basic_product_limit', config('paystack.free_product_limit', Store::BASIC_PRODUCT_LIMIT));
 
             return $store->billing_tier === 'paid' ? null : $limit;
         }
@@ -130,14 +130,19 @@ class PlanBenefitService
         return max(0, (int) $raw);
     }
 
-    public function freeListingLimit(): int
+    public function basicListingLimit(): int
     {
         $benefit = $this->findBenefit('listing_limit');
         if ($benefit && $benefit->is_customized && is_numeric($benefit->free_value)) {
             return max(0, (int) $benefit->free_value);
         }
 
-        return (int) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT);
+        return (int) config('paystack.basic_product_limit', config('paystack.free_product_limit', Store::BASIC_PRODUCT_LIMIT));
+    }
+
+    public function freeListingLimit(): int
+    {
+        return $this->basicListingLimit();
     }
 
     public function commissionPercentageForStore(Store $store): float
@@ -147,9 +152,9 @@ class PlanBenefitService
             return max(0.0, min(99.99, (float) $raw));
         }
 
-        $tier = $store->billing_tier ?: 'free';
+        $tier = $store->billing_tier ?: 'basic';
 
-        return (float) config("paystack.tier_commission_percentages.{$tier}", 0);
+        return $this->configuredCommissionForTier($tier);
     }
 
     public function commissionPercentageForTier(string $tier): float
@@ -162,7 +167,7 @@ class PlanBenefitService
             }
         }
 
-        return (float) config("paystack.tier_commission_percentages.{$tier}", 0);
+        return $this->configuredCommissionForTier($tier);
     }
 
     public function hasStorefrontEditor(Store $store): bool
@@ -211,15 +216,29 @@ class PlanBenefitService
             ->map(function (PlanBenefit $benefit) use ($tier): ?string {
                 $raw = $tier === 'paid' ? $benefit->paid_value : $benefit->free_value;
                 if (! $benefit->is_customized) {
-                    if ($benefit->key === 'listing_limit' && $tier === 'free') {
-                        $raw = (string) config('paystack.free_product_limit', Store::FREE_PRODUCT_LIMIT);
+                    if ($benefit->key === 'listing_limit' && $tier !== 'paid') {
+                        $raw = (string) config('paystack.basic_product_limit', config('paystack.free_product_limit', Store::BASIC_PRODUCT_LIMIT));
                     } elseif ($benefit->key === 'commission_percentage') {
-                        $raw = (string) config("paystack.tier_commission_percentages.{$tier}", 0);
+                        $raw = (string) $this->configuredCommissionForTier($tier);
                     }
                 }
 
                 if ($benefit->value_type === 'boolean') {
-                    return $this->toBool((string) $raw) ? $benefit->name : null;
+                    if ($this->toBool((string) $raw)) {
+                        return $benefit->name;
+                    }
+
+                    if ($tier !== 'paid') {
+                        return match ($benefit->key) {
+                            'storefront_editor' => 'Standard storefront appearance (logo & accent color)',
+                            'promo_tags' => 'Standard product cards (no promo tags)',
+                            'shop_verification' => 'Standard seller profile (verified badge on Pro)',
+                            'featured_boost' => 'Standard search & category placement',
+                            default => null,
+                        };
+                    }
+
+                    return null;
                 }
 
                 if ($benefit->key === 'listing_limit') {
@@ -243,6 +262,18 @@ class PlanBenefitService
             ->filter()
             ->values()
             ->all();
+    }
+
+    private function configuredCommissionForTier(string $tier): float
+    {
+        $explicit = config("paystack.tier_commission_percentages.{$tier}");
+        if ($explicit !== null) {
+            return (float) $explicit;
+        }
+
+        $normalized = $tier === 'paid' ? 'paid' : 'basic';
+
+        return (float) config("paystack.tier_commission_percentages.{$normalized}", 0);
     }
 
     private function rawValueForStore(Store $store, string $key): ?string

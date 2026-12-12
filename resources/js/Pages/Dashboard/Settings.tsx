@@ -12,7 +12,7 @@ type SettingsData = {
   operating_hours: Record<string, Hours>; accepts_online_payment: boolean; bank_code: string; account_number: string; return_policy: string; order_instructions: string;
 };
 type VerificationInfo = {
-  billingTier: 'free' | 'paid';
+  billingTier: 'basic' | 'paid' | 'free';
   eligible?: boolean;
   status: string;
   note: string | null;

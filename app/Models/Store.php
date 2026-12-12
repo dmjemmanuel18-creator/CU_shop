@@ -14,7 +14,8 @@ class Store extends Model
 {
     use HasFactory;
 
-    public const BILLING_TIERS = ['free', 'paid'];
+    public const BILLING_TIERS = ['basic', 'paid', 'free'];
+    public const BASIC_PRODUCT_LIMIT = 10;
     public const FREE_PRODUCT_LIMIT = 10;
 
     public const CATEGORIES = [
@@ -101,6 +102,10 @@ class Store extends Model
         'terms',
         'track-order',
         'up',
+    ];
+
+    protected $attributes = [
+        'billing_tier' => 'basic',
     ];
 
     protected $fillable = [

@@ -29,6 +29,12 @@ class SellerAdminContext
             abort(403);
         }
 
+        if (! $user->hasActiveShopPlan()) {
+            return $request->session()->get('shop_setup_available') === true
+                ? redirect()->route('seller-plan.show', ['from' => 'signup'])
+                : redirect()->route('selling-options.show');
+        }
+
         return $request->session()->get('shop_setup_available') === true
             ? redirect()->route('stores.create')
             : redirect()->route('selling-options.show');

@@ -19,7 +19,7 @@ class StoreOnboardingController extends Controller
     public function create(Request $request, PaystackService $paystack)
     {
         $user = $request->user();
-        if ($user->role === 'vendor' && ! $user->seller_plan_selected) {
+        if ($user->role === 'vendor' && ! $user->hasActiveShopPlan()) {
             return redirect()->route('seller-plan.show', ['from' => 'signup']);
         }
         $draft = $user->stores()->where('status', 'draft')->latest()->first();
@@ -48,7 +48,7 @@ class StoreOnboardingController extends Controller
             'bannerStyles' => Store::BANNER_STYLES,
             'paystackAvailable' => $paystack->isConfigured(),
             'paystackBanks' => $paystackBanks,
-            'platformCommissionPercentage' => $paystack->commissionPercentageForTier($this->hasActivePro($user) ? 'paid' : 'free'),
+            'platformCommissionPercentage' => $paystack->commissionPercentageForTier($this->hasActivePro($user) ? 'paid' : 'basic'),
             'draftStore' => $draft ? [
                 'name' => $draft->name,
                 'slug' => $draft->slug,
@@ -118,9 +118,9 @@ class StoreOnboardingController extends Controller
     {
         $user = $request->user();
         abort_unless($user->role === 'vendor', 403);
-        if (! $user->seller_plan_selected) {
+        if (! $user->hasActiveShopPlan()) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Choose a seller plan before creating a shop.'], 403)
+                ? response()->json(['message' => 'An active Basic or Pro seller plan is required before creating a shop.'], 403)
                 : redirect()->route('seller-plan.show');
         }
 
@@ -326,11 +326,7 @@ class StoreOnboardingController extends Controller
             'matric_number' => $validated['matric_number'] ?? null,
             'hall_of_residence' => $validated['hall_of_residence'] ?? null,
             'status' => $status,
-            'billing_tier' => $request->user()->seller_tier === 'paid'
-                && in_array($request->user()->paystack_subscription_status, ['active', 'non_renewing'], true)
-                && $request->user()->paystack_subscription_next_payment_at?->isFuture()
-                    ? 'paid'
-                    : 'free',
+            'billing_tier' => $this->hasActivePro($request->user()) ? 'paid' : 'basic',
             'is_active' => $status === 'active',
             'verification_status' => $draft?->verification_status ?? 'pending',
             'logo_path' => $validated['logo_url'] ?? $draft?->logo_path,
@@ -423,9 +419,7 @@ class StoreOnboardingController extends Controller
 
     private function hasActivePro(\App\Models\User $user): bool
     {
-        return $user->seller_tier === 'paid'
-            && in_array($user->paystack_subscription_status, ['active', 'non_renewing'], true)
-            && $user->paystack_subscription_next_payment_at?->isFuture();
+        return $user->hasActiveProPlan();
     }
 
     private function campusHall(?string $value): ?string

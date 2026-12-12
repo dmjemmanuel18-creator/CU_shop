@@ -3,10 +3,27 @@ import type { FormEvent } from 'react';
 import { useRef, useState } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
+import { formatPercent } from '../../lib/format';
 import type { SharedProps } from '../../types';
 
-type SignupStage = 'role' | 'shop-preference' | 'details' | 'billing';
-type Props = { campusZones: string[]; checkoutRedirect?: boolean };
+type SignupStage = 'role' | 'shop-preference' | 'plan' | 'details' | 'billing';
+
+type PlanSummary = {
+  price: number;
+  commissionPercentage: number;
+  listingLimit?: number;
+  benefits: string[];
+  available: boolean;
+};
+
+type Props = {
+  campusZones: string[];
+  checkoutRedirect?: boolean;
+  sellerPlans?: {
+    basic: PlanSummary;
+    pro: PlanSummary;
+  };
+};
 
 function normalizeErrors(raw?: Record<string, string | string[]>): Record<string, string | undefined> {
   if (!raw) return {};
@@ -18,7 +35,7 @@ function normalizeErrors(raw?: Record<string, string | string[]>): Record<string
   return result;
 }
 
-export default function Register({ campusZones, checkoutRedirect = false }: Props) {
+export default function Register({ campusZones, checkoutRedirect = false, sellerPlans }: Props) {
   const { errors: rawPageErrors } = usePage<SharedProps>().props;
   const pageErrors = normalizeErrors(rawPageErrors);
   const initialStage: SignupStage = (pageErrors.billing_hostel || pageErrors.billing_room)
@@ -34,6 +51,7 @@ export default function Register({ campusZones, checkoutRedirect = false }: Prop
   const form = useForm({
     role: '' as '' | 'customer' | 'vendor',
     open_shop: null as boolean | null,
+    selected_plan: '' as '' | 'basic' | 'pro',
     name: '',
     email: '',
     student_id: '',
@@ -54,6 +72,35 @@ export default function Register({ campusZones, checkoutRedirect = false }: Prop
     || errors.billing_room
     || Object.values(errors).find(Boolean);
 
+  const basicPlan: PlanSummary = sellerPlans?.basic ?? {
+    price: 3500,
+    commissionPercentage: 15,
+    listingLimit: 10,
+    benefits: [
+      'Up to 10 product listings',
+      '15% commission, split between buyer and seller',
+      'Standard storefront appearance (logo & accent color)',
+      'Standard product cards (no promo tags)',
+      'Standard seller profile (verified badge on Pro)',
+      'Standard search & category placement',
+    ],
+    available: true,
+  };
+
+  const proPlan: PlanSummary = sellerPlans?.pro ?? {
+    price: 5000,
+    commissionPercentage: 10,
+    benefits: [
+      'Unlimited product listings',
+      'Full storefront editor access',
+      'Featured / Top Vendor badges',
+      'Homepage and category boost',
+      'Product promo tags',
+      '10% commission, split between buyer and seller',
+    ],
+    available: true,
+  };
+
   function transitionTo(nextStage: SignupStage, nextDirection: 'forward' | 'backward' = 'forward') {
     setDirection(nextDirection);
     setStage(nextStage);
@@ -61,13 +108,39 @@ export default function Register({ campusZones, checkoutRedirect = false }: Prop
 
   function chooseRole(role: 'customer' | 'vendor') {
     form.clearErrors('role');
-    form.setData((current) => ({ ...current, role, open_shop: null }));
+    form.setData((current) => ({ ...current, role, open_shop: null, selected_plan: '' }));
     transitionTo(role === 'vendor' ? 'shop-preference' : 'details');
   }
 
   function chooseShopPreference(openShop: boolean) {
     form.clearErrors('open_shop');
-    form.setData((current) => ({ ...current, open_shop: openShop }));
+    if (openShop) {
+      form.setData((current) => ({ ...current, open_shop: true }));
+      transitionTo('plan');
+      return;
+    }
+
+    form.setData((current) => ({ ...current, open_shop: false, selected_plan: '' }));
+    transitionTo('details');
+  }
+
+  function chooseSignupPlan(plan: 'basic' | 'pro') {
+    form.clearErrors('open_shop', 'selected_plan');
+    form.setData((current) => ({
+      ...current,
+      open_shop: true,
+      selected_plan: plan,
+    }));
+    transitionTo('details');
+  }
+
+  function declinePaidPlan() {
+    form.clearErrors('open_shop', 'selected_plan');
+    form.setData((current) => ({
+      ...current,
+      open_shop: false,
+      selected_plan: '',
+    }));
     transitionTo('details');
   }
 
@@ -147,11 +220,12 @@ export default function Register({ campusZones, checkoutRedirect = false }: Prop
   }
 
   const isSeller = form.data.role === 'vendor';
+  const isPlanStage = stage === 'plan';
 
   return (
     <SiteLayout title="Create an account" headerVariant="auth">
       <section className="auth-page">
-        <div className="auth-shell auth-shell-register">
+        <div className={`auth-shell auth-shell-register${isPlanStage ? ' seller-plan-shell' : ''}`}>
           <div className="auth-story auth-story-register">
             <Brand compact className="auth-brand" />
             <div className="auth-story-content">
@@ -169,7 +243,7 @@ export default function Register({ campusZones, checkoutRedirect = false }: Prop
           </div>
 
           <div className="auth-form-side auth-form-side-register">
-            <div className={`auth-form-wrap signup-stage-content signup-stage-content-${direction}`} key={stage}>
+            <div className={`auth-form-wrap signup-stage-content signup-stage-content-${direction}${isPlanStage ? ' seller-plan-content' : ''}`} key={stage}>
               {stage === 'role' && <>
                 <span className="eyebrow">YOUR CAMPUS, YOUR CALL</span>
                 <h2>How will you use Campus Store?</h2>
@@ -199,7 +273,7 @@ export default function Register({ campusZones, checkoutRedirect = false }: Prop
                 <button className="signup-back-button" type="button" onClick={() => transitionTo('role', 'backward')}><Icon name="arrow-left" size={14} />Back</button>
                 <span className="eyebrow">SELL ON CAMPUS STORE</span>
                 <h2>Would you like to open a shop?</h2>
-                <p className="auth-subtitle">Choose whether to set up a storefront after your seller account is created.</p>
+                <p className="auth-subtitle">Opening a shop requires a paid Basic or Pro monthly subscription. Sellers without a paid plan do not get shop access.</p>
                 {primaryError && (
                   <div className="form-alert" role="alert">
                     {primaryError}
@@ -209,22 +283,103 @@ export default function Register({ campusZones, checkoutRedirect = false }: Prop
                 <div className="signup-choice-list" aria-label="Choose whether to open a shop">
                   <button className="signup-choice-card" type="button" onClick={() => chooseShopPreference(true)}>
                     <span className="signup-choice-icon"><Icon name="store" size={19} /></span>
-                    <span><b>With a shop</b><small>Set up your storefront as part of signup.</small></span>
+                    <span><b>With a shop</b><small>View Basic (₦{basicPlan.price.toLocaleString('en-NG')}/mo) &amp; Pro (₦{proPlan.price.toLocaleString('en-NG')}/mo) plans.</small></span>
                     <Icon name="arrow-right" size={16} />
                   </button>
                   <button className="signup-choice-card" type="button" onClick={() => chooseShopPreference(false)}>
                     <span className="signup-choice-icon"><Icon name="user" size={19} /></span>
-                    <span><b>Without a shop</b><small>Create a seller account and add a shop later.</small></span>
+                    <span><b>Without a shop</b><small>Create an account without shop access.</small></span>
                     <Icon name="arrow-right" size={16} />
                   </button>
                 </div>
               </>}
 
+              {stage === 'plan' && <>
+                <button className="signup-back-button" type="button" onClick={() => transitionTo('shop-preference', 'backward')}><Icon name="arrow-left" size={14} />Back</button>
+                <span className="eyebrow">CHOOSE YOUR SHOP PLAN</span>
+                <h2>Compare Basic and Pro plans</h2>
+                <p className="auth-subtitle">Select one of the two paid tiers below to complete checkout after activating your email. If you prefer not to pay, you can continue without shop access.</p>
+                <div className="seller-plan-cards" aria-label="Paid shop plans">
+                  <article className={`seller-plan-card${form.data.selected_plan === 'basic' ? ' is-current' : ''}`}>
+                    <div className="seller-plan-card-title">
+                      <span><Icon name="store" size={18} /></span>
+                      <div><h3>Basic</h3><small>Essential campus shop</small></div>
+                    </div>
+                    <p className="seller-plan-price">₦{basicPlan.price.toLocaleString('en-NG')} <small>/ month</small></p>
+                    <ul>
+                      {(basicPlan.benefits.length > 0 ? basicPlan.benefits : [
+                        `Up to ${basicPlan.listingLimit ?? 10} product listings`,
+                        `${formatPercent(basicPlan.commissionPercentage)}% commission, split between buyer and seller`,
+                        'Standard storefront appearance (logo & accent color)',
+                        'Standard product cards (no promo tags)',
+                        'Standard seller profile (verified badge on Pro)',
+                        'Standard search & category placement',
+                      ]).map((item, idx) => <li key={idx}>{item}</li>)}
+                    </ul>
+                    <button type="button" className="button button-dark seller-plan-select" onClick={() => chooseSignupPlan('basic')}>
+                      Choose Basic <Icon name="arrow-right" size={15} />
+                    </button>
+                  </article>
+
+                  <article className={`seller-plan-card seller-plan-card-pro${form.data.selected_plan === 'pro' ? ' is-current' : ''}`}>
+                    <span className="seller-plan-popular">PRO</span>
+                    <div className="seller-plan-card-title">
+                      <span><Icon name="sparkles" size={18} /></span>
+                      <div><h3>Pro</h3><small>Grow your reach</small></div>
+                    </div>
+                    <p className="seller-plan-price">₦{proPlan.price.toLocaleString('en-NG')} <small>/ month</small></p>
+                    <ul>
+                      {(proPlan.benefits.length > 0 ? proPlan.benefits : [
+                        'Unlimited product listings',
+                        'Full storefront editor access',
+                        'Featured / Top Vendor badges',
+                        'Homepage and category boost',
+                        'Product promo tags',
+                        `${formatPercent(proPlan.commissionPercentage)}% commission, split between buyer and seller`,
+                      ]).map((item, idx) => <li key={idx}>{item}</li>)}
+                    </ul>
+                    <button type="button" className="button button-dark seller-plan-select" onClick={() => chooseSignupPlan('pro')}>
+                      Choose Pro <Icon name="arrow-right" size={15} />
+                    </button>
+                  </article>
+                </div>
+
+                <div className="seller-plan-decline">
+                  <div>
+                    <strong>Don’t want to pay right now?</strong>
+                    <small>Accounts without a paid plan do not get shop access.</small>
+                  </div>
+                  <button type="button" className="admin-button admin-button--outline" onClick={declinePaidPlan}>
+                    Continue without a shop
+                  </button>
+                </div>
+              </>}
+
               {stage === 'details' && <>
-                <button className="signup-back-button" type="button" onClick={() => transitionTo(isSeller ? 'shop-preference' : 'role', 'backward')}><Icon name="arrow-left" size={14} />Back</button>
+                <button
+                  className="signup-back-button"
+                  type="button"
+                  onClick={() => transitionTo(isSeller ? (form.data.open_shop ? 'plan' : 'shop-preference') : 'role', 'backward')}
+                >
+                  <Icon name="arrow-left" size={14} />Back
+                </button>
                 <span className="eyebrow">{isSeller ? 'JOIN AS A SELLER' : 'JOIN AS A BUYER'}</span>
                 <h2>{isSeller ? 'Create your seller account' : 'Create your buyer account'}</h2>
                 <p className="auth-subtitle">Add your details to become part of Campus Store.</p>
+                {isSeller && form.data.open_shop && form.data.selected_plan && (
+                  <div className="signup-plan-pill">
+                    <span>
+                      Selected shop tier: <strong>{form.data.selected_plan === 'pro' ? `Pro (₦${proPlan.price.toLocaleString('en-NG')}/mo)` : `Basic (₦${basicPlan.price.toLocaleString('en-NG')}/mo)`}</strong>
+                    </span>
+                    <button type="button" onClick={() => transitionTo('plan', 'backward')}>Change plan</button>
+                  </div>
+                )}
+                {isSeller && form.data.open_shop === false && (
+                  <div className="signup-plan-pill">
+                    <span>No shop plan selected · <strong>No shop access</strong></span>
+                    <button type="button" onClick={() => transitionTo('plan', 'backward')}>Choose a plan</button>
+                  </div>
+                )}
                 {checkoutRedirect && <div className="form-alert" role="status">Create an account to continue your checkout. Your cart items are saved.</div>}
                 {primaryError && (
                   <div className="form-alert" role="alert">
@@ -236,6 +391,7 @@ export default function Register({ campusZones, checkoutRedirect = false }: Prop
                 <form onSubmit={continueToBilling} className="auth-form">
                   <input type="hidden" name="role" value={form.data.role} />
                   {isSeller && <input type="hidden" name="open_shop" value={String(form.data.open_shop)} />}
+                  {isSeller && form.data.selected_plan && <input type="hidden" name="selected_plan" value={form.data.selected_plan} />}
                   <label htmlFor="name">Full name</label>
                   <input
                     id="name"

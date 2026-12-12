@@ -29,6 +29,8 @@ class CampusMarketplaceTest extends TestCase
             'email' => 'jordan.lee@cushop.edu',
             'student_id' => 'CU-2026-0999',
             'phone' => '+15550999999',
+            'open_shop' => true,
+            'selected_plan' => 'basic',
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ])->assertCreated()
@@ -46,7 +48,50 @@ class CampusMarketplaceTest extends TestCase
         $this->get($activationUrl)->assertRedirect();
 
         $this->assertAuthenticatedAs($jordan->fresh());
-        $this->post('/seller-plan', ['tier' => 'free'])
+
+        // Without paying for a plan, creating a shop is forbidden.
+        $this->postJson('/stores', [
+            'agreement' => true,
+            'name' => 'Blocked Kicks',
+            'slug' => 'blocked-kicks',
+            'category' => 'Apparel',
+            'whatsapp_number' => '+15550999999',
+        ])->assertForbidden();
+
+        config([
+            'paystack.basic_plan_price' => 3500,
+            'paystack.basic_plan_code' => 'PLN_9tlnvxnpbcyd1o0',
+            'paystack.secret_key' => 'paystack-test-secret',
+            'paystack.base_url' => 'https://api.paystack.co',
+        ]);
+        Http::fake([
+            'api.paystack.co/transaction/initialize' => Http::response([
+                'status' => true,
+                'data' => ['authorization_url' => 'https://checkout.paystack.com/basic-signup'],
+            ]),
+        ]);
+
+        $this->post('/seller-plan', ['tier' => 'basic'])
+            ->assertRedirect('https://checkout.paystack.com/basic-signup');
+
+        $reference = (string) $jordan->fresh()->paystack_pending_plan_reference;
+        Http::fake([
+            'api.paystack.co/transaction/verify/*' => Http::response([
+                'status' => true,
+                'data' => [
+                    'status' => 'success',
+                    'reference' => $reference,
+                    'currency' => 'NGN',
+                    'amount' => 350000,
+                    'plan_object' => ['plan_code' => 'PLN_9tlnvxnpbcyd1o0'],
+                    'customer' => ['email' => $jordan->email],
+                    'metadata' => ['seller_plan' => 'basic', 'seller_user_id' => $jordan->id, 'source' => 'signup'],
+                    'subscription' => ['subscription_code' => 'SUB_basic_jordan', 'next_payment_date' => now()->addMonth()->toIso8601String()],
+                ],
+            ]),
+        ]);
+
+        $this->get(route('seller-plan.callback', ['reference' => $reference]))
             ->assertRedirect(route('stores.create'));
 
         $this->postJson('/stores', [
@@ -75,11 +120,9 @@ class CampusMarketplaceTest extends TestCase
 
     public function test_reserved_store_slug_is_rejected(): void
     {
-        $user = $this->verifiedUser([
+        $user = $this->subscribedVendor([
             'name' => 'Test User',
             'email' => 'test@cushop.edu',
-            'role' => 'vendor',
-            'seller_plan_selected' => true,
             'password' => 'password123',
         ]);
 
@@ -238,7 +281,7 @@ class CampusMarketplaceTest extends TestCase
         config([
             'paystack.secret_key' => 'sk_test_campus_store',
             'paystack.allow_test_checkout_without_subaccount' => true,
-            'paystack.tier_commission_percentages.free' => 15,
+            'paystack.tier_commission_percentages.basic' => 15,
             'paystack.tier_commission_percentages.paid' => 10,
         ]);
         Http::fake([
@@ -306,11 +349,11 @@ class CampusMarketplaceTest extends TestCase
             ->assertJsonPath('order.amountPaid', 19887.5);
     }
 
-    public function test_free_and_paid_tier_commissions_split_evenly_between_buyer_and_seller(): void
+    public function test_basic_and_paid_tier_commissions_split_evenly_between_buyer_and_seller(): void
     {
         $this->seed(DatabaseSeeder::class);
         config([
-            'paystack.tier_commission_percentages.free' => 15,
+            'paystack.tier_commission_percentages.basic' => 15,
             'paystack.tier_commission_percentages.paid' => 10,
         ]);
 
@@ -318,8 +361,8 @@ class CampusMarketplaceTest extends TestCase
         $store->update(['paystack_subaccount_code' => 'ACCT_test_store']);
         $paystack = app(PaystackService::class);
 
-        $this->assertSame(0, Store::where('billing_tier', '!=', 'free')->count());
-        $this->assertSame('free', $store->billing_tier);
+        $this->assertSame(0, Store::where('billing_tier', '!=', 'basic')->count());
+        $this->assertSame('basic', $store->billing_tier);
         $this->assertSame(107.5, $paystack->customerTotal(100, $store));
         $this->assertSame(1500, $paystack->transactionCharge(100, $store));
 

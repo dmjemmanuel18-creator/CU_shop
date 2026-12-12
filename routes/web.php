@@ -137,22 +137,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/selling-options', [SellingOptionsController::class, 'show'])->name('selling-options.show');
     Route::post('/selling-options', [SellingOptionsController::class, 'choose'])->name('selling-options.choose');
-    Route::get('/api/stores/check-slug', [StoreOnboardingController::class, 'checkSlug'])
-        ->middleware('throttle:30,1')
-        ->name('stores.slug-check');
-    Route::get('/stores/create', [StoreOnboardingController::class, 'create'])->name('stores.create');
-    Route::post('/stores', [StoreOnboardingController::class, 'store'])->name('stores.store');
-    Route::post('/dashboard/stores/{store:slug}/images', [StoreOnboardingController::class, 'updateImages'])
-        ->name('dashboard.stores.images.update');
 
-    Route::post('/dashboard/stores/{store:slug}/products', [ProductController::class, 'store'])
-        ->name('dashboard.products.store');
-    Route::put('/dashboard/stores/{store:slug}/products/{product}', [ProductController::class, 'update'])
-        ->name('dashboard.products.update');
-    Route::delete('/dashboard/stores/{store:slug}/products/{product}', [ProductController::class, 'destroy'])
-        ->name('dashboard.products.destroy');
+    Route::middleware('shop.plan')->group(function () {
+        Route::get('/api/stores/check-slug', [StoreOnboardingController::class, 'checkSlug'])
+            ->middleware('throttle:30,1')
+            ->name('stores.slug-check');
+        Route::get('/stores/create', [StoreOnboardingController::class, 'create'])->name('stores.create');
+        Route::post('/stores', [StoreOnboardingController::class, 'store'])->name('stores.store');
+        Route::post('/dashboard/stores/{store:slug}/images', [StoreOnboardingController::class, 'updateImages'])
+            ->name('dashboard.stores.images.update');
 
-    Route::prefix('seller-admin')->name('seller-admin.')->group(function () {
+        Route::post('/dashboard/stores/{store:slug}/products', [ProductController::class, 'store'])
+            ->name('dashboard.products.store');
+        Route::put('/dashboard/stores/{store:slug}/products/{product}', [ProductController::class, 'update'])
+            ->name('dashboard.products.update');
+        Route::delete('/dashboard/stores/{store:slug}/products/{product}', [ProductController::class, 'destroy'])
+            ->name('dashboard.products.destroy');
+    });
+
+    Route::prefix('seller-admin')->name('seller-admin.')->middleware('shop.plan')->group(function () {
         Route::get('/', [SellerAdminController::class, 'index'])->name('home');
         Route::get('/products', [ProductController::class, 'index'])->name('products.index');
         Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
