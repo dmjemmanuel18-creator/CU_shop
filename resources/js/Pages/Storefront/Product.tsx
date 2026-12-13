@@ -301,12 +301,30 @@ export default function ProductDetail({
               )}
 
               <div className="shopfront-report-bar">
-                <button type="button" className="text-link" onClick={() => setReportOpen((v) => !v)}>Report this listing</button>
+                <button
+                  type="button"
+                  className={`shopfront-report-trigger${reportOpen ? ' is-open' : ''}`}
+                  aria-expanded={reportOpen}
+                  onClick={() => setReportOpen((v) => !v)}
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                    <line x1="4" y1="22" x2="4" y2="15" />
+                  </svg>
+                  <span>{reportOpen ? 'Close report' : 'Report this listing'}</span>
+                </button>
                 {reportOpen && (
                   <form className="shopfront-report-form" onSubmit={submitReport}>
+                    <div className="shopfront-report-form-head">
+                      <b>Report {product.name}</b>
+                      <small>Reports are reviewed privately by Campus Store moderation.</small>
+                    </div>
                     <input value={reportReason} onChange={(e) => setReportReason(e.target.value)} placeholder="Reason (e.g. Prohibited item / misleading)" required />
                     <textarea rows={2} value={reportDetails} onChange={(e) => setReportDetails(e.target.value)} placeholder="Additional details (optional)" />
-                    <button type="submit" className="button button-dark">Submit report</button>
+                    <div className="shopfront-report-form-actions">
+                      <button type="submit" className="button button-dark">Submit report</button>
+                      <button type="button" className="button button-outline" onClick={() => setReportOpen(false)}>Cancel</button>
+                    </div>
                   </form>
                 )}
               </div>

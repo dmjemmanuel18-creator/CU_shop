@@ -547,18 +547,18 @@ export default function Show({
           {paginatedProducts.length > 0 ? (
             <>
               <div className={'shopfront-product-grid shopfront-product-grid--' + store.layoutStyle}>{paginatedProducts.map((product, index) => {
-            const sampleSuffix = isShowingPlaceholderProducts ? `-${index + 1}` : '';
-            const target = (part: string) => isShowingPlaceholderProducts ? `catalog:sample-${part}${sampleSuffix}` : `catalog:product-${part}`;
-            const productName = elementContent(target('name'), product.name);
-            const productDescription = elementContent(target('description'), product.description || '');
-            const productCategory = elementContent(target('category'), businessTypeLabel);
-            const productPrice = elementContent(target('price'), formatNaira(product.price));
-            const productButton = elementContent(target('button'), 'Add to cart');
-            return <article className="shopfront-product-card" style={elementStyle(target('card'))} {...editorTargetProps(target('card'))} key={product.id}>
-            <Link className="shopfront-product-media" style={elementStyle(target('image'))} {...editorTargetProps(target('image'))} href={productHref(store.slug, product.slug)} aria-label={'View ' + productName}><img src={product.imageUrl || '/images/product-placeholder.svg'} alt={product.imageUrl ? productName : 'Product placeholder for ' + productName} loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/product-placeholder.svg'; }} /><span className={'shopfront-stock-badge' + (product.stock > 0 ? ' is-available' : '')}><i />{product.stock > 0 ? 'Available' : 'Check availability'}</span><span className="shopfront-product-index">{String(index + 1).padStart(2, '0')}</span></Link>
-            <div className="shopfront-product-body"><span className="shopfront-product-category" style={elementStyle(target('category'))} {...editorTargetProps(target('category'))}>{productCategory}</span>{product.promoTag && <span className="promo-tag">{product.promoTag}</span>}<h3 style={elementStyle(target('name'))} {...editorTargetProps(target('name'))}><Link href={productHref(store.slug, product.slug)}>{productName}</Link></h3>{productDescription && <p style={elementStyle(target('description'))} {...editorTargetProps(target('description'))}>{productDescription}</p>}<div className="shopfront-product-bottom"><b style={elementStyle(target('price'))} {...editorTargetProps(target('price'))}>{productPrice}</b><span>{product.stock > 0 ? product.stock + ' in stock' : 'Limited availability'}</span></div><button type="button" className="shopfront-product-cta shopfront-product-cta--add" style={elementStyle(target('button'))} {...editorTargetProps(target('button'))} onClick={() => addProductToCart(product)} disabled={isShowingPlaceholderProducts || product.stock <= 0 || (cart[product.id] ?? 0) >= product.stock}><span><Icon name="shopping-bag" size={15} />{product.stock <= 0 ? 'Out of stock' : productButton}</span><Icon name="arrow-right" size={15} /></button></div>
-          </article>;
-          })}</div>
+                const sampleSuffix = isShowingPlaceholderProducts ? `-${index + 1}` : '';
+                const target = (part: string) => isShowingPlaceholderProducts ? `catalog:sample-${part}${sampleSuffix}` : `catalog:product-${part}`;
+                const productName = elementContent(target('name'), product.name);
+                const productDescription = elementContent(target('description'), product.description || '');
+                const productCategory = elementContent(target('category'), businessTypeLabel);
+                const productPrice = elementContent(target('price'), formatNaira(product.price));
+                const productButton = elementContent(target('button'), 'Add to cart');
+                return <article className="shopfront-product-card" style={elementStyle(target('card'))} {...editorTargetProps(target('card'))} key={product.id}>
+                  <Link className="shopfront-product-media" style={elementStyle(target('image'))} {...editorTargetProps(target('image'))} href={productHref(store.slug, product.slug)} aria-label={'View ' + productName}><img src={product.imageUrl || '/images/product-placeholder.svg'} alt={product.imageUrl ? productName : 'Product placeholder for ' + productName} loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/product-placeholder.svg'; }} /><span className={'shopfront-stock-badge' + (product.stock > 0 ? ' is-available' : '')}><i />{product.stock > 0 ? 'Available' : 'Check availability'}</span><span className="shopfront-product-index">{String(index + 1).padStart(2, '0')}</span></Link>
+                  <div className="shopfront-product-body"><span className="shopfront-product-category" style={elementStyle(target('category'))} {...editorTargetProps(target('category'))}>{productCategory}</span>{product.promoTag && <span className="promo-tag">{product.promoTag}</span>}<h3 style={elementStyle(target('name'))} {...editorTargetProps(target('name'))}><Link href={productHref(store.slug, product.slug)}>{productName}</Link></h3>{productDescription && <p style={elementStyle(target('description'))} {...editorTargetProps(target('description'))}>{productDescription}</p>}<div className="shopfront-product-bottom"><b style={elementStyle(target('price'))} {...editorTargetProps(target('price'))}>{productPrice}</b><span>{product.stock > 0 ? product.stock + ' in stock' : 'Limited availability'}</span></div><button type="button" className="shopfront-product-cta shopfront-product-cta--add" style={elementStyle(target('button'))} {...editorTargetProps(target('button'))} onClick={() => addProductToCart(product)} disabled={isShowingPlaceholderProducts || product.stock <= 0 || (cart[product.id] ?? 0) >= product.stock}><span><Icon name="shopping-bag" size={15} />{product.stock <= 0 ? 'Out of stock' : productButton}</span><Icon name="arrow-right" size={15} /></button></div>
+                </article>;
+              })}</div>
               {totalCatalogPages > 1 && (
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-4 text-sm text-slate-600">
                   <span>Showing {(safeCatalogPage - 1) * perPage + 1}–{Math.min(safeCatalogPage * perPage, filteredProducts.length)} of {filteredProducts.length} items</span>
@@ -656,21 +656,43 @@ export default function Show({
               {auth.user && (
                 <button
                   type="button"
-                  className={`button button-outline shopfront-fav-button${storeSaved ? ' is-saved' : ''}`}
+                  className={`shopfront-fav-button${storeSaved ? ' is-saved' : ''}`}
+                  aria-pressed={storeSaved}
                   onClick={() => router.post(`/favorites/stores/${encodeURIComponent(store.slug)}`, {}, { preserveScroll: true })}
                 >
-                  {storeSaved ? 'Saved shop' : 'Save shop'}
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill={storeSaved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                  </svg>
+                  <span>{storeSaved ? 'Saved shop' : 'Save shop'}</span>
                 </button>
               )}
-              <button type="button" className="text-link" onClick={() => setReportOpen((v) => !v)}>Report shop</button>
+              <button
+                type="button"
+                className={`shopfront-report-trigger${reportOpen ? ' is-open' : ''}`}
+                aria-expanded={reportOpen}
+                onClick={() => setReportOpen((v) => !v)}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                  <line x1="4" y1="22" x2="4" y2="15" />
+                </svg>
+                <span>{reportOpen ? 'Close report' : 'Report shop'}</span>
+              </button>
             </div>
           </div>
 
           {reportOpen && (
             <form className="shopfront-report-form" onSubmit={submitStoreReport}>
+              <div className="shopfront-report-form-head">
+                <b>Report {store.name}</b>
+                <small>Tell our moderation team what looks wrong. Reports are reviewed privately.</small>
+              </div>
               <input value={reportReason} onChange={(e) => setReportReason(e.target.value)} placeholder="Reason for reporting this shop" required />
               <textarea rows={2} value={reportDetails} onChange={(e) => setReportDetails(e.target.value)} placeholder="Details (optional)" />
-              <button type="submit" className="button button-dark">Submit report</button>
+              <div className="shopfront-report-form-actions">
+                <button type="submit" className="button button-dark">Submit report</button>
+                <button type="button" className="button button-outline" onClick={() => setReportOpen(false)}>Cancel</button>
+              </div>
             </form>
           )}
 
