@@ -8,6 +8,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Store;
+use App\Models\User;
 use App\Services\CouponService;
 use App\Services\NotificationDispatcher;
 use App\Services\PaystackService;
@@ -68,11 +69,16 @@ class CartApiController extends Controller
             ->first();
 
         if ($existing) {
-            $existing->update(['quantity' => $qty, 'store_id' => $product->store_id]);
+            $existing->update([
+                'quantity' => $qty,
+                'store_id' => $product->store_id,
+                'seller_user_id' => $product->store_id ? null : $product->user_id,
+            ]);
         } else {
             CartItem::create([
                 'user_id' => $userId,
                 'store_id' => $product->store_id,
+                'seller_user_id' => $product->store_id ? null : $product->user_id,
                 'product_id' => $product->id,
                 'product_variant_id' => $variantId,
                 'quantity' => $qty,
@@ -142,11 +148,16 @@ class CartApiController extends Controller
 
             $targetQty = min($maxStock, max($existing?->quantity ?? 0, (int) $entry['quantity']));
             if ($existing) {
-                $existing->update(['quantity' => $targetQty]);
+                $existing->update([
+                    'quantity' => $targetQty,
+                    'store_id' => $product->store_id,
+                    'seller_user_id' => $product->store_id ? null : $product->user_id,
+                ]);
             } else {
                 $created = CartItem::create([
                     'user_id' => $userId,
                     'store_id' => $product->store_id,
+                    'seller_user_id' => $product->store_id ? null : $product->user_id,
                     'product_id' => $product->id,
                     'product_variant_id' => $variantId,
                     'quantity' => $targetQty,
@@ -164,9 +175,16 @@ class CartApiController extends Controller
         $storeSlug = trim((string) $request->query('store_slug', ''));
 
         if ($storeSlug !== '') {
-            $store = Store::where('slug', $storeSlug)->first();
-            if ($store) {
-                CartItem::where('user_id', $userId)->where('store_id', $store->id)->delete();
+            if (preg_match('/^seller-(\d+)$/', $storeSlug, $matches)) {
+                CartItem::where('user_id', $userId)
+                    ->whereNull('store_id')
+                    ->where('seller_user_id', (int) $matches[1])
+                    ->delete();
+            } else {
+                $store = Store::where('slug', $storeSlug)->first();
+                if ($store) {
+                    CartItem::where('user_id', $userId)->where('store_id', $store->id)->delete();
+                }
             }
         } else {
             CartItem::where('user_id', $userId)->delete();
@@ -215,8 +233,141 @@ class CartApiController extends Controller
             &$lowStockAlerts
         ): void {
             foreach ($groupedItems as $storeSlug => $storeItems) {
-                $store = Store::query()->active()->where('slug', $storeSlug)->firstOrFail();
                 $shopCfg = $validated['shops'][$storeSlug] ?? null;
+
+                if (preg_match('/^seller-(\d+)$/', (string) $storeSlug, $matches)) {
+                    $seller = User::query()
+                        ->where('is_suspended', false)
+                        ->findOrFail((int) $matches[1]);
+
+                    if (! is_array($shopCfg)) {
+                        throw ValidationException::withMessages(['shops' => "Missing checkout options for {$seller->name}."]);
+                    }
+
+                    $fulfillment = $shopCfg['fulfillment_type'];
+                    if ($fulfillment !== 'campus_pickup') {
+                        throw ValidationException::withMessages(['shops' => "{$seller->name} only supports campus pickup for direct listings."]);
+                    }
+
+                    $paymentMethod = $shopCfg['payment_method'];
+                    if ($paymentMethod === 'paystack') {
+                        if (! $paystack->canCheckoutStandaloneSeller($seller)) {
+                            throw ValidationException::withMessages(['shops' => "Online checkout is unavailable for {$seller->name}."]);
+                        }
+                        if (blank($validated['buyer_email'] ?? $request->user()?->email)) {
+                            throw ValidationException::withMessages(['buyer_email' => 'An email address is required for Paystack checkout.']);
+                        }
+                    } else {
+                        $contacts = $seller->contactMethods();
+                        $chosenContact = $shopCfg['contact_method'] ?? array_key_first($contacts);
+                        if (! $chosenContact || ! isset($contacts[$chosenContact])) {
+                            throw ValidationException::withMessages(['shops' => "Choose a valid contact method for {$seller->name}."]);
+                        }
+                    }
+
+                    $subtotal = 0.0;
+                    $preparedItems = [];
+
+                    foreach ($storeItems as $entry) {
+                        $qty = (int) $entry['quantity'];
+                        if (! empty($entry['variant_id'])) {
+                            $variant = ProductVariant::with('product')
+                                ->where('is_active', true)
+                                ->whereHas('product', fn ($q) => $q->whereNull('store_id')->where('user_id', $seller->id)->where('is_active', true)->where('moderation_status', '!=', 'hidden'))
+                                ->lockForUpdate()
+                                ->findOrFail($entry['variant_id']);
+                            if ($variant->stock < $qty) {
+                                throw ValidationException::withMessages(['items' => "Not enough stock for {$variant->product->name} ({$variant->name})."]);
+                            }
+                            $variant->decrement('stock', $qty);
+                            $variant->product->syncStockFromVariants();
+                            $lowStockAlerts[] = [$variant->product->fresh(), $variant->fresh()];
+
+                            $unitPrice = $variant->effectivePrice();
+                            $lineTotal = round($unitPrice * $qty, 2);
+                            $subtotal += $lineTotal;
+                            $preparedItems[] = [
+                                'product_id' => $variant->product_id,
+                                'product_variant_id' => $variant->id,
+                                'product_name' => $variant->product->name,
+                                'variant_name' => $variant->name,
+                                'unit_price' => $unitPrice,
+                                'quantity' => $qty,
+                                'line_total' => $lineTotal,
+                            ];
+                        } else {
+                            $product = Product::whereNull('store_id')
+                                ->where('user_id', $seller->id)
+                                ->where('is_active', true)
+                                ->where('moderation_status', '!=', 'hidden')
+                                ->lockForUpdate()
+                                ->findOrFail($entry['product_id']);
+                            if ($product->stock < $qty) {
+                                throw ValidationException::withMessages(['items' => "Not enough stock for {$product->name}."]);
+                            }
+                            $product->decrement('stock', $qty);
+                            $lowStockAlerts[] = [$product->fresh(), null];
+
+                            $unitPrice = (float) $product->price;
+                            $lineTotal = round($unitPrice * $qty, 2);
+                            $subtotal += $lineTotal;
+                            $preparedItems[] = [
+                                'product_id' => $product->id,
+                                'product_variant_id' => null,
+                                'product_name' => $product->name,
+                                'variant_name' => null,
+                                'unit_price' => $unitPrice,
+                                'quantity' => $qty,
+                                'line_total' => $lineTotal,
+                            ];
+                        }
+                    }
+
+                    $subtotal = round($subtotal, 2);
+                    $isPaystack = $paymentMethod === 'paystack';
+                    $order = Order::create([
+                        'store_id' => null,
+                        'seller_user_id' => $seller->id,
+                        'user_id' => $request->user()?->id,
+                        'order_number' => 'CS-' . strtoupper(Str::random(10)),
+                        'checkout_group_id' => $groupId,
+                        'buyer_name' => $validated['buyer_name'],
+                        'buyer_phone' => $validated['buyer_phone'],
+                        'buyer_email' => $validated['buyer_email'] ?? $request->user()?->email,
+                        'status' => $isPaystack ? 'awaiting_payment' : 'pending',
+                        'payment_method' => $paymentMethod,
+                        'payment_status' => $isPaystack ? 'pending' : 'contact_pending',
+                        'payment_reference' => $isPaystack ? 'CS-PAY-' . strtoupper(Str::random(24)) : null,
+                        'checkout_expires_at' => $isPaystack ? now()->addMinutes(max(5, (int) config('paystack.checkout_expiry_minutes', 60))) : null,
+                        'stock_reserved' => $isPaystack,
+                        'fulfillment_type' => 'campus_pickup',
+                        'pickup_location' => $seller->pickup_location ?: $seller->campus_zone ?: 'Campus pickup',
+                        'delivery_zone' => null,
+                        'subtotal' => $subtotal,
+                        'delivery_fee' => 0,
+                        'coupon_code' => null,
+                        'discount_amount' => 0,
+                        'total' => $subtotal,
+                        'payment_total' => $isPaystack ? $paystack->customerTotal($subtotal, $seller) : null,
+                        'notes' => $shopCfg['notes'] ?? null,
+                    ]);
+
+                    foreach ($preparedItems as $item) {
+                        OrderItem::create(array_merge($item, ['order_id' => $order->id]));
+                    }
+
+                    if ($request->user()) {
+                        CartItem::where('user_id', $request->user()->id)
+                            ->whereNull('store_id')
+                            ->where('seller_user_id', $seller->id)
+                            ->delete();
+                    }
+
+                    $createdOrders[] = $order->load(['items', 'store', 'seller']);
+                    continue;
+                }
+
+                $store = Store::query()->active()->where('slug', $storeSlug)->firstOrFail();
                 if (! is_array($shopCfg)) {
                     throw ValidationException::withMessages(['shops' => "Missing checkout options for {$store->name}."]);
                 }
@@ -380,7 +531,7 @@ class CartApiController extends Controller
             'group_url' => route('checkout-groups.show', ['groupId' => $groupId]),
             'orders' => collect($createdOrders)->map(fn (Order $o) => [
                 'orderNumber' => $o->order_number,
-                'storeSlug' => $o->store->slug,
+                'storeSlug' => $o->store?->slug ?? ('seller-' . $o->seller_user_id),
                 'paymentMethod' => $o->payment_method,
             ])->values(),
         ], 201);
@@ -388,7 +539,7 @@ class CartApiController extends Controller
 
     public function showGroup(string $groupId): Response
     {
-        $orders = Order::with(['store', 'items'])
+        $orders = Order::with(['store', 'seller', 'items.product'])
             ->where('checkout_group_id', $groupId)
             ->orderBy('id')
             ->get();
@@ -399,13 +550,15 @@ class CartApiController extends Controller
             'groupId' => $groupId,
             'orders' => $orders->map(function (Order $order) {
                 $store = $order->store;
-                $contacts = $store?->contactMethods() ?? [];
+                $seller = $order->seller;
+                $contacts = $store?->contactMethods() ?? ($seller?->contactMethods() ?? []);
                 $firstContact = array_key_first($contacts);
+                $firstProductSlug = $order->items->first()?->product?->slug;
 
                 return [
                     'orderNumber' => $order->order_number,
-                    'storeName' => $store?->name ?? 'Shop',
-                    'storeSlug' => $store?->slug ?? '',
+                    'storeName' => $store?->name ?? ($seller ? $seller->name . ' · Direct seller' : 'Direct seller'),
+                    'storeSlug' => $store?->slug ?? ('seller-' . $order->seller_user_id),
                     'status' => $order->status,
                     'paymentMethod' => $order->payment_method,
                     'paymentStatus' => $order->payment_status,
@@ -414,9 +567,15 @@ class CartApiController extends Controller
                     'deliveryFee' => (float) $order->delivery_fee,
                     'total' => (float) $order->total,
                     'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
-                    'contactUrl' => ($store && $firstContact) ? $store->contactUrl($firstContact, $order->contactSummaryText()) : null,
+                    'contactUrl' => $firstContact
+                        ? ($store ? $store->contactUrl($firstContact, $order->contactSummaryText()) : $seller?->contactUrl($firstContact, $order->contactSummaryText()))
+                        : null,
                     'contactLabel' => ($firstContact && isset($contacts[$firstContact])) ? $contacts[$firstContact]['label'] : 'WhatsApp',
-                    'confirmationUrl' => $store ? route('storefront.order-confirmation', ['store' => $store->slug, 'order' => $order->order_number]) : null,
+                    'confirmationUrl' => $store
+                        ? route('storefront.order-confirmation', ['store' => $store->slug, 'order' => $order->order_number])
+                        : ($firstProductSlug
+                            ? route('items.order-confirmation', ['productSlug' => $firstProductSlug, 'orderNumber' => $order->order_number])
+                            : null),
                     'items' => $order->items->map(fn (OrderItem $item) => [
                         'name' => $item->product_name,
                         'variantName' => $item->variant_name,
@@ -430,7 +589,7 @@ class CartApiController extends Controller
 
     public function startGroupOrderPayment(string $groupId, string $orderNumber, PaystackService $paystack): JsonResponse
     {
-        $order = Order::with('store')
+        $order = Order::with(['store', 'seller'])
             ->where('checkout_group_id', $groupId)
             ->where('order_number', $orderNumber)
             ->firstOrFail();
@@ -439,8 +598,13 @@ class CartApiController extends Controller
             return response()->json(['message' => 'This order is not awaiting Paystack payment.'], 422);
         }
 
+        $target = $order->store ?? $order->seller;
+        if (! $target) {
+            return response()->json(['message' => 'Seller payout details are unavailable for this order.'], 422);
+        }
+
         try {
-            $payment = $paystack->initialize($order, $order->store, (string) ($order->buyer_email ?: $order->user?->email));
+            $payment = $paystack->initialize($order, $target, (string) ($order->buyer_email ?: $order->user?->email));
 
             return response()->json([
                 'authorization_url' => $payment['authorization_url'] ?? null,
@@ -455,7 +619,7 @@ class CartApiController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function serializeCart(int $userId): array
     {
-        $rows = CartItem::with(['product.store', 'variant'])
+        $rows = CartItem::with(['product.store', 'product.user', 'variant'])
             ->where('user_id', $userId)
             ->orderBy('id')
             ->get();
@@ -464,7 +628,13 @@ class CartApiController extends Controller
         foreach ($rows as $row) {
             $product = $row->product;
             $store = $product?->store;
-            if (! $product || ! $product->is_active || $product->moderation_status === 'hidden' || ! $store || ! $store->is_active || $store->suspended_at !== null) {
+            $seller = $product?->user;
+            $validStoreProduct = $product && $product->is_active && $product->moderation_status !== 'hidden'
+                && $store && $store->is_active && $store->suspended_at === null;
+            $validStandaloneProduct = $product && $product->is_active && $product->moderation_status !== 'hidden'
+                && $product->store_id === null && $seller && ! $seller->is_suspended;
+
+            if (! $validStoreProduct && ! $validStandaloneProduct) {
                 $row->delete();
                 continue;
             }
@@ -484,12 +654,20 @@ class CartApiController extends Controller
                 'quantity' => min($stock, max(1, (int) $row->quantity)),
                 'variantId' => $variant?->id ? (int) $variant->id : null,
                 'variantName' => $variant?->name,
-                'store' => [
+                'store' => $store ? [
                     'name' => $store->name,
                     'slug' => $store->slug,
                     'category' => $store->category,
                     'verified' => $store->isVerified(),
                     'billingTier' => $store->billing_tier,
+                    'isStandalone' => false,
+                ] : [
+                    'name' => $seller->name . ' · Direct seller',
+                    'slug' => 'seller-' . $seller->id,
+                    'category' => $product->category ?: Store::CATEGORIES[0],
+                    'verified' => false,
+                    'billingTier' => 'basic',
+                    'isStandalone' => true,
                 ],
             ];
         }

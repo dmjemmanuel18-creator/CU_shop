@@ -16,10 +16,18 @@ export function storeHref(slug: string): string {
   return `/${encodeURIComponent(slug)}`;
 }
 
-export function productHref(storeSlug: string, productSlug: string): string {
+export function productHref(storeSlug: string, productSlug: string, isStandalone = false): string {
+  if (isStandalone) {
+    return `/items/${encodeURIComponent(productSlug)}`;
+  }
+
   return `${storeHref(storeSlug)}/products/${encodeURIComponent(productSlug)}`;
 }
 
-export function checkoutHref(storeSlug: string): string {
+export function checkoutHref(storeSlug: string, isStandalone = false, productSlug?: string): string {
+  if (isStandalone && productSlug) {
+    return `/items/${encodeURIComponent(productSlug)}/checkout`;
+  }
+
   return `${storeHref(storeSlug)}/checkout`;
 }

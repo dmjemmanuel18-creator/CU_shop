@@ -1,0 +1,455 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Controllers\Concerns\ManagesProducts;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\ProductVariant;
+use App\Models\Store;
+use App\Models\User;
+use App\Services\ImageUploadService;
+use App\Services\NotificationDispatcher;
+use App\Services\PayoutReconciliationService;
+use App\Services\PaystackService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+use Throwable;
+
+class StandaloneSellingController extends Controller
+{
+    use ManagesProducts;
+
+    public function index(
+        Request $request,
+        PaystackService $paystack,
+        PayoutReconciliationService $reconciliation,
+    ): Response|RedirectResponse {
+        $user = $request->user();
+        if ($user->role !== 'vendor') {
+            return redirect()->route('selling-options.show');
+        }
+
+        $paystackBanks = [];
+        if ($paystack->isConfigured()) {
+            try {
+                $paystackBanks = $paystack->banks();
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        $products = $user->standaloneProducts()
+            ->with(['variants', 'images'])
+            ->latest()
+            ->get();
+
+        $orders = $user->standaloneOrders()
+            ->with('items')
+            ->latest()
+            ->take(25)
+            ->get();
+
+        $limit = max(1, (int) config('paystack.no_shop_product_limit', 5));
+
+        return Inertia::render('Selling/Index', [
+            'products' => $products->map(fn (Product $product) => [
+                'id' => (int) $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'description' => $product->description,
+                'specifications' => $product->specifications ?? [],
+                'usefulInfo' => $product->useful_info,
+                'category' => $product->category ?: Store::CATEGORIES[0],
+                'price' => (float) $product->price,
+                'stock' => (int) $product->stock,
+                'lowStockThreshold' => (int) $product->low_stock_threshold,
+                'imageUrl' => $product->imageUrl(),
+                'images' => $product->images->map(fn (ProductImage $img) => [
+                    'id' => (int) $img->id,
+                    'url' => $img->url(),
+                    'isPrimary' => (bool) $img->is_primary,
+                ])->values(),
+                'active' => (bool) $product->is_active,
+                'variants' => $product->variants->map(fn (ProductVariant $variant) => [
+                    'id' => (int) $variant->id,
+                    'name' => $variant->name,
+                    'size' => $variant->size,
+                    'color' => $variant->color,
+                    'price' => $variant->price !== null ? (float) $variant->price : null,
+                    'stock' => (int) $variant->stock,
+                    'lowStockThreshold' => (int) $variant->low_stock_threshold,
+                    'active' => (bool) $variant->is_active,
+                ])->values(),
+            ])->values(),
+            'orders' => $orders->map(fn (Order $order) => [
+                'id' => (int) $order->id,
+                'orderNumber' => $order->order_number,
+                'buyerName' => $order->buyer_name,
+                'buyerPhone' => $order->buyer_phone,
+                'status' => $order->status,
+                'paymentStatus' => $order->payment_status,
+                'paymentMethod' => $order->payment_method,
+                'total' => (float) $order->total,
+                'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
+                'fulfillmentType' => $order->fulfillment_type,
+                'pickupLocation' => $order->pickup_location,
+                'createdAt' => $order->created_at?->toIso8601String(),
+                'items' => $order->items->map(fn ($item) => [
+                    'name' => $item->product_name,
+                    'variantName' => $item->variant_name,
+                    'quantity' => (int) $item->quantity,
+                    'lineTotal' => (float) $item->line_total,
+                ])->values(),
+            ])->values(),
+            'listingLimit' => $limit,
+            'commissionPercentage' => $paystack->noShopCommissionPercentage(),
+            'categories' => Store::CATEGORIES,
+            'campusZones' => Store::CAMPUS_ZONES,
+            'hasShopAccess' => $user->hasActiveShopPlan() && $user->stores()->exists(),
+            'paystackConfigured' => $paystack->isConfigured(),
+            'paystackBanks' => $paystackBanks,
+            'payoutSummary' => $reconciliation->forStandaloneSeller($user),
+            'sellerSettings' => [
+                'phone' => $user->phone,
+                'whatsappNumber' => $user->whatsapp_number,
+                'campusZone' => $user->campus_zone,
+                'offersPickup' => (bool) ($user->offers_pickup ?? true),
+                'pickupLocation' => $user->pickup_location,
+                'subaccountConnected' => filled($user->paystack_subaccount_code),
+                'bankName' => $user->bank_name,
+                'payoutAccountName' => $user->account_name,
+                'payoutAccountLastFour' => $user->account_number ? substr((string) $user->account_number, -4) : null,
+            ],
+        ]);
+    }
+
+    public function updateSettings(Request $request, PaystackService $paystack): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->role === 'vendor', 403);
+
+        $validated = $request->validate([
+            'phone' => ['nullable', 'string', 'max:30'],
+            'whatsapp_number' => ['nullable', 'string', 'max:30'],
+            'campus_zone' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
+            'offers_pickup' => ['nullable', 'boolean'],
+            'pickup_location' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
+            'bank_code' => ['nullable', 'string', 'max:40'],
+            'account_number' => ['nullable', 'digits:10'],
+        ]);
+
+        $bankCode = trim((string) ($validated['bank_code'] ?? ''));
+        $accountNumber = trim((string) ($validated['account_number'] ?? ''));
+
+        $payoutUpdates = [];
+        if ($bankCode !== '' || $accountNumber !== '') {
+            if ($bankCode === '' || $accountNumber === '') {
+                throw ValidationException::withMessages([
+                    'account_number' => 'Select a payout bank and enter your 10-digit account number.',
+                ]);
+            }
+
+            if (! $paystack->isConfigured()) {
+                throw ValidationException::withMessages([
+                    'bank_code' => 'Paystack is not configured on the server yet.',
+                ]);
+            }
+
+            try {
+                $banks = collect($paystack->banks())->keyBy('code');
+                if (! $banks->has($bankCode)) {
+                    throw ValidationException::withMessages([
+                        'bank_code' => 'Select a supported Nigerian bank from the list.',
+                    ]);
+                }
+
+                $resolved = $paystack->resolveAccount($accountNumber, $bankCode);
+                $accountName = trim((string) ($resolved['account_name'] ?? ''));
+                if ($accountName === '') {
+                    throw ValidationException::withMessages([
+                        'account_number' => 'Paystack could not verify that account number.',
+                    ]);
+                }
+
+                $subaccount = filled($user->paystack_subaccount_code)
+                    ? $paystack->updateSubaccountForUser($user, (string) $user->paystack_subaccount_code, $bankCode, $accountNumber)
+                    : $paystack->createSubaccountForUser($user, $bankCode, $accountNumber);
+
+                $subaccountCode = $subaccount['subaccount_code'] ?? $user->paystack_subaccount_code;
+                if (blank($subaccountCode)) {
+                    throw new \RuntimeException('Missing Paystack subaccount code.');
+                }
+
+                $payoutUpdates = [
+                    'bank_code' => $bankCode,
+                    'bank_name' => (string) ($banks[$bankCode]['name'] ?? $user->bank_name ?? 'Bank'),
+                    'account_number' => $accountNumber,
+                    'account_name' => $accountName,
+                    'paystack_subaccount_code' => $subaccountCode,
+                ];
+            } catch (ValidationException $exception) {
+                throw $exception;
+            } catch (Throwable $exception) {
+                report($exception);
+
+                throw ValidationException::withMessages([
+                    'account_number' => 'Paystack could not verify those payout details right now. Check the bank and account number.',
+                ]);
+            }
+        }
+
+        $user->update(array_merge([
+            'phone' => filled($validated['phone'] ?? null) ? trim((string) $validated['phone']) : null,
+            'whatsapp_number' => filled($validated['whatsapp_number'] ?? null) ? trim((string) $validated['whatsapp_number']) : null,
+            'campus_zone' => $validated['campus_zone'] ?: null,
+            'offers_pickup' => $request->boolean('offers_pickup', true),
+            'pickup_location' => ($validated['pickup_location'] ?? null) ?: ($validated['campus_zone'] ?: null),
+        ], $payoutUpdates));
+
+        return redirect()->route('sell.index')->with('status', 'Direct seller contact & payout settings updated.');
+    }
+
+    public function storeProduct(Request $request): JsonResponse|RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->role === 'vendor', 403);
+
+        $validated = $this->validateStandaloneProduct($request);
+        $limit = max(1, (int) config('paystack.no_shop_product_limit', 5));
+
+        $product = DB::transaction(function () use ($request, $user, $validated, $limit): Product {
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            if ($user->standaloneProducts()->count() >= $limit) {
+                throw ValidationException::withMessages([
+                    'listing_limit' => "Direct sellers without a shop can list up to {$limit} items. Open a Basic or Pro shop to add more.",
+                ]);
+            }
+
+            $imagePath = $request->hasFile('image')
+                ? app(ImageUploadService::class)->store($request->file('image'), 'products', 1400)
+                : null;
+
+            $specifications = $this->normalizeSpecifications($validated['specifications'] ?? null);
+
+            $product = Product::create([
+                'store_id' => null,
+                'user_id' => $user->id,
+                'name' => $validated['name'],
+                'slug' => $this->uniqueStandaloneSlug($validated['name']),
+                'category' => $validated['category'],
+                'description' => $validated['description'] ?? null,
+                'specifications' => $specifications !== [] ? $specifications : null,
+                'useful_info' => filled($validated['useful_info'] ?? null) ? trim((string) $validated['useful_info']) : null,
+                'price' => $validated['price'],
+                'stock' => $validated['stock'],
+                'low_stock_threshold' => (int) ($validated['low_stock_threshold'] ?? 5),
+                'image_path' => $imagePath,
+                'is_active' => $request->boolean('is_active', true),
+            ]);
+
+            $this->syncImages($request, $product);
+            $this->syncVariants($product, $validated['variants'] ?? null);
+
+            return $product->load(['variants', 'images']);
+        });
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('sell.index')
+                ->with('status', 'Your standalone item is live on Campus Store.');
+        }
+
+        return response()->json(['product' => $product], 201);
+    }
+
+    public function updateProduct(Request $request, Product $product): JsonResponse|RedirectResponse
+    {
+        $this->authorizeStandaloneProduct($request, $product);
+        $validated = $this->validateStandaloneProduct($request);
+
+        $imagePath = $product->image_path;
+        $previousImagePath = $product->image_path;
+        if ($request->hasFile('image')) {
+            $imagePath = app(ImageUploadService::class)->store($request->file('image'), 'products', 1400);
+        }
+
+        $specifications = array_key_exists('specifications', $validated)
+            ? $this->normalizeSpecifications($validated['specifications'])
+            : ($request->exists('specifications') ? [] : $product->specifications);
+
+        $product->update([
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'description' => $validated['description'] ?? null,
+            'specifications' => is_array($specifications) && $specifications !== [] ? $specifications : null,
+            'useful_info' => $request->exists('useful_info')
+                ? (filled($validated['useful_info'] ?? null) ? trim((string) $validated['useful_info']) : null)
+                : $product->useful_info,
+            'price' => $validated['price'],
+            'stock' => $validated['stock'],
+            'low_stock_threshold' => (int) ($validated['low_stock_threshold'] ?? $product->low_stock_threshold ?? 5),
+            'image_path' => $imagePath,
+            'is_active' => $request->boolean('is_active'),
+        ]);
+
+        $this->syncImages($request, $product, $validated['remove_image_ids'] ?? [], $validated['primary_image_id'] ?? null);
+        if (array_key_exists('variants', $validated)) {
+            $this->syncVariants($product, $validated['variants']);
+        }
+
+        $product->refresh();
+        if ($imagePath !== $previousImagePath && $previousImagePath && $previousImagePath !== $product->image_path) {
+            app(ImageUploadService::class)->delete($previousImagePath);
+        }
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('sell.index')->with('status', 'Item updated.');
+        }
+
+        return response()->json(['product' => $product->load(['variants', 'images'])]);
+    }
+
+    public function toggleProduct(Request $request, Product $product): RedirectResponse|JsonResponse
+    {
+        $this->authorizeStandaloneProduct($request, $product);
+        $product->update(['is_active' => ! $product->is_active]);
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('sell.index')
+                ->with('status', $product->is_active ? 'Item is now active.' : 'Item has been paused.');
+        }
+
+        return response()->json(['active' => (bool) $product->is_active]);
+    }
+
+    public function destroyProduct(Request $request, Product $product): JsonResponse|RedirectResponse
+    {
+        $this->authorizeStandaloneProduct($request, $product);
+
+        if ($product->orderItems()->exists()) {
+            $product->update(['is_active' => false]);
+
+            if (! $request->expectsJson()) {
+                return redirect()->route('sell.index')
+                    ->with('status', 'This item has order history, so it was archived instead of deleted.');
+            }
+
+            return response()->json(['archived' => true]);
+        }
+
+        $imagePath = $product->image_path;
+        $galleryPaths = $product->images()->pluck('path')->all();
+        $product->delete();
+
+        $uploader = app(ImageUploadService::class);
+        if ($imagePath) {
+            $uploader->delete($imagePath);
+        }
+        foreach ($galleryPaths as $galleryPath) {
+            $uploader->delete($galleryPath);
+        }
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('sell.index')->with('status', 'Item deleted.');
+        }
+
+        return response()->json(['message' => 'Item deleted.']);
+    }
+
+    public function updateOrderStatus(
+        Request $request,
+        Order $order,
+        NotificationDispatcher $notifications,
+    ): RedirectResponse|JsonResponse {
+        abort_unless($order->store_id === null && $order->seller_user_id === $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(['preparing', 'ready_for_pickup', 'completed', 'cancelled'])],
+        ]);
+
+        if (! in_array($order->payment_status, ['contact_pending', 'paid'], true)) {
+            throw ValidationException::withMessages([
+                'status' => 'Only confirmed orders can be updated for fulfillment.',
+            ]);
+        }
+
+        $order->update(['status' => $validated['status']]);
+        $notifications->notifyOrderStatusChanged($order);
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('sell.index')->with('status', "Order #{$order->order_number} updated.");
+        }
+
+        return response()->json(['status' => $order->status]);
+    }
+
+    private function authorizeStandaloneProduct(Request $request, Product $product): void
+    {
+        abort_unless(
+            $request->user()?->role === 'vendor'
+            && $product->store_id === null
+            && $product->user_id === $request->user()->id,
+            403
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateStandaloneProduct(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'category' => ['required', 'string', Rule::in(Store::CATEGORIES)],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'specifications' => ['nullable', 'array', 'max:25'],
+            'specifications.*.label' => ['nullable', 'string', 'max:60'],
+            'specifications.*.value' => ['nullable', 'string', 'max:180'],
+            'useful_info' => ['nullable', 'string', 'max:2000'],
+            'price' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
+            'stock' => ['required', 'integer', 'min:0', 'max:100000'],
+            'low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'image' => ['nullable', 'image', 'max:4096'],
+            'images' => ['nullable', 'array', 'max:6'],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'remove_image_ids' => ['nullable', 'array'],
+            'remove_image_ids.*' => ['integer'],
+            'primary_image_id' => ['nullable', 'integer'],
+            'is_active' => ['nullable', 'boolean'],
+            'variants' => ['nullable', 'array', 'max:40'],
+            'variants.*.id' => ['nullable', 'integer'],
+            'variants.*.name' => ['required', 'string', 'max:120'],
+            'variants.*.sku' => ['nullable', 'string', 'max:80'],
+            'variants.*.size' => ['nullable', 'string', 'max:60'],
+            'variants.*.color' => ['nullable', 'string', 'max:60'],
+            'variants.*.price' => ['nullable', 'numeric', 'min:0.01', 'max:99999.99'],
+            'variants.*.stock' => ['required', 'integer', 'min:0', 'max:100000'],
+            'variants.*.low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'variants.*.is_active' => ['nullable', 'boolean'],
+        ]);
+    }
+
+    private function uniqueStandaloneSlug(string $name): string
+    {
+        $base = Str::slug($name) ?: 'item';
+        $slug = $base;
+        $counter = 2;
+
+        while (Product::whereNull('store_id')->where('slug', $slug)->exists()) {
+            $slug = "{$base}-{$counter}";
+            $counter++;
+        }
+
+        return $slug;
+    }
+}
+

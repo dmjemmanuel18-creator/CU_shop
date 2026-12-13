@@ -1,0 +1,877 @@
+import { Link, router, useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
+import Icon from '../../Components/Icon';
+import SiteLayout from '../../Components/SiteLayout';
+import { formatNaira, formatPercent } from '../../lib/format';
+
+type SpecificationDraft = { label: string; value: string };
+type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
+type GalleryImage = { id: number; url: string; isPrimary: boolean };
+
+interface StandaloneProduct {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  specifications?: SpecificationDraft[];
+  usefulInfo?: string | null;
+  category: string;
+  price: number;
+  stock: number;
+  lowStockThreshold: number;
+  imageUrl: string | null;
+  images?: GalleryImage[];
+  active: boolean;
+  variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[];
+}
+
+interface StandaloneOrder {
+  id: number;
+  orderNumber: string;
+  buyerName: string;
+  buyerPhone: string;
+  status: string;
+  paymentStatus: string;
+  paymentMethod: string;
+  total: number;
+  amountPaid: number;
+  fulfillmentType: string;
+  pickupLocation: string | null;
+  createdAt: string | null;
+  items: { name: string; variantName: string | null; quantity: number; lineTotal: number }[];
+}
+
+interface PayoutSummary {
+  summary: {
+    grossSales: number;
+    buyerVatCollected: number;
+    platformCommission: number;
+    sellerCommissionShare: number;
+    paystackFees: number;
+    refundsTotal: number;
+    estimatedNetSellerPayout: number;
+    commissionRate: number;
+    subaccountConnected: boolean;
+    bankName: string | null;
+    accountLastFour: string | null;
+  };
+  ledger: {
+    id: number;
+    orderNumber: string;
+    total: number;
+    paymentTotal: number;
+    buyerVat: number;
+    sellerCommissionShare: number;
+    paymentFee: number;
+    status: string;
+    paidAt: string | null;
+  }[];
+}
+
+interface SellingIndexProps {
+  products: StandaloneProduct[];
+  orders: StandaloneOrder[];
+  listingLimit: number;
+  commissionPercentage: number;
+  categories: string[];
+  campusZones: string[];
+  hasShopAccess: boolean;
+  paystackConfigured: boolean;
+  paystackBanks: { name: string; code: string }[];
+  payoutSummary: PayoutSummary;
+  sellerSettings: {
+    phone: string | null;
+    whatsappNumber: string | null;
+    campusZone: string | null;
+    offersPickup: boolean;
+    pickupLocation: string | null;
+    subaccountConnected: boolean;
+    bankName: string | null;
+    payoutAccountName: string | null;
+    payoutAccountLastFour: string | null;
+  };
+}
+
+type ProductFormData = {
+  name: string;
+  category: string;
+  description: string;
+  specifications: SpecificationDraft[];
+  useful_info: string;
+  price: string;
+  stock: string;
+  low_stock_threshold: string;
+  is_active: boolean;
+  image: File | null;
+  images: File[];
+  remove_image_ids: number[];
+  primary_image_id: number | null;
+  variants: VariantDraft[];
+  listing_limit?: string;
+};
+
+const emptyProductForm = (defaultCategory: string): ProductFormData => ({
+  name: '',
+  category: defaultCategory,
+  description: '',
+  specifications: [],
+  useful_info: '',
+  price: '',
+  stock: '1',
+  low_stock_threshold: '5',
+  is_active: true,
+  image: null,
+  images: [],
+  remove_image_ids: [],
+  primary_image_id: null,
+  variants: [],
+});
+
+const ORDER_STATUSES = [
+  { value: 'preparing', label: 'Preparing' },
+  { value: 'ready_for_pickup', label: 'Ready for pickup' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
+export default function SellingIndex({
+  products,
+  orders,
+  listingLimit,
+  commissionPercentage,
+  categories,
+  campusZones,
+  hasShopAccess,
+  paystackConfigured,
+  paystackBanks,
+  payoutSummary,
+  sellerSettings,
+}: SellingIndexProps) {
+  const defaultCategory = categories[0] ?? 'Apparel';
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<StandaloneProduct | null>(null);
+  const productForm = useForm<ProductFormData>(emptyProductForm(defaultCategory));
+
+  const settingsForm = useForm({
+    phone: sellerSettings.phone ?? '',
+    whatsapp_number: sellerSettings.whatsappNumber ?? '',
+    campus_zone: sellerSettings.campusZone ?? '',
+    offers_pickup: sellerSettings.offersPickup,
+    pickup_location: sellerSettings.pickupLocation ?? '',
+    bank_code: '',
+    account_number: '',
+  });
+
+  const limitReached = products.length >= listingLimit;
+  const splitHalf = commissionPercentage / 2;
+
+  function openCreate() {
+    setEditing(null);
+    productForm.clearErrors();
+    productForm.setData(emptyProductForm(defaultCategory));
+    setModalOpen(true);
+  }
+
+  function openEdit(product: StandaloneProduct) {
+    setEditing(product);
+    productForm.clearErrors();
+    productForm.setData({
+      name: product.name,
+      category: product.category || defaultCategory,
+      description: product.description ?? '',
+      specifications: (product.specifications ?? []).map((spec) => ({ label: spec.label, value: spec.value })),
+      useful_info: product.usefulInfo ?? '',
+      price: String(product.price),
+      stock: String(product.stock),
+      low_stock_threshold: String(product.lowStockThreshold ?? 5),
+      is_active: product.active,
+      image: null,
+      images: [],
+      remove_image_ids: [],
+      primary_image_id: product.images?.find((img) => img.isPrimary)?.id ?? null,
+      variants: (product.variants ?? []).map((v) => ({
+        id: v.id,
+        name: v.name,
+        size: v.size ?? '',
+        color: v.color ?? '',
+        price: v.price !== null ? String(v.price) : '',
+        stock: String(v.stock),
+        low_stock_threshold: String(v.lowStockThreshold ?? 5),
+      })),
+    });
+    setModalOpen(true);
+  }
+
+  function submitProduct(event: FormEvent) {
+    event.preventDefault();
+    const url = editing ? `/sell/products/${editing.id}` : '/sell/products';
+    const options = {
+      forceFormData: true,
+      onSuccess: () => {
+        setModalOpen(false);
+        setEditing(null);
+        productForm.reset();
+      },
+      onFinish: () => productForm.transform((data) => data),
+    };
+
+    if (editing) {
+      productForm.transform((data) => ({ ...data, _method: 'put' }));
+      productForm.post(url, options);
+    } else {
+      productForm.post(url, options);
+    }
+  }
+
+  function submitSettings(event: FormEvent) {
+    event.preventDefault();
+    settingsForm.put('/sell/settings', {
+      preserveScroll: true,
+      onSuccess: () => {
+        settingsForm.setData((prev) => ({ ...prev, bank_code: '', account_number: '' }));
+      },
+    });
+  }
+
+  return (
+    <SiteLayout title="Direct Listings" headerVariant="profile">
+      <section className="account-page">
+        <div className="account-shell">
+          <header className="account-heading">
+            <div>
+              <span className="eyebrow">DIRECT SELLER WORKSPACE</span>
+              <h1>Sell individual items without a shop</h1>
+              <p>
+                List up to {listingLimit} individual items on the Campus Marketplace. Online Paystack orders apply a{' '}
+                <b>{formatPercent(commissionPercentage)}% split commission</b> ({formatPercent(splitHalf)}% buyer VAT +{' '}
+                {formatPercent(splitHalf)}% from your payout).
+              </p>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              {hasShopAccess ? (
+                <Link className="button button-outline" href="/seller-admin">
+                  <Icon name="store" size={16} />Open shop dashboard
+                </Link>
+              ) : (
+                <Link className="button button-outline" href="/seller-plan?from=register">
+                  <Icon name="store" size={16} />Upgrade to a shop plan
+                </Link>
+              )}
+              <button type="button" className="button button-dark" onClick={openCreate} disabled={limitReached}>
+                <Icon name="plus" size={16} />Add item
+              </button>
+            </div>
+          </header>
+
+          <div className={`seller-listing-notice${limitReached ? ' is-full' : ''}`}>
+            <span>
+              <strong>
+                {products.length} of {listingLimit} direct listings used
+              </strong>
+              <small>
+                {limitReached
+                  ? 'You have reached the direct listing limit. Open a shop plan for more products plus your own storefront link.'
+                  : `${listingLimit - products.length} slot${listingLimit - products.length === 1 ? '' : 's'} remaining without a shop. Contact orders stay commission-free.`}
+              </small>
+              {productForm.errors.listing_limit && <small className="admin-field-error">{productForm.errors.listing_limit}</small>}
+            </span>
+            {!hasShopAccess && (
+              <Link className="admin-button admin-button--primary" href="/selling-options">
+                Compare shop plans
+              </Link>
+            )}
+          </div>
+
+          <div className="account-overview-stats">
+            <article>
+              <span>Active listings</span>
+              <strong>
+                {products.filter((p) => p.active).length} / {listingLimit}
+              </strong>
+            </article>
+            <article>
+              <span>Gross online sales</span>
+              <strong>{formatNaira(payoutSummary.summary.grossSales)}</strong>
+            </article>
+            <article>
+              <span>Est. net payout</span>
+              <strong>{formatNaira(payoutSummary.summary.estimatedNetSellerPayout)}</strong>
+            </article>
+          </div>
+
+          <div className="account-panels">
+            <section className="account-panel">
+              <div className="account-panel-heading">
+                <span className="account-panel-icon"><Icon name="box" size={18} /></span>
+                <div>
+                  <h2>Your listed items</h2>
+                  <p>Items listed here appear across Explore and Campus Products with direct item checkout.</p>
+                </div>
+              </div>
+
+              {products.length > 0 ? (
+                <div className="admin-table-wrap">
+                  <table className="admin-table admin-product-table">
+                    <thead>
+                      <tr>
+                        <th>Item</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Status</th>
+                        <th aria-label="Actions" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {products.map((product) => (
+                        <tr key={product.id}>
+                          <td>
+                            <div className="admin-product-name">
+                              <span className="admin-product-thumb">
+                                {product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}
+                              </span>
+                              <span>
+                                <strong>{product.name}</strong>
+                                <small>{product.description || 'No description'}</small>
+                              </span>
+                            </div>
+                          </td>
+                          <td>{product.category}</td>
+                          <td><strong>{formatNaira(product.price)}</strong></td>
+                          <td>
+                            <span className={product.stock <= 0 ? 'admin-stock-empty' : ''}>
+                              {product.stock} left
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--draft'}`}>
+                              {product.active ? 'Live' : 'Paused'}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="admin-row-actions">
+                              <Link title="View public listing" aria-label={`View ${product.name}`} href={`/items/${encodeURIComponent(product.slug)}`}>
+                                <span>↗</span>
+                              </Link>
+                              <button type="button" aria-label={`Edit ${product.name}`} title="Edit" onClick={() => openEdit(product)}>
+                                <span>✎</span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={product.active ? `Pause ${product.name}` : `Activate ${product.name}`}
+                                title={product.active ? 'Pause item' : 'Resume item'}
+                                onClick={() => router.patch(`/sell/products/${product.id}/active`, {}, { preserveScroll: true })}
+                              >
+                                <span>{product.active ? 'Ⅱ' : '▶'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Delete ${product.name}`}
+                                title="Delete item"
+                                onClick={() => {
+                                  if (window.confirm(`Delete “${product.name}”?`)) {
+                                    router.delete(`/sell/products/${product.id}`, { preserveScroll: true });
+                                  }
+                                }}
+                              >
+                                <span>×</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="admin-empty-state">
+                  <span><Icon name="box" size={22} /></span>
+                  <h3>No direct listings yet</h3>
+                  <p>Add up to {listingLimit} individual products without paying for a shop subscription.</p>
+                  <button type="button" className="admin-button admin-button--primary" onClick={openCreate}>
+                    <Icon name="plus" size={16} />List your first item
+                  </button>
+                </div>
+              )}
+            </section>
+
+            <section className="account-panel" id="payout-contact-settings">
+              <div className="account-panel-heading">
+                <span className="account-panel-icon"><Icon name="wallet" size={18} /></span>
+                <div>
+                  <h2>Contact &amp; Paystack payout details</h2>
+                  <p>
+                    Set your WhatsApp/phone contact for direct buyers and link your bank account to accept Paystack card or transfer checkout (with the {formatPercent(commissionPercentage)}% split commission).
+                  </p>
+                </div>
+              </div>
+
+              {sellerSettings.subaccountConnected ? (
+                <div className="seller-listing-notice" style={{ marginBottom: 18 }}>
+                  <span>
+                    <strong>
+                      Payout connected: {sellerSettings.bankName || 'Bank'} (••{sellerSettings.payoutAccountLastFour})
+                    </strong>
+                    <small>{sellerSettings.payoutAccountName || 'Verified subaccount active for online checkout'}</small>
+                  </span>
+                </div>
+              ) : null}
+
+              <form className="account-form-grid" onSubmit={submitSettings}>
+                <label>
+                  Phone number
+                  <input
+                    type="tel"
+                    value={settingsForm.data.phone}
+                    onChange={(e) => settingsForm.setData('phone', e.target.value)}
+                    placeholder="+234 800 000 0000"
+                    maxLength={30}
+                  />
+                  {settingsForm.errors.phone && <small className="account-field-error">{settingsForm.errors.phone}</small>}
+                </label>
+
+                <label>
+                  WhatsApp number
+                  <input
+                    type="tel"
+                    value={settingsForm.data.whatsapp_number}
+                    onChange={(e) => settingsForm.setData('whatsapp_number', e.target.value)}
+                    placeholder="+234 800 000 0000"
+                    maxLength={30}
+                  />
+                  {settingsForm.errors.whatsapp_number && <small className="account-field-error">{settingsForm.errors.whatsapp_number}</small>}
+                </label>
+
+                <label>
+                  Campus zone
+                  <select value={settingsForm.data.campus_zone} onChange={(e) => settingsForm.setData('campus_zone', e.target.value)}>
+                    <option value="">Select campus hall / zone</option>
+                    {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                  </select>
+                </label>
+
+                <label>
+                  Pickup spot
+                  <select value={settingsForm.data.pickup_location} onChange={(e) => settingsForm.setData('pickup_location', e.target.value)}>
+                    <option value="">Same as campus zone</option>
+                    {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                  </select>
+                </label>
+
+                {paystackConfigured && (
+                  <>
+                    <label>
+                      Payout bank {sellerSettings.subaccountConnected ? '(leave blank to keep current)' : ''}
+                      <select value={settingsForm.data.bank_code} onChange={(e) => settingsForm.setData('bank_code', e.target.value)}>
+                        <option value="">Choose bank</option>
+                        {paystackBanks.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
+                      </select>
+                      {settingsForm.errors.bank_code && <small className="account-field-error">{settingsForm.errors.bank_code}</small>}
+                    </label>
+
+                    <label>
+                      10-digit account number
+                      <input
+                        value={settingsForm.data.account_number}
+                        onChange={(e) => settingsForm.setData('account_number', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        placeholder="0123456789"
+                        maxLength={10}
+                      />
+                      {settingsForm.errors.account_number && <small className="account-field-error">{settingsForm.errors.account_number}</small>}
+                    </label>
+                  </>
+                )}
+
+                <label className="remember-row" style={{ gridColumn: '1 / -1' }}>
+                  <input
+                    type="checkbox"
+                    checked={settingsForm.data.offers_pickup}
+                    onChange={(e) => settingsForm.setData('offers_pickup', e.target.checked)}
+                  />
+                  <span>Offer campus pickup to buyers</span>
+                </label>
+
+                <div className="account-form-actions">
+                  <button className="button button-dark" type="submit" disabled={settingsForm.processing}>
+                    {settingsForm.processing ? 'Saving…' : 'Save payout & contact settings'}
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section className="account-panel" id="direct-orders">
+              <div className="account-panel-heading">
+                <span className="account-panel-icon"><Icon name="shopping-bag" size={18} /></span>
+                <div>
+                  <h2>Direct orders &amp; commission ledger</h2>
+                  <p>
+                    Buyer VAT collected: <b>{formatNaira(payoutSummary.summary.buyerVatCollected)}</b> · Seller commission share ({formatPercent(splitHalf)}%):{' '}
+                    <b>{formatNaira(payoutSummary.summary.sellerCommissionShare)}</b> · Paystack fees: <b>{formatNaira(payoutSummary.summary.paystackFees)}</b>
+                  </p>
+                </div>
+              </div>
+
+              {orders.length > 0 ? (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Order</th>
+                        <th>Buyer</th>
+                        <th>Items</th>
+                        <th>Payment</th>
+                        <th>Item total</th>
+                        <th>Fulfillment</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {orders.map((order) => (
+                        <tr key={order.id}>
+                          <td>
+                            <strong>#{order.orderNumber}</strong>
+                          </td>
+                          <td>
+                            <div>{order.buyerName}</div>
+                            <small>{order.buyerPhone}</small>
+                          </td>
+                          <td>
+                            {order.items.map((item, idx) => (
+                              <div key={idx}>
+                                {item.quantity} × {item.name}{item.variantName ? ` (${item.variantName})` : ''}
+                              </div>
+                            ))}
+                          </td>
+                          <td>
+                            <span className={`admin-tag ${order.paymentStatus === 'paid' ? 'admin-tag--live' : 'admin-tag--draft'}`}>
+                              {order.paymentStatus.replaceAll('_', ' ')}
+                            </span>
+                            {order.amountPaid > order.total && (
+                              <div><small>Paid {formatNaira(order.amountPaid)}</small></div>
+                            )}
+                          </td>
+                          <td><strong>{formatNaira(order.total)}</strong></td>
+                          <td>
+                            {['paid', 'contact_pending'].includes(order.paymentStatus) ? (
+                              <select
+                                aria-label={`Update status for order ${order.orderNumber}`}
+                                value={ORDER_STATUSES.some((s) => s.value === order.status) ? order.status : 'preparing'}
+                                onChange={(e) => {
+                                  router.patch(`/sell/orders/${order.id}/status`, { status: e.target.value }, { preserveScroll: true });
+                                }}
+                              >
+                                {ORDER_STATUSES.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                              </select>
+                            ) : (
+                              <span>{order.status.replaceAll('_', ' ')}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="shopfront-muted-note">No direct orders placed yet.</p>
+              )}
+            </section>
+          </div>
+        </div>
+      </section>
+
+      {modalOpen && (
+        <div
+          className="admin-dialog-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setModalOpen(false);
+          }}
+        >
+          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editing ? 'Edit item' : 'Add item'}>
+            <div className="admin-dialog-heading">
+              <div>
+                <span className="admin-eyebrow">DIRECT ITEM LISTING</span>
+                <h2>{editing ? 'Edit item' : 'Add an item'}</h2>
+              </div>
+              <button type="button" className="admin-dialog-close" onClick={() => setModalOpen(false)} aria-label="Close">×</button>
+            </div>
+
+            <form onSubmit={submitProduct} className="admin-form-grid">
+              <label className="admin-field admin-field--wide">
+                Item name
+                <input
+                  value={productForm.data.name}
+                  onChange={(e) => productForm.setData('name', e.target.value)}
+                  required
+                  maxLength={160}
+                  placeholder="e.g. TI-84 Graphing Calculator"
+                />
+                {productForm.errors.name && <small className="admin-field-error">{productForm.errors.name}</small>}
+              </label>
+
+              <label className="admin-field">
+                Category
+                <select value={productForm.data.category} onChange={(e) => productForm.setData('category', e.target.value)} required>
+                  {categories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+                </select>
+                {productForm.errors.category && <small className="admin-field-error">{productForm.errors.category}</small>}
+              </label>
+
+              <label className="admin-field">
+                Price (₦)
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={productForm.data.price}
+                  onChange={(e) => productForm.setData('price', e.target.value)}
+                  required
+                  placeholder="0.00"
+                />
+                {productForm.errors.price && <small className="admin-field-error">{productForm.errors.price}</small>}
+              </label>
+
+              <label className="admin-field">
+                Quantity in stock
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={productForm.data.stock}
+                  onChange={(e) => productForm.setData('stock', e.target.value)}
+                  required
+                />
+                {productForm.errors.stock && <small className="admin-field-error">{productForm.errors.stock}</small>}
+              </label>
+
+              <label className="admin-field">
+                Low-stock alert threshold
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={productForm.data.low_stock_threshold}
+                  onChange={(e) => productForm.setData('low_stock_threshold', e.target.value)}
+                />
+              </label>
+
+              <label className="admin-field admin-field--wide">
+                Description
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  value={productForm.data.description}
+                  onChange={(e) => productForm.setData('description', e.target.value)}
+                  placeholder="Condition, pickup notes, or what is included"
+                />
+                {productForm.errors.description && <small className="admin-field-error">{productForm.errors.description}</small>}
+              </label>
+
+              <div className="admin-field admin-field--wide">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span>Item specifications (optional)</span>
+                  <button
+                    type="button"
+                    className="admin-text-link"
+                    onClick={() => productForm.setData('specifications', [...productForm.data.specifications, { label: '', value: '' }])}
+                  >
+                    + Add specification
+                  </button>
+                </div>
+                {productForm.data.specifications.map((spec, idx) => (
+                  <div key={idx} className="admin-spec-row">
+                    <input
+                      placeholder="Spec (e.g. Condition, Brand)"
+                      maxLength={60}
+                      value={spec.label}
+                      onChange={(e) => {
+                        const next = [...productForm.data.specifications];
+                        next[idx] = { ...spec, label: e.target.value };
+                        productForm.setData('specifications', next);
+                      }}
+                    />
+                    <input
+                      placeholder="Detail (e.g. Gently used)"
+                      maxLength={180}
+                      value={spec.value}
+                      onChange={(e) => {
+                        const next = [...productForm.data.specifications];
+                        next[idx] = { ...spec, value: e.target.value };
+                        productForm.setData('specifications', next);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="admin-icon-button"
+                      aria-label="Remove specification"
+                      onClick={() => productForm.setData('specifications', productForm.data.specifications.filter((_, i) => i !== idx))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <label className="admin-field admin-field--wide">
+                Useful product info (optional)
+                <textarea
+                  rows={2}
+                  maxLength={2000}
+                  value={productForm.data.useful_info}
+                  onChange={(e) => productForm.setData('useful_info', e.target.value)}
+                  placeholder="Pickup timing, care tips, warranty, or extra buyer details"
+                />
+              </label>
+
+              <div className="admin-field admin-field--wide">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span>Variants (optional — sizes / colours)</span>
+                  <button
+                    type="button"
+                    className="admin-text-link"
+                    onClick={() => productForm.setData('variants', [...productForm.data.variants, { name: '', size: '', color: '', price: '', stock: '5', low_stock_threshold: '3' }])}
+                  >
+                    + Add variant
+                  </button>
+                </div>
+                {productForm.data.variants.map((variant, idx) => (
+                  <div key={idx} className="admin-variant-row">
+                    <input
+                      placeholder="Option name"
+                      value={variant.name}
+                      onChange={(e) => {
+                        const next = [...productForm.data.variants];
+                        next[idx] = { ...variant, name: e.target.value };
+                        productForm.setData('variants', next);
+                      }}
+                      required
+                    />
+                    <input
+                      placeholder="Size"
+                      value={variant.size}
+                      onChange={(e) => {
+                        const next = [...productForm.data.variants];
+                        next[idx] = { ...variant, size: e.target.value };
+                        productForm.setData('variants', next);
+                      }}
+                    />
+                    <input
+                      placeholder="Color"
+                      value={variant.color}
+                      onChange={(e) => {
+                        const next = [...productForm.data.variants];
+                        next[idx] = { ...variant, color: e.target.value };
+                        productForm.setData('variants', next);
+                      }}
+                    />
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      placeholder="Price"
+                      value={variant.price}
+                      onChange={(e) => {
+                        const next = [...productForm.data.variants];
+                        next[idx] = { ...variant, price: e.target.value };
+                        productForm.setData('variants', next);
+                      }}
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Stock"
+                      value={variant.stock}
+                      onChange={(e) => {
+                        const next = [...productForm.data.variants];
+                        next[idx] = { ...variant, stock: e.target.value };
+                        productForm.setData('variants', next);
+                      }}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="admin-icon-button"
+                      aria-label="Remove variant"
+                      onClick={() => productForm.setData('variants', productForm.data.variants.filter((_, i) => i !== idx))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <label className="admin-field admin-field--wide">
+                Primary image
+                <span className="admin-file-upload">
+                  <Icon name="plus" size={17} />
+                  <span>{productForm.data.image?.name || 'Choose cover image (optional)'}</span>
+                  <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => productForm.setData('image', e.target.files?.[0] ?? null)} />
+                </span>
+                {productForm.errors.image && <small className="admin-field-error">{productForm.errors.image}</small>}
+              </label>
+
+              <label className="admin-field admin-field--wide">
+                Additional gallery images (up to 6)
+                <span className="admin-file-upload">
+                  <Icon name="image" size={17} />
+                  <span>{productForm.data.images.length > 0 ? `${productForm.data.images.length} gallery photo(s) queued` : 'Select multiple photos (optional)'}</span>
+                  <input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={(e) => productForm.setData('images', Array.from(e.target.files ?? []).slice(0, 6))} />
+                </span>
+              </label>
+
+              {editing?.images && editing.images.length > 0 && (
+                <div className="admin-field admin-field--wide">
+                  <span>Current gallery ({editing.images.length})</span>
+                  <div className="admin-gallery-grid">
+                    {editing.images.map((img) => {
+                      const markedRemoved = productForm.data.remove_image_ids.includes(img.id);
+                      const isPrimary = productForm.data.primary_image_id === img.id;
+                      return (
+                        <div key={img.id} className={`admin-gallery-card${markedRemoved ? ' is-removed' : ''}`}>
+                          <img src={img.url} alt="" />
+                          <div className="admin-gallery-actions">
+                            <button type="button" onClick={() => productForm.setData('primary_image_id', img.id)}>
+                              {isPrimary ? 'Primary' : 'Make primary'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => productForm.setData('remove_image_ids', markedRemoved
+                                ? productForm.data.remove_image_ids.filter((id) => id !== img.id)
+                                : [...productForm.data.remove_image_ids, img.id])}
+                            >
+                              {markedRemoved ? 'Undo' : 'Remove'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <label className="admin-checkbox-field admin-field--wide">
+                <input
+                  type="checkbox"
+                  checked={productForm.data.is_active}
+                  onChange={(e) => productForm.setData('is_active', e.target.checked)}
+                />
+                <span>
+                  <strong>List this item as live immediately</strong>
+                  <small>You can pause it later without losing your slot.</small>
+                </span>
+              </label>
+
+              <div className="admin-form-actions admin-field--wide">
+                <button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button>
+                <button type="submit" className="admin-button admin-button--primary" disabled={productForm.processing}>
+                  {productForm.processing ? 'Saving…' : editing ? 'Save changes' : 'Publish item'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </SiteLayout>
+  );
+}
+

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Store;
+use App\Models\User;
 use App\Services\PaystackService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,6 +14,7 @@ class CartController extends Controller
     {
         $stores = Store::query()->active()->latest()->get();
         $storeOptions = $stores->map(fn (Store $store) => [
+            'isStandalone' => false,
             'name' => $store->name,
             'slug' => $store->slug,
             'category' => $store->category,
@@ -29,12 +31,39 @@ class CartController extends Controller
             'contacts' => collect($store->contactMethods())
                 ->map(fn (array $contact, string $key) => ['key' => $key, 'label' => $contact['label']])
                 ->values(),
-        ])->values();
+        ])->all();
 
-        if ($request->expectsJson()) {
-            return response()->json(['stores' => $storeOptions]);
+        $standaloneSellers = User::query()
+            ->where('is_suspended', false)
+            ->whereHas('standaloneProducts', fn ($q) => $q->where('is_active', true)->where('moderation_status', '!=', 'hidden'))
+            ->get();
+
+        foreach ($standaloneSellers as $seller) {
+            $storeOptions[] = [
+                'isStandalone' => true,
+                'name' => $seller->name . ' · Direct seller',
+                'slug' => 'seller-' . $seller->id,
+                'category' => 'Direct Listings',
+                'verified' => false,
+                'onlineCheckoutEnabled' => $paystack->canCheckoutStandaloneSeller($seller),
+                'onlineCheckoutAvailable' => $paystack->canCheckoutStandaloneSeller($seller),
+                'onlineCheckoutMessage' => $paystack->standaloneCheckoutUnavailableReason($seller),
+                'paystackCommissionPercentage' => $paystack->checkoutCommissionPercentage($seller),
+                'offersPickup' => (bool) ($seller->offers_pickup ?? true),
+                'offersDelivery' => false,
+                'pickupLocation' => $seller->pickup_location ?: $seller->campus_zone ?: 'Campus pickup',
+                'deliveryZones' => [],
+                'freeDeliveryThreshold' => null,
+                'contacts' => collect($seller->contactMethods())
+                    ->map(fn (array $contact, string $key) => ['key' => $key, 'label' => $contact['label']])
+                    ->values(),
+            ];
         }
 
-        return Inertia::render('Cart', ['stores' => $storeOptions]);
+        if ($request->expectsJson()) {
+            return response()->json(['stores' => array_values($storeOptions)]);
+        }
+
+        return Inertia::render('Cart', ['stores' => array_values($storeOptions)]);
     }
 }

@@ -60,4 +60,9 @@ class Review extends Model
     {
         return $this->belongsTo(User::class, 'moderated_by');
     }
+
+    public function isVerifiedPurchase(): bool
+    {
+        return $this->order_id !== null;
+    }
 }

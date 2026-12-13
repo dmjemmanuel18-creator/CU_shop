@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Http\Controllers\Concerns\ManagesProducts;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductImage;
@@ -21,6 +22,7 @@ use Inertia\Inertia;
 
 class ProductController extends Controller
 {
+    use ManagesProducts;
     public function index(Request $request)
     {
         $store = SellerAdminContext::resolveStore($request);
@@ -38,6 +40,8 @@ class ProductController extends Controller
                     'name' => $product->name,
                     'slug' => $product->slug,
                     'description' => $product->description,
+                    'specifications' => $product->specifications ?? [],
+                    'usefulInfo' => $product->useful_info,
                     'subcategory' => $product->subcategory,
                     'promoTag' => $product->promo_tag,
                     'price' => (float) $product->price,
@@ -93,10 +97,14 @@ class ProductController extends Controller
                 ? app(ImageUploadService::class)->store($request->file('image'), 'products', 1400)
                 : null;
 
+            $specifications = $this->normalizeSpecifications($validated['specifications'] ?? null);
+
             $product = $lockedStore->products()->create([
                 'name' => $validated['name'],
                 'slug' => $this->uniqueSlugForStore($lockedStore, $validated['name']),
                 'description' => $validated['description'] ?? null,
+                'specifications' => $specifications !== [] ? $specifications : null,
+                'useful_info' => filled($validated['useful_info'] ?? null) ? trim((string) $validated['useful_info']) : null,
                 'subcategory' => $validated['subcategory'] ?? null,
                 'promo_tag' => $validated['promo_tag'] ?? null,
                 'price' => $validated['price'],
@@ -137,9 +145,17 @@ class ProductController extends Controller
             $imagePath = app(ImageUploadService::class)->store($request->file('image'), 'products', 1400);
         }
 
+        $specifications = array_key_exists('specifications', $validated)
+            ? $this->normalizeSpecifications($validated['specifications'])
+            : ($request->exists('specifications') ? [] : $product->specifications);
+
         $product->update([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
+            'specifications' => is_array($specifications) && $specifications !== [] ? $specifications : null,
+            'useful_info' => $request->exists('useful_info')
+                ? (filled($validated['useful_info'] ?? null) ? trim((string) $validated['useful_info']) : null)
+                : $product->useful_info,
             'subcategory' => $validated['subcategory'] ?? null,
             'promo_tag' => app(PlanBenefitService::class)->hasPromoTags($store) ? ($validated['promo_tag'] ?? null) : $product->promo_tag,
             'price' => $validated['price'],
@@ -243,6 +259,10 @@ class ProductController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'specifications' => ['nullable', 'array', 'max:25'],
+            'specifications.*.label' => ['nullable', 'string', 'max:60'],
+            'specifications.*.value' => ['nullable', 'string', 'max:180'],
+            'useful_info' => ['nullable', 'string', 'max:2000'],
             'subcategory' => ['nullable', 'string', Rule::in($store->subcategories ?? [])],
             'promo_tag' => ['nullable', app(PlanBenefitService::class)->hasPromoTags($store) ? 'string' : 'prohibited', 'max:40'],
             'price' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
@@ -268,98 +288,6 @@ class ProductController extends Controller
             'variants.*.low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'variants.*.is_active' => ['nullable', 'boolean'],
         ]);
-    }
-
-    private function syncVariants(Product $product, ?array $variants): void
-    {
-        if ($variants === null) {
-            return;
-        }
-
-        $keptIds = [];
-        foreach ($variants as $entry) {
-            $payload = [
-                'name' => trim((string) $entry['name']),
-                'sku' => filled($entry['sku'] ?? null) ? trim((string) $entry['sku']) : null,
-                'size' => filled($entry['size'] ?? null) ? trim((string) $entry['size']) : null,
-                'color' => filled($entry['color'] ?? null) ? trim((string) $entry['color']) : null,
-                'price' => isset($entry['price']) && $entry['price'] !== '' ? (float) $entry['price'] : null,
-                'stock' => (int) $entry['stock'],
-                'low_stock_threshold' => (int) ($entry['low_stock_threshold'] ?? 5),
-                'is_active' => array_key_exists('is_active', $entry) ? (bool) $entry['is_active'] : true,
-            ];
-
-            if (! empty($entry['id'])) {
-                $existing = $product->variants()->whereKey($entry['id'])->first();
-                if ($existing) {
-                    $existing->update($payload);
-                    $keptIds[] = $existing->id;
-                    continue;
-                }
-            }
-
-            $created = $product->variants()->create($payload);
-            $keptIds[] = $created->id;
-        }
-
-        $product->variants()->whereNotIn('id', $keptIds)->delete();
-        $product->syncStockFromVariants();
-    }
-
-    private function syncImages(Request $request, Product $product, array $removeIds = [], ?int $primaryImageId = null): void
-    {
-        $uploader = app(ImageUploadService::class);
-
-        if (! empty($removeIds)) {
-            $toDelete = $product->images()->whereIn('id', $removeIds)->get();
-            foreach ($toDelete as $img) {
-                if ($img->path !== $product->image_path) {
-                    $uploader->delete($img->path);
-                }
-                $img->delete();
-            }
-        }
-
-        if ($product->image_path && $product->images()->count() === 0) {
-            $product->images()->create([
-                'path' => $product->image_path,
-                'sort_order' => 0,
-                'is_primary' => true,
-            ]);
-        }
-
-        $uploadedFiles = $request->file('images', []);
-        $maxOrder = (int) ($product->images()->max('sort_order') ?? 0);
-        foreach ($uploadedFiles as $file) {
-            if ($product->images()->count() >= 6) {
-                break;
-            }
-            $maxOrder++;
-            $path = $uploader->store($file, 'products', 1400);
-            $product->images()->create([
-                'path' => $path,
-                'sort_order' => $maxOrder,
-                'is_primary' => $product->images()->count() === 0,
-            ]);
-        }
-
-        if ($primaryImageId) {
-            $chosen = $product->images()->whereKey($primaryImageId)->first();
-            if ($chosen) {
-                $product->images()->update(['is_primary' => false]);
-                $chosen->update(['is_primary' => true]);
-            }
-        }
-
-        $first = $product->images()->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id')->first();
-        if ($first) {
-            if (! $first->is_primary) {
-                $first->update(['is_primary' => true]);
-            }
-            $product->update(['image_path' => $first->path]);
-        } elseif (! empty($removeIds)) {
-            $product->update(['image_path' => null]);
-        }
     }
 
     private function uniqueSlugForStore(Store $store, string $name): string

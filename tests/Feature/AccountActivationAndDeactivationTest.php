@@ -62,6 +62,29 @@ class AccountActivationAndDeactivationTest extends TestCase
         $this->assertTrue($seller->fresh()->hasVerifiedEmail());
     }
 
+    public function test_admin_accounts_are_activated_and_skip_email_activation_link(): void
+    {
+        $admin = User::create([
+            'name' => 'No Link Admin',
+            'email' => 'nolink.admin@cushop.edu',
+            'role' => 'admin',
+            'seller_plan_selected' => true,
+            'password' => 'password123',
+        ]);
+
+        $this->assertNull($admin->email_verified_at);
+        $this->assertTrue($admin->hasVerifiedEmail());
+
+        $this->post('/login', [
+            'email' => 'nolink.admin@cushop.edu',
+            'password' => 'password123',
+        ])->assertRedirect(route('admin.overview'));
+
+        $this->assertAuthenticatedAs($admin->fresh());
+        $this->assertNotNull($admin->fresh()->email_verified_at);
+        $this->get(route('admin.overview'))->assertOk();
+    }
+
     public function test_admin_deactivation_completely_disables_all_account_usage_and_storefronts(): void
     {
         Notification::fake();

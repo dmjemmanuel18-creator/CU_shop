@@ -35,6 +35,14 @@ class User extends Authenticatable implements MustVerifyEmail
         'phone',
         'whatsapp_number',
         'telegram_chat_id',
+        'campus_zone',
+        'offers_pickup',
+        'pickup_location',
+        'bank_code',
+        'bank_name',
+        'account_number',
+        'account_name',
+        'paystack_subaccount_code',
         'billing_hostel',
         'billing_room',
         'seller_tier',
@@ -49,6 +57,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'account_number',
         'two_factor_secret',
         'two_factor_recovery_codes',
         'billing_hostel',
@@ -79,12 +88,19 @@ class User extends Authenticatable implements MustVerifyEmail
             'notify_sms' => 'boolean',
             'notify_whatsapp' => 'boolean',
             'notify_telegram' => 'boolean',
+            'offers_pickup' => 'boolean',
+            'account_number' => 'encrypted',
         ];
     }
 
     public function isAdmin(): bool
     {
         return $this->role === 'admin' && ! $this->is_suspended;
+    }
+
+    public function hasVerifiedEmail(): bool
+    {
+        return $this->role === 'admin' || parent::hasVerifiedEmail();
     }
 
     public function hasTwoFactorEnabled(): bool
@@ -174,5 +190,59 @@ class User extends Authenticatable implements MustVerifyEmail
     public function userNotifications(): HasMany
     {
         return $this->hasMany(UserNotification::class)->latest();
+    }
+
+    public function standaloneProducts(): HasMany
+    {
+        return $this->hasMany(Product::class, 'user_id')->whereNull('store_id');
+    }
+
+    public function standaloneOrders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'seller_user_id')->whereNull('store_id');
+    }
+
+    public function whatsappUrl(?string $message = null): string
+    {
+        $digits = preg_replace('/\D+/', '', (string) ($this->whatsapp_number ?: $this->phone)) ?? '';
+        $base = 'https://wa.me/' . $digits;
+
+        if ($message !== null && $message !== '') {
+            return $base . '?text=' . rawurlencode($message);
+        }
+
+        return $base;
+    }
+
+    /**
+     * @return array<string, array{label: string}>
+     */
+    public function contactMethods(): array
+    {
+        $methods = [];
+
+        if (filled($this->whatsapp_number ?: $this->phone)) {
+            $methods['whatsapp'] = ['label' => 'WhatsApp'];
+        }
+
+        return $methods;
+    }
+
+    public function contactUrl(string $method, ?string $message = null): ?string
+    {
+        return match ($method) {
+            'whatsapp' => filled($this->whatsapp_number ?: $this->phone)
+                ? $this->whatsappUrl($message)
+                : null,
+            default => null,
+        };
+    }
+
+    public function primaryContactUrl(?string $message = null): ?string
+    {
+        $methods = $this->contactMethods();
+        $method = array_key_first($methods);
+
+        return $method ? $this->contactUrl($method, $message) : null;
     }
 }

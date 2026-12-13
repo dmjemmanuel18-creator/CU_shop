@@ -52,6 +52,6 @@ class SellingOptionsController extends Controller
 
         $request->session()->forget('shop_setup_available');
 
-        return redirect()->route('explore')->with('status', 'Your seller profile is ready. You can open a shop whenever you are ready.');
+        return redirect()->route('sell.index')->with('status', 'Your direct listings workspace is ready. List up to ' . max(1, (int) config('paystack.no_shop_product_limit', 5)) . ' items or open a shop anytime.');
     }
 }

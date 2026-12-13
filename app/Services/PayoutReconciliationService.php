@@ -7,6 +7,7 @@ use App\Models\PaystackChargeback;
 use App\Models\PaystackSettlement;
 use App\Models\RefundRequest;
 use App\Models\Store;
+use App\Models\User;
 
 class PayoutReconciliationService
 {
@@ -128,12 +129,84 @@ class PayoutReconciliationService
         ];
     }
 
+    public function forStandaloneSeller(User $seller): array
+    {
+        $orders = $seller->standaloneOrders()
+            ->where('payment_method', 'paystack')
+            ->whereIn('payment_status', ['paid', 'refund_pending', 'refunded'])
+            ->latest()
+            ->get(['id', 'order_number', 'payment_status', 'payment_reference', 'total', 'payment_total', 'payment_fee', 'paid_at', 'created_at']);
+
+        $paidOrders = $orders->where('payment_status', 'paid');
+        $grossSales = round((float) $paidOrders->sum('total'), 2);
+        $buyerVatCollected = round((float) $paidOrders->sum(fn (Order $order) => $order->payment_total !== null
+            ? max(0, (float) $order->payment_total - (float) $order->total)
+            : 0), 2);
+        $paystackFees = round((float) $paidOrders->sum('payment_fee'), 2);
+
+        $commissionRate = $this->paystack->noShopCommissionPercentage();
+        $fullPlatformCommission = 0.0;
+        $sellerCommissionShare = 0.0;
+
+        foreach ($paidOrders as $order) {
+            $sellerTotalKobo = (int) round((float) $order->total * 100);
+            $fullCommissionKobo = (int) round($sellerTotalKobo * $commissionRate / 100, 0, PHP_ROUND_HALF_UP);
+            $buyerShareKobo = $order->payment_total !== null
+                ? max(0, (int) round((float) $order->payment_total * 100) - $sellerTotalKobo)
+                : (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);
+            $sellerShareKobo = max(0, $fullCommissionKobo - $buyerShareKobo);
+
+            $fullPlatformCommission += $fullCommissionKobo / 100;
+            $sellerCommissionShare += $sellerShareKobo / 100;
+        }
+
+        $refundsTotal = round((float) RefundRequest::whereIn('order_id', $orders->pluck('id'))
+            ->where('status', 'refunded')
+            ->sum('amount'), 2);
+
+        $estimatedNetSellerPayout = round(max(0, $grossSales - $sellerCommissionShare - $paystackFees), 2);
+
+        return [
+            'summary' => [
+                'grossSales' => $grossSales,
+                'buyerVatCollected' => $buyerVatCollected,
+                'platformCommission' => round($fullPlatformCommission, 2),
+                'sellerCommissionShare' => round($sellerCommissionShare, 2),
+                'paystackFees' => $paystackFees,
+                'refundsTotal' => $refundsTotal,
+                'estimatedNetSellerPayout' => $estimatedNetSellerPayout,
+                'commissionRate' => $commissionRate,
+                'subaccountConnected' => filled($seller->paystack_subaccount_code),
+                'bankName' => $seller->bank_name,
+                'accountLastFour' => $seller->account_number ? substr((string) $seller->account_number, -4) : null,
+            ],
+            'ledger' => $orders->take(30)->map(function (Order $order) use ($commissionRate) {
+                $buyerVat = $order->payment_total !== null
+                    ? round(max(0, (float) $order->payment_total - (float) $order->total), 2)
+                    : 0.0;
+                $sellerShare = round((float) $order->total * ($commissionRate / 2) / 100, 2);
+
+                return [
+                    'id' => (int) $order->id,
+                    'orderNumber' => $order->order_number,
+                    'total' => (float) $order->total,
+                    'paymentTotal' => (float) ($order->payment_total ?? $order->total),
+                    'buyerVat' => $buyerVat,
+                    'sellerCommissionShare' => $sellerShare,
+                    'paymentFee' => (float) $order->payment_fee,
+                    'status' => $order->payment_status,
+                    'paidAt' => $order->paid_at?->toIso8601String(),
+                ];
+            })->values(),
+        ];
+    }
+
     public function forPlatform(): array
     {
-        $paidOrders = Order::with('store:id,billing_tier')
+        $paidOrders = Order::with(['store:id,billing_tier,paystack_subaccount_code', 'seller:id,paystack_subaccount_code'])
             ->where('payment_method', 'paystack')
             ->where('payment_status', 'paid')
-            ->get(['id', 'store_id', 'total', 'payment_total', 'payment_fee']);
+            ->get(['id', 'store_id', 'seller_user_id', 'total', 'payment_total', 'payment_fee']);
 
         $grossSales = round((float) $paidOrders->sum('total'), 2);
         $buyerVat = round((float) $paidOrders->sum(fn (Order $order) => $order->payment_total !== null
@@ -141,11 +214,15 @@ class PayoutReconciliationService
             : 0), 2);
         $paystackFees = round((float) $paidOrders->sum('payment_fee'), 2);
         $platformCommission = round((float) $paidOrders->sum(function (Order $order) {
-            if (! $order->store) {
-                return 0;
+            if ($order->store) {
+                return $this->paystack->transactionCharge((float) $order->total, $order->store) / 100;
             }
 
-            return $this->paystack->transactionCharge((float) $order->total, $order->store) / 100;
+            if ($order->seller) {
+                return $this->paystack->transactionCharge((float) $order->total, $order->seller) / 100;
+            }
+
+            return 0;
         }), 2);
         $refundsTotal = round((float) RefundRequest::where('status', 'refunded')->sum('amount'), 2);
 

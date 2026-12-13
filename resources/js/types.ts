@@ -39,11 +39,17 @@ export interface StorePreview {
   ratingAvg?: number;
   reviewsCount?: number;
   verified: boolean;
+  isStandalone?: boolean;
   billingTier?: 'basic' | 'paid' | 'free';
   productsCount: number;
   coverImageUrl?: string | null;
   landingCardImageUrl?: string | null;
   logoUrl?: string | null;
+}
+
+export interface ProductSpecification {
+  label: string;
+  value: string;
 }
 
 export interface ProductVariantPreview {
@@ -60,6 +66,8 @@ export interface ProductPreview {
   name: string;
   slug: string;
   description: string | null;
+  specifications?: ProductSpecification[];
+  usefulInfo?: string | null;
   subcategory?: string | null;
   promoTag?: string | null;
   price: number;
@@ -70,5 +78,5 @@ export interface ProductPreview {
   serviceDurationMinutes?: number | null;
   requiresBookingSlot?: boolean;
   variants?: ProductVariantPreview[];
-  store: Pick<StorePreview, 'name' | 'slug' | 'category' | 'verified' | 'billingTier'>;
+  store: Pick<StorePreview, 'name' | 'slug' | 'category' | 'verified' | 'billingTier' | 'isStandalone'>;
 }

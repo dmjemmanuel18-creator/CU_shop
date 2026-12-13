@@ -23,6 +23,7 @@ class BuyerOrderController extends Controller
         $query = Order::query()
             ->with([
                 'store:id,name,slug,status,is_active',
+                'seller:id,name',
                 'items:id,order_id,product_id,product_name,variant_name,quantity,line_total',
                 'refundRequests:id,order_id,status,amount',
                 'disputes:id,order_id,status',
@@ -46,7 +47,7 @@ class BuyerOrderController extends Controller
         $orders = $query->paginate(12)->withQueryString()->through(fn (Order $order) => [
             'id' => (int) $order->id,
             'orderNumber' => $order->order_number,
-            'storeName' => $order->store?->name ?? 'Campus shop',
+            'storeName' => $order->store?->name ?? ($order->seller ? $order->seller->name . ' · Direct seller' : 'Direct seller'),
             'storeSlug' => $order->store?->slug,
             'status' => $order->status,
             'paymentStatus' => $order->payment_status,
@@ -96,7 +97,9 @@ class BuyerOrderController extends Controller
         $order = $this->findAuthorizedOrder($request, $orderNumber);
         $order->load([
             'store:id,name,slug,whatsapp_number,status,is_active',
+            'seller:id,name,phone,whatsapp_number',
             'items:id,order_id,product_id,product_name,variant_name,unit_price,quantity,line_total',
+            'items.product:id,slug',
             'refundRequests' => fn ($q) => $q->latest(),
             'disputes' => fn ($q) => $q->latest(),
             'reviews',
@@ -106,6 +109,27 @@ class BuyerOrderController extends Controller
         $vatAmount = $order->payment_total !== null
             ? max(0.0, round((float) $order->payment_total - (float) $order->total, 2))
             : 0.0;
+
+        $firstProductSlug = $order->items->first()?->product?->slug;
+        $receiptUrl = $order->store
+            ? route('storefront.order-receipt', ['store' => $order->store->slug, 'order' => $order->order_number])
+            : ($firstProductSlug
+                ? route('items.order-receipt', ['productSlug' => $firstProductSlug, 'orderNumber' => $order->order_number])
+                : null);
+
+        $sellerBlock = $order->store
+            ? [
+                'name' => $order->store->name,
+                'slug' => $order->store->slug,
+                'whatsappUrl' => $order->store->whatsappUrl($order->contactSummaryText()),
+            ]
+            : ($order->seller ? [
+                'name' => $order->seller->name . ' · Direct seller',
+                'slug' => null,
+                'whatsappUrl' => filled($order->seller->whatsapp_number ?: $order->seller->phone)
+                    ? $order->seller->whatsappUrl($order->contactSummaryText())
+                    : null,
+            ] : null);
 
         return Inertia::render('Orders/Show', [
             'order' => [
@@ -130,14 +154,8 @@ class BuyerOrderController extends Controller
                 'canCancel' => $order->isCancellableByBuyer(),
                 'canRequestRefund' => $order->isRefundable() && ! $order->refundRequests->whereIn('status', ['requested', 'approved', 'processing'])->isNotEmpty(),
                 'canReview' => $order->status === 'completed' || $order->payment_status === 'paid',
-                'receiptUrl' => $order->store
-                    ? route('storefront.order-receipt', ['store' => $order->store->slug, 'order' => $order->order_number])
-                    : null,
-                'store' => $order->store ? [
-                    'name' => $order->store->name,
-                    'slug' => $order->store->slug,
-                    'whatsappUrl' => $order->store->whatsappUrl($order->contactSummaryText()),
-                ] : null,
+                'receiptUrl' => $receiptUrl,
+                'store' => $sellerBlock,
                 'items' => $order->items->map(fn ($item) => [
                     'id' => (int) $item->id,
                     'productId' => (int) $item->product_id,

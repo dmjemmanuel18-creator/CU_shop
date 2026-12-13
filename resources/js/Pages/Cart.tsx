@@ -9,6 +9,7 @@ import { useCampusCart } from '../lib/cart';
 import type { SharedProps } from '../types';
 
 interface CartStore {
+  isStandalone?: boolean;
   name: string;
   slug: string;
   category: string;
@@ -141,33 +142,39 @@ export default function Cart({ stores }: CartProps) {
 
               return <section className="campus-cart-shop" key={slug}>
                 <div className="campus-cart-shop-heading">
-                  <div><span className="eyebrow">YOUR SHOP</span><h2>{shopName}</h2></div>
-                  {store && <Link href={`/${encodeURIComponent(store.slug)}`}>Visit shop<Icon name="arrow-right" size={14} /></Link>}
+                  <div><span className="eyebrow">{store?.isStandalone ? 'DIRECT SELLER' : 'YOUR SHOP'}</span><h2>{shopName}</h2></div>
+                  {store && !store.isStandalone && <Link href={`/${encodeURIComponent(store.slug)}`}>Visit shop<Icon name="arrow-right" size={14} /></Link>}
                 </div>
-                {storeItems.map((item) => <article className="campus-cart-item" key={`${slug}-${item.id}-${item.variantId ?? 'base'}`}>
-                  <Link className="campus-cart-item-image" href={productHref(item.store.slug, item.slug)} aria-label={`View ${item.name}`}>
-                    <img src={item.imageUrl || '/images/product-placeholder.svg'} alt={item.imageUrl ? item.name : `Product placeholder for ${item.name}`} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/product-placeholder.svg'; }} />
-                  </Link>
-                  <div className="campus-cart-item-info">
-                    <Link href={productHref(item.store.slug, item.slug)}><b>{item.name}{item.variantName ? ` (${item.variantName})` : ''}</b></Link>
-                    <span>{formatNaira(item.price)} each</span>
-                  </div>
-                  <div className="campus-cart-item-quantity" aria-label={`Quantity of ${item.name}`}>
-                    <button type="button" aria-label={`Remove one ${item.name}`} onClick={() => setQuantity(slug, item.id, item.quantity - 1, item.variantId)}>−</button>
-                    <span>{item.quantity}</span>
-                    <button type="button" aria-label={`Add one ${item.name}`} disabled={item.quantity >= item.stock} onClick={() => setQuantity(slug, item.id, item.quantity + 1, item.variantId)}>+</button>
-                  </div>
-                  <b className="campus-cart-item-total">{formatNaira(item.price * item.quantity)}</b>
-                  <button className="campus-cart-item-remove" type="button" aria-label={`Remove ${item.name}`} onClick={() => setQuantity(slug, item.id, 0, item.variantId)}><Icon name="close" size={16} /></button>
-                </article>)}
+                {storeItems.map((item) => {
+                  const isStandalone = Boolean(store?.isStandalone ?? item.store.isStandalone);
+                  const itemHref = productHref(item.store.slug, item.slug, isStandalone);
+                  return (
+                    <article className="campus-cart-item" key={`${slug}-${item.id}-${item.variantId ?? 'base'}`}>
+                      <Link className="campus-cart-item-image" href={itemHref} aria-label={`View ${item.name}`}>
+                        <img src={item.imageUrl || '/images/product-placeholder.svg'} alt={item.imageUrl ? item.name : `Product placeholder for ${item.name}`} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/product-placeholder.svg'; }} />
+                      </Link>
+                      <div className="campus-cart-item-info">
+                        <Link href={itemHref}><b>{item.name}{item.variantName ? ` (${item.variantName})` : ''}</b></Link>
+                        <span>{formatNaira(item.price)} each</span>
+                      </div>
+                      <div className="campus-cart-item-quantity" aria-label={`Quantity of ${item.name}`}>
+                        <button type="button" aria-label={`Remove one ${item.name}`} onClick={() => setQuantity(slug, item.id, item.quantity - 1, item.variantId)}>−</button>
+                        <span>{item.quantity}</span>
+                        <button type="button" aria-label={`Add one ${item.name}`} disabled={item.quantity >= item.stock} onClick={() => setQuantity(slug, item.id, item.quantity + 1, item.variantId)}>+</button>
+                      </div>
+                      <b className="campus-cart-item-total">{formatNaira(item.price * item.quantity)}</b>
+                      <button className="campus-cart-item-remove" type="button" aria-label={`Remove ${item.name}`} onClick={() => setQuantity(slug, item.id, 0, item.variantId)}><Icon name="close" size={16} /></button>
+                    </article>
+                  );
+                })}
                 <div className="campus-cart-shop-footer">
                   <div className="campus-cart-shop-totals">
-                    <span>Shop subtotal <b>{formatNaira(shopSubtotal)}</b></span>
+                    <span>{store?.isStandalone ? 'Seller subtotal' : 'Shop subtotal'} <b>{formatNaira(shopSubtotal)}</b></span>
                     {shopBuyerVat > 0 && <small className="campus-cart-vat-note">Online checkout VAT ({formatPercent(buyerRate)}%): {formatNaira(shopBuyerVat)}</small>}
                   </div>
-                  {store ? <Link className="button button-dark" href={checkoutHref(store.slug)}>
-                    <Icon name="lock" size={15} />Checkout with this shop
-                  </Link> : <p>This shop is no longer available. Remove these items to continue.</p>}
+                  {store ? <Link className="button button-dark" href={checkoutHref(store.slug, Boolean(store.isStandalone), storeItems[0]?.slug)}>
+                    <Icon name="lock" size={15} />{store.isStandalone ? 'Checkout with this seller' : 'Checkout with this shop'}
+                  </Link> : <p>This listing is no longer available. Remove these items to continue.</p>}
                 </div>
               </section>;
             })}

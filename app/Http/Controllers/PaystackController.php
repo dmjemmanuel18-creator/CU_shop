@@ -22,7 +22,7 @@ class PaystackController extends Controller
     public function callback(Request $request, PaystackService $paystack): RedirectResponse
     {
         $reference = (string) $request->query('reference', '');
-        $order = Order::with('store')->where('payment_reference', $reference)->first();
+        $order = Order::with(['store', 'seller', 'items.product'])->where('payment_reference', $reference)->first();
 
         if (! $order) {
             return redirect()->route('explore')->with('status', 'We could not find that checkout.');
@@ -41,6 +41,17 @@ class PaystackController extends Controller
                 'status' => $latestOrder?->status,
                 'paymentStatus' => $latestOrder?->payment_status,
             ]);
+        }
+
+        if (! $order->store) {
+            $firstProductSlug = $order->items->first()?->product?->slug;
+
+            return $firstProductSlug
+                ? redirect()->route('items.order-confirmation', [
+                    'productSlug' => $firstProductSlug,
+                    'orderNumber' => $order->order_number,
+                ])
+                : redirect()->route('orders.show', ['orderNumber' => $order->order_number]);
         }
 
         return redirect()->route('storefront.order-confirmation', [

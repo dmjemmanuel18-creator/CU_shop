@@ -12,6 +12,7 @@ use App\Models\Store;
 use App\Services\CouponService;
 use App\Services\NotificationDispatcher;
 use App\Services\PaystackService;
+use App\Support\ReceiptRenderer;
 use App\Support\StorefrontLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -92,6 +93,19 @@ class StorefrontController extends Controller
             return response()->json($data);
         }
 
+        $currentUser = $request->user();
+        $hasReviewedStore = $currentUser
+            ? Review::where('store_id', $store->id)
+                ->whereNull('product_id')
+                ->where('user_id', $currentUser->id)
+                ->exists()
+            : false;
+        $canReviewStore = $currentUser !== null
+            && $currentUser->hasVerifiedEmail()
+            && ! $currentUser->is_suspended
+            && $currentUser->id !== $store->user_id
+            && ! $hasReviewedStore;
+
         return Inertia::render('Storefront/Show', [
             'editorPreview' => $editorPreview,
             'socialMeta' => $socialMeta,
@@ -101,6 +115,8 @@ class StorefrontController extends Controller
                 'average' => round((float) ($ratingStats?->avg_rating ?? 0), 1),
                 'count' => (int) ($ratingStats?->review_count ?? 0),
             ],
+            'canReviewStore' => $canReviewStore,
+            'hasReviewedStore' => $hasReviewedStore,
             'reviews' => $publishedReviews->map(fn (Review $review) => [
                 'id' => (int) $review->id,
                 'rating' => (int) $review->rating,
@@ -108,6 +124,7 @@ class StorefrontController extends Controller
                 'body' => $review->body,
                 'authorName' => $review->user?->name ?? 'Verified buyer',
                 'productName' => $review->product?->name,
+                'verifiedPurchase' => $review->order_id !== null,
                 'sellerReply' => $review->seller_reply,
                 'sellerRepliedAt' => $review->seller_replied_at?->toIso8601String(),
                 'createdAt' => $review->created_at?->toIso8601String(),
@@ -160,6 +177,8 @@ class StorefrontController extends Controller
                 'name' => $product->name,
                 'slug' => $product->slug,
                 'description' => $product->description,
+                'specifications' => $product->specifications ?? [],
+                'usefulInfo' => $product->useful_info,
                 'subcategory' => $product->subcategory,
                 'promoTag' => $product->promo_tag,
                 'price' => (float) $product->price,
@@ -215,6 +234,12 @@ class StorefrontController extends Controller
             : (Str::startsWith($imageUrl, ['http://', 'https://'])
                 ? $imageUrl
                 : url('/' . ltrim($imageUrl, '/')));
+        $productRatingStats = Review::where('store_id', $store->id)
+            ->where('product_id', $product->id)
+            ->published()
+            ->selectRaw('COUNT(*) as review_count, COALESCE(AVG(rating), 0) as avg_rating')
+            ->first();
+
         $socialMeta = [
             'type' => 'product',
             'title' => $product->name . ' — ' . $store->name . ' | Campus Store',
@@ -231,6 +256,17 @@ class StorefrontController extends Controller
                 'name' => $product->name,
                 'description' => $product->description ?: $product->name,
                 'image' => $absoluteImageUrl,
+                'aggregateRating' => ((int) ($productRatingStats?->review_count ?? 0)) > 0 ? [
+                    '@type' => 'AggregateRating',
+                    'ratingValue' => round((float) $productRatingStats->avg_rating, 1),
+                    'reviewCount' => (int) $productRatingStats->review_count,
+                ] : null,
+                'additionalProperty' => collect($product->specifications ?? [])
+                    ->map(fn (array $spec) => [
+                        '@type' => 'PropertyValue',
+                        'name' => $spec['label'] ?? '',
+                        'value' => $spec['value'] ?? '',
+                    ])->values()->all() ?: null,
                 'offers' => [
                     '@type' => 'Offer',
                     'priceCurrency' => 'NGN',
@@ -273,6 +309,8 @@ class StorefrontController extends Controller
             'name' => $product->name,
             'slug' => $product->slug,
             'description' => $product->description,
+            'specifications' => $product->specifications ?? [],
+            'usefulInfo' => $product->useful_info,
             'subcategory' => $product->subcategory,
             'promoTag' => $product->promo_tag,
             'price' => (float) $product->price,
@@ -293,20 +331,34 @@ class StorefrontController extends Controller
         ];
         $productReviews = Review::with('user:id,name')
             ->where('store_id', $store->id)
-            ->where(fn ($query) => $query->where('product_id', $product->id)->orWhereNull('product_id'))
+            ->where('product_id', $product->id)
             ->published()
             ->latest()
-            ->take(10)
+            ->take(20)
             ->get()
             ->map(fn (Review $review) => [
                 'id' => (int) $review->id,
                 'rating' => (int) $review->rating,
                 'title' => $review->title,
                 'body' => $review->body,
-                'authorName' => $review->user?->name ?? 'Verified buyer',
+                'authorName' => $review->user?->name ?? 'Buyer',
+                'verifiedPurchase' => $review->order_id !== null,
                 'sellerReply' => $review->seller_reply,
                 'createdAt' => $review->created_at?->toIso8601String(),
             ])->values();
+
+        $currentUser = $request->user();
+        $hasReviewedProduct = $currentUser
+            ? Review::where('store_id', $store->id)
+                ->where('product_id', $product->id)
+                ->where('user_id', $currentUser->id)
+                ->exists()
+            : false;
+        $canReviewProduct = $currentUser !== null
+            && $currentUser->hasVerifiedEmail()
+            && ! $currentUser->is_suspended
+            && $currentUser->id !== $store->user_id
+            && ! $hasReviewedProduct;
         $relatedProducts = $moreLikeThis->map(fn (Product $related) => [
             'id' => (int) $related->id,
             'name' => $related->name,
@@ -334,6 +386,12 @@ class StorefrontController extends Controller
             'store' => $storeData,
             'product' => $productData,
             'reviews' => $productReviews,
+            'ratingSummary' => [
+                'average' => round((float) ($productRatingStats?->avg_rating ?? 0), 1),
+                'count' => (int) ($productRatingStats?->review_count ?? 0),
+            ],
+            'canReviewProduct' => $canReviewProduct,
+            'hasReviewedProduct' => $hasReviewedProduct,
             'moreLikeThis' => $relatedProducts,
         ])->withViewData('socialMeta', $socialMeta);
     }
@@ -782,85 +840,7 @@ class StorefrontController extends Controller
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
-        $vatAmount = $order->payment_total !== null
-            ? max(0.0, round((float) $order->payment_total - (float) $order->total, 2))
-            : 0.0;
-        $deliveryFee = (float) ($order->payment_delivery_fee ?? $order->delivery_fee);
-        $paymentFee = (float) $order->payment_fee;
-        $amountPaid = round((float) ($order->payment_total ?? $order->total) + $paymentFee, 2);
-        $date = ($order->paid_at ?? $order->created_at)?->timezone('Africa/Lagos')->format('M j, Y · g:i A') ?? '';
-        $fulfillment = $order->fulfillment_type === 'hostel_delivery'
-            ? 'Delivery · ' . ($order->delivery_zone ?: 'Campus')
-            : 'Pickup · ' . ($order->pickup_location ?: 'Campus');
-
-        $formatNaira = static fn (float $value): string => '₦' . number_format($value, 2);
-
-        $itemRows = $order->items->map(fn (OrderItem $item) => sprintf(
-            '<tr><td>%d &times; %s</td><td class="amt">%s</td></tr>',
-            (int) $item->quantity,
-            e($item->product_name),
-            e($formatNaira((float) $item->line_total)),
-        ))->implode('');
-
-        $discountRow = (float) $order->discount_amount > 0
-            ? '<tr><td>Discount' . ($order->coupon_code ? ' (' . e($order->coupon_code) . ')' : '') . '</td><td class="amt">−' . e($formatNaira((float) $order->discount_amount)) . '</td></tr>'
-            : '';
-        $deliveryRow = $deliveryFee > 0
-            ? '<tr><td>Delivery fee</td><td class="amt">' . e($formatNaira($deliveryFee)) . '</td></tr>'
-            : '';
-        $vatRow = $vatAmount > 0
-            ? '<tr><td>VAT</td><td class="amt">' . e($formatNaira($vatAmount)) . '</td></tr>'
-            : '';
-        $feeRow = $paymentFee > 0
-            ? '<tr><td>Payment processing fee</td><td class="amt">' . e($formatNaira($paymentFee)) . '</td></tr>'
-            : '';
-        $referenceRow = filled($order->payment_reference)
-            ? '<div class="meta-row"><span>Payment reference</span><strong>' . e($order->payment_reference) . '</strong></div>'
-            : '';
-
-        $html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            . '<title>Receipt ' . e($order->order_number) . ' — ' . e($store->name) . '</title>'
-            . '<style>'
-            . 'body{margin:0;padding:32px 16px;background:#f8fafc;color:#0f172a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}'
-            . '.receipt{max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;}'
-            . '.kicker{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#047857;}'
-            . 'h1{margin:6px 0 4px;font-size:24px;letter-spacing:-.02em;}'
-            . '.sub{margin:0 0 20px;color:#64748b;font-size:13px;}'
-            . '.meta{display:grid;gap:8px;padding:14px 0;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;margin-bottom:16px;font-size:13px;}'
-            . '.meta-row{display:flex;justify-content:space-between;gap:12px;}'
-            . '.meta-row span{color:#64748b;}'
-            . 'table{width:100%;border-collapse:collapse;font-size:14px;}'
-            . 'td{padding:8px 0;border-bottom:1px solid #f1f5f9;}'
-            . 'td.amt{text-align:right;font-weight:600;white-space:nowrap;}'
-            . 'tr.total td{padding-top:14px;border-bottom:0;border-top:2px solid #0f172a;font-size:16px;font-weight:800;}'
-            . '.foot{margin-top:22px;font-size:12px;color:#64748b;text-align:center;}'
-            . '@media print{body{background:#fff;padding:0;}.receipt{border:0;padding:0;}}'
-            . '</style></head><body><main class="receipt">'
-            . '<div class="kicker">Campus Store Receipt</div>'
-            . '<h1>' . e($store->name) . '</h1>'
-            . '<p class="sub">Order ' . e($order->order_number) . ($date !== '' ? ' · ' . e($date) : '') . '</p>'
-            . '<div class="meta">'
-            . '<div class="meta-row"><span>Customer</span><strong>' . e($order->buyer_name) . '</strong></div>'
-            . '<div class="meta-row"><span>Phone</span><strong>' . e($order->buyer_phone) . '</strong></div>'
-            . '<div class="meta-row"><span>Payment status</span><strong>' . e(ucfirst(str_replace('_', ' ', (string) $order->payment_status))) . '</strong></div>'
-            . $referenceRow
-            . '<div class="meta-row"><span>Fulfillment</span><strong>' . e($fulfillment) . '</strong></div>'
-            . '</div>'
-            . '<table><tbody>'
-            . $itemRows
-            . $discountRow
-            . $deliveryRow
-            . $vatRow
-            . $feeRow
-            . '<tr class="total"><td>Total paid</td><td class="amt">' . e($formatNaira($amountPaid)) . '</td></tr>'
-            . '</tbody></table>'
-            . '<p class="foot">Thank you for shopping on Campus Store · Covenant University</p>'
-            . '</main></body></html>';
-
-        return response($html, 200, [
-            'Content-Type' => 'text/html; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="receipt-' . $order->order_number . '.html"',
-        ]);
+        return ReceiptRenderer::renderHtml($order, $store->name);
     }
 
     private function isStoreAccessible(Store $store, bool $editorPreview = false): bool

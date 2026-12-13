@@ -21,8 +21,12 @@ class NotificationDispatcher
 {
     public function notifyOrderPlaced(Order $order): void
     {
-        $order->loadMissing(['store.user', 'user', 'items']);
-        $seller = $order->store?->user;
+        $order->loadMissing(['store.user', 'seller', 'user', 'items.product']);
+        $seller = $order->store?->user ?? $order->seller;
+        $sellerName = $order->store?->name ?? $seller?->name ?? 'Direct seller';
+        $sellerOrdersUrl = $order->store
+            ? route('seller-admin.orders.index', ['store' => $order->store->slug])
+            : route('sell.index');
 
         if ($seller && $seller->notify_seller_orders && filled($seller->email)) {
             $this->dispatchMail(
@@ -30,14 +34,14 @@ class NotificationDispatcher
                 recipient: $seller->email,
                 eventType: 'seller.order_placed',
                 idempotencyKey: "seller.order_placed:{$order->id}",
-                subject: "New order {$order->order_number} for {$order->store->name}",
+                subject: "New order {$order->order_number} for {$sellerName}",
                 headline: "You received a new order (#{$order->order_number})",
                 lines: [
                     "{$order->buyer_name} ({$order->buyer_phone}) placed an order totaling ₦" . number_format((float) $order->total, 2) . '.',
                     'Fulfillment: ' . ($order->fulfillment_type === 'hostel_delivery' ? 'Hostel Delivery' : 'Campus Pickup'),
                 ],
-                actionLabel: 'View in Seller Admin',
-                actionUrl: route('seller-admin.orders.index', ['store' => $order->store->slug]),
+                actionLabel: $order->store ? 'View in Seller Admin' : 'Open Direct Listings',
+                actionUrl: $sellerOrdersUrl,
             );
         }
 
@@ -49,7 +53,7 @@ class NotificationDispatcher
                 telegramChatId: $seller->telegram_chat_id,
                 eventType: 'seller.order_placed',
                 idempotencyBase: "seller.order_placed:{$order->id}",
-                message: "Campus Store: New order {$order->order_number} (₦" . number_format((float) $order->total, 2) . ") for {$order->store->name}.",
+                message: "Campus Store: New order {$order->order_number} (₦" . number_format((float) $order->total, 2) . ") for {$sellerName}.",
             );
         }
 
@@ -61,10 +65,10 @@ class NotificationDispatcher
                 recipient: $buyerEmail,
                 eventType: 'buyer.order_placed',
                 idempotencyKey: "buyer.order_placed:{$order->id}",
-                subject: "Order {$order->order_number} received by {$order->store?->name}",
+                subject: "Order {$order->order_number} received by {$sellerName}",
                 headline: "Order {$order->order_number} has been placed",
                 lines: [
-                    "Thank you for shopping with {$order->store?->name}.",
+                    "Thank you for shopping with {$sellerName}.",
                     'Order total: ₦' . number_format((float) ($order->payment_total ?? $order->total), 2),
                     'Track your order anytime using your order number and contact details.',
                 ],
@@ -76,11 +80,19 @@ class NotificationDispatcher
 
     public function notifyPaymentConfirmed(Order $order): void
     {
-        $order->loadMissing(['store.user', 'user']);
+        $order->loadMissing(['store.user', 'seller', 'user', 'items.product']);
         $buyerEmail = $order->buyer_email ?: $order->user?->email;
         $buyerWantsUpdates = $order->user ? (bool) $order->user->notify_order_updates : true;
+        $sellerName = $order->store?->name ?? $order->seller?->name ?? 'Direct seller';
+        $firstProductSlug = $order->items->first()?->product?->slug;
 
         if ($buyerWantsUpdates && filled($buyerEmail)) {
+            $receiptUrl = $order->store
+                ? route('storefront.order-confirmation', ['store' => $order->store->slug, 'order' => $order->order_number])
+                : ($firstProductSlug
+                    ? route('items.order-confirmation', ['productSlug' => $firstProductSlug, 'orderNumber' => $order->order_number])
+                    : route('orders.show', ['orderNumber' => $order->order_number]));
+
             $this->dispatchMail(
                 user: $order->user,
                 recipient: $buyerEmail,
@@ -89,18 +101,15 @@ class NotificationDispatcher
                 subject: "Payment confirmed for order {$order->order_number}",
                 headline: "Payment confirmed for {$order->order_number}",
                 lines: [
-                    "Your payment of ₦" . number_format((float) ($order->payment_total ?? $order->total), 2) . " to {$order->store?->name} is confirmed.",
+                    "Your payment of ₦" . number_format((float) ($order->payment_total ?? $order->total), 2) . " to {$sellerName} is confirmed.",
                     'You can download or print your receipt from your order confirmation page.',
                 ],
                 actionLabel: 'View Order Receipt',
-                actionUrl: route('storefront.order-confirmation', [
-                    'store' => $order->store->slug,
-                    'order' => $order->order_number,
-                ]),
+                actionUrl: $receiptUrl,
             );
         }
 
-        $seller = $order->store?->user;
+        $seller = $order->store?->user ?? $order->seller;
         if ($seller && $seller->notify_seller_orders && filled($seller->email)) {
             $this->dispatchMail(
                 user: $seller,
@@ -113,20 +122,23 @@ class NotificationDispatcher
                     "{$order->buyer_name}'s online payment cleared. You can now mark the order as preparing or ready for pickup.",
                 ],
                 actionLabel: 'Manage Order',
-                actionUrl: route('seller-admin.orders.index', ['store' => $order->store->slug]),
+                actionUrl: $order->store
+                    ? route('seller-admin.orders.index', ['store' => $order->store->slug])
+                    : route('sell.index'),
             );
         }
     }
 
     public function notifyOrderStatusChanged(Order $order): void
     {
-        $order->loadMissing(['store', 'user']);
+        $order->loadMissing(['store', 'seller', 'user']);
         $buyerEmail = $order->buyer_email ?: $order->user?->email;
         $buyerWantsUpdates = $order->user ? (bool) $order->user->notify_order_updates : true;
         if (! $buyerWantsUpdates || blank($buyerEmail)) {
             return;
         }
 
+        $sellerName = $order->store?->name ?? $order->seller?->name ?? 'Direct seller';
         $statusLabel = str_replace('_', ' ', $order->status);
         $this->dispatchMail(
             user: $order->user,
@@ -136,7 +148,7 @@ class NotificationDispatcher
             subject: "Order {$order->order_number} is now {$statusLabel}",
             headline: "Order {$order->order_number} update",
             lines: [
-                "{$order->store?->name} updated your order status to: {$statusLabel}.",
+                "{$sellerName} updated your order status to: {$statusLabel}.",
             ],
             actionLabel: 'Track Order',
             actionUrl: $order->user ? route('orders.show', ['orderNumber' => $order->order_number]) : route('orders.track.form'),
@@ -150,7 +162,7 @@ class NotificationDispatcher
                 telegramChatId: $order->user->telegram_chat_id,
                 eventType: "buyer.order_status.{$order->status}",
                 idempotencyBase: "buyer.order_status:{$order->id}:{$order->status}",
-                message: "Campus Store: Order {$order->order_number} from {$order->store?->name} is now {$statusLabel}.",
+                message: "Campus Store: Order {$order->order_number} from {$sellerName} is now {$statusLabel}.",
             );
         }
     }
@@ -178,8 +190,8 @@ class NotificationDispatcher
 
     public function notifyDisputeUpdated(OrderDispute $dispute): void
     {
-        $dispute->loadMissing(['order', 'store.user', 'user']);
-        $seller = $dispute->store?->user;
+        $dispute->loadMissing(['order.seller', 'store.user', 'user']);
+        $seller = $dispute->store?->user ?? $dispute->order?->seller;
 
         if ($dispute->status === 'open' && $seller && filled($seller->email)) {
             $this->dispatchMail(
@@ -194,7 +206,9 @@ class NotificationDispatcher
                     $dispute->details,
                 ],
                 actionLabel: 'Review Order Issues',
-                actionUrl: route('seller-admin.orders.index', ['store' => $dispute->store->slug]),
+                actionUrl: $dispute->store
+                    ? route('seller-admin.orders.index', ['store' => $dispute->store->slug])
+                    : route('sell.index'),
             );
         }
 
@@ -217,8 +231,9 @@ class NotificationDispatcher
 
     public function notifyLowStock(Product $product, ?ProductVariant $variant = null): void
     {
-        $product->loadMissing('store.user');
-        $seller = $product->store?->user;
+        $product->loadMissing(['store.user', 'user']);
+        $seller = $product->store?->user ?? $product->user;
+        $sellerName = $product->store?->name ?? 'Direct Listings';
         if (! $seller || ! $seller->notify_low_stock || blank($seller->email)) {
             return;
         }
@@ -244,10 +259,12 @@ class NotificationDispatcher
             subject: "Low stock alert: {$label}",
             headline: "Low stock alert for {$label}",
             lines: [
-                "{$label} in {$product->store->name} has {$stock} unit(s) remaining (threshold: {$threshold}).",
+                "{$label} in {$sellerName} has {$stock} unit(s) remaining (threshold: {$threshold}).",
             ],
-            actionLabel: 'Restock Inventory',
-            actionUrl: route('seller-admin.inventory.index', ['store' => $product->store->slug]),
+            actionLabel: $product->store ? 'Restock Inventory' : 'Update Listing',
+            actionUrl: $product->store
+                ? route('seller-admin.inventory.index', ['store' => $product->store->slug])
+                : route('sell.index'),
         );
 
         if ($variant === null) {
@@ -261,7 +278,7 @@ class NotificationDispatcher
             telegramChatId: $seller->telegram_chat_id,
             eventType: 'seller.low_stock',
             idempotencyBase: "seller.low_stock:{$idempotencySuffix}:" . now()->format('Y-m-d-H'),
-            message: "Campus Store low stock alert: {$label} in {$product->store->name} has {$stock} unit(s) left.",
+            message: "Campus Store low stock alert: {$label} in {$sellerName} has {$stock} unit(s) left.",
         );
     }
 
@@ -354,13 +371,15 @@ class NotificationDispatcher
 
     public function notifyOrderMessage(Order $order, OrderMessage $message): void
     {
-        $order->loadMissing(['store.user', 'user']);
+        $order->loadMissing(['store.user', 'seller', 'user']);
         $senderLabel = ucfirst($message->sender_role);
 
         if ($message->sender_role === 'buyer') {
-            $seller = $order->store?->user;
+            $seller = $order->store?->user ?? $order->seller;
             if ($seller) {
-                $actionUrl = route('seller-admin.orders.index', ['store' => $order->store->slug]);
+                $actionUrl = $order->store
+                    ? route('seller-admin.orders.index', ['store' => $order->store->slug])
+                    : route('sell.index');
                 $this->createInAppNotification(
                     user: $seller,
                     type: 'order.message',

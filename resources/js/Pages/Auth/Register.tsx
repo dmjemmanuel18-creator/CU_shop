@@ -22,6 +22,10 @@ type Props = {
   sellerPlans?: {
     basic: PlanSummary;
     pro: PlanSummary;
+    noShop?: {
+      commissionPercentage: number;
+      listingLimit: number;
+    };
   };
 };
 
@@ -86,6 +90,9 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
     ],
     available: true,
   };
+
+  const noShopPlan = sellerPlans?.noShop ?? { commissionPercentage: 20, listingLimit: 5 };
+  const noShopSummary = `Sell up to ${noShopPlan.listingLimit} individual items directly (${formatPercent(noShopPlan.commissionPercentage)}% split commission: ${formatPercent(noShopPlan.commissionPercentage / 2)}% buyer VAT + ${formatPercent(noShopPlan.commissionPercentage / 2)}% from payout) — no shop access.`;
 
   const proPlan: PlanSummary = sellerPlans?.pro ?? {
     price: 5000,
@@ -288,7 +295,7 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                   </button>
                   <button className="signup-choice-card" type="button" onClick={() => chooseShopPreference(false)}>
                     <span className="signup-choice-icon"><Icon name="user" size={19} /></span>
-                    <span><b>Without a shop</b><small>Create an account without shop access.</small></span>
+                    <span><b>Without a shop</b><small>{noShopSummary}</small></span>
                     <Icon name="arrow-right" size={16} />
                   </button>
                 </div>
@@ -346,8 +353,8 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
 
                 <div className="seller-plan-decline">
                   <div>
-                    <strong>Don’t want to pay right now?</strong>
-                    <small>Accounts without a paid plan do not get shop access.</small>
+                    <strong>Don’t want a shop subscription right now?</strong>
+                    <small>Sell up to {noShopPlan.listingLimit} individual items without a shop ({formatPercent(noShopPlan.commissionPercentage)}% split commission), or subscribe anytime later.</small>
                   </div>
                   <button type="button" className="admin-button admin-button--outline" onClick={declinePaidPlan}>
                     Continue without a shop

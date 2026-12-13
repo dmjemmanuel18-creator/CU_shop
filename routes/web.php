@@ -39,6 +39,8 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SellerPlanController;
 use App\Http\Controllers\SellingOptionsController;
+use App\Http\Controllers\StandaloneItemController;
+use App\Http\Controllers\StandaloneSellingController;
 use App\Http\Controllers\StorefrontController;
 use App\Http\Controllers\StoreOnboardingController;
 use Illuminate\Support\Facades\Route;
@@ -137,6 +139,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/selling-options', [SellingOptionsController::class, 'show'])->name('selling-options.show');
     Route::post('/selling-options', [SellingOptionsController::class, 'choose'])->name('selling-options.choose');
+
+    Route::prefix('sell')->name('sell.')->group(function () {
+        Route::get('/', [StandaloneSellingController::class, 'index'])->name('index');
+        Route::put('/settings', [StandaloneSellingController::class, 'updateSettings'])->name('settings.update');
+        Route::post('/products', [StandaloneSellingController::class, 'storeProduct'])->name('products.store');
+        Route::put('/products/{product}', [StandaloneSellingController::class, 'updateProduct'])->name('products.update');
+        Route::patch('/products/{product}/active', [StandaloneSellingController::class, 'toggleProduct'])->name('products.active');
+        Route::delete('/products/{product}', [StandaloneSellingController::class, 'destroyProduct'])->name('products.destroy');
+        Route::patch('/orders/{order}/status', [StandaloneSellingController::class, 'updateOrderStatus'])->name('orders.status');
+    });
 
     Route::middleware('shop.plan')->group(function () {
         Route::get('/api/stores/check-slug', [StoreOnboardingController::class, 'checkSlug'])
@@ -257,6 +269,20 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::get('/audit-logs', [AdminOperationsController::class, 'auditLogs'])->name('audit-logs');
     });
 
+// Public standalone item routes MUST stay above the wildcard /{store:slug} storefront routes.
+Route::get('/items/{productSlug}/checkout', [StandaloneItemController::class, 'checkout'])
+    ->middleware(['auth', 'verified'])
+    ->name('items.checkout');
+Route::post('/items/{productSlug}/orders', [StandaloneItemController::class, 'placeOrder'])
+    ->middleware(['auth', 'verified'])
+    ->name('items.orders.store');
+Route::post('/items/{productSlug}/reviews', [StandaloneItemController::class, 'storeReview'])
+    ->middleware(['auth', 'verified', 'throttle:10,1'])
+    ->name('items.reviews.store');
+Route::get('/items/{productSlug}/orders/{orderNumber}/receipt', [StandaloneItemController::class, 'receipt'])->name('items.order-receipt');
+Route::get('/items/{productSlug}/orders/{orderNumber}', [StandaloneItemController::class, 'confirmation'])->name('items.order-confirmation');
+Route::get('/items/{productSlug}', [StandaloneItemController::class, 'show'])->name('items.show');
+
 // Public Storefront routes MUST stay at the bottom so static routes take precedence.
 Route::get('/{store:slug}/checkout', [StorefrontController::class, 'checkout'])
     ->middleware(['auth', 'verified'])
@@ -268,5 +294,11 @@ Route::get('/{store:slug}', [StorefrontController::class, 'show'])->name('storef
 Route::post('/{store:slug}/orders', [StorefrontController::class, 'placeOrder'])
     ->middleware(['auth', 'verified'])
     ->name('storefront.orders.store');
+Route::post('/{store:slug}/reviews', [ReviewController::class, 'storeForStore'])
+    ->middleware(['auth', 'verified', 'throttle:10,1'])
+    ->name('storefront.reviews.store');
+Route::post('/{store:slug}/products/{productSlug}/reviews', [ReviewController::class, 'storeForProduct'])
+    ->middleware(['auth', 'verified', 'throttle:10,1'])
+    ->name('storefront.products.reviews.store');
 Route::get('/{store:slug}/orders/{order}/receipt', [StorefrontController::class, 'receipt'])->name('storefront.order-receipt');
 Route::get('/{store:slug}/orders/{order}', [StorefrontController::class, 'confirmation'])->name('storefront.order-confirmation');

@@ -939,6 +939,8 @@ body {
     }
 
     .shopfront-reviews-grid,
+    .shopfront-spec-grid,
+    .admin-spec-row,
     .buyer-fav-store-grid {
         grid-template-columns: 1fr;
     }

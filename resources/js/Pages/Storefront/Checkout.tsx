@@ -9,6 +9,8 @@ import { useCampusCart } from '../../lib/cart';
 
 interface CheckoutPageProps {
   store: {
+    isStandalone?: boolean;
+    productSlug?: string | null;
     name: string;
     slug: string;
     logoUrl: string | null;
@@ -60,12 +62,23 @@ export default function Checkout({ store }: CheckoutPageProps) {
     variantName,
   }));
 
+  const isStandalone = Boolean(store.isStandalone && store.productSlug);
+  const backHref = isStandalone && store.productSlug
+    ? `/items/${encodeURIComponent(store.productSlug)}`
+    : storeHref(store.slug);
+  const checkoutUrl = isStandalone && store.productSlug
+    ? `/items/${encodeURIComponent(store.productSlug)}/checkout`
+    : undefined;
+  const orderUrl = isStandalone && store.productSlug
+    ? `/items/${encodeURIComponent(store.productSlug)}/orders`
+    : undefined;
+
   return (
     <SiteLayout title={`Checkout · ${store.name}`} headerVariant="storefront" themeStyle={storefrontStyle} storefrontChrome={store.storefrontChrome}>
       <div className="shopfront-page shopfront-checkout-page" style={storefrontStyle}>
         <main className="section-shell shopfront-checkout-shell">
           <nav className="shopfront-product-breadcrumb" aria-label="Breadcrumb">
-            <Link href={storeHref(store.slug)}>{store.name}</Link>
+            <Link href={backHref}>{isStandalone ? 'Item details' : store.name}</Link>
             <Icon name="arrow-right" size={14} />
             <Link href="/cart">Cart</Link>
             <Icon name="arrow-right" size={14} />
@@ -87,7 +100,11 @@ export default function Checkout({ store }: CheckoutPageProps) {
               pickupLocation={store.pickupLocation}
               deliveryZones={store.deliveryZones}
               freeDeliveryThreshold={store.freeDeliveryThreshold ?? null}
-              onOrderPlaced={() => {}}
+              orderUrl={orderUrl}
+              checkoutRedirectUrl={checkoutUrl}
+              hideCoupons={isStandalone}
+              isStandalone={isStandalone}
+              onOrderPlaced={() => { }}
               onContactContinue={() => clearStore(store.slug)}
               onQuantityChange={(productId, quantity, variantId) => setQuantity(store.slug, productId, quantity, variantId)}
             />
@@ -97,7 +114,7 @@ export default function Checkout({ store }: CheckoutPageProps) {
               <h2>Your cart for {store.name} is empty</h2>
               <p>Add an item from {store.name} before proceeding to checkout.</p>
               <div className="shopfront-order-confirmation-actions">
-                <Link className="button button-dark" href={storeHref(store.slug)}><Icon name="store" size={15} />Browse {store.name}</Link>
+                <Link className="button button-dark" href={backHref}><Icon name="store" size={15} />{isStandalone ? 'Back to item' : `Browse ${store.name}`}</Link>
                 <Link className="button button-outline" href="/cart"><Icon name="cart" size={15} />Go to cart</Link>
               </div>
             </section>

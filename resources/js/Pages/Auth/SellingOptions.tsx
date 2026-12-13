@@ -45,7 +45,7 @@ export default function SellingOptions() {
                 </button>
                 <button className="signup-choice-card" type="button" onClick={() => choose('without_shop')} disabled={processing !== null}>
                   <span className="signup-choice-icon"><Icon name="user" size={19} /></span>
-                  <span><b>{processing === 'without_shop' ? 'Saving account…' : 'Without a shop'}</b><small>Continue without shop access. You can subscribe anytime later.</small></span>
+                  <span><b>{processing === 'without_shop' ? 'Opening direct listings…' : 'Without a shop'}</b><small>List up to 5 individual items with no shop access at a 20% split commission (10% buyer VAT + 10% seller deduction). Upgrade anytime.</small></span>
                   <Icon name="arrow-right" size={16} />
                 </button>
               </div>

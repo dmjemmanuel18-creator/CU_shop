@@ -115,11 +115,78 @@ class PaystackService
         ], fn ($value) => $value !== null))->throw()->json('data', []);
     }
 
-    public function checkoutCommissionPercentage(Store $store): float
+    public function checkoutCommissionPercentage(Store|User $target): float
     {
-        return filled($store->paystack_subaccount_code)
-            ? $this->commissionPercentageForStore($store)
+        if ($target instanceof User) {
+            return filled($target->paystack_subaccount_code)
+                ? $this->noShopCommissionPercentage()
+                : 0;
+        }
+
+        return filled($target->paystack_subaccount_code)
+            ? $this->commissionPercentageForStore($target)
             : 0;
+    }
+
+    public function noShopCommissionPercentage(): float
+    {
+        return $this->validatedCommissionPercentage((float) config('paystack.no_shop_commission_percentage', 20));
+    }
+
+    public function canCheckoutStandaloneSeller(User $seller): bool
+    {
+        if (! $this->isConfigured()) {
+            return false;
+        }
+
+        if (filled($seller->paystack_subaccount_code)) {
+            return true;
+        }
+
+        $secretKey = (string) config('paystack.secret_key');
+
+        return (bool) config('paystack.allow_test_checkout_without_subaccount')
+            && app()->environment('local', 'testing')
+            && str_starts_with($secretKey, 'sk_test_');
+    }
+
+    public function standaloneCheckoutUnavailableReason(User $seller): ?string
+    {
+        if ($this->canCheckoutStandaloneSeller($seller)) {
+            return null;
+        }
+
+        if (! $this->isConfigured()) {
+            return 'Paystack checkout needs a Paystack secret key on the server.';
+        }
+
+        return 'This seller has not connected a verified Paystack payout account yet. Choose contact checkout instead.';
+    }
+
+    public function createSubaccountForUser(User $seller, string $bankCode, string $accountNumber): array
+    {
+        return $this->client()->post('/subaccount', array_filter([
+            'business_name' => $seller->name . ' · Direct Seller',
+            'settlement_bank' => $bankCode,
+            'account_number' => $accountNumber,
+            'percentage_charge' => 1,
+            'primary_contact_name' => $seller->name,
+            'primary_contact_email' => $seller->email,
+            'primary_contact_phone' => $seller->phone,
+        ], fn ($value) => $value !== null))->throw()->json('data', []);
+    }
+
+    public function updateSubaccountForUser(User $seller, string $subaccountCode, string $bankCode, string $accountNumber): array
+    {
+        return $this->client()->put('/subaccount/' . rawurlencode($subaccountCode), array_filter([
+            'business_name' => $seller->name . ' · Direct Seller',
+            'settlement_bank' => $bankCode,
+            'account_number' => $accountNumber,
+            'percentage_charge' => 1,
+            'primary_contact_name' => $seller->name,
+            'primary_contact_email' => $seller->email,
+            'primary_contact_phone' => $seller->phone,
+        ], fn ($value) => $value !== null))->throw()->json('data', []);
     }
 
     public function commissionPercentageForStore(Store $store): float
@@ -136,10 +203,10 @@ class PaystackService
         return $this->validatedCommissionPercentage(app(PlanBenefitService::class)->commissionPercentageForTier($tier));
     }
 
-    public function customerTotal(float $sellerTotal, Store $store): float
+    public function customerTotal(float $sellerTotal, Store|User $target): float
     {
         $sellerTotalKobo = (int) round($sellerTotal * 100);
-        $commission = $this->checkoutCommissionPercentage($store);
+        $commission = $this->checkoutCommissionPercentage($target);
 
         if ($sellerTotalKobo < 0) {
             throw new RuntimeException('The order total cannot be negative.');
@@ -151,20 +218,23 @@ class PaystackService
         return round(($sellerTotalKobo + $buyerCommissionKobo) / 100, 2);
     }
 
-    public function transactionCharge(float $sellerTotal, Store $store): int
+    public function transactionCharge(float $sellerTotal, Store|User $target): int
     {
         $sellerTotalKobo = (int) round($sellerTotal * 100);
         if ($sellerTotalKobo < 0) {
             throw new RuntimeException('The order total cannot be negative.');
         }
 
-        return (int) round($sellerTotalKobo * $this->checkoutCommissionPercentage($store) / 100, 0, PHP_ROUND_HALF_UP);
+        return (int) round($sellerTotalKobo * $this->checkoutCommissionPercentage($target) / 100, 0, PHP_ROUND_HALF_UP);
     }
 
-    public function initialize(Order $order, Store $store, string $email): array
+    public function initialize(Order $order, Store|User $target, string $email): array
     {
-        if (! $this->canCheckoutStore($store)) {
-            throw new RuntimeException('This shop is not configured for Paystack checkout.');
+        $isStandalone = $target instanceof User;
+        if ($isStandalone ? ! $this->canCheckoutStandaloneSeller($target) : ! $this->canCheckoutStore($target)) {
+            throw new RuntimeException($isStandalone
+                ? 'This seller is not configured for Paystack checkout.'
+                : 'This shop is not configured for Paystack checkout.');
         }
 
         $nameParts = preg_split('/\s+/', trim($order->buyer_name), 2) ?: [];
@@ -177,25 +247,26 @@ class PaystackService
             'reference' => $order->payment_reference,
             'callback_url' => route('payments.paystack.callback'),
             'channels' => ['card', 'bank', 'bank_transfer', 'ussd'],
-            'metadata' => [
+            'metadata' => array_filter([
                 'order_number' => $order->order_number,
-                'store_slug' => $store->slug,
+                'store_slug' => $isStandalone ? null : $target->slug,
+                'seller_user_id' => $isStandalone ? $target->id : null,
                 'custom_fields' => [
                     ['display_name' => 'Campus Store order', 'variable_name' => 'order_number', 'value' => $order->order_number],
                     ['display_name' => 'Payer full name', 'variable_name' => 'buyer_name', 'value' => $order->buyer_name],
                     ['display_name' => 'Payer phone number', 'variable_name' => 'buyer_phone', 'value' => $order->buyer_phone],
                 ],
-            ],
+            ], fn ($value) => $value !== null),
         ];
 
         if (filled($nameParts[1] ?? null)) {
             $payload['last_name'] = $nameParts[1];
         }
 
-        if (filled($store->paystack_subaccount_code)) {
-            $payload['subaccount'] = $store->paystack_subaccount_code;
+        if (filled($target->paystack_subaccount_code)) {
+            $payload['subaccount'] = $target->paystack_subaccount_code;
             $payload['bearer'] = 'subaccount';
-            $payload['transaction_charge'] = $this->transactionCharge((float) $order->total, $store);
+            $payload['transaction_charge'] = $this->transactionCharge((float) $order->total, $target);
         }
 
         $response = $this->client()->post('/transaction/initialize', $payload)->throw();

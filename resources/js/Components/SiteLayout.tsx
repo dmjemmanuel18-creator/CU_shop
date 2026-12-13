@@ -215,10 +215,23 @@ export default function SiteLayout({ title, headerVariant, children, description
                       <span>Favorites</span>
                     </Link>
                     {isPublicPage && auth.user.role === 'vendor' && (
-                      <Link className="nav-account-item" href="/seller-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
-                        <Icon name="store" size={15} />
-                        <span>Seller dashboard</span>
-                      </Link>
+                      auth.user.storeSlug ? (
+                        <Link className="nav-account-item" href="/seller-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                          <Icon name="store" size={15} />
+                          <span>Seller dashboard</span>
+                        </Link>
+                      ) : (
+                        <>
+                          <Link className="nav-account-item" href="/sell" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                            <Icon name="box" size={15} />
+                            <span>Direct listings</span>
+                          </Link>
+                          <Link className="nav-account-item" href="/seller-plan?from=register" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                            <Icon name="store" size={15} />
+                            <span>Open a shop</span>
+                          </Link>
+                        </>
+                      )
                     )}
                     {auth.user.role === 'admin' && (
                       <Link className="nav-account-item" href="/admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
@@ -326,7 +339,14 @@ export default function SiteLayout({ title, headerVariant, children, description
                   <Link href="/favorites" onClick={() => setMobileNavOpen(false)}>Favorites</Link>
                   <Link href="/notifications" onClick={() => setMobileNavOpen(false)}>Notifications</Link>
                   {isPublicPage && auth.user.role === 'vendor' && (
-                    <Link href="/seller-admin" onClick={() => setMobileNavOpen(false)}>Seller dashboard</Link>
+                    auth.user.storeSlug ? (
+                      <Link href="/seller-admin" onClick={() => setMobileNavOpen(false)}>Seller dashboard</Link>
+                    ) : (
+                      <>
+                        <Link href="/sell" onClick={() => setMobileNavOpen(false)}>Direct listings</Link>
+                        <Link href="/seller-plan?from=register" onClick={() => setMobileNavOpen(false)}>Open a shop</Link>
+                      </>
+                    )
                   )}
                   {auth.user.role === 'admin' && (
                     <Link href="/admin" onClick={() => setMobileNavOpen(false)}>Admin console</Link>

@@ -39,6 +39,10 @@ interface CheckoutProps {
   pickupLocation: string | null;
   deliveryZones: DeliveryZone[];
   freeDeliveryThreshold?: number | null;
+  orderUrl?: string;
+  checkoutRedirectUrl?: string;
+  hideCoupons?: boolean;
+  isStandalone?: boolean;
   onOrderPlaced: () => void;
   onContactContinue?: () => void;
   onQuantityChange: (productId: number, quantity: number, variantId?: number | null) => void;
@@ -67,6 +71,10 @@ export default function StorefrontCheckout({
   pickupLocation,
   deliveryZones,
   freeDeliveryThreshold = null,
+  orderUrl,
+  checkoutRedirectUrl,
+  hideCoupons = false,
+  isStandalone = false,
   onOrderPlaced,
   onContactContinue,
   onQuantityChange,
@@ -107,7 +115,7 @@ export default function StorefrontCheckout({
   const commissionAmount = paymentMethod === 'paystack' ? buyerCommissionKobo / 100 : 0;
   const total = (sellerTotalKobo + (paymentMethod === 'paystack' ? buyerCommissionKobo : 0)) / 100;
   const paystackDescription = !onlineCheckoutAvailable
-    ? onlineCheckoutMessage || 'Online checkout is not configured for this shop yet.'
+    ? onlineCheckoutMessage || `Online checkout is not configured for ${isStandalone ? 'this seller' : 'this shop'} yet.`
     : buyerCommissionPercentage > 0
       ? `Includes your ${formatPercent(buyerCommissionPercentage)}% buyer fee (VAT: ${formatNaira(buyerCommissionKobo / 100)}) added to the online checkout total.`
       : 'Secure card, bank transfer, or USSD checkout.';
@@ -130,7 +138,7 @@ export default function StorefrontCheckout({
         body: JSON.stringify({ code: trimmed, subtotal }),
       });
       if (response.status === 401) {
-        window.location.assign(`/login?redirect=${encodeURIComponent(`/${storeSlug}/checkout`)}`);
+        window.location.assign(`/login?redirect=${encodeURIComponent(checkoutRedirectUrl ?? `/${storeSlug}/checkout`)}`);
         return;
       }
 
@@ -170,7 +178,7 @@ export default function StorefrontCheckout({
       );
 
       const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
-      const response = await fetch(`/${encodeURIComponent(storeSlug)}/orders`, {
+      const response = await fetch(orderUrl ?? `/${encodeURIComponent(storeSlug)}/orders`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
@@ -193,7 +201,7 @@ export default function StorefrontCheckout({
         }),
       });
       if (response.status === 401) {
-        window.location.assign(`/login?redirect=${encodeURIComponent(`/${storeSlug}/checkout`)}`);
+        window.location.assign(`/login?redirect=${encodeURIComponent(checkoutRedirectUrl ?? `/${storeSlug}/checkout`)}`);
         return;
       }
 
@@ -276,8 +284,8 @@ export default function StorefrontCheckout({
 
           <fieldset className="shopfront-checkout-options">
             <legend>How should you receive this order?</legend>
-            {offersPickup && <label><input type="radio" name="fulfillment" checked={fulfillmentType === 'campus_pickup'} onChange={() => setFulfillmentType('campus_pickup')} /><span><b>Campus pickup</b><small>{pickupLocation || 'Arrange pickup with the shop'}</small></span></label>}
-            {offersDelivery && <label><input type="radio" name="fulfillment" checked={fulfillmentType === 'hostel_delivery'} onChange={() => setFulfillmentType('hostel_delivery')} /><span><b>Hostel delivery</b><small>Delivery fees are set by the shop.</small></span></label>}
+            {offersPickup && <label><input type="radio" name="fulfillment" checked={fulfillmentType === 'campus_pickup'} onChange={() => setFulfillmentType('campus_pickup')} /><span><b>Campus pickup</b><small>{pickupLocation || `Arrange pickup with the ${isStandalone ? 'seller' : 'shop'}`}</small></span></label>}
+            {offersDelivery && <label><input type="radio" name="fulfillment" checked={fulfillmentType === 'hostel_delivery'} onChange={() => setFulfillmentType('hostel_delivery')} /><span><b>Hostel delivery</b><small>Delivery fees are set by the {isStandalone ? 'seller' : 'shop'}.</small></span></label>}
           </fieldset>
 
           {fulfillmentType === 'hostel_delivery' && <label className="shopfront-checkout-select">Delivery area
@@ -289,33 +297,35 @@ export default function StorefrontCheckout({
 
           <label className="shopfront-checkout-notes">Order notes (optional)<textarea rows={2} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Add a size, colour, or delivery note" /></label>
 
-          <div className="shopfront-coupon-block">
-            <label className="shopfront-checkout-notes">
-              Promo code (optional)
-              <span className="shopfront-coupon-row">
-                <input
-                  value={couponInput}
-                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                  placeholder="Enter code"
-                  maxLength={40}
-                />
-                <button type="button" className="button button-outline" onClick={() => void applyCouponCode()} disabled={applyingCoupon || !couponInput.trim()}>
-                  {applyingCoupon ? 'Checking…' : 'Apply'}
-                </button>
-                {appliedCoupon && (
-                  <button
-                    type="button"
-                    className="button button-outline"
-                    onClick={() => { setAppliedCoupon(null); setCouponInput(''); setCouponFeedback({}); }}
-                  >
-                    Remove
+          {!(hideCoupons || isStandalone) && (
+            <div className="shopfront-coupon-block">
+              <label className="shopfront-checkout-notes">
+                Promo code (optional)
+                <span className="shopfront-coupon-row">
+                  <input
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    placeholder="Enter code"
+                    maxLength={40}
+                  />
+                  <button type="button" className="button button-outline" onClick={() => void applyCouponCode()} disabled={applyingCoupon || !couponInput.trim()}>
+                    {applyingCoupon ? 'Checking…' : 'Apply'}
                   </button>
-                )}
-              </span>
-            </label>
-            {couponFeedback.ok && <small style={{ color: '#047857' }}>{couponFeedback.ok}</small>}
-            {couponFeedback.error && <small className="shopfront-checkout-error">{couponFeedback.error}</small>}
-          </div>
+                  {appliedCoupon && (
+                    <button
+                      type="button"
+                      className="button button-outline"
+                      onClick={() => { setAppliedCoupon(null); setCouponInput(''); setCouponFeedback({}); }}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </span>
+              </label>
+              {couponFeedback.ok && <small style={{ color: '#047857' }}>{couponFeedback.ok}</small>}
+              {couponFeedback.error && <small className="shopfront-checkout-error">{couponFeedback.error}</small>}
+            </div>
+          )}
 
           <fieldset className="shopfront-checkout-options shopfront-payment-options">
             <legend>Choose how to pay</legend>

@@ -6,12 +6,13 @@ import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Compo
 import { formatNaira } from '../../lib/format';
 
 type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
+type SpecificationDraft = { label: string; value: string };
 type GalleryImage = { id: number; url: string; isPrimary: boolean };
-type Product = { id: number; name: string; slug: string; description: string | null; subcategory: string | null; promoTag: string | null; price: number; stock: number; lowStockThreshold?: number; moderationStatus?: string; imageUrl: string | null; images?: GalleryImage[]; isService?: boolean; serviceDurationMinutes?: number | null; requiresBookingSlot?: boolean; active: boolean; variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[] };
-type ProductData = { name: string; description: string; subcategory: string; promo_tag: string; price: string; stock: string; low_stock_threshold: string; is_active: boolean; is_service: boolean; service_duration_minutes: string; requires_booking_slot: boolean; image: File | null; images: File[]; remove_image_ids: number[]; primary_image_id: number | null; variants: VariantDraft[]; listing_limit?: string };
+type Product = { id: number; name: string; slug: string; description: string | null; specifications?: SpecificationDraft[]; usefulInfo?: string | null; subcategory: string | null; promoTag: string | null; price: number; stock: number; lowStockThreshold?: number; moderationStatus?: string; imageUrl: string | null; images?: GalleryImage[]; isService?: boolean; serviceDurationMinutes?: number | null; requiresBookingSlot?: boolean; active: boolean; variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[] };
+type ProductData = { name: string; description: string; specifications: SpecificationDraft[]; useful_info: string; subcategory: string; promo_tag: string; price: string; stock: string; low_stock_threshold: string; is_active: boolean; is_service: boolean; service_duration_minutes: string; requires_booking_slot: boolean; image: File | null; images: File[]; remove_image_ids: number[]; primary_image_id: number | null; variants: VariantDraft[]; listing_limit?: string };
 type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; products: Product[]; subcategories: string[]; billingTier: 'basic' | 'paid' | 'free'; listingLimit: number | null; canUsePromoTags?: boolean };
 
-const initialData = (): ProductData => ({ name: '', description: '', subcategory: '', promo_tag: '', price: '', stock: '1', low_stock_threshold: '5', is_active: true, is_service: false, service_duration_minutes: '60', requires_booking_slot: true, image: null, images: [], remove_image_ids: [], primary_image_id: null, variants: [] });
+const initialData = (): ProductData => ({ name: '', description: '', specifications: [], useful_info: '', subcategory: '', promo_tag: '', price: '', stock: '1', low_stock_threshold: '5', is_active: true, is_service: false, service_duration_minutes: '60', requires_booking_slot: true, image: null, images: [], remove_image_ids: [], primary_image_id: null, variants: [] });
 
 export default function Products({ activeStore, stores, products, subcategories, billingTier, listingLimit, canUsePromoTags }: Props) {
   const [modalOpen, setModalOpen] = useState(false);
@@ -31,6 +32,11 @@ export default function Products({ activeStore, stores, products, subcategories,
     form.setData({
       name: product.name,
       description: product.description ?? '',
+      specifications: (product.specifications ?? []).map((spec) => ({
+        label: spec.label,
+        value: spec.value,
+      })),
+      useful_info: product.usefulInfo ?? '',
       subcategory: product.subcategory ?? '',
       promo_tag: product.promoTag ?? '',
       price: String(product.price),
@@ -83,6 +89,20 @@ export default function Products({ activeStore, stores, products, subcategories,
       <form onSubmit={submit} className="admin-form-grid">
         <label className="admin-field admin-field--wide">Product name<input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} required maxLength={160} placeholder="e.g. Chicken wrap" />{form.errors.name && <small className="admin-field-error">{form.errors.name}</small>}</label>
         <label className="admin-field admin-field--wide">Description<textarea value={form.data.description} onChange={(event) => form.setData('description', event.target.value)} rows={3} maxLength={1000} placeholder="What should buyers know?" />{form.errors.description && <small className="admin-field-error">{form.errors.description}</small>}</label>
+        <div className="admin-field admin-field--wide">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <span>Item specifications (optional)</span>
+            <button type="button" className="admin-text-link" onClick={() => form.setData('specifications', [...form.data.specifications, { label: '', value: '' }])}>+ Add specification</button>
+          </div>
+          {form.data.specifications.map((spec, idx) => (
+            <div key={idx} className="admin-spec-row">
+              <input placeholder="Spec (e.g. Material, Brand, Size)" maxLength={60} value={spec.label} onChange={(e) => { const next = [...form.data.specifications]; next[idx] = { ...spec, label: e.target.value }; form.setData('specifications', next); }} />
+              <input placeholder="Detail (e.g. 100% Cotton, Like new)" maxLength={180} value={spec.value} onChange={(e) => { const next = [...form.data.specifications]; next[idx] = { ...spec, value: e.target.value }; form.setData('specifications', next); }} />
+              <button type="button" className="admin-icon-button" aria-label="Remove specification" onClick={() => form.setData('specifications', form.data.specifications.filter((_, i) => i !== idx))}>×</button>
+            </div>
+          ))}
+        </div>
+        <label className="admin-field admin-field--wide">Useful product info (optional)<textarea value={form.data.useful_info} onChange={(event) => form.setData('useful_info', event.target.value)} rows={2} maxLength={2000} placeholder="Care instructions, fit guide, ingredients, warranty, or collection notes" />{form.errors.useful_info && <small className="admin-field-error">{form.errors.useful_info}</small>}</label>
         <label className="admin-field">Price (₦)<input type="number" min="0.01" step="0.01" value={form.data.price} onChange={(event) => form.setData('price', event.target.value)} required placeholder="0.00" />{form.errors.price && <small className="admin-field-error">{form.errors.price}</small>}</label>
         <label className="admin-field">Quantity in stock<input type="number" min="0" step="1" value={form.data.stock} onChange={(event) => form.setData('stock', event.target.value)} required />{form.errors.stock && <small className="admin-field-error">{form.errors.stock}</small>}</label>
         <label className="admin-field">Low-stock alert threshold<input type="number" min="0" step="1" value={form.data.low_stock_threshold} onChange={(event) => form.setData('low_stock_threshold', event.target.value)} /></label>

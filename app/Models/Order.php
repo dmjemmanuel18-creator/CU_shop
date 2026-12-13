@@ -19,6 +19,7 @@ class Order extends Model
 
     protected $fillable = [
         'store_id',
+        'seller_user_id',
         'user_id',
         'order_number',
         'checkout_group_id',
@@ -63,6 +64,16 @@ class Order extends Model
     public function store(): BelongsTo
     {
         return $this->belongsTo(Store::class);
+    }
+
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'seller_user_id');
+    }
+
+    public function isStandalone(): bool
+    {
+        return $this->store_id === null;
     }
 
     public function user(): BelongsTo
@@ -114,8 +125,9 @@ class Order extends Model
 
     public function contactSummaryText(): string
     {
+        $sellerName = $this->store?->name ?? $this->seller?->name ?? 'Seller';
         $lines = [
-            "Hi {$this->store->name}! I'd like to confirm order {$this->order_number}:",
+            "Hi {$sellerName}! I'd like to confirm order {$this->order_number}:",
             '',
         ];
 

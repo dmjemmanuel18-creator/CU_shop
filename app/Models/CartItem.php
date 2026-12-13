@@ -1,4 +1,4 @@
-<?php
+c<?php
 
 namespace App\Models;
 
@@ -13,6 +13,7 @@ class CartItem extends Model
     protected $fillable = [
         'user_id',
         'store_id',
+        'seller_user_id',
         'product_id',
         'product_variant_id',
         'quantity',
@@ -33,6 +34,11 @@ class CartItem extends Model
     public function store(): BelongsTo
     {
         return $this->belongsTo(Store::class);
+    }
+
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'seller_user_id');
     }
 
     public function product(): BelongsTo

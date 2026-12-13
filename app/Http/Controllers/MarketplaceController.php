@@ -285,17 +285,37 @@ class MarketplaceController extends Controller
     ) {
         $query = Product::query()
             ->select('products.*')
-            ->join('stores', 'stores.id', '=', 'products.store_id')
-            ->join('users', 'users.id', '=', 'stores.user_id')
-            ->with('store')
+            ->leftJoin('stores', 'stores.id', '=', 'products.store_id')
+            ->leftJoin('users as store_owners', 'store_owners.id', '=', 'stores.user_id')
+            ->leftJoin('users as direct_sellers', 'direct_sellers.id', '=', 'products.user_id')
+            ->with(['store', 'user'])
             ->where('products.is_active', true)
             ->where('products.moderation_status', '!=', 'hidden')
-            ->where('stores.is_active', true)
-            ->where('stores.status', 'active')
-            ->whereNull('stores.suspended_at')
-            ->where('users.is_suspended', false)
-            ->when($category !== '', fn ($q) => $q->where('stores.category', $category))
-            ->when($hall !== '', fn ($q) => $q->where('stores.campus_zone', $hall))
+            ->where(function ($query) {
+                $query->where(function ($storeProduct) {
+                    $storeProduct->whereNotNull('products.store_id')
+                        ->where('stores.is_active', true)
+                        ->where('stores.status', 'active')
+                        ->whereNull('stores.suspended_at')
+                        ->where('store_owners.is_suspended', false);
+                })->orWhere(function ($standaloneProduct) {
+                    $standaloneProduct->whereNull('products.store_id')
+                        ->whereNotNull('products.user_id')
+                        ->where('direct_sellers.is_suspended', false);
+                });
+            })
+            ->when($category !== '', function ($q) use ($category) {
+                $q->where(function ($catQuery) use ($category) {
+                    $catQuery->where('stores.category', $category)
+                        ->orWhere(fn ($sq) => $sq->whereNull('products.store_id')->where('products.category', $category));
+                });
+            })
+            ->when($hall !== '', function ($q) use ($hall) {
+                $q->where(function ($hallQuery) use ($hall) {
+                    $hallQuery->where('stores.campus_zone', $hall)
+                        ->orWhere(fn ($sq) => $sq->whereNull('products.store_id')->where('direct_sellers.campus_zone', $hall));
+                });
+            })
             ->when($businessType !== '', fn ($q) => $q->where('stores.business_type', $businessType))
             ->when($search !== '', fn ($q) => $q->where(function ($productQuery) use ($search) {
                 $productQuery->where('products.name', 'like', "%{$search}%")
@@ -337,6 +357,8 @@ class MarketplaceController extends Controller
     /** @return array<string, mixed> */
     private function formatProductPreview(Product $product): array
     {
+        $isStandalone = $product->store === null;
+
         return [
             'id' => (int) $product->id,
             'name' => $product->name,
@@ -347,12 +369,20 @@ class MarketplaceController extends Controller
             'stock' => (int) $product->stock,
             'imageUrl' => $product->imageUrl(),
             'isService' => (bool) $product->is_service,
-            'store' => [
+            'store' => $isStandalone ? [
+                'name' => $product->user?->name ?? 'Direct seller',
+                'slug' => 'seller-' . $product->user_id,
+                'category' => $product->category ?: Store::CATEGORIES[0],
+                'verified' => false,
+                'billingTier' => 'basic',
+                'isStandalone' => true,
+            ] : [
                 'name' => $product->store->name,
                 'slug' => $product->store->slug,
                 'category' => $product->store->category,
                 'verified' => $product->store->isVerified(),
                 'billingTier' => $product->store->billing_tier,
+                'isStandalone' => false,
             ],
         ];
     }
@@ -383,30 +413,43 @@ class MarketplaceController extends Controller
     private function findSimilarProducts(string $search, string $category, int $limit)
     {
         return Product::query()
-            ->with('store')
+            ->with(['store', 'user'])
             ->where('is_active', true)
-            ->whereHas('store', function ($query) use ($category) {
-                $query->active();
+            ->where('moderation_status', '!=', 'hidden')
+            ->where(function ($query) use ($category) {
+                $query->whereHas('store', function ($storeQuery) use ($category) {
+                    $storeQuery->active();
 
-                if ($category !== '') {
-                    $query->where('category', $category);
-                }
+                    if ($category !== '') {
+                        $storeQuery->where('category', $category);
+                    }
+                })->orWhere(function ($standaloneQuery) use ($category) {
+                    $standaloneQuery->whereNull('store_id')
+                        ->whereNotNull('user_id')
+                        ->whereHas('user', fn ($u) => $u->where('is_suspended', false));
+
+                    if ($category !== '') {
+                        $standaloneQuery->where('category', $category);
+                    }
+                });
             })
             ->latest()
             ->get()
             ->map(function (Product $product) use ($search) {
+                $sellerName = $product->store?->name ?? $product->user?->name ?? 'Direct seller';
+                $catName = $product->store?->category ?? $product->category ?? '';
                 $score = CatalogSearch::score($search, [
                     $product->name,
                     $product->description,
                     $product->subcategory,
-                    $product->store->name,
-                    $product->store->category,
+                    $sellerName,
+                    $catName,
                 ]);
 
                 return $score === null ? null : [
                     'product' => $product,
                     'score' => $score,
-                    'pro' => $product->store->billing_tier === 'paid' ? 1 : 0,
+                    'pro' => $product->store?->billing_tier === 'paid' ? 1 : 0,
                 ];
             })
             ->filter()

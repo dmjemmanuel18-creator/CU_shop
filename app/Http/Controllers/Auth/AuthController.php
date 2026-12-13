@@ -43,6 +43,10 @@ class AuthController extends Controller
                     'benefits' => $benefits->summaryBulletsForTier('paid'),
                     'available' => $paystack->isConfigured() && filled(config('paystack.pro_plan_code')),
                 ],
+                'noShop' => [
+                    'commissionPercentage' => $paystack->noShopCommissionPercentage(),
+                    'listingLimit' => max(1, (int) config('paystack.no_shop_product_limit', 5)),
+                ],
             ],
         ]);
     }
@@ -141,6 +145,7 @@ class AuthController extends Controller
         if ($openShop) {
             $request->session()->put('shop_setup_available', true);
             $request->session()->put('post_activation_open_shop', true);
+            $request->session()->forget('post_activation_sell_standalone');
             if (filled($validated['selected_plan'] ?? null)) {
                 $request->session()->put('post_activation_plan', $validated['selected_plan']);
             } else {
@@ -148,6 +153,11 @@ class AuthController extends Controller
             }
         } else {
             $request->session()->forget(['shop_setup_available', 'post_activation_open_shop', 'post_activation_plan']);
+            if ($user->role === 'vendor' && ($validated['open_shop'] ?? null) === false) {
+                $request->session()->put('post_activation_sell_standalone', true);
+            } else {
+                $request->session()->forget('post_activation_sell_standalone');
+            }
         }
 
         if (! $request->expectsJson()) {
@@ -217,6 +227,10 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'Your account has been deactivated.',
             ], 403);
+        }
+
+        if ($request->user()?->role === 'admin' && $request->user()->email_verified_at === null) {
+            $request->user()->forceFill(['email_verified_at' => now()])->save();
         }
 
         if (! $request->user()?->hasVerifiedEmail()) {

@@ -8,6 +8,8 @@ return [
         'basic' => (float) env('PAYSTACK_BASIC_TIER_COMMISSION_PERCENTAGE', env('PAYSTACK_FREE_TIER_COMMISSION_PERCENTAGE', 15)),
         'paid' => (float) env('PAYSTACK_PAID_TIER_COMMISSION_PERCENTAGE', 10),
     ],
+    'no_shop_commission_percentage' => (float) env('PAYSTACK_NO_SHOP_COMMISSION_PERCENTAGE', 20),
+    'no_shop_product_limit' => (int) env('PAYSTACK_NO_SHOP_PRODUCT_LIMIT', 5),
     'basic_plan_code' => env('PAYSTACK_BASIC_PLAN_CODE', 'PLN_9tlnvxnpbcyd1o0'),
     'basic_plan_price' => (int) env('PAYSTACK_BASIC_PLAN_PRICE', 3500),
     'pro_plan_code' => env('PAYSTACK_PRO_PLAN_CODE'),

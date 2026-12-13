@@ -4,24 +4,16 @@ import { useState } from 'react';
 import Icon from '../../Components/Icon';
 import ProductArt from '../../Components/ProductArt';
 import ProductCard from '../../Components/ProductCard';
+import ReviewsSection, { type StorefrontReviewItem } from '../../Components/ReviewsSection';
 import type { CheckoutContactMethod } from '../../Components/StorefrontCheckout';
 import SiteLayout from '../../Components/SiteLayout';
 import { checkoutHref, formatNaira, formatPercent } from '../../lib/format';
 import { useCampusCart } from '../../lib/cart';
-import type { ProductPreview, ProductVariantPreview, SharedProps } from '../../types';
-
-interface ProductReview {
-  id: number;
-  rating: number;
-  title: string | null;
-  body: string | null;
-  authorName: string;
-  sellerReply: string | null;
-  createdAt: string | null;
-}
+import type { ProductPreview, ProductSpecification, ProductVariantPreview, SharedProps } from '../../types';
 
 interface ProductDetailProps {
   store: {
+    isStandalone?: boolean;
     name: string;
     slug: string;
     logoUrl: string | null;
@@ -53,6 +45,8 @@ interface ProductDetailProps {
     name: string;
     slug: string;
     description: string | null;
+    specifications?: ProductSpecification[];
+    usefulInfo?: string | null;
     subcategory: string | null;
     promoTag: string | null;
     price: number;
@@ -64,11 +58,22 @@ interface ProductDetailProps {
     requiresBookingSlot?: boolean;
     variants?: ProductVariantPreview[];
   };
-  reviews?: ProductReview[];
+  reviews?: StorefrontReviewItem[];
+  ratingSummary?: { average: number; count: number };
+  canReviewProduct?: boolean;
+  hasReviewedProduct?: boolean;
   moreLikeThis: ProductPreview[];
 }
 
-export default function ProductDetail({ store, product, reviews = [], moreLikeThis }: ProductDetailProps) {
+export default function ProductDetail({
+  store,
+  product,
+  reviews = [],
+  ratingSummary,
+  canReviewProduct = false,
+  hasReviewedProduct = false,
+  moreLikeThis,
+}: ProductDetailProps) {
   const { auth, favorites } = usePage<SharedProps>().props;
   const variants = product.variants ?? [];
   const gallery = (product.galleryUrls?.length ? product.galleryUrls : (product.imageUrl ? [product.imageUrl] : []));
@@ -107,7 +112,7 @@ export default function ProductDetail({ store, product, reviews = [], moreLikeTh
     addItem(
       {
         ...product,
-        store: { name: store.name, slug: store.slug, category: store.category, verified: store.verified, billingTier: store.billingTier },
+        store: { name: store.name, slug: store.slug, category: store.category, verified: store.verified, billingTier: store.billingTier, isStandalone: store.isStandalone },
       },
       quantity,
       selectedVariant ? { id: selectedVariant.id, name: selectedVariant.name, price: selectedVariant.price, stock: selectedVariant.stock } : null,
@@ -155,7 +160,7 @@ export default function ProductDetail({ store, product, reviews = [], moreLikeTh
       <div className="shopfront-page shopfront-product-page" style={storefrontStyle}>
         <main className="shopfront-product-detail section-shell">
           <nav className="shopfront-product-breadcrumb" aria-label="Breadcrumb">
-            <Link href={`/${encodeURIComponent(store.slug)}`}>{store.name}</Link>
+            <Link href={store.isStandalone ? '/stores' : `/${encodeURIComponent(store.slug)}`}>{store.isStandalone ? 'Campus Marketplace' : store.name}</Link>
             <Icon name="arrow-right" size={14} />
             <span>{product.name}</span>
           </nav>
@@ -206,11 +211,18 @@ export default function ProductDetail({ store, product, reviews = [], moreLikeTh
                 </div>
               )}
 
-              <Link className="shopfront-product-seller" href={`/${encodeURIComponent(store.slug)}`}>
-                <span className="shopfront-product-seller-icon"><Icon name="store" size={17} /></span>
-                <span><small>Sold by</small><b>{store.name}{store.verified && <span className="shopfront-product-verified"> · Verified</span>}{store.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}</b></span>
-                <Icon name="arrow-right" size={16} />
-              </Link>
+              {store.isStandalone ? (
+                <div className="shopfront-product-seller">
+                  <span className="shopfront-product-seller-icon"><Icon name="user" size={17} /></span>
+                  <span><small>Sold by</small><b>{store.name}</b></span>
+                </div>
+              ) : (
+                <Link className="shopfront-product-seller" href={`/${encodeURIComponent(store.slug)}`}>
+                  <span className="shopfront-product-seller-icon"><Icon name="store" size={17} /></span>
+                  <span><small>Sold by</small><b>{store.name}{store.verified && <span className="shopfront-product-verified"> · Verified</span>}{store.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}</b></span>
+                  <Icon name="arrow-right" size={16} />
+                </Link>
+              )}
 
               {inStock && <div className="shopfront-product-detail-purchase">
                 <div className="shopfront-product-detail-quantity" aria-label="Choose quantity">
@@ -232,18 +244,39 @@ export default function ProductDetail({ store, product, reviews = [], moreLikeTh
                 )}
               </div>}
 
-              {!inStock && <p className="shopfront-product-out-of-stock">This item is out of stock. Contact the shop to ask when it will be available.</p>}
+              {!inStock && <p className="shopfront-product-out-of-stock">This item is out of stock. Contact the {store.isStandalone ? 'seller' : 'shop'} to ask when it will be available.</p>}
 
               {cartQuantity > 0 && <div className="shopfront-product-detail-cart">
                 <span><Icon name="check" size={16} />{cartQuantity} {cartQuantity === 1 ? 'item' : 'items'} in your cart</span>
-                <Link href={checkoutHref(store.slug)}>Continue to checkout<Icon name="arrow-right" size={15} /></Link>
+                <Link href={checkoutHref(store.slug, Boolean(store.isStandalone), product.slug)}>Continue to checkout<Icon name="arrow-right" size={15} /></Link>
               </div>}
 
               <div className="shopfront-product-detail-notes">
                 <div><Icon name="map-pin" size={16} /><span>{store.offersPickup ? `Pickup at ${store.pickupLocation || 'a campus location'}` : 'Pickup details arranged with seller'}</span></div>
                 {store.offersDelivery && <div><Icon name="truck" size={16} /><span>Campus delivery available</span></div>}
-                <div><Icon name="lock" size={16} /><span>{store.onlineCheckoutAvailable && buyerCommissionPercentage > 0 ? `Pay online (+${formatPercent(buyerCommissionPercentage)}% buyer VAT) or confirm directly with the shop` : 'Pay online or confirm directly with the shop'}</span></div>
+                <div><Icon name="lock" size={16} /><span>{store.onlineCheckoutAvailable && buyerCommissionPercentage > 0 ? `Pay online (+${formatPercent(buyerCommissionPercentage)}% buyer VAT) or confirm directly with the ${store.isStandalone ? 'seller' : 'shop'}` : `Pay online or confirm directly with the ${store.isStandalone ? 'seller' : 'shop'}`}</span></div>
               </div>
+
+              {(product.specifications?.length ?? 0) > 0 && (
+                <section className="shopfront-specs-card" aria-label="Item specifications">
+                  <h3>Item specifications</h3>
+                  <dl className="shopfront-spec-grid">
+                    {product.specifications!.map((spec, idx) => (
+                      <div key={`${spec.label}-${idx}`}>
+                        <dt>{spec.label}</dt>
+                        <dd>{spec.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              )}
+
+              {product.usefulInfo && (
+                <section className="shopfront-useful-info" aria-label="Useful product information">
+                  <h3>Useful info</h3>
+                  <p>{product.usefulInfo}</p>
+                </section>
+              )}
 
               {product.isService && (
                 <form className="shopfront-booking-card" onSubmit={submitBooking}>
@@ -280,24 +313,19 @@ export default function ProductDetail({ store, product, reviews = [], moreLikeTh
             </section>
           </div>
 
-          {reviews.length > 0 && (
-            <section className="shopfront-reviews-section" aria-label="Verified reviews">
-              <h2>Verified buyer reviews ({reviews.length})</h2>
-              <div className="shopfront-reviews-grid">
-                {reviews.map((review) => (
-                  <article className="shopfront-review-card" key={review.id}>
-                    <div className="shopfront-review-top">
-                      <strong>{review.authorName}</strong>
-                      <span>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span>
-                    </div>
-                    {review.title && <b>{review.title}</b>}
-                    {review.body && <p>{review.body}</p>}
-                    {review.sellerReply && <div className="shopfront-review-reply"><small>Seller reply</small><p>{review.sellerReply}</p></div>}
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
+          <section className="shopfront-reviews-section" aria-label="Product reviews">
+            <h2>Product reviews {reviews.length > 0 ? `(${reviews.length})` : ''}</h2>
+            <ReviewsSection
+              actionUrl={store.isStandalone ? `/items/${encodeURIComponent(product.slug)}/reviews` : `/${encodeURIComponent(store.slug)}/products/${encodeURIComponent(product.slug)}/reviews`}
+              loginRedirectUrl={store.isStandalone ? `/items/${encodeURIComponent(product.slug)}` : `/${encodeURIComponent(store.slug)}/products/${encodeURIComponent(product.slug)}`}
+              targetLabel="product"
+              reviews={reviews}
+              ratingSummary={ratingSummary}
+              canReview={canReviewProduct}
+              hasReviewed={hasReviewedProduct}
+              isAuthenticated={Boolean(auth.user)}
+            />
+          </section>
 
           {moreLikeThis.length > 0 && <section className="shopfront-more-like-this catalog-products-page" aria-labelledby="more-like-this-title">
             <div className="market-section-heading"><div><span className="eyebrow">KEEP EXPLORING</span><h2 id="more-like-this-title">More like this</h2></div></div>

@@ -4,6 +4,7 @@ import type { CSSProperties, FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import Icon from '../../Components/Icon';
+import ReviewsSection, { type StorefrontReviewItem } from '../../Components/ReviewsSection';
 
 import type { CheckoutContactMethod } from '../../Components/StorefrontCheckout';
 import SiteLayout from '../../Components/SiteLayout';
@@ -61,16 +62,9 @@ interface StorefrontProps {
   };
   products: Omit<ProductPreview, 'store'>[];
   ratingSummary?: { average: number; count: number };
-  reviews?: {
-    id: number;
-    rating: number;
-    title: string | null;
-    body: string | null;
-    authorName: string;
-    productName: string | null;
-    sellerReply: string | null;
-    createdAt: string | null;
-  }[];
+  canReviewStore?: boolean;
+  hasReviewedStore?: boolean;
+  reviews?: StorefrontReviewItem[];
 }
 
 type StorefrontLayoutSection = {
@@ -187,7 +181,18 @@ function addedElementTarget(sectionId: string): string {
   return `dom-${(hash >>> 0).toString(36)}`;
 }
 
-export default function Show({ editorPreview, store: initialStore, products, socialMeta, layout: initialLayout, storefrontChrome: initialChrome, ratingSummary, reviews = [] }: StorefrontProps) {
+export default function Show({
+  editorPreview,
+  store: initialStore,
+  products,
+  socialMeta,
+  layout: initialLayout,
+  storefrontChrome: initialChrome,
+  ratingSummary,
+  canReviewStore = false,
+  hasReviewedStore = false,
+  reviews = [],
+}: StorefrontProps) {
   const { auth, favorites } = usePage<SharedProps>().props;
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('');
@@ -628,21 +633,16 @@ export default function Show({ editorPreview, store: initialStore, products, soc
             </form>
           )}
 
-          {reviews.length > 0 && (
-            <div className="shopfront-reviews-grid">
-              {reviews.map((review) => (
-                <article className="shopfront-review-card" key={review.id}>
-                  <div className="shopfront-review-top">
-                    <strong>{review.authorName}{review.productName ? ` · ${review.productName}` : ''}</strong>
-                    <span>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span>
-                  </div>
-                  {review.title && <b>{review.title}</b>}
-                  {review.body && <p>{review.body}</p>}
-                  {review.sellerReply && <div className="shopfront-review-reply"><small>Seller reply</small><p>{review.sellerReply}</p></div>}
-                </article>
-              ))}
-            </div>
-          )}
+          <ReviewsSection
+            actionUrl={`/${encodeURIComponent(store.slug)}/reviews`}
+            loginRedirectUrl={`/${encodeURIComponent(store.slug)}`}
+            targetLabel="shop"
+            reviews={reviews}
+            ratingSummary={ratingSummary}
+            canReview={canReviewStore}
+            hasReviewed={hasReviewedStore}
+            isAuthenticated={Boolean(auth.user)}
+          />
         </section>
       )}
     </div>

@@ -60,7 +60,7 @@ class EmailVerificationController extends Controller
         $request->session()->forget(['pending_activation_email', 'pending_activation_user_id', 'admin_2fa_verified_user_id']);
 
         if ($this->isCheckoutIntended($request)) {
-            $request->session()->forget('post_activation_open_shop');
+            $request->session()->forget(['post_activation_open_shop', 'post_activation_sell_standalone']);
 
             return redirect()->intended(route('explore'))
                 ->with('status', 'Your account is now activated. You can continue your purchase.');
@@ -68,12 +68,18 @@ class EmailVerificationController extends Controller
 
         if ($request->session()->pull('post_activation_open_shop') === true
             || ($user->role === 'vendor' && ! $user->hasActiveShopPlan() && $request->session()->get('shop_setup_available') === true)) {
+            $request->session()->forget('post_activation_sell_standalone');
             $selectedPlan = $request->session()->get('post_activation_plan');
 
             return redirect()->route('seller-plan.show', array_filter([
                 'from' => 'signup',
                 'selected' => in_array($selectedPlan, ['basic', 'pro'], true) ? $selectedPlan : null,
             ]))->with('status', 'Your seller account is activated. Complete your Basic or Pro subscription to open your shop.');
+        }
+
+        if ($request->session()->pull('post_activation_sell_standalone') === true && $user->role === 'vendor') {
+            return redirect()->route('sell.index')
+                ->with('status', 'Your seller account is activated. List individual items directly or open a shop anytime.');
         }
 
         if ($user->isAdmin()) {

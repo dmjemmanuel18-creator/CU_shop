@@ -114,4 +114,144 @@ class BuyerExperienceTest extends TestCase
             'status' => 'open',
         ]);
     }
+
+    public function test_users_can_leave_direct_shop_and_product_reviews_optionally(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $reviewer = $this->verifiedUser([
+            'name' => 'Campus Reviewer',
+            'email' => 'campus.reviewer@example.com',
+            'role' => 'customer',
+            'password' => 'password123',
+        ]);
+        $seller = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
+        $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $product = Product::where('store_id', $store->id)->where('is_active', true)->firstOrFail();
+
+        // Storefront & product pages show review capability to signed-in users.
+        $this->actingAs($reviewer)->get("/{$store->slug}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Storefront/Show')
+                ->where('canReviewStore', true)
+                ->where('hasReviewedStore', false));
+
+        $this->actingAs($reviewer)->get("/{$store->slug}/products/{$product->slug}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Storefront/Product')
+                ->where('canReviewProduct', true)
+                ->where('hasReviewedProduct', false));
+
+        // Direct shop review without headline or body (both optional).
+        $this->actingAs($reviewer)->post("/{$store->slug}/reviews", [
+            'rating' => 5,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('reviews', [
+            'store_id' => $store->id,
+            'product_id' => null,
+            'user_id' => $reviewer->id,
+            'order_id' => null,
+            'rating' => 5,
+        ]);
+
+        // Duplicate direct shop review is blocked.
+        $this->actingAs($reviewer)->post("/{$store->slug}/reviews", [
+            'rating' => 4,
+        ])->assertSessionHasErrors('rating');
+
+        // Direct product review with optional headline and body.
+        $this->actingAs($reviewer)->post("/{$store->slug}/products/{$product->slug}/reviews", [
+            'rating' => 4,
+            'title' => 'Soft fabric',
+            'body' => 'Fits great and looks clean.',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('reviews', [
+            'store_id' => $store->id,
+            'product_id' => $product->id,
+            'user_id' => $reviewer->id,
+            'order_id' => null,
+            'rating' => 4,
+            'title' => 'Soft fabric',
+        ]);
+
+        // Store owner cannot review their own shop or product.
+        $this->actingAs($seller)->post("/{$store->slug}/reviews", ['rating' => 5])
+            ->assertSessionHasErrors('rating');
+        $this->actingAs($seller)->post("/{$store->slug}/products/{$product->slug}/reviews", ['rating' => 5])
+            ->assertSessionHasErrors('rating');
+
+        // Storefront and product pages reflect the published reviews.
+        $this->actingAs($reviewer)->get("/{$store->slug}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('canReviewStore', false)
+                ->where('hasReviewedStore', true)
+                ->where('ratingSummary.count', 2));
+
+        $this->actingAs($reviewer)->get("/{$store->slug}/products/{$product->slug}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('canReviewProduct', false)
+                ->where('hasReviewedProduct', true)
+                ->where('ratingSummary.count', 1)
+                ->where('reviews.0.title', 'Soft fabric'));
+    }
+
+    public function test_sellers_can_optionally_add_and_update_product_specifications_and_useful_info(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $seller = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
+        $store = Store::where('slug', 'cu-tees')->firstOrFail();
+
+        // Optional: product without specs or useful_info works cleanly.
+        $this->actingAs($seller)->postJson("/seller-admin/stores/{$store->slug}/products", [
+            'name' => 'Plain Tote',
+            'price' => 2500,
+            'stock' => 10,
+            'is_active' => true,
+        ])->assertCreated()
+            ->assertJsonPath('product.specifications', null)
+            ->assertJsonPath('product.useful_info', null);
+
+        // With specifications and useful_info.
+        $create = $this->actingAs($seller)->postJson("/seller-admin/stores/{$store->slug}/products", [
+            'name' => 'Heavyweight Varsity Jacket',
+            'price' => 24000,
+            'stock' => 5,
+            'specifications' => [
+                ['label' => 'Material', 'value' => '80% Cotton, 20% Fleece'],
+                ['label' => 'Fit', 'value' => 'Relaxed unisex'],
+            ],
+            'useful_info' => 'Wash inside out with cold water. Available for pickup at Student Union.',
+            'is_active' => true,
+        ])->assertCreated();
+
+        $productSlug = $create->json('product.slug');
+        $productId = $create->json('product.id');
+
+        $this->get("/{$store->slug}/products/{$productSlug}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Storefront/Product')
+                ->where('product.specifications.0.label', 'Material')
+                ->where('product.specifications.0.value', '80% Cotton, 20% Fleece')
+                ->where('product.specifications.1.label', 'Fit')
+                ->where('product.usefulInfo', 'Wash inside out with cold water. Available for pickup at Student Union.'));
+
+        // Partial spec row without a value is rejected cleanly.
+        $this->actingAs($seller)->putJson("/seller-admin/stores/{$store->slug}/products/{$productId}", [
+            'name' => 'Heavyweight Varsity Jacket',
+            'price' => 24000,
+            'stock' => 5,
+            'specifications' => [
+                ['label' => 'Material', 'value' => ''],
+            ],
+            'is_active' => true,
+        ])->assertUnprocessable()->assertJsonValidationErrors('specifications.0.value');
+    }
 }

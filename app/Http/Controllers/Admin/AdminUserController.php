@@ -220,6 +220,9 @@ class AdminUserController extends Controller
         $updates = ['role' => $validated['role']];
         if ($validated['role'] === 'admin') {
             $updates['seller_plan_selected'] = true;
+            if ($user->email_verified_at === null) {
+                $updates['email_verified_at'] = now();
+            }
         }
         $user->forceFill($updates)->save();
 

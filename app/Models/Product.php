@@ -15,10 +15,14 @@ class Product extends Model
 
     protected $fillable = [
         'store_id',
+        'user_id',
         'name',
         'slug',
         'description',
+        'specifications',
+        'useful_info',
         'subcategory',
+        'category',
         'promo_tag',
         'price',
         'stock',
@@ -36,6 +40,7 @@ class Product extends Model
     protected function casts(): array
     {
         return [
+            'specifications' => 'array',
             'price' => 'decimal:2',
             'stock' => 'integer',
             'low_stock_threshold' => 'integer',
@@ -50,6 +55,16 @@ class Product extends Model
     public function store(): BelongsTo
     {
         return $this->belongsTo(Store::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function isStandalone(): bool
+    {
+        return $this->store_id === null;
     }
 
     public function orderItems(): HasMany

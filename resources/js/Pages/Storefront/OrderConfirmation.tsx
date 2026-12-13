@@ -8,6 +8,7 @@ import { useCampusCart } from '../../lib/cart';
 
 interface OrderConfirmationProps {
   store: {
+    isStandalone?: boolean;
     name: string;
     slug: string;
     logoUrl: string | null;
@@ -77,13 +78,13 @@ export default function OrderConfirmation({ store, order }: OrderConfirmationPro
     ? `${store.name} has received your paid order. Keep your order number for reference.`
     : needsReview
       ? 'Paystack reported a successful payment, but its details need a manual review. Your order is not confirmed yet.'
-    : refunded
-      ? 'The payment could not be matched to available stock, so Paystack has been asked to refund it.'
-      : refundPending
-        ? 'Your payment was received, but the items could not be reserved. A refund request is being processed.'
-      : failed
-        ? 'Your payment did not complete. No items are being held for this checkout.'
-        : 'Paystack is still confirming this transaction. This page will update automatically when the status changes.';
+      : refunded
+        ? 'The payment could not be matched to available stock, so Paystack has been asked to refund it.'
+        : refundPending
+          ? 'Your payment was received, but the items could not be reserved. A refund request is being processed.'
+          : failed
+            ? 'Your payment did not complete. No items are being held for this checkout.'
+            : 'Paystack is still confirming this transaction. This page will update automatically when the status changes.';
   const formattedDate = formatReceiptDate(order.paidAt ?? order.createdAt);
   const receiptHref = order.receiptUrl ?? `/${encodeURIComponent(store.slug)}/orders/${encodeURIComponent(order.orderNumber)}/receipt`;
 
@@ -137,7 +138,7 @@ export default function OrderConfirmation({ store, order }: OrderConfirmationPro
           <h1>{heading}</h1>
           <p>{message}</p>
           <section className="shopfront-order-confirmation-card" aria-label="Order receipt">
-            <div className="shopfront-order-confirmation-row"><span>Shop</span><b>{store.name}</b></div>
+            <div className="shopfront-order-confirmation-row"><span>{store.isStandalone ? 'Seller' : 'Shop'}</span><b>{store.name}</b></div>
             {formattedDate && <div className="shopfront-order-confirmation-row"><span>Date</span><b>{formattedDate}</b></div>}
             {order.buyerName && <div className="shopfront-order-confirmation-row"><span>Buyer</span><b>{order.buyerName}</b></div>}
             <div className="shopfront-order-confirmation-row"><span>Payment</span><b>{order.paymentStatus.replace(/_/g, ' ')}</b></div>
@@ -156,7 +157,7 @@ export default function OrderConfirmation({ store, order }: OrderConfirmationPro
               <a className="button button-outline" href={receiptHref} download={`receipt-${order.orderNumber}.html`}>Download receipt</a>
             </>}
             {!paid && !failed && !refunded && !refundPending && order.paymentReference && <button type="button" className="button button-outline" onClick={() => window.location.assign(`/payments/paystack/callback?reference=${encodeURIComponent(order.paymentReference ?? '')}`)}><Icon name="arrow-right" size={15} />Check payment status</button>}
-            <Link className="button button-dark" href={`/${encodeURIComponent(store.slug)}`}><Icon name="store" size={15} />Return to {store.name}</Link>
+            <Link className="button button-dark" href={store.isStandalone ? '/explore' : `/${encodeURIComponent(store.slug)}`}><Icon name="store" size={15} />{store.isStandalone ? 'Back to Marketplace' : `Return to ${store.name}`}</Link>
           </div>
         </main>
       </div>
