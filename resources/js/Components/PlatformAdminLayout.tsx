@@ -15,7 +15,7 @@ export type AdminBadges = {
 
 type Props = PropsWithChildren<{
   title: string;
-  active: 'overview' | 'users' | 'stores' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'operations' | 'benefits' | 'audit' | 'security';
+  active: 'overview' | 'users' | 'stores' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'coupons' | 'bookings' | 'categories' | 'engagement' | 'operations' | 'benefits' | 'audit' | 'security';
   badges: AdminBadges;
 }>;
 
@@ -82,6 +82,7 @@ export function AdminReasonModal({
 export default function PlatformAdminLayout({ title, active, badges, children }: Props) {
   const { auth, flash, errors } = usePage<SharedProps>().props;
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [copiedCreds, setCopiedCreds] = useState(false);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -100,13 +101,20 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
   const navItems = [
     { key: 'overview', label: 'Overview', href: '/admin', icon: 'home' as const, badge: 0 },
     { key: 'users', label: 'Users', href: '/admin/users', icon: 'users' as const, badge: 0 },
-    { key: 'stores', label: 'Stores & verification', href: '/admin/stores', icon: 'store' as const, badge: badges.pendingVerifications },
-    { key: 'catalog', label: 'Catalog moderation', href: '/admin/catalog', icon: 'box' as const, badge: 0 },
+    { key: 'stores', label: 'Stores & logins', href: '/admin/stores', icon: 'store' as const, badge: badges.pendingVerifications },
+    { key: 'catalog', label: 'Catalog & products', href: '/admin/catalog', icon: 'box' as const, badge: 0 },
     { key: 'orders', label: 'Orders & payouts', href: '/admin/orders', icon: 'wallet' as const, badge: 0 },
     { key: 'disputes', label: 'Refunds & disputes', href: '/admin/disputes', icon: 'bag' as const, badge: badges.openRefunds + badges.openDisputes },
     { key: 'moderation', label: 'Reports & reviews', href: '/admin/moderation', icon: 'shield-check' as const, badge: badges.openReports },
+  ];
+
+  const toolItems = [
+    { key: 'coupons', label: 'Coupons', href: '/admin/coupons', icon: 'sparkles' as const, badge: 0 },
+    { key: 'bookings', label: 'Service bookings', href: '/admin/bookings', icon: 'package' as const, badge: 0 },
+    { key: 'categories', label: 'Categories & art', href: '/admin/categories', icon: 'image' as const, badge: 0 },
+    { key: 'engagement', label: 'Notifications & activity', href: '/admin/engagement', icon: 'shopping-bag' as const, badge: 0 },
     { key: 'operations', label: 'Subscriptions & mail', href: '/admin/operations', icon: 'message' as const, badge: badges.failedNotifications },
-    { key: 'benefits', label: 'Plan benefits', href: '/admin/benefits', icon: 'sparkles' as const, badge: 0 },
+    { key: 'benefits', label: 'Plan benefits', href: '/admin/benefits', icon: 'settings' as const, badge: 0 },
     { key: 'security', label: 'Security & 2FA', href: '/admin/security', icon: 'lock' as const, badge: 0 },
     { key: 'audit', label: 'Audit logs', href: '/admin/audit-logs', icon: 'chart' as const, badge: 0 },
   ];
@@ -145,6 +153,21 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
               </Link>
             ))}
           </section>
+          <section className="admin-nav-group">
+            <div className="admin-nav-label">Marketplace &amp; Tools</div>
+            {toolItems.map((item) => (
+              <Link
+                key={item.key}
+                href={item.href}
+                className={`admin-nav-link${active === item.key ? ' is-active' : ''}`}
+                onClick={() => setMobileOpen(false)}
+              >
+                <Icon name={item.icon} size={18} />
+                <span>{item.label}</span>
+                {item.badge > 0 && <small>{item.badge}</small>}
+              </Link>
+            ))}
+          </section>
         </nav>
 
         <div className="admin-sidebar-bottom">
@@ -170,6 +193,28 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
         </header>
 
         {flash.status && <div className="admin-flash" role="status">{flash.status}</div>}
+        {flash.provisionedCredentials && (
+          <div className="admin-flash admin-flash--banner" role="status" style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <strong>Shop login provisioned for {flash.provisionedCredentials.storeName} ({flash.provisionedCredentials.role})</strong>
+              <div style={{ marginTop: 4, fontSize: 13 }}>
+                Email: <code>{flash.provisionedCredentials.email}</code> · Password: <code>{flash.provisionedCredentials.password}</code> · Login URL: <code>{flash.provisionedCredentials.loginUrl}</code>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="admin-button admin-button--primary"
+              onClick={() => {
+                const creds = flash.provisionedCredentials!;
+                const text = `Shop: ${creds.storeName}\nRole: ${creds.role}\nLogin URL: ${creds.loginUrl}\nEmail: ${creds.email}\nPassword: ${creds.password}`;
+                void navigator.clipboard.writeText(text).then(() => setCopiedCreds(true));
+              }}
+            >
+              <Icon name={copiedCreds ? 'check' : 'copy'} size={15} />
+              <span>{copiedCreds ? 'Copied credentials' : 'Copy login details'}</span>
+            </button>
+          </div>
+        )}
         {errorList.length > 0 && (
           <div className="admin-flash is-error" role="alert">{String(errorList[0])}</div>
         )}

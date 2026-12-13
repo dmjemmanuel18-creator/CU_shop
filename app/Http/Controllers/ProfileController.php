@@ -41,7 +41,7 @@ class ProfileController extends Controller
                 ])->values(),
             ]);
 
-        $shops = $user->stores()
+        $shops = $user->accessibleStores()
             ->latest()
             ->get(['id', 'name', 'slug', 'status', 'is_active'])
             ->map(fn ($store) => [

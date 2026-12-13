@@ -22,6 +22,7 @@ class InventoryController extends Controller
         }
 
         $filter = (string) $request->query('filter', 'all');
+        $search = trim((string) $request->query('q', ''));
         $products = $store->products()->with('variants')->latest()->get();
 
         $lowStockItems = [];
@@ -58,6 +59,15 @@ class InventoryController extends Controller
                 }
             }
 
+            if ($search !== '') {
+                $needle = mb_strtolower($search);
+                $matchesProduct = str_contains(mb_strtolower($product->name), $needle);
+                $matchesVariant = $product->variants->contains(fn (ProductVariant $v) => str_contains(mb_strtolower($v->name), $needle));
+                if (! $matchesProduct && ! $matchesVariant) {
+                    continue;
+                }
+            }
+
             $rows[] = [
                 'id' => (int) $product->id,
                 'name' => $product->name,
@@ -78,11 +88,23 @@ class InventoryController extends Controller
             ];
         }
 
+        $perPage = 15;
+        $page = max(1, (int) $request->query('page', 1));
+        $collection = collect($rows);
+        $paginated = new \Illuminate\Pagination\LengthAwarePaginator(
+            $collection->forPage($page, $perPage)->values(),
+            $collection->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
         return Inertia::render('Dashboard/Inventory', array_merge(
             SellerAdminContext::pageProps($request, $store),
             [
                 'filter' => $filter,
-                'items' => $rows,
+                'search' => $search,
+                'items' => $paginated,
                 'lowStockAlerts' => $lowStockItems,
             ],
         ));
@@ -90,7 +112,7 @@ class InventoryController extends Controller
 
     public function bulkUpdate(Request $request, Store $store): RedirectResponse
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
 
         $validated = $request->validate([
             'products' => ['nullable', 'array'],

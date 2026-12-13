@@ -1,16 +1,25 @@
+import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
+import PaginationControls from '../../Components/PaginationControls';
 import SiteLayout from '../../Components/SiteLayout';
-import type { NotificationItem } from '../../types';
+import type { NotificationItem, PaginatedData } from '../../types';
 
 type Props = {
-  notificationsList: {
-    data: NotificationItem[];
-    links: { url: string | null; label: string; active: boolean }[];
-    last_page: number;
-  };
+  notificationsList: PaginatedData<NotificationItem>;
+  search: string;
+  statusFilter: string;
 };
 
-export default function Index({ notificationsList }: Props) {
+export default function Index({ notificationsList, search, statusFilter }: Props) {
+  const [query, setQuery] = useState(search);
+
+  function applyFilters(next: { q?: string; status?: string }) {
+    router.get('/notifications', {
+      q: (next.q !== undefined ? next.q : query) || undefined,
+      status: next.status ?? statusFilter,
+    }, { preserveState: true, preserveScroll: true, replace: true });
+  }
+
   return (
     <SiteLayout title="Notifications" headerVariant="profile">
       <main className="section-shell buyer-feature-page">
@@ -29,10 +38,28 @@ export default function Index({ notificationsList }: Props) {
           </button>
         </div>
 
+        <div className="admin-list-toolbar" style={{ marginBottom: 18 }}>
+          <div className="admin-filter-tabs">
+            {['all', 'unread', 'read'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={statusFilter === st ? 'is-active' : ''}
+                onClick={() => applyFilters({ status: st })}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+          <form className="admin-search-field" onSubmit={(e) => { e.preventDefault(); applyFilters({ q: query }); }}>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notifications" />
+          </form>
+        </div>
+
         {notificationsList.data.length === 0 ? (
           <section className="campus-cart-empty">
-            <h2>All caught up</h2>
-            <p>You have no notifications right now.</p>
+            <h2>{search || statusFilter !== 'all' ? 'No notifications match' : 'All caught up'}</h2>
+            <p>{search || statusFilter !== 'all' ? 'Try clearing your search or status filter.' : 'You have no notifications right now.'}</p>
             <Link className="button button-dark" href="/explore">Explore Campus Store</Link>
           </section>
         ) : (
@@ -71,19 +98,7 @@ export default function Index({ notificationsList }: Props) {
           </div>
         )}
 
-        {notificationsList.last_page > 1 && (
-          <nav className="admin-pagination">
-            {notificationsList.links.map((link, idx) => (
-              <Link
-                key={idx}
-                href={link.url ?? '#'}
-                className={`${link.active ? 'is-active' : ''}${link.url ? '' : ' is-disabled'}`}
-              >
-                {link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}
-              </Link>
-            ))}
-          </nav>
-        )}
+        <PaginationControls pagination={notificationsList} label="notifications" />
       </main>
     </SiteLayout>
   );

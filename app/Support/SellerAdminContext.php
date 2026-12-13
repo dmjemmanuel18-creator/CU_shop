@@ -13,7 +13,7 @@ class SellerAdminContext
         $user = $request->user();
         abort_unless($user, 401);
 
-        $stores = $user->stores();
+        $stores = $user->accessibleStores();
         $slug = trim((string) $request->query('store', ''));
 
         if ($slug !== '') {
@@ -29,7 +29,7 @@ class SellerAdminContext
             abort(403);
         }
 
-        if (! $user->hasActiveShopPlan()) {
+        if (! $user->hasActiveManagedShopAccess()) {
             return $request->session()->get('shop_setup_available') === true
                 ? redirect()->route('seller-plan.show', ['from' => 'signup'])
                 : redirect()->route('selling-options.show');
@@ -42,7 +42,7 @@ class SellerAdminContext
 
     public static function pageProps(Request $request, Store $activeStore): array
     {
-        $stores = $request->user()->stores()->withCount(['products', 'orders'])->latest()->get();
+        $stores = $request->user()->accessibleStores()->withCount(['products', 'orders'])->latest()->get();
         $matched = $stores->firstWhere('id', $activeStore->id);
 
         return [

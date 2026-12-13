@@ -1,58 +1,166 @@
-import { router } from '@inertiajs/react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { router, useForm } from '@inertiajs/react';
 import PlatformAdminLayout, { type AdminBadges } from '../../Components/PlatformAdminLayout';
+import PaginationControls from '../../Components/PaginationControls';
+import type { PaginatedData } from '../../types';
+
+type VendorOption = {
+  id: number;
+  name: string;
+  email: string;
+  sellerTier: string;
+  subscriptionStatus: string | null;
+  nextPaymentAt: string | null;
+};
+
+type SubscriptionRow = {
+  id: number;
+  name: string;
+  email: string;
+  sellerTier: string;
+  subscriptionStatus: string | null;
+  nextPaymentAt: string | null;
+};
+
+type NotificationLogRow = {
+  id: number;
+  recipient: string;
+  channel: string;
+  eventType: string;
+  subject: string | null;
+  status: string;
+  errorMessage: string | null;
+  attempts: number;
+  sentAt: string | null;
+};
 
 type Props = {
   badges: AdminBadges;
-  subscriptions: {
-    id: number;
-    name: string;
-    email: string;
-    sellerTier: string;
-    subscriptionStatus: string | null;
-    nextPaymentAt: string | null;
-  }[];
-  notifications: {
-    id: number;
-    recipient: string;
-    channel: string;
-    eventType: string;
-    subject: string | null;
-    status: string;
-    errorMessage: string | null;
-    attempts: number;
-    sentAt: string | null;
-  }[];
+  vendorOptions: VendorOption[];
+  subscriptions: PaginatedData<SubscriptionRow>;
+  notifications: PaginatedData<NotificationLogRow>;
+  search: string;
+  tierFilter: string;
+  subStatusFilter: string;
+  logStatusFilter: string;
+  channelFilter: string;
 };
 
-export default function Operations({ badges, subscriptions, notifications }: Props) {
+export default function Operations({ badges, subscriptions, notifications, vendorOptions, search, tierFilter, subStatusFilter, logStatusFilter, channelFilter }: Props) {
+  const [query, setQuery] = useState(search);
+  const [subModalOpen, setSubModalOpen] = useState(false);
+  const [selectedVendorId, setSelectedVendorId] = useState<string>(vendorOptions[0]?.id ? String(vendorOptions[0].id) : '');
+
+  const subForm = useForm({
+    seller_tier: 'basic',
+    subscription_status: 'active',
+    next_payment_at: '',
+    reason: '',
+  });
+
+  function openSubscriptionModal(vendorId?: number) {
+    const match = vendorOptions.find((v) => v.id === vendorId) ?? vendorOptions[0];
+    if (!match) return;
+    setSelectedVendorId(String(match.id));
+    subForm.setData({
+      seller_tier: match.sellerTier || 'basic',
+      subscription_status: match.subscriptionStatus || 'active',
+      next_payment_at: match.nextPaymentAt ?? '',
+      reason: '',
+    });
+    setSubModalOpen(true);
+  }
+
+  function submitSubscription(e: FormEvent) {
+    e.preventDefault();
+    if (!selectedVendorId) return;
+    subForm.put(`/admin/subscriptions/${selectedVendorId}`, {
+      preserveScroll: true,
+      onSuccess: () => setSubModalOpen(false),
+    });
+  }
+
   return (
     <PlatformAdminLayout title="Subscriptions & notifications" active="operations" badges={badges}>
-      <section className="admin-panel">
-        <div className="admin-section-heading">
-          <div><span className="admin-eyebrow">SUBSCRIPTION BILLING</span><h2>Seller subscriptions ({subscriptions.length})</h2></div>
-        </div>
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr><th>Seller</th><th>Tier</th><th>Status</th><th>Next payment</th></tr>
-            </thead>
-            <tbody>
-              {subscriptions.map((sub) => (
-                <tr key={sub.id}>
-                  <td><strong>{sub.name}</strong><small>{sub.email}</small></td>
-                  <td><span className="admin-tag">{sub.sellerTier}</span></td>
-                  <td>{sub.subscriptionStatus || '—'}</td>
-                  <td>{sub.nextPaymentAt ? new Date(sub.nextPaymentAt).toLocaleDateString('en-NG') : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <section className="admin-panel" style={{ marginBottom: 18 }}>
+        <div className="admin-list-toolbar">
+          <form
+            className="admin-search-field"
+            onSubmit={(e) => {
+              e.preventDefault();
+              router.get('/admin/operations', { q: query || undefined, tier: tierFilter, sub_status: subStatusFilter, log_status: logStatusFilter, channel: channelFilter }, { preserveState: true, preserveScroll: true });
+            }}
+          >
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search seller, email, recipient, or event" />
+          </form>
         </div>
       </section>
 
       <section className="admin-panel">
         <div className="admin-section-heading">
-          <div><span className="admin-eyebrow">TRANSACTIONAL DELIVERY</span><h2>Notification logs ({notifications.length})</h2></div>
+          <div><span className="admin-eyebrow">SUBSCRIPTION BILLING</span><h2>Seller subscriptions ({subscriptions.total})</h2></div>
+          {vendorOptions.length > 0 && (
+            <button type="button" className="admin-button admin-button--primary" onClick={() => openSubscriptionModal()}>Assign / edit subscription</button>
+          )}
+        </div>
+        <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
+          <div className="admin-filter-tabs">
+            {['all', 'basic', 'paid', 'none'].map((t) => (
+              <button key={t} type="button" className={tierFilter === t ? 'is-active' : ''} onClick={() => router.get('/admin/operations', { q: query || undefined, tier: t, sub_status: subStatusFilter, log_status: logStatusFilter, channel: channelFilter }, { preserveState: true, preserveScroll: true })}>
+                {t}
+              </button>
+            ))}
+            {['all', 'active', 'non_renewing', 'cancelled', 'expired'].map((ss) => (
+              <button key={ss} type="button" className={subStatusFilter === ss ? 'is-active' : ''} onClick={() => router.get('/admin/operations', { q: query || undefined, tier: tierFilter, sub_status: ss, log_status: logStatusFilter, channel: channelFilter }, { preserveState: true, preserveScroll: true })}>
+                {ss === 'all' ? 'All statuses' : ss.replace('_', ' ')}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr><th>Seller</th><th>Tier</th><th>Status</th><th>Next payment</th><th className="is-right">Actions</th></tr>
+            </thead>
+            <tbody>
+              {subscriptions.data.map((sub) => (
+                <tr key={sub.id}>
+                  <td><strong>{sub.name}</strong><small>{sub.email}</small></td>
+                  <td><span className="admin-tag">{sub.sellerTier}</span></td>
+                  <td>{sub.subscriptionStatus || '—'}</td>
+                  <td>{sub.nextPaymentAt ? new Date(sub.nextPaymentAt).toLocaleDateString('en-NG') : '—'}</td>
+                  <td className="is-right">
+                    <button type="button" className="admin-button admin-button--outline" onClick={() => openSubscriptionModal(sub.id)}>Edit</button>
+                  </td>
+                </tr>
+              ))}
+              {subscriptions.data.length === 0 && (
+                <tr><td colSpan={5} className="text-center py-6 text-slate-500">No subscriptions match the current filter.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <PaginationControls pagination={subscriptions} label="subscriptions" />
+      </section>
+
+      <section className="admin-panel">
+        <div className="admin-section-heading">
+          <div><span className="admin-eyebrow">TRANSACTIONAL DELIVERY</span><h2>Notification logs ({notifications.total})</h2></div>
+        </div>
+        <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
+          <div className="admin-filter-tabs">
+            {['all', 'sent', 'failed', 'pending'].map((ls) => (
+              <button key={ls} type="button" className={logStatusFilter === ls ? 'is-active' : ''} onClick={() => router.get('/admin/operations', { q: query || undefined, tier: tierFilter, sub_status: subStatusFilter, log_status: ls, channel: channelFilter }, { preserveState: true, preserveScroll: true })}>
+                {ls}
+              </button>
+            ))}
+            {['all', 'mail', 'whatsapp', 'telegram'].map((ch) => (
+              <button key={ch} type="button" className={channelFilter === ch ? 'is-active' : ''} onClick={() => router.get('/admin/operations', { q: query || undefined, tier: tierFilter, sub_status: subStatusFilter, log_status: logStatusFilter, channel: ch }, { preserveState: true, preserveScroll: true })}>
+                {ch === 'all' ? 'All channels' : ch}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -60,23 +168,71 @@ export default function Operations({ badges, subscriptions, notifications }: Pro
               <tr><th>Recipient</th><th>Event / Subject</th><th>Status</th><th>Attempts</th><th className="is-right">Actions</th></tr>
             </thead>
             <tbody>
-              {notifications.map((log) => (
+              {notifications.data.map((log) => (
                 <tr key={log.id}>
                   <td><strong>{log.recipient}</strong><small>{log.channel}</small></td>
                   <td><strong>{log.eventType}</strong><small>{log.subject || '—'}{log.errorMessage ? ` · ${log.errorMessage}` : ''}</small></td>
                   <td><span className={`admin-tag ${log.status === 'sent' ? 'admin-tag--live' : log.status === 'failed' ? 'admin-tag--cancelled' : 'admin-tag--pending'}`}>{log.status}</span></td>
                   <td>{log.attempts}</td>
                   <td className="is-right">
-                    {log.status === 'failed' && (
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => router.post(`/admin/notifications/${log.id}/retry`, {}, { preserveScroll: true })}>Retry</button>
-                    )}
+                    <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
+                      {log.status === 'failed' && (
+                        <button type="button" className="admin-button admin-button--outline" onClick={() => router.post(`/admin/notifications/${log.id}/retry`, {}, { preserveScroll: true })}>Retry</button>
+                      )}
+                      <button type="button" className="admin-button admin-button--outline" onClick={() => { if (window.confirm(`Delete log #${log.id}?`)) router.delete(`/admin/notifications/${log.id}`, { preserveScroll: true }); }}>Delete</button>
+                    </div>
                   </td>
                 </tr>
               ))}
+              {notifications.data.length === 0 && (
+                <tr><td colSpan={5} className="text-center py-6 text-slate-500">No notification logs match the current filter.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
+        <PaginationControls pagination={notifications} label="notification logs" />
       </section>
+
+      {subModalOpen && (
+        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setSubModalOpen(false); }}>
+          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label="Manage seller subscription">
+            <div className="admin-dialog-heading">
+              <div><span className="admin-eyebrow">SUBSCRIPTION CRUD</span><h2>Assign or update seller plan</h2></div>
+              <button type="button" className="admin-dialog-close" onClick={() => setSubModalOpen(false)} aria-label="Close">×</button>
+            </div>
+            <form onSubmit={submitSubscription} className="admin-form-grid">
+              <label className="admin-field admin-field--wide">
+                Vendor account
+                <select
+                  value={selectedVendorId}
+                  onChange={(e) => {
+                    setSelectedVendorId(e.target.value);
+                    const match = vendorOptions.find((v) => String(v.id) === e.target.value);
+                    if (match) {
+                      subForm.setData({
+                        ...subForm.data,
+                        seller_tier: match.sellerTier || 'basic',
+                        subscription_status: match.subscriptionStatus || 'active',
+                        next_payment_at: match.nextPaymentAt ?? '',
+                      });
+                    }
+                  }}
+                >
+                  {vendorOptions.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.email}) · {v.sellerTier}</option>)}
+                </select>
+              </label>
+              <label className="admin-field">Tier<select value={subForm.data.seller_tier} onChange={(e) => subForm.setData('seller_tier', e.target.value)}><option value="none">none (No shop access)</option><option value="basic">basic</option><option value="paid">paid (Pro)</option></select></label>
+              <label className="admin-field">Status<select value={subForm.data.subscription_status} onChange={(e) => subForm.setData('subscription_status', e.target.value)}><option value="active">active</option><option value="non_renewing">non_renewing</option><option value="cancelled">cancelled</option><option value="expired">expired</option></select></label>
+              <label className="admin-field">Next billing / expiry<input type="date" value={subForm.data.next_payment_at} onChange={(e) => subForm.setData('next_payment_at', e.target.value)} /></label>
+              <label className="admin-field admin-field--wide">Audit reason (optional)<input value={subForm.data.reason} onChange={(e) => subForm.setData('reason', e.target.value)} /></label>
+              <div className="admin-form-actions admin-field--wide">
+                <button type="button" className="admin-button admin-button--outline" onClick={() => setSubModalOpen(false)}>Cancel</button>
+                <button type="submit" className="admin-button admin-button--primary" disabled={subForm.processing}>Save subscription</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </PlatformAdminLayout>
   );
 }

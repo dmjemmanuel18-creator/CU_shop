@@ -66,7 +66,7 @@ class ReviewController extends Controller
         $user = $request->user();
         abort_unless($this->isStoreAccessible($store), 404);
 
-        if ($store->user_id === $user->id) {
+        if ($store->isManagedBy($user)) {
             throw ValidationException::withMessages([
                 'rating' => 'You cannot review your own shop.',
             ]);
@@ -112,7 +112,7 @@ class ReviewController extends Controller
             ->where('slug', $productSlug)
             ->firstOrFail();
 
-        if ($store->user_id === $user->id) {
+        if ($store->isManagedBy($user)) {
             throw ValidationException::withMessages([
                 'rating' => 'You cannot review your own product.',
             ]);
@@ -149,7 +149,7 @@ class ReviewController extends Controller
 
     public function reply(Request $request, Store $store, Review $review): RedirectResponse
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
         abort_unless($review->store_id === $store->id, 404);
 
         $validated = $request->validate([

@@ -75,8 +75,8 @@ class BuyerExperienceTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Favorites/Index')
-                ->has('stores', 1)
-                ->has('products', 1));
+                ->has('stores.data', 1)
+                ->has('products.data', 1));
 
         // Verified purchase review.
         $itemProductId = $completedOrder->items()->firstOrFail()->product_id;

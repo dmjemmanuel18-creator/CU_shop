@@ -77,7 +77,9 @@ class OrderMessageController extends Controller
     private function authorizeOrderChat(User $user, Order $order): void
     {
         $isBuyer = $order->user_id !== null && (int) $order->user_id === (int) $user->id;
-        $isSeller = $order->store && (int) $order->store->user_id === (int) $user->id;
+        $isSeller = $order->store
+            ? $order->store->isManagedBy($user)
+            : ((int) $order->seller_user_id === (int) $user->id);
 
         abort_unless($isBuyer || $isSeller || $user->isAdmin(), 403);
     }
@@ -88,7 +90,7 @@ class OrderMessageController extends Controller
             return 'admin';
         }
 
-        if ($order->store && (int) $order->store->user_id === (int) $user->id) {
+        if ($order->store ? $order->store->isManagedBy($user) : ((int) $order->seller_user_id === (int) $user->id)) {
             return 'seller';
         }
 

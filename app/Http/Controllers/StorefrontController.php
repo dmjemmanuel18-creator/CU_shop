@@ -28,7 +28,7 @@ class StorefrontController extends Controller
     public function show(Request $request, Store $store, PaystackService $paystack)
     {
         $editorPreview = $request->boolean('shop_editor_preview')
-            && $request->user()?->id === $store->user_id;
+            && $store->isManagedBy($request->user());
         abort_unless($this->isStoreAccessible($store, $editorPreview), 404);
 
         $products = $store->products()
@@ -103,7 +103,7 @@ class StorefrontController extends Controller
         $canReviewStore = $currentUser !== null
             && $currentUser->hasVerifiedEmail()
             && ! $currentUser->is_suspended
-            && $currentUser->id !== $store->user_id
+            && ! $store->isManagedBy($currentUser)
             && ! $hasReviewedStore;
 
         return Inertia::render('Storefront/Show', [
@@ -357,7 +357,7 @@ class StorefrontController extends Controller
         $canReviewProduct = $currentUser !== null
             && $currentUser->hasVerifiedEmail()
             && ! $currentUser->is_suspended
-            && $currentUser->id !== $store->user_id
+            && ! $store->isManagedBy($currentUser)
             && ! $hasReviewedProduct;
         $relatedProducts = $moreLikeThis->map(fn (Product $related) => [
             'id' => (int) $related->id,

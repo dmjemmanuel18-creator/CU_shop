@@ -47,21 +47,36 @@ class StandaloneSellingController extends Controller
             }
         }
 
-        $products = $user->standaloneProducts()
+        $search = trim((string) $request->query('q', ''));
+        $productStatus = trim((string) $request->query('product_status', 'all'));
+        $orderStatus = trim((string) $request->query('order_status', 'all'));
+
+        $totalProductsCount = $user->standaloneProducts()->count();
+
+        $productQuery = $user->standaloneProducts()
             ->with(['variants', 'images'])
-            ->latest()
-            ->get();
+            ->latest();
 
-        $orders = $user->standaloneOrders()
-            ->with('items')
-            ->latest()
-            ->take(25)
-            ->get();
+        if ($productStatus === 'active') {
+            $productQuery->where('is_active', true);
+        } elseif ($productStatus === 'inactive') {
+            $productQuery->where('is_active', false);
+        } else {
+            $productStatus = 'all';
+        }
 
-        $limit = max(1, (int) config('paystack.no_shop_product_limit', 5));
+        if ($search !== '') {
+            $productQuery->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('category', 'like', "%{$search}%");
+            });
+        }
 
-        return Inertia::render('Selling/Index', [
-            'products' => $products->map(fn (Product $product) => [
+        $products = $productQuery
+            ->paginate(12, ['*'], 'products_page')
+            ->withQueryString()
+            ->through(fn (Product $product) => [
                 'id' => (int) $product->id,
                 'name' => $product->name,
                 'slug' => $product->slug,
@@ -89,8 +104,30 @@ class StandaloneSellingController extends Controller
                     'lowStockThreshold' => (int) $variant->low_stock_threshold,
                     'active' => (bool) $variant->is_active,
                 ])->values(),
-            ])->values(),
-            'orders' => $orders->map(fn (Order $order) => [
+            ]);
+
+        $orderQuery = $user->standaloneOrders()
+            ->with('items')
+            ->latest();
+
+        if (in_array($orderStatus, ['pending', 'confirmed', 'ready', 'completed', 'cancelled'], true)) {
+            $orderQuery->where('status', $orderStatus);
+        } else {
+            $orderStatus = 'all';
+        }
+
+        if ($search !== '') {
+            $orderQuery->where(function ($q) use ($search): void {
+                $q->where('order_number', 'like', "%{$search}%")
+                    ->orWhere('buyer_name', 'like', "%{$search}%")
+                    ->orWhere('buyer_phone', 'like', "%{$search}%");
+            });
+        }
+
+        $orders = $orderQuery
+            ->paginate(12, ['*'], 'orders_page')
+            ->withQueryString()
+            ->through(fn (Order $order) => [
                 'id' => (int) $order->id,
                 'orderNumber' => $order->order_number,
                 'buyerName' => $order->buyer_name,
@@ -109,7 +146,17 @@ class StandaloneSellingController extends Controller
                     'quantity' => (int) $item->quantity,
                     'lineTotal' => (float) $item->line_total,
                 ])->values(),
-            ])->values(),
+            ]);
+
+        $limit = max(1, (int) config('paystack.no_shop_product_limit', 5));
+
+        return Inertia::render('Selling/Index', [
+            'products' => $products,
+            'orders' => $orders,
+            'totalProductsCount' => $totalProductsCount,
+            'search' => $search,
+            'productStatusFilter' => $productStatus,
+            'orderStatusFilter' => $orderStatus,
             'listingLimit' => $limit,
             'commissionPercentage' => $paystack->noShopCommissionPercentage(),
             'categories' => Store::CATEGORIES,

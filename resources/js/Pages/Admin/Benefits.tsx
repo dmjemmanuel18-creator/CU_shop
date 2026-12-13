@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import PlatformAdminLayout, { AdminReasonModal, type AdminBadges } from '../../Components/PlatformAdminLayout';
+import PaginationControls from '../../Components/PaginationControls';
+import type { PaginatedData } from '../../types';
 
 type PlanBenefitRow = {
   id: number;
@@ -42,12 +44,18 @@ type StoreOption = {
 
 type Props = {
   badges: AdminBadges;
-  benefits: PlanBenefitRow[];
-  overrides: OverrideRow[];
+  benefits: PaginatedData<PlanBenefitRow>;
+  benefitOptions: { id: number; key: string; name: string; valueType: string }[];
+  overrides: PaginatedData<OverrideRow>;
   stores: StoreOption[];
+  search: string;
+  valueTypeFilter: string;
+  benefitStatusFilter: string;
+  overrideStatusFilter: string;
 };
 
-export default function Benefits({ badges, benefits, overrides, stores }: Props) {
+export default function Benefits({ badges, benefits, benefitOptions, overrides, stores, search, valueTypeFilter, benefitStatusFilter, overrideStatusFilter }: Props) {
+  const [query, setQuery] = useState(search);
   const [editing, setEditing] = useState<PlanBenefitRow | null>(null);
   const [deletingBenefit, setDeletingBenefit] = useState<PlanBenefitRow | null>(null);
   const [deletingOverride, setDeletingOverride] = useState<OverrideRow | null>(null);
@@ -77,7 +85,7 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
 
   const overrideForm = useForm({
     store_id: String(stores[0]?.id ?? ''),
-    plan_benefit_id: String(benefits[0]?.id ?? ''),
+    plan_benefit_id: String(benefitOptions[0]?.id ?? ''),
     value: 'true',
     expires_at: '',
     note: '',
@@ -130,9 +138,33 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
         <div className="admin-section-heading">
           <div>
             <span className="admin-eyebrow">GLOBAL TIER BENEFITS</span>
-            <h2>Basic &amp; Pro plan benefits ({benefits.length})</h2>
+            <h2>Basic &amp; Pro plan benefits ({benefits.total})</h2>
             <p>Manage what Basic and Pro shops receive across the marketplace, or add new perks.</p>
           </div>
+        </div>
+
+        <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
+          <div className="admin-filter-tabs">
+            {['all', 'boolean', 'number', 'text'].map((vt) => (
+              <button key={vt} type="button" className={valueTypeFilter === vt ? 'is-active' : ''} onClick={() => router.get('/admin/benefits', { q: query || undefined, value_type: vt, benefit_status: benefitStatusFilter, override_status: overrideStatusFilter }, { preserveState: true, preserveScroll: true })}>
+                {vt === 'all' ? 'All types' : vt}
+              </button>
+            ))}
+            {['all', 'active', 'inactive'].map((bs) => (
+              <button key={bs} type="button" className={benefitStatusFilter === bs ? 'is-active' : ''} onClick={() => router.get('/admin/benefits', { q: query || undefined, value_type: valueTypeFilter, benefit_status: bs, override_status: overrideStatusFilter }, { preserveState: true, preserveScroll: true })}>
+                {bs}
+              </button>
+            ))}
+          </div>
+          <form
+            className="admin-search-field"
+            onSubmit={(e) => {
+              e.preventDefault();
+              router.get('/admin/benefits', { q: query || undefined, value_type: valueTypeFilter, benefit_status: benefitStatusFilter, override_status: overrideStatusFilter }, { preserveState: true, preserveScroll: true });
+            }}
+          >
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search benefit, key, or shop" />
+          </form>
         </div>
 
         <div className="admin-table-wrap">
@@ -148,7 +180,7 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
               </tr>
             </thead>
             <tbody>
-              {benefits.map((benefit) => (
+              {benefits.data.map((benefit) => (
                 <tr key={benefit.id}>
                   <td>
                     <strong>{benefit.name}</strong>
@@ -172,9 +204,13 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
                   </td>
                 </tr>
               ))}
+              {benefits.data.length === 0 && (
+                <tr><td colSpan={6} className="text-center py-6 text-slate-500">No plan benefits match the current filter.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
+        <PaginationControls pagination={benefits} label="benefits" />
       </section>
 
       <section className="admin-panel">
@@ -237,7 +273,7 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
         <div className="admin-section-heading">
           <div>
             <span className="admin-eyebrow">SHOP-SPECIFIC OVERRIDES</span>
-            <h2>Grant or override benefits for specific shops ({overrides.length})</h2>
+            <h2>Grant or override benefits for specific shops ({overrides.total})</h2>
             <p>Give individual shops custom listing limits, lower commission rates, or Pro perks regardless of billing tier.</p>
           </div>
         </div>
@@ -254,7 +290,7 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
           <label className="admin-field">
             Benefit
             <select value={overrideForm.data.plan_benefit_id} onChange={(e) => overrideForm.setData('plan_benefit_id', e.target.value)} required>
-              {benefits.map((benefit) => (
+              {benefitOptions.map((benefit) => (
                 <option key={benefit.id} value={benefit.id}>{benefit.name} ({benefit.valueType})</option>
               ))}
             </select>
@@ -282,7 +318,14 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
           </div>
         </form>
 
-        {overrides.length > 0 && (
+        <div className="admin-filter-tabs" style={{ marginBottom: 14 }}>
+          {['all', 'active', 'expired'].map((os) => (
+            <button key={os} type="button" className={overrideStatusFilter === os ? 'is-active' : ''} onClick={() => router.get('/admin/benefits', { q: query || undefined, value_type: valueTypeFilter, benefit_status: benefitStatusFilter, override_status: os }, { preserveState: true, preserveScroll: true })}>
+              {os}
+            </button>
+          ))}
+        </div>
+        {overrides.data.length > 0 && (
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
@@ -295,7 +338,7 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
                 </tr>
               </thead>
               <tbody>
-                {overrides.map((item) => (
+                {overrides.data.map((item) => (
                   <tr key={item.id}>
                     <td><strong>{item.storeName}</strong><small>/{item.storeSlug} · {item.storeTier}</small></td>
                     <td><strong>{item.benefitName}</strong><small><code>{item.benefitKey}</code></small></td>
@@ -315,6 +358,7 @@ export default function Benefits({ badges, benefits, overrides, stores }: Props)
             </table>
           </div>
         )}
+        <PaginationControls pagination={overrides} label="overrides" />
       </section>
 
       {editing && (

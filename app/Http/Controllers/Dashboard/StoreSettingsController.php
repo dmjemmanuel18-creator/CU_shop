@@ -471,7 +471,7 @@ class StoreSettingsController extends Controller
 
     private function authorizeStore(Request $request, Store $store): void
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
     }
 
     private function validateLayoutConfig(mixed $config, Store $store, array $stickerImageIds = []): array

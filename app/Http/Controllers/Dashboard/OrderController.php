@@ -138,7 +138,7 @@ class OrderController extends Controller
 
     public function approveRefund(Request $request, Store $store, RefundRequest $refundRequest, OrderIssueService $issues, PaystackService $paystack): RedirectResponse
     {
-        abort_unless($store->user_id === $request->user()->id && $refundRequest->store_id === $store->id, 403);
+        abort_unless($store->isManagedBy($request->user()) && $refundRequest->store_id === $store->id, 403);
         $validated = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
         $issues->approveRefund($refundRequest, $request->user(), $paystack, $validated['note'] ?? null);
 
@@ -147,7 +147,7 @@ class OrderController extends Controller
 
     public function rejectRefund(Request $request, Store $store, RefundRequest $refundRequest, OrderIssueService $issues): RedirectResponse
     {
-        abort_unless($store->user_id === $request->user()->id && $refundRequest->store_id === $store->id, 403);
+        abort_unless($store->isManagedBy($request->user()) && $refundRequest->store_id === $store->id, 403);
         $validated = $request->validate(['note' => ['required', 'string', 'max:500']]);
         $issues->rejectRefund($refundRequest, $request->user(), $validated['note']);
 
@@ -156,7 +156,7 @@ class OrderController extends Controller
 
     public function respondDispute(Request $request, Store $store, OrderDispute $dispute, NotificationDispatcher $notifications): RedirectResponse
     {
-        abort_unless($store->user_id === $request->user()->id && $dispute->store_id === $store->id, 403);
+        abort_unless($store->isManagedBy($request->user()) && $dispute->store_id === $store->id, 403);
         $validated = $request->validate([
             'seller_response' => ['required', 'string', 'max:1500'],
             'status' => ['nullable', Rule::in(['seller_responded', 'resolved'])],
@@ -177,7 +177,7 @@ class OrderController extends Controller
 
     private function authorizeOrder(Request $request, Store $store, Order $order): void
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
         abort_unless($order->store_id === $store->id, 404);
     }
 

@@ -1,8 +1,10 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { router } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
+import PaginationControls from '../../Components/PaginationControls';
+import type { PaginatedData } from '../../types';
 
 type VariantRow = {
   id: number;
@@ -37,20 +39,27 @@ type Props = {
   activeStore: ActiveAdminStore;
   stores: AdminStore[];
   filter: string;
-  items: InventoryItem[];
+  search: string;
+  items: PaginatedData<InventoryItem>;
   lowStockAlerts: AlertRow[];
 };
 
-export default function Inventory({ activeStore, stores, filter, items, lowStockAlerts }: Props) {
+export default function Inventory({ activeStore, stores, filter, search, items, lowStockAlerts }: Props) {
+  const [query, setQuery] = useState(search);
   const [productStock, setProductStock] = useState<Record<number, { stock: number; threshold: number }>>(() =>
-    Object.fromEntries(items.map((item) => [item.id, { stock: item.stock, threshold: item.lowStockThreshold }])),
+    Object.fromEntries(items.data.map((item) => [item.id, { stock: item.stock, threshold: item.lowStockThreshold }])),
   );
   const [variantStock, setVariantStock] = useState<Record<number, { stock: number; threshold: number }>>(() =>
     Object.fromEntries(
-      items.flatMap((item) => item.variants.map((v) => [v.id, { stock: v.stock, threshold: v.lowStockThreshold }])),
+      items.data.flatMap((item) => item.variants.map((v) => [v.id, { stock: v.stock, threshold: v.lowStockThreshold }])),
     ),
   );
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setProductStock(Object.fromEntries(items.data.map((item) => [item.id, { stock: item.stock, threshold: item.lowStockThreshold }])));
+    setVariantStock(Object.fromEntries(items.data.flatMap((item) => item.variants.map((v) => [v.id, { stock: v.stock, threshold: v.lowStockThreshold }]))));
+  }, [items]);
 
   function saveBulk(event: FormEvent) {
     event.preventDefault();
@@ -76,8 +85,8 @@ export default function Inventory({ activeStore, stores, filter, items, lowStock
     );
   }
 
-  const navigateFilter = (nextFilter: string) =>
-    router.get('/seller-admin/inventory', { store: activeStore.slug, filter: nextFilter }, { preserveState: true, replace: true });
+  const navigateFilter = (nextFilter: string, nextQuery = query) =>
+    router.get('/seller-admin/inventory', { store: activeStore.slug, filter: nextFilter, q: nextQuery || undefined }, { preserveState: true, replace: true });
 
   return (
     <AdminLayout title="Inventory" active="inventory" stores={stores} activeStore={activeStore}>
@@ -99,30 +108,37 @@ export default function Inventory({ activeStore, stores, filter, items, lowStock
             <button type="button" className={filter === 'all' ? 'is-active' : ''} onClick={() => navigateFilter('all')}>All items</button>
             <button type="button" className={filter === 'low_stock' ? 'is-active' : ''} onClick={() => navigateFilter('low_stock')}>Low stock ({lowStockAlerts.length})</button>
           </div>
-          <button type="button" className="admin-button admin-button--primary" onClick={saveBulk} disabled={saving}>
-            {saving ? 'Saving…' : 'Save bulk inventory'}
-          </button>
+          <div className="platform-inline-actions">
+            <form className="admin-search-field" onSubmit={(e) => { e.preventDefault(); navigateFilter(filter, query); }}>
+              <Icon name="search" size={17} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search product or variant" />
+            </form>
+            <button type="button" className="admin-button admin-button--primary" onClick={saveBulk} disabled={saving}>
+              {saving ? 'Saving…' : 'Save bulk inventory'}
+            </button>
+          </div>
         </div>
 
-        {items.length === 0 ? (
+        {items.data.length === 0 ? (
           <div className="admin-empty-state">
             <span><Icon name="package" size={22} /></span>
             <h3>No inventory items match</h3>
             <p>Add products or clear the low-stock filter.</p>
           </div>
         ) : (
-          <form onSubmit={saveBulk} className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Product / Variant</th>
-                  <th>Stock</th>
-                  <th>Low-stock alert threshold</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => {
+          <>
+            <form onSubmit={saveBulk} className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Product / Variant</th>
+                    <th>Stock</th>
+                    <th>Low-stock alert threshold</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.data.map((item) => {
                   const hasVariants = item.variants.length > 0;
                   const state = productStock[item.id] ?? { stock: item.stock, threshold: item.lowStockThreshold };
 
@@ -198,6 +214,8 @@ export default function Inventory({ activeStore, stores, filter, items, lowStock
               </tbody>
             </table>
           </form>
+          <PaginationControls pagination={items} label="inventory items" />
+          </>
         )}
       </section>
     </AdminLayout>

@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminCatalogController;
+use App\Http\Controllers\Admin\AdminCommerceController;
 use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminEngagementController;
 use App\Http\Controllers\Admin\AdminFinanceController;
 use App\Http\Controllers\Admin\AdminModerationController;
 use App\Http\Controllers\Admin\AdminOperationsController;
@@ -227,6 +229,9 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::post('/security/2fa/disable', [AdminSecurityController::class, 'disableTwoFactor'])->name('security.2fa.disable');
 
         Route::get('/users', [AdminUserController::class, 'index'])->name('users');
+        Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
+        Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
+        Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
         Route::post('/users/{user}/role', [AdminUserController::class, 'updateRole'])->name('users.role');
         Route::post('/users/{user}/suspend', [AdminUserController::class, 'suspend'])->name('users.suspend');
         Route::post('/users/{user}/deactivate', [AdminUserController::class, 'suspend'])->name('users.deactivate');
@@ -234,31 +239,87 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::post('/users/{user}/activate', [AdminUserController::class, 'activate'])->name('users.activate');
 
         Route::get('/stores', [AdminStoreController::class, 'index'])->name('stores');
+        Route::post('/stores', [AdminStoreController::class, 'store'])->name('stores.store');
+        Route::put('/stores/{store:slug}', [AdminStoreController::class, 'update'])->name('stores.update');
+        Route::delete('/stores/{store:slug}', [AdminStoreController::class, 'destroy'])->name('stores.destroy');
+        Route::post('/stores/{store:slug}/access', [AdminStoreController::class, 'grantAccess'])->name('stores.access.grant');
+        Route::put('/stores/{store:slug}/access/{user}', [AdminStoreController::class, 'updateAccess'])->name('stores.access.update');
+        Route::delete('/stores/{store:slug}/access/{user}', [AdminStoreController::class, 'revokeAccess'])->name('stores.access.revoke');
         Route::post('/stores/{store:slug}/verify', [AdminStoreController::class, 'verify'])->name('stores.verify');
         Route::post('/stores/{store:slug}/suspend', [AdminStoreController::class, 'suspend'])->name('stores.suspend');
         Route::post('/stores/{store:slug}/reactivate', [AdminStoreController::class, 'reactivate'])->name('stores.reactivate');
+        Route::post('/verification-requests', [AdminStoreController::class, 'storeVerificationRequest'])->name('verification-requests.store');
+        Route::put('/verification-requests/{verificationRequest}', [AdminStoreController::class, 'updateVerificationRequest'])->name('verification-requests.update');
+        Route::delete('/verification-requests/{verificationRequest}', [AdminStoreController::class, 'destroyVerificationRequest'])->name('verification-requests.destroy');
         Route::get('/verification-requests/{verificationRequest}/document/{fileType}', [AdminStoreController::class, 'viewVerificationDocument'])
             ->name('verification-requests.document');
 
         Route::get('/catalog', [AdminCatalogController::class, 'index'])->name('catalog');
+        Route::post('/products', [AdminCatalogController::class, 'store'])->name('products.store');
+        Route::put('/products/{product}', [AdminCatalogController::class, 'update'])->name('products.update');
+        Route::delete('/products/{product}', [AdminCatalogController::class, 'destroy'])->name('products.destroy');
         Route::post('/products/{product}/moderate', [AdminCatalogController::class, 'moderate'])->name('products.moderate');
 
         Route::get('/orders', [AdminFinanceController::class, 'orders'])->name('orders');
+        Route::post('/orders', [AdminFinanceController::class, 'storeOrder'])->name('orders.store');
+        Route::put('/orders/{order}', [AdminFinanceController::class, 'updateOrder'])->name('orders.update');
+        Route::delete('/orders/{order}', [AdminFinanceController::class, 'destroyOrder'])->name('orders.destroy');
+        Route::post('/orders/{order}/messages', [AdminFinanceController::class, 'storeOrderMessage'])->name('order-messages.store');
+        Route::put('/order-messages/{message}', [AdminFinanceController::class, 'updateOrderMessage'])->name('order-messages.update');
+        Route::delete('/order-messages/{message}', [AdminFinanceController::class, 'destroyOrderMessage'])->name('order-messages.destroy');
         Route::get('/payments', [AdminFinanceController::class, 'orders'])->name('payments');
         Route::post('/payments/sync-settlements', [AdminFinanceController::class, 'syncSettlements'])->name('payments.sync');
         Route::get('/export/orders.csv', [ExportController::class, 'adminOrdersCsv'])->name('export.orders');
         Route::get('/export/audit-logs.csv', [ExportController::class, 'adminAuditLogsCsv'])->name('export.audit-logs');
 
         Route::get('/disputes', [AdminFinanceController::class, 'disputes'])->name('disputes');
+        Route::post('/refunds', [AdminFinanceController::class, 'storeRefund'])->name('refunds.store');
+        Route::put('/refunds/{refundRequest}', [AdminFinanceController::class, 'updateRefund'])->name('refunds.update');
+        Route::delete('/refunds/{refundRequest}', [AdminFinanceController::class, 'destroyRefund'])->name('refunds.destroy');
         Route::post('/refunds/{refundRequest}/approve', [AdminFinanceController::class, 'approveRefund'])->name('refunds.approve');
         Route::post('/refunds/{refundRequest}/reject', [AdminFinanceController::class, 'rejectRefund'])->name('refunds.reject');
+        Route::post('/disputes', [AdminFinanceController::class, 'storeDispute'])->name('disputes.store');
+        Route::put('/disputes/{dispute}', [AdminFinanceController::class, 'updateDispute'])->name('disputes.update');
+        Route::delete('/disputes/{dispute}', [AdminFinanceController::class, 'destroyDispute'])->name('disputes.destroy');
         Route::post('/disputes/{dispute}/resolve', [AdminFinanceController::class, 'resolveDispute'])->name('disputes.resolve');
 
         Route::get('/moderation', [AdminModerationController::class, 'index'])->name('moderation');
+        Route::post('/reports', [AdminModerationController::class, 'storeReport'])->name('reports.store');
+        Route::put('/reports/{report}', [AdminModerationController::class, 'updateReport'])->name('reports.update');
+        Route::delete('/reports/{report}', [AdminModerationController::class, 'destroyReport'])->name('reports.destroy');
         Route::post('/reports/{report}/resolve', [AdminModerationController::class, 'resolveReport'])->name('reports.resolve');
+        Route::post('/reviews', [AdminModerationController::class, 'storeReview'])->name('reviews.store');
+        Route::put('/reviews/{review}', [AdminModerationController::class, 'updateReview'])->name('reviews.update');
+        Route::delete('/reviews/{review}', [AdminModerationController::class, 'destroyReview'])->name('reviews.destroy');
         Route::post('/reviews/{review}/moderate', [AdminModerationController::class, 'moderateReview'])->name('reviews.moderate');
 
+        Route::get('/coupons', [AdminCommerceController::class, 'coupons'])->name('coupons');
+        Route::post('/coupons', [AdminCommerceController::class, 'storeCoupon'])->name('coupons.store');
+        Route::put('/coupons/{coupon}', [AdminCommerceController::class, 'updateCoupon'])->name('coupons.update');
+        Route::delete('/coupons/{coupon}', [AdminCommerceController::class, 'destroyCoupon'])->name('coupons.destroy');
+
+        Route::get('/bookings', [AdminCommerceController::class, 'bookings'])->name('bookings');
+        Route::post('/bookings', [AdminCommerceController::class, 'storeBooking'])->name('bookings.store');
+        Route::put('/bookings/{booking}', [AdminCommerceController::class, 'updateBooking'])->name('bookings.update');
+        Route::delete('/bookings/{booking}', [AdminCommerceController::class, 'destroyBooking'])->name('bookings.destroy');
+
+        Route::get('/categories', [AdminCommerceController::class, 'categories'])->name('categories');
+        Route::post('/categories', [AdminCommerceController::class, 'storeCategory'])->name('categories.store');
+        Route::put('/categories/{categoryArtwork}', [AdminCommerceController::class, 'updateCategory'])->name('categories.update');
+        Route::delete('/categories/{categoryArtwork}', [AdminCommerceController::class, 'destroyCategory'])->name('categories.destroy');
+
+        Route::get('/engagement', [AdminEngagementController::class, 'index'])->name('engagement');
+        Route::post('/user-notifications', [AdminEngagementController::class, 'storeNotification'])->name('user-notifications.store');
+        Route::put('/user-notifications/{notification}', [AdminEngagementController::class, 'updateNotification'])->name('user-notifications.update');
+        Route::delete('/user-notifications/{notification}', [AdminEngagementController::class, 'destroyNotification'])->name('user-notifications.destroy');
+        Route::post('/favorites', [AdminEngagementController::class, 'storeFavorite'])->name('favorites.store');
+        Route::delete('/favorites/{favorite}', [AdminEngagementController::class, 'destroyFavorite'])->name('favorites.destroy');
+        Route::post('/cart-items', [AdminEngagementController::class, 'storeCartItem'])->name('cart-items.store');
+        Route::put('/cart-items/{cartItem}', [AdminEngagementController::class, 'updateCartItem'])->name('cart-items.update');
+        Route::delete('/cart-items/{cartItem}', [AdminEngagementController::class, 'destroyCartItem'])->name('cart-items.destroy');
+
         Route::get('/operations', [AdminOperationsController::class, 'index'])->name('operations');
+        Route::put('/subscriptions/{user}', [AdminOperationsController::class, 'updateSubscription'])->name('subscriptions.update');
         Route::get('/benefits', [AdminPlanBenefitController::class, 'index'])->name('benefits');
         Route::post('/benefits', [AdminPlanBenefitController::class, 'store'])->name('benefits.store');
         Route::put('/benefits/{benefit}', [AdminPlanBenefitController::class, 'update'])->name('benefits.update');
@@ -266,6 +327,7 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::post('/store-benefits', [AdminPlanBenefitController::class, 'upsertStoreOverride'])->name('store-benefits.upsert');
         Route::delete('/store-benefits/{override}', [AdminPlanBenefitController::class, 'destroyStoreOverride'])->name('store-benefits.destroy');
         Route::post('/notifications/{notificationLog}/retry', [AdminOperationsController::class, 'retryNotification'])->name('notifications.retry');
+        Route::delete('/notifications/{notificationLog}', [AdminOperationsController::class, 'destroyNotificationLog'])->name('notifications.destroy');
         Route::get('/audit-logs', [AdminOperationsController::class, 'auditLogs'])->name('audit-logs');
     });
 

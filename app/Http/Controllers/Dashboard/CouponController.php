@@ -20,10 +20,34 @@ class CouponController extends Controller
             return $store;
         }
 
-        $coupons = $store->coupons()
-            ->latest()
-            ->get()
-            ->map(fn (Coupon $coupon) => [
+        $search = trim((string) $request->query('q', ''));
+        $status = trim((string) $request->query('status', 'all'));
+        $type = trim((string) $request->query('type', 'all'));
+
+        $query = $store->coupons()->latest();
+
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'inactive') {
+            $query->where('is_active', false);
+        } else {
+            $status = 'all';
+        }
+
+        if (in_array($type, ['percentage', 'fixed'], true)) {
+            $query->where('type', $type);
+        } else {
+            $type = 'all';
+        }
+
+        if ($search !== '') {
+            $query->where('code', 'like', "%{$search}%");
+        }
+
+        $coupons = $query
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (Coupon $coupon) => [
                 'id' => (int) $coupon->id,
                 'code' => $coupon->code,
                 'type' => $coupon->type,
@@ -35,17 +59,22 @@ class CouponController extends Controller
                 'startsAt' => $coupon->starts_at?->toIso8601String(),
                 'expiresAt' => $coupon->expires_at?->toIso8601String(),
                 'isActive' => (bool) $coupon->is_active,
-            ])->values();
+            ]);
 
         return Inertia::render('Dashboard/Coupons', array_merge(
             SellerAdminContext::pageProps($request, $store),
-            ['coupons' => $coupons],
+            [
+                'coupons' => $coupons,
+                'search' => $search,
+                'statusFilter' => $status,
+                'typeFilter' => $type,
+            ],
         ));
     }
 
     public function store(Request $request, Store $store): RedirectResponse
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
 
         $request->merge(['code' => strtoupper(trim((string) $request->input('code')))]);
         $validated = $request->validate([
@@ -88,7 +117,7 @@ class CouponController extends Controller
 
     public function toggle(Request $request, Store $store, Coupon $coupon): RedirectResponse
     {
-        abort_unless($store->user_id === $request->user()->id && $coupon->store_id === $store->id, 403);
+        abort_unless($store->isManagedBy($request->user()) && $coupon->store_id === $store->id, 403);
         $coupon->update(['is_active' => ! $coupon->is_active]);
 
         return back()->with('status', "Promo code {$coupon->code} is now " . ($coupon->is_active ? 'active' : 'paused') . '.');
@@ -96,7 +125,7 @@ class CouponController extends Controller
 
     public function destroy(Request $request, Store $store, Coupon $coupon): RedirectResponse
     {
-        abort_unless($store->user_id === $request->user()->id && $coupon->store_id === $store->id, 403);
+        abort_unless($store->isManagedBy($request->user()) && $coupon->store_id === $store->id, 403);
         $code = $coupon->code;
         $coupon->delete();
 

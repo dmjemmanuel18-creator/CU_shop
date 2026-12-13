@@ -20,12 +20,24 @@ export interface NotificationItem {
   createdAt: string | null;
 }
 
+export interface ProvisionedCredentialsFlash {
+  email: string;
+  password: string;
+  storeName: string;
+  storeSlug: string;
+  role: string;
+  loginUrl: string;
+}
+
 export interface SharedProps extends InertiaPageProps {
   appName: string;
   auth: { user: UserSummary | null };
   favorites?: { stores: number[]; products: number[] };
   notifications?: { unreadCount: number; recent: NotificationItem[] };
-  flash: { status: string | null };
+  flash: {
+    status: string | null;
+    provisionedCredentials?: ProvisionedCredentialsFlash | null;
+  };
   errors?: Record<string, string | string[]>;
 }
 
@@ -59,6 +71,25 @@ export interface ProductVariantPreview {
   color: string | null;
   price: number | null;
   stock: number;
+}
+
+export interface PaginationLink {
+  url: string | null;
+  label: string;
+  active: boolean;
+}
+
+export interface PaginatedData<T> {
+  data: T[];
+  current_page: number;
+  last_page: number;
+  per_page?: number;
+  total: number;
+  from?: number | null;
+  to?: number | null;
+  prev_page_url: string | null;
+  next_page_url: string | null;
+  links?: PaginationLink[];
 }
 
 export interface ProductPreview {

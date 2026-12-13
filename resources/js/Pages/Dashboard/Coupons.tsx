@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
+import PaginationControls from '../../Components/PaginationControls';
 import { formatNaira } from '../../lib/format';
+import type { PaginatedData } from '../../types';
 
 type CouponRow = {
   id: number;
@@ -20,10 +23,14 @@ type CouponRow = {
 type Props = {
   activeStore: ActiveAdminStore;
   stores: AdminStore[];
-  coupons: CouponRow[];
+  coupons: PaginatedData<CouponRow>;
+  search: string;
+  statusFilter: string;
+  typeFilter: string;
 };
 
-export default function Coupons({ activeStore, stores, coupons }: Props) {
+export default function Coupons({ activeStore, stores, coupons, search, statusFilter, typeFilter }: Props) {
+  const [query, setQuery] = useState(search);
   const form = useForm({
     code: '',
     type: 'percentage' as 'percentage' | 'fixed',
@@ -134,16 +141,51 @@ export default function Coupons({ activeStore, stores, coupons }: Props) {
         <div className="admin-section-heading">
           <div>
             <span className="admin-eyebrow">ACTIVE &amp; SAVED CODES</span>
-            <h2>Store promo codes ({coupons.length})</h2>
+            <h2>Store promo codes ({coupons.total})</h2>
           </div>
         </div>
 
-        {coupons.length === 0 ? (
+        <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
+          <div className="admin-filter-tabs">
+            {['all', 'active', 'inactive'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={statusFilter === st ? 'is-active' : ''}
+                onClick={() => router.get('/seller-admin/coupons', { store: activeStore.slug, q: query || undefined, status: st, type: typeFilter }, { preserveState: true, preserveScroll: true })}
+              >
+                {st}
+              </button>
+            ))}
+            {['all', 'percentage', 'fixed'].map((tp) => (
+              <button
+                key={tp}
+                type="button"
+                className={typeFilter === tp ? 'is-active' : ''}
+                onClick={() => router.get('/seller-admin/coupons', { store: activeStore.slug, q: query || undefined, status: statusFilter, type: tp }, { preserveState: true, preserveScroll: true })}
+              >
+                {tp === 'all' ? 'All types' : tp}
+              </button>
+            ))}
+          </div>
+          <form
+            className="admin-search-field"
+            onSubmit={(e) => {
+              e.preventDefault();
+              router.get('/seller-admin/coupons', { store: activeStore.slug, q: query || undefined, status: statusFilter, type: typeFilter }, { preserveState: true, preserveScroll: true });
+            }}
+          >
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search promo code" />
+          </form>
+        </div>
+
+        {coupons.data.length === 0 ? (
           <div className="admin-empty-state">
-            <h3>No promo codes yet</h3>
-            <p>Create a percentage or fixed Naira discount code above for buyers to enter at checkout.</p>
+            <h3>{search || statusFilter !== 'all' || typeFilter !== 'all' ? 'No promo codes match' : 'No promo codes yet'}</h3>
+            <p>{search || statusFilter !== 'all' || typeFilter !== 'all' ? 'Try another search or filter.' : 'Create a percentage or fixed Naira discount code above for buyers to enter at checkout.'}</p>
           </div>
         ) : (
+          <>
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
@@ -157,7 +199,7 @@ export default function Coupons({ activeStore, stores, coupons }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {coupons.map((coupon) => (
+                {coupons.data.map((coupon) => (
                   <tr key={coupon.id}>
                     <td><strong>{coupon.code}</strong></td>
                     <td>{coupon.type === 'percentage' ? `${coupon.value}% off` : formatNaira(coupon.value)}</td>
@@ -197,6 +239,8 @@ export default function Coupons({ activeStore, stores, coupons }: Props) {
               </tbody>
             </table>
           </div>
+          <PaginationControls pagination={coupons} label="promo codes" />
+          </>
         )}
       </section>
     </AdminLayout>

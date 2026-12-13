@@ -28,7 +28,7 @@ class PayoutController extends Controller
 
     public function syncSettlements(Request $request, Store $store): RedirectResponse
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
 
         Artisan::call('paystack:sync-settlements', array_filter([
             '--subaccount' => $store->paystack_subaccount_code ?: null,

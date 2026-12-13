@@ -13,9 +13,30 @@ class NotificationController extends Controller
 {
     public function index(Request $request): Response
     {
-        $notifications = $request->user()
-            ->userNotifications()
+        $search = trim((string) $request->query('q', ''));
+        $status = trim((string) $request->query('status', 'all'));
+
+        $query = $request->user()->userNotifications()->latest();
+
+        if ($status === 'unread') {
+            $query->whereNull('read_at');
+        } elseif ($status === 'read') {
+            $query->whereNotNull('read_at');
+        } else {
+            $status = 'all';
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('body', 'like', "%{$search}%")
+                    ->orWhere('type', 'like', "%{$search}%");
+            });
+        }
+
+        $notifications = $query
             ->paginate(20)
+            ->withQueryString()
             ->through(fn (UserNotification $notification) => [
                 'id' => (int) $notification->id,
                 'type' => $notification->type,
@@ -28,6 +49,8 @@ class NotificationController extends Controller
 
         return Inertia::render('Notifications/Index', [
             'notificationsList' => $notifications,
+            'search' => $search,
+            'statusFilter' => $status,
         ]);
     }
 

@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\VerifyAccountNotification;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -132,6 +134,21 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasActiveBasicPlan() || $this->hasActiveProPlan();
     }
 
+    public function hasActiveManagedShopAccess(): bool
+    {
+        if ($this->hasActiveShopPlan()) {
+            return true;
+        }
+
+        return $this->managedStores()
+            ->whereHas('user', function (Builder $owner): void {
+                $owner->whereIn('seller_tier', ['basic', 'paid'])
+                    ->whereIn('paystack_subscription_status', ['active', 'non_renewing'])
+                    ->where('paystack_subscription_next_payment_at', '>', now());
+            })
+            ->exists();
+    }
+
     public function sendEmailVerificationNotification(): void
     {
         $this->notify(new VerifyAccountNotification());
@@ -145,6 +162,21 @@ class User extends Authenticatable implements MustVerifyEmail
     public function stores(): HasMany
     {
         return $this->hasMany(Store::class);
+    }
+
+    public function managedStores(): BelongsToMany
+    {
+        return $this->belongsToMany(Store::class, 'store_user')
+            ->withPivot(['role', 'granted_by'])
+            ->withTimestamps();
+    }
+
+    public function accessibleStores(): Builder
+    {
+        return Store::query()->where(function (Builder $query): void {
+            $query->where('user_id', $this->id)
+                ->orWhereHas('members', fn (Builder $members) => $members->where('users.id', $this->id));
+        });
     }
 
     public function orders(): HasMany

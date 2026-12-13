@@ -30,46 +30,91 @@ class ProductController extends Controller
             return $store;
         }
 
-        $products = $store->products()->with(['variants', 'images'])->latest()->get();
+        $search = trim((string) $request->query('q', ''));
+        $status = trim((string) $request->query('status', 'all'));
+        $subcategory = trim((string) $request->query('subcategory', 'all'));
+
+        $totalProductsCount = $store->products()->count();
+        $activeProductsCount = $store->products()->where('is_active', true)->count();
+        $outOfStockCount = $store->products()->where('stock', '<=', 0)->count();
+
+        $query = $store->products()->with(['variants', 'images'])->latest();
+
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'inactive') {
+            $query->where('is_active', false);
+        } elseif ($status === 'out') {
+            $query->where('stock', '<=', 0);
+        } else {
+            $status = 'all';
+        }
+
+        if ($subcategory !== '' && $subcategory !== 'all') {
+            $query->where('subcategory', $subcategory);
+        } else {
+            $subcategory = 'all';
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('subcategory', 'like', "%{$search}%");
+            });
+        }
+
+        $products = $query
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (Product $product) => [
+                'id' => (int) $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'description' => $product->description,
+                'specifications' => $product->specifications ?? [],
+                'usefulInfo' => $product->useful_info,
+                'subcategory' => $product->subcategory,
+                'promoTag' => $product->promo_tag,
+                'price' => (float) $product->price,
+                'stock' => (int) $product->stock,
+                'lowStockThreshold' => (int) $product->low_stock_threshold,
+                'moderationStatus' => $product->moderation_status,
+                'imageUrl' => $product->imageUrl(),
+                'images' => $product->images->map(fn (ProductImage $img) => [
+                    'id' => (int) $img->id,
+                    'url' => $img->url(),
+                    'isPrimary' => (bool) $img->is_primary,
+                ])->values(),
+                'isService' => (bool) $product->is_service,
+                'serviceDurationMinutes' => $product->service_duration_minutes,
+                'requiresBookingSlot' => (bool) $product->requires_booking_slot,
+                'active' => (bool) $product->is_active,
+                'variants' => $product->variants->map(fn (ProductVariant $variant) => [
+                    'id' => (int) $variant->id,
+                    'name' => $variant->name,
+                    'sku' => $variant->sku,
+                    'size' => $variant->size,
+                    'color' => $variant->color,
+                    'price' => $variant->price !== null ? (float) $variant->price : null,
+                    'stock' => (int) $variant->stock,
+                    'lowStockThreshold' => (int) $variant->low_stock_threshold,
+                    'active' => (bool) $variant->is_active,
+                ])->values(),
+            ]);
 
         return Inertia::render('Dashboard/Products', array_merge(
             SellerAdminContext::pageProps($request, $store),
             [
-                'products' => $products->map(fn (Product $product) => [
-                    'id' => (int) $product->id,
-                    'name' => $product->name,
-                    'slug' => $product->slug,
-                    'description' => $product->description,
-                    'specifications' => $product->specifications ?? [],
-                    'usefulInfo' => $product->useful_info,
-                    'subcategory' => $product->subcategory,
-                    'promoTag' => $product->promo_tag,
-                    'price' => (float) $product->price,
-                    'stock' => (int) $product->stock,
-                    'lowStockThreshold' => (int) $product->low_stock_threshold,
-                    'moderationStatus' => $product->moderation_status,
-                    'imageUrl' => $product->imageUrl(),
-                    'images' => $product->images->map(fn (ProductImage $img) => [
-                        'id' => (int) $img->id,
-                        'url' => $img->url(),
-                        'isPrimary' => (bool) $img->is_primary,
-                    ])->values(),
-                    'isService' => (bool) $product->is_service,
-                    'serviceDurationMinutes' => $product->service_duration_minutes,
-                    'requiresBookingSlot' => (bool) $product->requires_booking_slot,
-                    'active' => (bool) $product->is_active,
-                    'variants' => $product->variants->map(fn (ProductVariant $variant) => [
-                        'id' => (int) $variant->id,
-                        'name' => $variant->name,
-                        'sku' => $variant->sku,
-                        'size' => $variant->size,
-                        'color' => $variant->color,
-                        'price' => $variant->price !== null ? (float) $variant->price : null,
-                        'stock' => (int) $variant->stock,
-                        'lowStockThreshold' => (int) $variant->low_stock_threshold,
-                        'active' => (bool) $variant->is_active,
-                    ])->values(),
-                ])->values(),
+                'products' => $products,
+                'search' => $search,
+                'statusFilter' => $status,
+                'subcategoryFilter' => $subcategory,
+                'stats' => [
+                    'total' => $totalProductsCount,
+                    'active' => $activeProductsCount,
+                    'outOfStock' => $outOfStockCount,
+                ],
                 'subcategories' => $store->subcategories ?? [],
                 'billingTier' => $store->billing_tier,
                 'listingLimit' => app(PlanBenefitService::class)->listingLimit($store),
@@ -245,7 +290,7 @@ class ProductController extends Controller
 
     private function authorizeStore(Request $request, Store $store): void
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
     }
 
     private function authorizeProduct(Request $request, Store $store, Product $product): void

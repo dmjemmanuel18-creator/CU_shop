@@ -9,38 +9,89 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\NotificationDispatcher;
 use App\Support\AdminContext;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AdminOperationsController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $subscriptions = User::query()
+        $search = trim((string) $request->query('q', ''));
+        $tier = trim((string) $request->query('tier', 'all'));
+        $subStatus = trim((string) $request->query('sub_status', 'all'));
+        $logStatus = trim((string) $request->query('log_status', 'all'));
+        $channel = trim((string) $request->query('channel', 'all'));
+
+        $subQuery = User::query()
             ->where('role', 'vendor')
             ->where(function ($query): void {
                 $query->whereIn('seller_tier', ['basic', 'paid'])
                     ->orWhereNotNull('paystack_subscription_status');
             })
-            ->latest('updated_at')
-            ->take(40)
-            ->get()
-            ->map(fn (User $vendor) => [
+            ->latest('updated_at');
+
+        if (in_array($tier, ['none', 'basic', 'paid'], true)) {
+            $subQuery->where('seller_tier', $tier);
+        } else {
+            $tier = 'all';
+        }
+
+        if (in_array($subStatus, ['active', 'non_renewing', 'cancelled', 'expired'], true)) {
+            $subQuery->where('paystack_subscription_status', $subStatus);
+        } else {
+            $subStatus = 'all';
+        }
+
+        if ($search !== '') {
+            $subQuery->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        $subscriptions = $subQuery
+            ->paginate(15, ['*'], 'subs_page')
+            ->withQueryString()
+            ->through(fn (User $vendor) => [
                 'id' => (int) $vendor->id,
                 'name' => $vendor->name,
                 'email' => $vendor->email,
                 'sellerTier' => $vendor->seller_tier,
                 'subscriptionStatus' => $vendor->paystack_subscription_status,
                 'nextPaymentAt' => $vendor->paystack_subscription_next_payment_at?->toIso8601String(),
-            ])->values();
+            ]);
 
-        $notifications = NotificationLog::query()
-            ->latest()
-            ->take(50)
-            ->get()
-            ->map(fn (NotificationLog $log) => [
+        $logQuery = NotificationLog::query()->latest();
+
+        if (in_array($logStatus, ['sent', 'failed', 'pending'], true)) {
+            $logQuery->where('status', $logStatus);
+        } else {
+            $logStatus = 'all';
+        }
+
+        if (in_array($channel, ['mail', 'whatsapp', 'telegram'], true)) {
+            $logQuery->where('channel', $channel);
+        } else {
+            $channel = 'all';
+        }
+
+        if ($search !== '') {
+            $logQuery->where(function ($q) use ($search): void {
+                $q->where('recipient', 'like', "%{$search}%")
+                    ->orWhere('event_type', 'like', "%{$search}%")
+                    ->orWhere('subject', 'like', "%{$search}%");
+            });
+        }
+
+        $notifications = $logQuery
+            ->paginate(20, ['*'], 'logs_page')
+            ->withQueryString()
+            ->through(fn (NotificationLog $log) => [
                 'id' => (int) $log->id,
                 'recipient' => $log->recipient,
                 'channel' => $log->channel,
@@ -51,13 +102,103 @@ class AdminOperationsController extends Controller
                 'attempts' => (int) $log->attempts,
                 'sentAt' => $log->sent_at?->toIso8601String(),
                 'createdAt' => $log->created_at?->toIso8601String(),
-            ])->values();
+            ]);
 
         return Inertia::render('Admin/Operations', [
             'badges' => AdminContext::badges(),
             'subscriptions' => $subscriptions,
             'notifications' => $notifications,
+            'search' => $search,
+            'tierFilter' => $tier,
+            'subStatusFilter' => $subStatus,
+            'logStatusFilter' => $logStatus,
+            'channelFilter' => $channel,
+            'vendorOptions' => User::query()
+                ->where('role', 'vendor')
+                ->where('is_suspended', false)
+                ->orderBy('name')
+                ->limit(150)
+                ->get(['id', 'name', 'email', 'seller_tier', 'paystack_subscription_status', 'paystack_subscription_next_payment_at'])
+                ->map(fn (User $v) => [
+                    'id' => (int) $v->id,
+                    'name' => $v->name,
+                    'email' => $v->email,
+                    'sellerTier' => $v->seller_tier,
+                    'subscriptionStatus' => $v->paystack_subscription_status,
+                    'nextPaymentAt' => $v->paystack_subscription_next_payment_at?->format('Y-m-d'),
+                ])->values(),
         ]);
+    }
+
+    public function updateSubscription(Request $request, User $user, AuditLogger $audit): RedirectResponse
+    {
+        $validated = $request->validate([
+            'seller_tier' => ['required', Rule::in(['none', 'basic', 'paid'])],
+            'subscription_status' => ['nullable', Rule::in(['active', 'non_renewing', 'cancelled', 'expired'])],
+            'next_payment_at' => ['nullable', 'date'],
+            'reason' => ['nullable', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $before = [
+            'seller_tier' => $user->seller_tier,
+            'paystack_subscription_status' => $user->paystack_subscription_status,
+            'next_payment_at' => $user->paystack_subscription_next_payment_at?->toDateString(),
+        ];
+
+        $tier = $validated['seller_tier'];
+        $status = $tier === 'none'
+            ? null
+            : (($validated['subscription_status'] ?? null) ?: 'active');
+        $nextPayment = $tier === 'none'
+            ? null
+            : (filled($validated['next_payment_at'] ?? null) ? Carbon::parse($validated['next_payment_at'])->endOfDay() : now()->addDays(30));
+
+        DB::transaction(function () use ($user, $tier, $status, $nextPayment): void {
+            $user->forceFill([
+                'seller_tier' => $tier,
+                'seller_plan_selected' => true,
+                'paystack_subscription_status' => $status,
+                'paystack_subscription_next_payment_at' => $nextPayment,
+            ])->save();
+
+            if (in_array($tier, ['basic', 'paid'], true)) {
+                $user->stores()->update(['billing_tier' => $tier]);
+            }
+        });
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'subscription.updated',
+            targetType: 'user',
+            targetId: (int) $user->id,
+            reason: $validated['reason'] ?? 'Updated seller subscription via admin console.',
+            before: $before,
+            after: [
+                'seller_tier' => $tier,
+                'paystack_subscription_status' => $status,
+                'next_payment_at' => $nextPayment?->toDateString(),
+            ],
+            request: $request,
+        );
+
+        return back()->with('status', "Subscription for {$user->email} updated ({$tier}).");
+    }
+
+    public function destroyNotificationLog(Request $request, NotificationLog $notificationLog, AuditLogger $audit): RedirectResponse
+    {
+        $id = (int) $notificationLog->id;
+        $notificationLog->delete();
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'notification_log.deleted',
+            targetType: 'notification_log',
+            targetId: $id,
+            reason: 'Deleted notification log entry via admin console.',
+            request: $request,
+        );
+
+        return back()->with('status', "Notification log #{$id} deleted.");
     }
 
     public function retryNotification(

@@ -61,7 +61,7 @@ class BookingController extends Controller
         ServiceBooking $booking,
         NotificationDispatcher $notifications,
     ): RedirectResponse {
-        abort_unless($store->user_id === $request->user()->id && $booking->store_id === $store->id, 403);
+        abort_unless($store->isManagedBy($request->user()) && $booking->store_id === $store->id, 403);
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(['confirmed', 'rescheduled', 'completed', 'cancelled'])],

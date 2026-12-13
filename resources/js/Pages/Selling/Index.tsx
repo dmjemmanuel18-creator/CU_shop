@@ -2,8 +2,10 @@ import { Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import Icon from '../../Components/Icon';
+import PaginationControls from '../../Components/PaginationControls';
 import SiteLayout from '../../Components/SiteLayout';
 import { formatNaira, formatPercent } from '../../lib/format';
+import type { PaginatedData } from '../../types';
 
 type SpecificationDraft = { label: string; value: string };
 type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
@@ -70,8 +72,12 @@ interface PayoutSummary {
 }
 
 interface SellingIndexProps {
-  products: StandaloneProduct[];
-  orders: StandaloneOrder[];
+  products: PaginatedData<StandaloneProduct>;
+  orders: PaginatedData<StandaloneOrder>;
+  totalProductsCount: number;
+  search: string;
+  productStatusFilter: string;
+  orderStatusFilter: string;
   listingLimit: number;
   commissionPercentage: number;
   categories: string[];
@@ -138,6 +144,10 @@ const ORDER_STATUSES = [
 export default function SellingIndex({
   products,
   orders,
+  totalProductsCount,
+  search,
+  productStatusFilter,
+  orderStatusFilter,
   listingLimit,
   commissionPercentage,
   categories,
@@ -148,6 +158,7 @@ export default function SellingIndex({
   payoutSummary,
   sellerSettings,
 }: SellingIndexProps) {
+  const [query, setQuery] = useState(search);
   const defaultCategory = categories[0] ?? 'Apparel';
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StandaloneProduct | null>(null);
@@ -163,8 +174,16 @@ export default function SellingIndex({
     account_number: '',
   });
 
-  const limitReached = products.length >= listingLimit;
+  const limitReached = totalProductsCount >= listingLimit;
   const splitHalf = commissionPercentage / 2;
+
+  function applyFilters(next: { q?: string; product_status?: string; order_status?: string }) {
+    router.get('/sell', {
+      q: (next.q !== undefined ? next.q : query) || undefined,
+      product_status: next.product_status ?? productStatusFilter,
+      order_status: next.order_status ?? orderStatusFilter,
+    }, { preserveState: true, preserveScroll: true, replace: true });
+  }
 
   function openCreate() {
     setEditing(null);
@@ -267,12 +286,12 @@ export default function SellingIndex({
           <div className={`seller-listing-notice${limitReached ? ' is-full' : ''}`}>
             <span>
               <strong>
-                {products.length} of {listingLimit} direct listings used
+                {totalProductsCount} of {listingLimit} direct listings used
               </strong>
               <small>
                 {limitReached
                   ? 'You have reached the direct listing limit. Open a shop plan for more products plus your own storefront link.'
-                  : `${listingLimit - products.length} slot${listingLimit - products.length === 1 ? '' : 's'} remaining without a shop. Contact orders stay commission-free.`}
+                  : `${listingLimit - totalProductsCount} slot${listingLimit - totalProductsCount === 1 ? '' : 's'} remaining without a shop. Contact orders stay commission-free.`}
               </small>
               {productForm.errors.listing_limit && <small className="admin-field-error">{productForm.errors.listing_limit}</small>}
             </span>
@@ -287,7 +306,7 @@ export default function SellingIndex({
             <article>
               <span>Active listings</span>
               <strong>
-                {products.filter((p) => p.active).length} / {listingLimit}
+                {products.data.filter((p) => p.active).length} / {listingLimit}
               </strong>
             </article>
             <article>
@@ -305,12 +324,27 @@ export default function SellingIndex({
               <div className="account-panel-heading">
                 <span className="account-panel-icon"><Icon name="box" size={18} /></span>
                 <div>
-                  <h2>Your listed items</h2>
+                  <h2>Your listed items ({products.total})</h2>
                   <p>Items listed here appear across Explore and Campus Products with direct item checkout.</p>
                 </div>
               </div>
 
-              {products.length > 0 ? (
+              <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
+                <div className="admin-filter-tabs">
+                  {['all', 'active', 'inactive'].map((ps) => (
+                    <button key={ps} type="button" className={productStatusFilter === ps ? 'is-active' : ''} onClick={() => applyFilters({ product_status: ps })}>
+                      {ps === 'inactive' ? 'Paused' : ps}
+                    </button>
+                  ))}
+                </div>
+                <form className="admin-search-field" onSubmit={(e) => { e.preventDefault(); applyFilters({ q: query }); }}>
+                  <Icon name="search" size={16} />
+                  <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search listings or orders" />
+                </form>
+              </div>
+
+              {products.data.length > 0 ? (
+                <>
                 <div className="admin-table-wrap">
                   <table className="admin-table admin-product-table">
                     <thead>
@@ -324,7 +358,7 @@ export default function SellingIndex({
                       </tr>
                     </thead>
                     <tbody>
-                      {products.map((product) => (
+                      {products.data.map((product) => (
                         <tr key={product.id}>
                           <td>
                             <div className="admin-product-name">
@@ -384,6 +418,8 @@ export default function SellingIndex({
                     </tbody>
                   </table>
                 </div>
+                <PaginationControls pagination={products} label="listings" />
+                </>
               ) : (
                 <div className="admin-empty-state">
                   <span><Icon name="box" size={22} /></span>
@@ -512,7 +548,16 @@ export default function SellingIndex({
                 </div>
               </div>
 
-              {orders.length > 0 ? (
+              <div className="admin-filter-tabs" style={{ marginBottom: 14 }}>
+                {['all', 'pending', 'confirmed', 'ready', 'completed', 'cancelled'].map((os) => (
+                  <button key={os} type="button" className={orderStatusFilter === os ? 'is-active' : ''} onClick={() => applyFilters({ order_status: os })}>
+                    {os}
+                  </button>
+                ))}
+              </div>
+
+              {orders.data.length > 0 ? (
+                <>
                 <div className="admin-table-wrap">
                   <table className="admin-table">
                     <thead>
@@ -526,7 +571,7 @@ export default function SellingIndex({
                       </tr>
                     </thead>
                     <tbody>
-                      {orders.map((order) => (
+                      {orders.data.map((order) => (
                         <tr key={order.id}>
                           <td>
                             <strong>#{order.orderNumber}</strong>
@@ -571,8 +616,10 @@ export default function SellingIndex({
                     </tbody>
                   </table>
                 </div>
+                <PaginationControls pagination={orders} label="orders" />
+                </>
               ) : (
-                <p className="shopfront-muted-note">No direct orders placed yet.</p>
+                <p className="shopfront-muted-note">{orderStatusFilter !== 'all' || search ? 'No orders match the current filter.' : 'No direct orders placed yet.'}</p>
               )}
             </section>
           </div>

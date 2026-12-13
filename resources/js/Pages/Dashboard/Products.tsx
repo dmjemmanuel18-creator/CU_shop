@@ -1,29 +1,47 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
+import PaginationControls from '../../Components/PaginationControls';
 import { formatNaira } from '../../lib/format';
+import type { PaginatedData } from '../../types';
 
 type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
 type SpecificationDraft = { label: string; value: string };
 type GalleryImage = { id: number; url: string; isPrimary: boolean };
 type Product = { id: number; name: string; slug: string; description: string | null; specifications?: SpecificationDraft[]; usefulInfo?: string | null; subcategory: string | null; promoTag: string | null; price: number; stock: number; lowStockThreshold?: number; moderationStatus?: string; imageUrl: string | null; images?: GalleryImage[]; isService?: boolean; serviceDurationMinutes?: number | null; requiresBookingSlot?: boolean; active: boolean; variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[] };
 type ProductData = { name: string; description: string; specifications: SpecificationDraft[]; useful_info: string; subcategory: string; promo_tag: string; price: string; stock: string; low_stock_threshold: string; is_active: boolean; is_service: boolean; service_duration_minutes: string; requires_booking_slot: boolean; image: File | null; images: File[]; remove_image_ids: number[]; primary_image_id: number | null; variants: VariantDraft[]; listing_limit?: string };
-type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; products: Product[]; subcategories: string[]; billingTier: 'basic' | 'paid' | 'free'; listingLimit: number | null; canUsePromoTags?: boolean };
+type Props = {
+  activeStore: ActiveAdminStore;
+  stores: AdminStore[];
+  products: PaginatedData<Product>;
+  search: string;
+  statusFilter: string;
+  subcategoryFilter: string;
+  stats: { total: number; active: number; outOfStock: number };
+  subcategories: string[];
+  billingTier: 'basic' | 'paid' | 'free';
+  listingLimit: number | null;
+  canUsePromoTags?: boolean;
+};
 
 const initialData = (): ProductData => ({ name: '', description: '', specifications: [], useful_info: '', subcategory: '', promo_tag: '', price: '', stock: '1', low_stock_threshold: '5', is_active: true, is_service: false, service_duration_minutes: '60', requires_booking_slot: true, image: null, images: [], remove_image_ids: [], primary_image_id: null, variants: [] });
 
-export default function Products({ activeStore, stores, products, subcategories, billingTier, listingLimit, canUsePromoTags }: Props) {
+export default function Products({ activeStore, stores, products, search, statusFilter, subcategoryFilter, stats, subcategories, billingTier, listingLimit, canUsePromoTags }: Props) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'active' | 'out'>('all');
+  const [query, setQuery] = useState(search);
   const form = useForm<ProductData>(initialData());
-  const visibleProducts = useMemo(() => products.filter((item) => {
-    const matchesText = `${item.name} ${item.description ?? ''} ${item.subcategory ?? ''}`.toLowerCase().includes(query.toLowerCase());
-    return matchesText && (filter === 'all' || (filter === 'active' ? item.active : item.stock <= 0));
-  }), [products, query, filter]);
+
+  function navigateFilters(next: { q?: string; status?: string; subcategory?: string }) {
+    router.get('/seller-admin/products', {
+      store: activeStore.slug,
+      q: (next.q !== undefined ? next.q : query) || undefined,
+      status: next.status ?? statusFilter,
+      subcategory: next.subcategory ?? subcategoryFilter,
+    }, { preserveState: true, preserveScroll: true, replace: true });
+  }
 
   const openCreate = () => { setEditing(null); form.clearErrors(); form.setData(initialData()); setModalOpen(true); };
   const openEdit = (product: Product) => {
@@ -74,14 +92,47 @@ export default function Products({ activeStore, stores, products, subcategories,
     } else form.post(url, options);
   };
 
-  const listingLimitReached = listingLimit !== null && products.length >= listingLimit;
+  const listingLimitReached = listingLimit !== null && stats.total >= listingLimit;
 
   return <AdminLayout title="Products" active="products" stores={stores} activeStore={activeStore} actions={<button className="admin-button admin-button--primary" onClick={openCreate} disabled={listingLimitReached}><Icon name="plus" size={17} />Add product</button>}>
-    {listingLimit !== null && <div className={`seller-listing-notice${listingLimitReached ? ' is-full' : ''}`}><span><strong>{products.length} of {listingLimit} Basic listings used</strong><small>{listingLimitReached ? 'Upgrade to Pro to add unlimited products.' : `${listingLimit - products.length} listing${listingLimit - products.length === 1 ? '' : 's'} remaining on Basic.`}</small>{form.errors.listing_limit && <small className="admin-field-error">{form.errors.listing_limit}</small>}</span>{listingLimitReached && <a className="admin-button admin-button--primary" href={`/seller-plan?from=seller-admin&store=${encodeURIComponent(activeStore.slug)}`}>Upgrade to Pro</a>}</div>}
-    <section className="admin-stat-grid admin-stat-grid--compact"><article className="admin-stat-card"><span className="admin-stat-label">All products</span><strong>{products.length}</strong><small>In your catalog</small></article><article className="admin-stat-card"><span className="admin-stat-label">Active</span><strong>{products.filter((item) => item.active).length}</strong><small>Visible to buyers</small></article><article className="admin-stat-card"><span className="admin-stat-label">Out of stock</span><strong>{products.filter((item) => item.stock <= 0).length}</strong><small>Restock to sell again</small></article></section>
+    {listingLimit !== null && <div className={`seller-listing-notice${listingLimitReached ? ' is-full' : ''}`}><span><strong>{stats.total} of {listingLimit} Basic listings used</strong><small>{listingLimitReached ? 'Upgrade to Pro to add unlimited products.' : `${listingLimit - stats.total} listing${listingLimit - stats.total === 1 ? '' : 's'} remaining on Basic.`}</small>{form.errors.listing_limit && <small className="admin-field-error">{form.errors.listing_limit}</small>}</span>{listingLimitReached && <a className="admin-button admin-button--primary" href={`/seller-plan?from=seller-admin&store=${encodeURIComponent(activeStore.slug)}`}>Upgrade to Pro</a>}</div>}
+    <section className="admin-stat-grid admin-stat-grid--compact"><article className="admin-stat-card"><span className="admin-stat-label">All products</span><strong>{stats.total}</strong><small>In your catalog</small></article><article className="admin-stat-card"><span className="admin-stat-label">Active</span><strong>{stats.active}</strong><small>Visible to buyers</small></article><article className="admin-stat-card"><span className="admin-stat-label">Out of stock</span><strong>{stats.outOfStock}</strong><small>Restock to sell again</small></article></section>
     <section className="admin-panel">
-      <div className="admin-list-toolbar"><div className="admin-filter-tabs"><button className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>All <small>{products.length}</small></button><button className={filter === 'active' ? 'is-active' : ''} onClick={() => setFilter('active')}>Active</button><button className={filter === 'out' ? 'is-active' : ''} onClick={() => setFilter('out')}>Out of stock</button></div><label className="admin-search-field"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search products" /></label></div>
-      {visibleProducts.length ? <div className="admin-table-wrap"><table className="admin-table admin-product-table"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Inventory</th><th>Status</th><th aria-label="Actions" /></tr></thead><tbody>{visibleProducts.map((product) => <tr key={product.id}><td><div className="admin-product-name"><span className="admin-product-thumb">{product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}</span><span><strong>{product.name}</strong><small>{product.description || 'No description'}</small></span></div></td><td>{product.subcategory || 'Uncategorized'}</td><td><strong>{formatNaira(product.price)}</strong></td><td><span className={product.stock <= 0 ? 'admin-stock-empty' : ''}>{product.stock} in stock</span></td><td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--draft'}`}>{product.active ? 'Active' : 'Paused'}</span></td><td><div className="admin-row-actions"><button aria-label={`Edit ${product.name}`} title="Edit" onClick={() => openEdit(product)}><span>✎</span></button><button aria-label={product.active ? `Pause ${product.name}` : `Activate ${product.name}`} title={product.active ? 'Pause product' : 'Activate product'} onClick={() => router.patch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}/active`)}><span>{product.active ? 'Ⅱ' : '▶'}</span></button><button aria-label={`Delete ${product.name}`} title="Delete product" onClick={() => { if (window.confirm(`Delete “${product.name}”?`)) router.delete(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}`); }}><span>×</span></button></div></td></tr>)}</tbody></table></div> : <div className="admin-empty-state"><span><Icon name="box" size={22} /></span><h3>{query || filter !== 'all' ? 'No products match' : 'Your catalog is ready for its first product'}</h3><p>{query || filter !== 'all' ? 'Try another search or filter.' : 'Add a product to start showing buyers what your shop offers.'}</p>{!query && filter === 'all' && <button className="admin-button admin-button--primary" onClick={openCreate} disabled={listingLimitReached}><Icon name="plus" size={16} />Add your first product</button>}</div>}
+      <div className="admin-list-toolbar">
+        <div className="admin-filter-tabs">
+          <button type="button" className={statusFilter === 'all' ? 'is-active' : ''} onClick={() => navigateFilters({ status: 'all' })}>All <small>{stats.total}</small></button>
+          <button type="button" className={statusFilter === 'active' ? 'is-active' : ''} onClick={() => navigateFilters({ status: 'active' })}>Active</button>
+          <button type="button" className={statusFilter === 'inactive' ? 'is-active' : ''} onClick={() => navigateFilters({ status: 'inactive' })}>Paused</button>
+          <button type="button" className={statusFilter === 'out' ? 'is-active' : ''} onClick={() => navigateFilters({ status: 'out' })}>Out of stock</button>
+        </div>
+        <div className="platform-inline-actions">
+          {subcategories.length > 0 && (
+            <select
+              value={subcategoryFilter}
+              onChange={(event) => navigateFilters({ subcategory: event.target.value })}
+              aria-label="Filter by subcategory"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+            >
+              <option value="all">All categories</option>
+              {subcategories.map((sub) => (
+                <option key={sub} value={sub}>{sub}</option>
+              ))}
+            </select>
+          )}
+          <form className="admin-search-field" onSubmit={(event) => { event.preventDefault(); navigateFilters({ q: query }); }}>
+            <Icon name="search" size={17} />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search products" />
+          </form>
+        </div>
+      </div>
+      {products.data.length ? (
+        <>
+          <div className="admin-table-wrap"><table className="admin-table admin-product-table"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Inventory</th><th>Status</th><th aria-label="Actions" /></tr></thead><tbody>{products.data.map((product) => <tr key={product.id}><td><div className="admin-product-name"><span className="admin-product-thumb">{product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}</span><span><strong>{product.name}</strong><small>{product.description || 'No description'}</small></span></div></td><td>{product.subcategory || 'Uncategorized'}</td><td><strong>{formatNaira(product.price)}</strong></td><td><span className={product.stock <= 0 ? 'admin-stock-empty' : ''}>{product.stock} in stock</span></td><td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--draft'}`}>{product.active ? 'Active' : 'Paused'}</span></td><td><div className="admin-row-actions"><button aria-label={`Edit ${product.name}`} title="Edit" onClick={() => openEdit(product)}><span>✎</span></button><button aria-label={product.active ? `Pause ${product.name}` : `Activate ${product.name}`} title={product.active ? 'Pause product' : 'Activate product'} onClick={() => router.patch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}/active`)}><span>{product.active ? 'Ⅱ' : '▶'}</span></button><button aria-label={`Delete ${product.name}`} title="Delete product" onClick={() => { if (window.confirm(`Delete “${product.name}”?`)) router.delete(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}`); }}><span>×</span></button></div></td></tr>)}</tbody></table></div>
+          <PaginationControls pagination={products} label="products" />
+        </>
+      ) : (
+        <div className="admin-empty-state"><span><Icon name="box" size={22} /></span><h3>{search || statusFilter !== 'all' || subcategoryFilter !== 'all' ? 'No products match' : 'Your catalog is ready for its first product'}</h3><p>{search || statusFilter !== 'all' || subcategoryFilter !== 'all' ? 'Try another search or filter.' : 'Add a product to start showing buyers what your shop offers.'}</p>{!search && statusFilter === 'all' && subcategoryFilter === 'all' && <button className="admin-button admin-button--primary" onClick={openCreate} disabled={listingLimitReached}><Icon name="plus" size={16} />Add your first product</button>}</div>
+      )}
     </section>
 
     {modalOpen && <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}><section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editing ? 'Edit product' : 'Add product'}>

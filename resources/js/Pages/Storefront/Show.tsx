@@ -210,6 +210,9 @@ export default function Show({
   const store = editorStoreOverrides ? { ...initialStore, ...editorStoreOverrides } : initialStore;
   const [search, setSearch] = useState('');
   const [selectedSubcategory, setSelectedSubcategory] = useState('');
+  const [sortBy, setSortBy] = useState<'featured' | 'price_asc' | 'price_desc' | 'newest'>('featured');
+  const [catalogPage, setCatalogPage] = useState(1);
+  const perPage = 12;
   const { items: savedCart, addItem } = useCampusCart();
   useEffect(() => {
     if (!editorPreview) return;
@@ -382,9 +385,20 @@ export default function Show({
     { id: -2, name: 'Everyday favourite', slug: 'sample-everyday-favourite', description: 'Use these cards to preview the way your catalog can look.', subcategory: 'Sample', price: 7200, stock: 3, imageUrl: '/images/product-placeholder.svg' },
     { id: -3, name: 'Made for campus', slug: 'sample-made-for-campus', description: 'Customize the card, image, text and price styling in the editor.', subcategory: 'Sample', price: 3000, stock: 8, imageUrl: '/images/product-placeholder.svg' },
   ] : products;
-  const filteredProducts = catalogProducts.filter((product) =>
-    searchMatches(search, [product.name, product.description, product.subcategory])
-    && (!selectedSubcategory || product.subcategory === selectedSubcategory));
+  const filteredProducts = catalogProducts
+    .filter((product) =>
+      searchMatches(search, [product.name, product.description, product.subcategory])
+      && (!selectedSubcategory || product.subcategory === selectedSubcategory))
+    .slice()
+    .sort((a, b) => {
+      if (sortBy === 'price_asc') return a.price - b.price;
+      if (sortBy === 'price_desc') return b.price - a.price;
+      if (sortBy === 'newest') return b.id - a.id;
+      return 0;
+    });
+  const totalCatalogPages = Math.max(1, Math.ceil(filteredProducts.length / perPage));
+  const safeCatalogPage = Math.min(catalogPage, totalCatalogPages);
+  const paginatedProducts = filteredProducts.slice((safeCatalogPage - 1) * perPage, safeCatalogPage * perPage);
   const sectionText = (section: StorefrontLayoutSection, key: string, fallback: string) => {
     const value = section.content[key];
     return typeof value === 'string' && value.trim() ? value : fallback;
@@ -515,9 +529,24 @@ export default function Show({
             <div className="shopfront-catalog-actions"><span className="shopfront-product-count">{catalogProducts.length}<small>{catalogProducts.length === 1 ? 'item' : 'items'}</small></span>{cartCount > 0 && <Link className="shopfront-cart-trigger" href="/cart"><Icon name="basket" size={17} /><span>{cartCount} in cart</span><b>{formatNaira(cartSubtotal)}</b></Link>}</div>
           </div>
           {isShowingPlaceholderProducts && <p className="shopfront-editor-sample-note">Sample product cards · preview only until you add products</p>}
-          <label className="shopfront-search" htmlFor="shopfront-search-input"><Icon name="search" size={17} /><input id="shopfront-search-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={'Search ' + store.name + '...'} /><span>Search</span></label>
-          {store.subcategories.length > 0 && <div className="shopfront-category-chips" aria-label="Filter products by category"><button type="button" className={!selectedSubcategory ? 'is-active' : ''} aria-pressed={!selectedSubcategory} onClick={() => setSelectedSubcategory('')}>All products</button>{store.subcategories.map((tag) => <button type="button" className={selectedSubcategory === tag ? 'is-active' : ''} aria-pressed={selectedSubcategory === tag} onClick={() => setSelectedSubcategory(selectedSubcategory === tag ? '' : tag)} key={tag}>{tag}</button>)}</div>}
-          {filteredProducts.length > 0 ? <div className={'shopfront-product-grid shopfront-product-grid--' + store.layoutStyle}>{filteredProducts.map((product, index) => {
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="shopfront-search flex-1" htmlFor="shopfront-search-input"><Icon name="search" size={17} /><input id="shopfront-search-input" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setCatalogPage(1); }} placeholder={'Search ' + store.name + '...'} /><span>Search</span></label>
+            <select
+              aria-label="Sort products"
+              value={sortBy}
+              onChange={(event) => { setSortBy(event.target.value as 'featured' | 'price_asc' | 'price_desc' | 'newest'); setCatalogPage(1); }}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700"
+            >
+              <option value="featured">Featured</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+              <option value="newest">Newest</option>
+            </select>
+          </div>
+          {store.subcategories.length > 0 && <div className="shopfront-category-chips" aria-label="Filter products by category"><button type="button" className={!selectedSubcategory ? 'is-active' : ''} aria-pressed={!selectedSubcategory} onClick={() => { setSelectedSubcategory(''); setCatalogPage(1); }}>All products</button>{store.subcategories.map((tag) => <button type="button" className={selectedSubcategory === tag ? 'is-active' : ''} aria-pressed={selectedSubcategory === tag} onClick={() => { setSelectedSubcategory(selectedSubcategory === tag ? '' : tag); setCatalogPage(1); }} key={tag}>{tag}</button>)}</div>}
+          {paginatedProducts.length > 0 ? (
+            <>
+              <div className={'shopfront-product-grid shopfront-product-grid--' + store.layoutStyle}>{paginatedProducts.map((product, index) => {
             const sampleSuffix = isShowingPlaceholderProducts ? `-${index + 1}` : '';
             const target = (part: string) => isShowingPlaceholderProducts ? `catalog:sample-${part}${sampleSuffix}` : `catalog:product-${part}`;
             const productName = elementContent(target('name'), product.name);
@@ -529,7 +558,19 @@ export default function Show({
             <Link className="shopfront-product-media" style={elementStyle(target('image'))} {...editorTargetProps(target('image'))} href={productHref(store.slug, product.slug)} aria-label={'View ' + productName}><img src={product.imageUrl || '/images/product-placeholder.svg'} alt={product.imageUrl ? productName : 'Product placeholder for ' + productName} loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/product-placeholder.svg'; }} /><span className={'shopfront-stock-badge' + (product.stock > 0 ? ' is-available' : '')}><i />{product.stock > 0 ? 'Available' : 'Check availability'}</span><span className="shopfront-product-index">{String(index + 1).padStart(2, '0')}</span></Link>
             <div className="shopfront-product-body"><span className="shopfront-product-category" style={elementStyle(target('category'))} {...editorTargetProps(target('category'))}>{productCategory}</span>{product.promoTag && <span className="promo-tag">{product.promoTag}</span>}<h3 style={elementStyle(target('name'))} {...editorTargetProps(target('name'))}><Link href={productHref(store.slug, product.slug)}>{productName}</Link></h3>{productDescription && <p style={elementStyle(target('description'))} {...editorTargetProps(target('description'))}>{productDescription}</p>}<div className="shopfront-product-bottom"><b style={elementStyle(target('price'))} {...editorTargetProps(target('price'))}>{productPrice}</b><span>{product.stock > 0 ? product.stock + ' in stock' : 'Limited availability'}</span></div><button type="button" className="shopfront-product-cta shopfront-product-cta--add" style={elementStyle(target('button'))} {...editorTargetProps(target('button'))} onClick={() => addProductToCart(product)} disabled={isShowingPlaceholderProducts || product.stock <= 0 || (cart[product.id] ?? 0) >= product.stock}><span><Icon name="shopping-bag" size={15} />{product.stock <= 0 ? 'Out of stock' : productButton}</span><Icon name="arrow-right" size={15} /></button></div>
           </article>;
-          })}</div> : <div className="shopfront-empty-catalog"><span><Icon name={search || selectedSubcategory ? 'search' : 'package'} size={22} /></span><h3>{search || selectedSubcategory ? 'No matching products' : 'The collection is taking shape.'}</h3><p>{search || selectedSubcategory ? 'Try a different search or choose another category.' : 'Check back soon or contact the seller to ask what is available.'}</p>{(search || selectedSubcategory) && <button type="button" onClick={() => { setSearch(''); setSelectedSubcategory(''); }}>Clear filters</button>}</div>}
+          })}</div>
+              {totalCatalogPages > 1 && (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-4 text-sm text-slate-600">
+                  <span>Showing {(safeCatalogPage - 1) * perPage + 1}–{Math.min(safeCatalogPage * perPage, filteredProducts.length)} of {filteredProducts.length} items</span>
+                  <div className="flex items-center gap-2">
+                    <button type="button" className="button button-outline" disabled={safeCatalogPage <= 1} onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}>Previous</button>
+                    <span>Page {safeCatalogPage} of {totalCatalogPages}</span>
+                    <button type="button" className="button button-outline" disabled={safeCatalogPage >= totalCatalogPages} onClick={() => setCatalogPage((p) => Math.min(totalCatalogPages, p + 1))}>Next</button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : <div className="shopfront-empty-catalog"><span><Icon name={search || selectedSubcategory ? 'search' : 'package'} size={22} /></span><h3>{search || selectedSubcategory ? 'No matching products' : 'The collection is taking shape.'}</h3><p>{search || selectedSubcategory ? 'Try a different search or choose another category.' : 'Check back soon or contact the seller to ask what is available.'}</p>{(search || selectedSubcategory) && <button type="button" onClick={() => { setSearch(''); setSelectedSubcategory(''); setCatalogPage(1); }}>Clear filters</button>}</div>}
         </section>;
       case 'contact':
         return <section className="shopfront-side-card shopfront-contact-card section-shell"><span className="shopfront-section-kicker" style={elementStyle('contact:eyebrow')} {...editorTargetProps('contact:eyebrow')}>{eyebrow('Say hello')}</span><h2 style={elementStyle('contact:heading')} {...editorTargetProps('contact:heading')}>{heading('Talk to the seller.')}</h2><p style={elementStyle('contact:description')} {...editorTargetProps('contact:description')}>{description('Questions about a product, order, or pickup? Reach out directly.')}</p><div className="shopfront-contact-list">{contactMethods.map((contact) => <a href={contact.href} target="_blank" rel="noopener noreferrer" key={contact.label}><span><Icon name="message" size={15} />{contact.label}</span><Icon name="arrow-up-right" size={15} /></a>)}</div>{!contactMethods.length && <p className="shopfront-muted-note">Seller contact details are not available right now.</p>}</section>;

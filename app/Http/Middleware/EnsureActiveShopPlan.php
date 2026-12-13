@@ -20,7 +20,7 @@ class EnsureActiveShopPlan
             abort(403);
         }
 
-        if ($user->hasActiveShopPlan()) {
+        if ($user->hasActiveManagedShopAccess()) {
             return $next($request);
         }
 
@@ -30,7 +30,7 @@ class EnsureActiveShopPlan
             ], 403);
         }
 
-        $existingStore = $user->stores()->latest()->first();
+        $existingStore = $user->accessibleStores()->latest()->first();
         if ($existingStore) {
             return redirect()->route('seller-plan.show', [
                 'from' => 'seller-admin',

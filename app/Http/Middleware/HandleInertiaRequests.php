@@ -44,10 +44,10 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => fn () => $user ? [
                     ...$user->only('id', 'name', 'email', 'role'),
-                    'storeSlug' => $user->stores()
+                    'storeSlug' => $user->accessibleStores()
                         ->where('status', 'active')
                         ->where('is_active', true)
-                        ->value('slug'),
+                        ->value('slug') ?? $user->accessibleStores()->value('slug'),
                     'emailVerified' => $user->hasVerifiedEmail(),
                     'twoFactorEnabled' => $user->hasTwoFactorEnabled(),
                 ] : null,
@@ -83,6 +83,7 @@ class HandleInertiaRequests extends Middleware
             ] : ['unreadCount' => 0, 'recent' => []],
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
+                'provisionedCredentials' => fn () => $request->session()->get('provisionedCredentials'),
             ],
         ];
     }

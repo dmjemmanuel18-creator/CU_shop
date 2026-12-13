@@ -376,7 +376,7 @@ class StoreOnboardingController extends Controller
 
     public function updateImages(Request $request, Store $store): JsonResponse
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
         $proPlan = $this->hasActivePro($request->user());
 
         $validated = $request->validate([

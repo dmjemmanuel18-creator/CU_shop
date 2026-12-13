@@ -18,15 +18,56 @@ use Inertia\Response;
 
 class AdminPlanBenefitController extends Controller
 {
-    public function index(PlanBenefitService $benefitService): Response
+    public function index(Request $request, PlanBenefitService $benefitService): Response
     {
         $benefitService->ensureDefaultsSeeded();
 
-        $benefits = PlanBenefit::query()
+        $search = trim((string) $request->query('q', ''));
+        $valueType = trim((string) $request->query('value_type', 'all'));
+        $benefitStatus = trim((string) $request->query('benefit_status', 'all'));
+        $overrideStatus = trim((string) $request->query('override_status', 'all'));
+
+        $benefitOptions = PlanBenefit::query()
             ->orderBy('sort_order')
             ->orderBy('id')
-            ->get()
-            ->map(fn (PlanBenefit $benefit) => [
+            ->get(['id', 'key', 'name', 'value_type'])
+            ->map(fn (PlanBenefit $b) => [
+                'id' => (int) $b->id,
+                'key' => $b->key,
+                'name' => $b->name,
+                'valueType' => $b->value_type,
+            ])->values();
+
+        $benefitQuery = PlanBenefit::query()
+            ->orderBy('sort_order')
+            ->orderBy('id');
+
+        if (in_array($valueType, ['boolean', 'number', 'text'], true)) {
+            $benefitQuery->where('value_type', $valueType);
+        } else {
+            $valueType = 'all';
+        }
+
+        if ($benefitStatus === 'active') {
+            $benefitQuery->where('is_active', true);
+        } elseif ($benefitStatus === 'inactive') {
+            $benefitQuery->where('is_active', false);
+        } else {
+            $benefitStatus = 'all';
+        }
+
+        if ($search !== '') {
+            $benefitQuery->where(function ($q) use ($search): void {
+                $q->where('key', 'like', "%{$search}%")
+                    ->orWhere('name', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        $benefits = $benefitQuery
+            ->paginate(15, ['*'], 'benefits_page')
+            ->withQueryString()
+            ->through(fn (PlanBenefit $benefit) => [
                 'id' => (int) $benefit->id,
                 'key' => $benefit->key,
                 'name' => $benefit->name,
@@ -38,13 +79,32 @@ class AdminPlanBenefitController extends Controller
                 'isActive' => (bool) $benefit->is_active,
                 'isCustomized' => (bool) $benefit->is_customized,
                 'isCore' => $benefit->isCore(),
-            ])->values();
+            ]);
 
-        $overrides = StoreBenefitOverride::query()
+        $overrideQuery = StoreBenefitOverride::query()
             ->with(['store:id,name,slug,billing_tier', 'benefit:id,key,name,value_type', 'grantor:id,name,email'])
-            ->latest('updated_at')
-            ->get()
-            ->map(fn (StoreBenefitOverride $override) => [
+            ->latest('updated_at');
+
+        if ($overrideStatus === 'active') {
+            $overrideQuery->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
+        } elseif ($overrideStatus === 'expired') {
+            $overrideQuery->whereNotNull('expires_at')->where('expires_at', '<=', now());
+        } else {
+            $overrideStatus = 'all';
+        }
+
+        if ($search !== '') {
+            $overrideQuery->where(function ($q) use ($search): void {
+                $q->where('note', 'like', "%{$search}%")
+                    ->orWhereHas('store', fn ($s) => $s->where('name', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%"))
+                    ->orWhereHas('benefit', fn ($b) => $b->where('name', 'like', "%{$search}%")->orWhere('key', 'like', "%{$search}%"));
+            });
+        }
+
+        $overrides = $overrideQuery
+            ->paginate(15, ['*'], 'overrides_page')
+            ->withQueryString()
+            ->through(fn (StoreBenefitOverride $override) => [
                 'id' => (int) $override->id,
                 'storeId' => (int) $override->store_id,
                 'storeName' => $override->store?->name ?? 'Unknown store',
@@ -58,7 +118,7 @@ class AdminPlanBenefitController extends Controller
                 'grantedBy' => $override->grantor?->name ?? 'Admin',
                 'expiresAt' => $override->expires_at?->toIso8601String(),
                 'isExpired' => $override->isExpired(),
-            ])->values();
+            ]);
 
         $stores = Store::query()
             ->orderBy('name')
@@ -73,8 +133,13 @@ class AdminPlanBenefitController extends Controller
         return Inertia::render('Admin/Benefits', [
             'badges' => AdminContext::badges(),
             'benefits' => $benefits,
+            'benefitOptions' => $benefitOptions,
             'overrides' => $overrides,
             'stores' => $stores,
+            'search' => $search,
+            'valueTypeFilter' => $valueType,
+            'benefitStatusFilter' => $benefitStatus,
+            'overrideStatusFilter' => $overrideStatus,
         ]);
     }
 

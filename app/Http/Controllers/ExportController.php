@@ -14,7 +14,7 @@ class ExportController extends Controller
 {
     public function sellerOrdersCsv(Request $request, Store $store): StreamedResponse
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
 
         $orders = $store->orders()->latest()->get();
         $rows = [];
@@ -46,7 +46,7 @@ class ExportController extends Controller
 
     public function sellerPayoutsCsv(Request $request, Store $store, PayoutReconciliationService $reconciliation): StreamedResponse
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
 
         $data = $reconciliation->forStore($store);
         $rows = [];
@@ -73,7 +73,7 @@ class ExportController extends Controller
 
     public function sellerPayoutStatement(Request $request, Store $store, PayoutReconciliationService $reconciliation): Response
     {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
 
         $data = $reconciliation->forStore($store);
 

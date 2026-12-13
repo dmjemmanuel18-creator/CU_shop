@@ -20,7 +20,7 @@ class StoreVerificationController extends Controller
         Store $store,
         NotificationDispatcher $notifications,
     ): RedirectResponse {
-        abort_unless($store->user_id === $request->user()->id, 403);
+        abort_unless($store->isManagedBy($request->user()), 403);
 
         if (! app(PlanBenefitService::class)->hasShopVerification($store)) {
             throw ValidationException::withMessages([
@@ -163,7 +163,7 @@ class StoreVerificationController extends Controller
 
         $notifications->notifyStoreVerificationStatus($store, 'verified', "Verified via {$verificationRequest->student_email}");
 
-        if ($request->user()?->id === $store->user_id) {
+        if ($store->isManagedBy($request->user())) {
             return redirect()->route('seller-admin.settings', ['store' => $store->slug])
                 ->with('status', "{$store->name} is now verified!");
         }
