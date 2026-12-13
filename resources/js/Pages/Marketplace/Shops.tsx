@@ -85,23 +85,37 @@ export default function Shops({ shops, pagination, categories, campusZones = [],
           hrefForCategory={(category) => shopsHref(search, category)}
         />
 
-        <div className="market-filter-bar">
-          {campusZones.length > 0 && (
-            <select value={hall} onChange={(e) => { setHall(e.target.value); applyFilters({ hall: e.target.value }); }} aria-label="Filter shops by hall">
-              <option value="">All halls</option>
-              {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+        <div className="market-filter-bar market-filter-bar--between">
+          <div className="market-filter-row" role="group" aria-label="Sort shops">
+            {[
+              { value: 'featured', label: 'Featured shops' },
+              { value: 'top_rated', label: 'Top rated' },
+              { value: 'newest', label: 'Newest' },
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`filter-chip${sort === option.value ? ' filter-chip-active' : ''}`}
+                aria-pressed={sort === option.value}
+                onClick={() => { setSort(option.value); applyFilters({ sort: option.value }); }}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <div className="market-filter-selects">
+            {campusZones.length > 0 && (
+              <select value={hall} onChange={(e) => { setHall(e.target.value); applyFilters({ hall: e.target.value }); }} aria-label="Filter shops by hall">
+                <option value="">All halls</option>
+                {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+              </select>
+            )}
+            <select value={minRating} onChange={(e) => { setMinRating(e.target.value); applyFilters({ min_rating: e.target.value }); }} aria-label="Minimum rating">
+              <option value="">Any rating</option>
+              <option value="4">4★ &amp; up</option>
+              <option value="3">3★ &amp; up</option>
             </select>
-          )}
-          <select value={minRating} onChange={(e) => { setMinRating(e.target.value); applyFilters({ min_rating: e.target.value }); }} aria-label="Minimum rating">
-            <option value="">Any rating</option>
-            <option value="4">4★ &amp; up</option>
-            <option value="3">3★ &amp; up</option>
-          </select>
-          <select value={sort} onChange={(e) => { setSort(e.target.value); applyFilters({ sort: e.target.value }); }} aria-label="Sort shops">
-            <option value="featured">Featured shops</option>
-            <option value="top_rated">Top rated</option>
-            <option value="newest">Newest</option>
-          </select>
+          </div>
         </div>
 
         {shops.length > 0 ? <>

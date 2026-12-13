@@ -745,7 +745,7 @@ export default function Stores({
               <label className="admin-field">Status<select value={vrForm.data.status} onChange={(e) => vrForm.setData('status', e.target.value)}><option value="pending">pending</option><option value="approved">approved</option><option value="rejected">rejected</option></select></label>
               <label className="admin-field">Student email<input type="email" value={vrForm.data.student_email} onChange={(e) => vrForm.setData('student_email', e.target.value)} /></label>
               <label className="admin-field">Document type<input value={vrForm.data.document_type} onChange={(e) => vrForm.setData('document_type', e.target.value)} /></label>
-              <label className="admin-field">Matric/Reg No.<input value={vrForm.data.matric_number} onChange={(e) => vrForm.setData('matric_number', e.target.value)} /></label>
+              <label className="admin-field">Matric/Reg No.<input value={vrForm.data.matric_number} onChange={(e) => vrForm.setData('matric_number', e.target.value)} placeholder="25XX00000/2X0XXXX" /></label>
               <label className="admin-field admin-field--wide">Review note<textarea rows={2} value={vrForm.data.review_note} onChange={(e) => vrForm.setData('review_note', e.target.value)} /></label>
               <div className="admin-form-actions admin-field--wide">
                 <button type="button" className="admin-button admin-button--outline" onClick={() => setVrDialogOpen(false)}>Cancel</button>

@@ -270,7 +270,7 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
               </label>
               <label className="admin-field">
                 Matric/Reg No.
-                <input value={form.data.student_id} onChange={(e) => form.setData('student_id', e.target.value)} />
+                <input value={form.data.student_id} onChange={(e) => form.setData('student_id', e.target.value)} placeholder="25XX00000/2X0XXXX" />
                 {form.errors.student_id && <small className="admin-field-error">{form.errors.student_id}</small>}
               </label>
               <label className="admin-field">

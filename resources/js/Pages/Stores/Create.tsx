@@ -511,7 +511,7 @@ export default function Create({
                 </div>
 
                 <label htmlFor="matric-number">Matric/Reg No. <small>(optional for draft)</small></label>
-                <input id="matric-number" value={form.data.matric_number} onChange={(event) => form.setData('matric_number', event.target.value)} placeholder="e.g. CU/2026/1234" />
+                <input id="matric-number" value={form.data.matric_number} onChange={(event) => form.setData('matric_number', event.target.value)} placeholder="25XX00000/2X0XXXX" />
                 <label htmlFor="hall-residence">Hall of residence / off-campus area <small>(optional)</small></label>
                 <input id="hall-residence" value={form.data.hall_of_residence} onChange={(event) => form.setData('hall_of_residence', event.target.value)} placeholder="e.g. Peter Hall or Ota" />
                 <p className="shop-form-hint">Verification details stay pending until reviewed. They are not shown on your storefront.</p>

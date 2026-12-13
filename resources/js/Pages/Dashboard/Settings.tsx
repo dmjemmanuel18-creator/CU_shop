@@ -181,7 +181,7 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
                     <input
                       value={verificationForm.data.matric_number}
                       onChange={(e) => verificationForm.setData('matric_number', e.target.value)}
-                      placeholder="e.g. 22CU012345"
+                      placeholder="25XX00000/2X0XXXX"
                     />
                   </label>
                   <label className="admin-field admin-field--wide">

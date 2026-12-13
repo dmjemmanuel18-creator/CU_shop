@@ -445,7 +445,7 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                           if (form.errors.student_id) form.clearErrors('student_id');
                           form.setData('student_id', event.target.value);
                         }}
-                        placeholder="e.g. CU/2026/1234"
+                        placeholder="25XX00000/2X0XXXX"
                         autoComplete="off"
                         aria-invalid={Boolean(errors.student_id)}
                       />
