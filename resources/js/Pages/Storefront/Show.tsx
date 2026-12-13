@@ -529,19 +529,26 @@ export default function Show({
             <div className="shopfront-catalog-actions"><span className="shopfront-product-count">{catalogProducts.length}<small>{catalogProducts.length === 1 ? 'item' : 'items'}</small></span>{cartCount > 0 && <Link className="shopfront-cart-trigger" href="/cart"><Icon name="basket" size={17} /><span>{cartCount} in cart</span><b>{formatNaira(cartSubtotal)}</b></Link>}</div>
           </div>
           {isShowingPlaceholderProducts && <p className="shopfront-editor-sample-note">Sample product cards · preview only until you add products</p>}
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="shopfront-search flex-1" htmlFor="shopfront-search-input"><Icon name="search" size={17} /><input id="shopfront-search-input" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setCatalogPage(1); }} placeholder={'Search ' + store.name + '...'} /><span>Search</span></label>
-            <select
-              aria-label="Sort products"
-              value={sortBy}
-              onChange={(event) => { setSortBy(event.target.value as 'featured' | 'price_asc' | 'price_desc' | 'newest'); setCatalogPage(1); }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700"
-            >
-              <option value="featured">Featured</option>
-              <option value="price_asc">Price: Low to High</option>
-              <option value="price_desc">Price: High to Low</option>
-              <option value="newest">Newest</option>
-            </select>
+          <div className="shopfront-catalog-controls">
+            <label className="shopfront-search" htmlFor="shopfront-search-input"><Icon name="search" size={17} /><input id="shopfront-search-input" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setCatalogPage(1); }} placeholder={'Search ' + store.name + '...'} /><span>Search</span></label>
+            <div className="shopfront-category-chips" role="group" aria-label="Sort products" style={{ margin: 0 }}>
+              {[
+                { value: 'featured', label: 'Featured' },
+                { value: 'price_asc', label: 'Price: Low to High' },
+                { value: 'price_desc', label: 'Price: High to Low' },
+                { value: 'newest', label: 'Newest' },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={sortBy === opt.value ? 'is-active' : ''}
+                  aria-pressed={sortBy === opt.value}
+                  onClick={() => { setSortBy(opt.value as 'featured' | 'price_asc' | 'price_desc' | 'newest'); setCatalogPage(1); }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
           {store.subcategories.length > 0 && <div className="shopfront-category-chips" aria-label="Filter products by category"><button type="button" className={!selectedSubcategory ? 'is-active' : ''} aria-pressed={!selectedSubcategory} onClick={() => { setSelectedSubcategory(''); setCatalogPage(1); }}>All products</button>{store.subcategories.map((tag) => <button type="button" className={selectedSubcategory === tag ? 'is-active' : ''} aria-pressed={selectedSubcategory === tag} onClick={() => { setSelectedSubcategory(selectedSubcategory === tag ? '' : tag); setCatalogPage(1); }} key={tag}>{tag}</button>)}</div>}
           {paginatedProducts.length > 0 ? (
