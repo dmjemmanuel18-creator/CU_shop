@@ -43,6 +43,10 @@ export default function SiteLayout({ title, headerVariant, children, description
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
+  const mobileNavRef = useRef<HTMLElement | null>(null);
+  const wasMobileNavOpenRef = useRef(false);
   const showHeader = headerVariant !== 'auth';
   const isPublicPage = ['home', 'explore', 'stores', 'shops', 'cart', 'profile', 'storefront'].includes(headerVariant);
   const userInitial = (auth.user?.name?.trim().charAt(0) || 'U').toUpperCase();
@@ -53,9 +57,18 @@ export default function SiteLayout({ title, headerVariant, children, description
   }, [headerVariant]);
 
   useEffect(() => {
-    if (!mobileNavOpen) return;
+    if (!mobileNavOpen) {
+      if (wasMobileNavOpenRef.current) {
+        wasMobileNavOpenRef.current = false;
+        mobileToggleRef.current?.focus();
+      }
+      return;
+    }
+    wasMobileNavOpenRef.current = true;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const firstLink = mobileNavRef.current?.querySelector<HTMLElement>('a[href], button:not([disabled])');
+    firstLink?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMobileNavOpen(false);
     };
@@ -74,7 +87,10 @@ export default function SiteLayout({ title, headerVariant, children, description
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setAccountMenuOpen(false);
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false);
+        accountTriggerRef.current?.focus();
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -114,6 +130,7 @@ export default function SiteLayout({ title, headerVariant, children, description
 
   return (
     <div className={themeStyle ? 'site-layout site-layout--themed' : 'site-layout'} data-shop-editor-mode={storefrontChrome?.editorMode ? 'true' : undefined} style={themeStyle} onClickCapture={captureStorefrontEditorClick}>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Head title={title}>
         <meta head-key="description" name="description" content={description ?? 'Campus Store is the Campus Marketplace for student-run shops and campus finds at Covenant University, Ota, Ogun State.'} />
         <meta head-key="application-name" name="application-name" content="Campus Store" />
@@ -183,6 +200,7 @@ export default function SiteLayout({ title, headerVariant, children, description
             {auth.user ? (
               <div className={`nav-account${accountMenuOpen ? ' is-open' : ''}`} ref={accountMenuRef}>
                 <button
+                  ref={accountTriggerRef}
                   type="button"
                   className="nav-account-trigger"
                   aria-haspopup="menu"
@@ -263,6 +281,7 @@ export default function SiteLayout({ title, headerVariant, children, description
             )}
             {headerVariant !== 'storefront' && (
               <button
+                ref={mobileToggleRef}
                 type="button"
                 className="nav-mobile-toggle"
                 aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -287,7 +306,7 @@ export default function SiteLayout({ title, headerVariant, children, description
             aria-label="Close navigation menu"
             onClick={() => setMobileNavOpen(false)}
           />
-          <nav id="site-mobile-nav" className="nav-mobile-drawer" aria-label="Mobile navigation">
+          <nav ref={mobileNavRef} id="site-mobile-nav" className="nav-mobile-drawer" aria-label="Mobile navigation">
             <div className="nav-mobile-section-label">Browse</div>
             <div className="nav-mobile-links">
               {headerVariant === 'home' && <>
@@ -373,7 +392,7 @@ export default function SiteLayout({ title, headerVariant, children, description
         </>
       )}
       {flash.status && <div className="flash-message" role="status">{flash.status}</div>}
-      <main>{children}</main>
+      <main id="main-content" tabIndex={-1}>{children}</main>
       {headerVariant === 'storefront' && storefrontChrome ? (
         <footer className="site-footer shopfront-site-footer">
           <div className="shopfront-footer-main section-shell">

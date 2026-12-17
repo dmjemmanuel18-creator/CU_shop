@@ -194,6 +194,13 @@ export default function Design({ activeStore, bannerStyles, layoutStyles, layout
   const [compactStructureOpen, setCompactStructureOpen] = useState(false);
   const [compactPropertiesOpen, setCompactPropertiesOpen] = useState(false);
   const previewFrameRef = useRef<HTMLIFrameElement | null>(null);
+  const elementMenuRef = useRef<HTMLDivElement | null>(null);
+  const stickerMenuRef = useRef<HTMLDivElement | null>(null);
+  const sectionMenuRef = useRef<HTMLDivElement | null>(null);
+  const sectionsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const propertiesTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const wasCompactStructureOpenRef = useRef(false);
+  const wasCompactPropertiesOpenRef = useRef(false);
   const form = useForm<DesignData>({
     tagline: design.tagline ?? '', bio: design.bio ?? '', accent_color: design.accentColor, background_color: design.backgroundColor,
     surface_color: design.surfaceColor, text_color: design.textColor, muted_text_color: design.mutedTextColor, border_color: design.borderColor,
@@ -536,38 +543,84 @@ export default function Design({ activeStore, bannerStyles, layoutStyles, layout
     return () => window.removeEventListener('message', receiveLivePreview);
   }, [activeStore.slug, layout]);
 
+  useEffect(() => {
+    if (!elementMenuOpen && !stickerMenuOpen && !sectionMenuOpen && !compactStructureOpen && !compactPropertiesOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (elementMenuOpen && elementMenuRef.current && !elementMenuRef.current.contains(target)) setElementMenuOpen(false);
+      if (stickerMenuOpen && stickerMenuRef.current && !stickerMenuRef.current.contains(target)) setStickerMenuOpen(false);
+      if (sectionMenuOpen && sectionMenuRef.current && !sectionMenuRef.current.contains(target)) setSectionMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (elementMenuOpen) setElementMenuOpen(false);
+      if (stickerMenuOpen) setStickerMenuOpen(false);
+      if (sectionMenuOpen) setSectionMenuOpen(false);
+      if (compactStructureOpen) setCompactStructureOpen(false);
+      if (compactPropertiesOpen) setCompactPropertiesOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [elementMenuOpen, stickerMenuOpen, sectionMenuOpen, compactStructureOpen, compactPropertiesOpen]);
+
+  useEffect(() => {
+    if (compactStructureOpen) {
+      wasCompactStructureOpenRef.current = true;
+    } else if (wasCompactStructureOpenRef.current) {
+      wasCompactStructureOpenRef.current = false;
+      sectionsTriggerRef.current?.focus();
+    }
+  }, [compactStructureOpen]);
+
+  useEffect(() => {
+    if (compactPropertiesOpen) {
+      wasCompactPropertiesOpenRef.current = true;
+    } else if (wasCompactPropertiesOpenRef.current) {
+      wasCompactPropertiesOpenRef.current = false;
+      propertiesTriggerRef.current?.focus();
+    }
+  }, [compactPropertiesOpen]);
+
   const inspectorClass = `shop-editor-inspector-drawer${compactPropertiesOpen ? ' is-open' : ''}`;
   const structureClass = `shop-editor-structure-drawer${compactStructureOpen ? ' is-open' : ''}`;
 
   return <div className="shop-editor-shell" style={globalStyle}>
+    <a className="skip-link" href="#main-content">Skip to storefront preview</a>
     <Head title={`Shop editor · ${activeStore.name}`}><meta name="theme-color" content={form.data.background_color} /></Head>
     <form className="shop-editor-form" onSubmit={submit}>
       <header className="shop-editor-toolbar">
-        <a className="shop-editor-back" href={`/seller-admin?store=${encodeURIComponent(activeStore.slug)}`} title="Back to seller workspace">←<span>Workspace</span></a>
-        <div className="shop-editor-toolbar-brand">{design.logoUrl ? <img src={previews.logo || design.logoUrl} alt="" /> : <span>{activeStore.name.slice(0, 1).toUpperCase()}</span>}<div><b>{activeStore.name}</b><small>Shop editor</small></div></div>
-        <div className="shop-editor-toolbar-tools"><div className="shop-editor-toolbar-element-menu-wrap"><button type="button" aria-label="Add element" aria-expanded={elementMenuOpen} disabled={layout.sections.length >= 24} onClick={() => setElementMenuOpen(!elementMenuOpen)}>＋<span>Add element</span></button>{elementMenuOpen && <div className="shop-editor-add-menu">{elementCatalog.map((item) => <button type="button" key={item.type} onClick={() => addElement(item.type)}><b>{item.label}</b><small>{item.description}</small></button>)}</div>}</div><div className="shop-editor-device-switch"><button type="button" className={device === 'desktop' ? 'is-active' : ''} onClick={() => setDevice('desktop')}>Desktop</button><button type="button" className={device === 'mobile' ? 'is-active' : ''} onClick={() => setDevice('mobile')}>Mobile</button></div><div className="shop-editor-sticker-menu-wrap"><button type="button" onClick={() => setStickerMenuOpen(!stickerMenuOpen)}>✦<span>Add sticker</span></button>{stickerMenuOpen && <div className="shop-editor-sticker-menu"><b>Choose a sticker</b><div>{stickerOptions.map((emoji) => <button type="button" key={emoji} onClick={() => addSticker(emoji)}>{emoji}</button>)}</div><label className="shop-editor-custom-sticker-upload"><span>＋</span><b>Upload custom sticker</b><small>PNG, JPG or WebP · up to 2 MB</small><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) addCustomSticker(file); event.currentTarget.value = ''; }} /></label></div>}</div></div>
-        <div className="shop-editor-toolbar-actions"><div className="shop-editor-history-actions"><button type="button" onClick={undo} disabled={!historyAvailability.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">↶<span>Undo</span></button><button type="button" onClick={redo} disabled={!historyAvailability.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷<span>Redo</span></button></div><a className="shop-editor-live-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">View live shop <span aria-hidden="true">↗</span></a><button className="shop-editor-publish-button" type="submit" disabled={form.processing}>{form.processing ? 'Publishing…' : 'Publish'}</button></div>
+        <a className="shop-editor-back" href={`/seller-admin?store=${encodeURIComponent(activeStore.slug)}`} title="Back to seller workspace"><span aria-hidden="true">←</span><span>Workspace</span></a>
+        <div className="shop-editor-toolbar-brand">{design.logoUrl ? <img src={previews.logo || design.logoUrl} alt="" /> : <span aria-hidden="true">{activeStore.name.slice(0, 1).toUpperCase()}</span>}<div><b>{activeStore.name}</b><small>Shop editor</small></div></div>
+        <div className="shop-editor-toolbar-tools"><div className="shop-editor-toolbar-element-menu-wrap" ref={elementMenuRef}><button type="button" aria-label="Add element" aria-expanded={elementMenuOpen} disabled={layout.sections.length >= 24} onClick={() => setElementMenuOpen(!elementMenuOpen)}><span aria-hidden="true">＋</span><span>Add element</span></button>{elementMenuOpen && <div className="shop-editor-add-menu">{elementCatalog.map((item) => <button type="button" key={item.type} onClick={() => addElement(item.type)}><b>{item.label}</b><small>{item.description}</small></button>)}</div>}</div><div className="shop-editor-device-switch" role="group" aria-label="Preview viewport"><button type="button" className={device === 'desktop' ? 'is-active' : ''} aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>Desktop</button><button type="button" className={device === 'mobile' ? 'is-active' : ''} aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}>Mobile</button></div><div className="shop-editor-sticker-menu-wrap" ref={stickerMenuRef}><button type="button" aria-expanded={stickerMenuOpen} onClick={() => setStickerMenuOpen(!stickerMenuOpen)}><span aria-hidden="true">✦</span><span>Add sticker</span></button>{stickerMenuOpen && <div className="shop-editor-sticker-menu"><b>Choose a sticker</b><div>{stickerOptions.map((emoji) => <button type="button" key={emoji} aria-label={`Add ${emoji} sticker`} onClick={() => addSticker(emoji)}>{emoji}</button>)}</div><label className="shop-editor-custom-sticker-upload"><span aria-hidden="true">＋</span><b>Upload custom sticker</b><small>PNG, JPG or WebP · up to 2 MB</small><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) addCustomSticker(file); event.currentTarget.value = ''; }} /></label></div>}</div></div>
+        <div className="shop-editor-toolbar-actions"><div className="shop-editor-history-actions"><button type="button" onClick={undo} disabled={!historyAvailability.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><span aria-hidden="true">↶</span><span>Undo</span></button><button type="button" onClick={redo} disabled={!historyAvailability.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><span aria-hidden="true">↷</span><span>Redo</span></button></div><a className="shop-editor-live-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">View live shop <span aria-hidden="true">↗</span></a><button className="shop-editor-publish-button" type="submit" disabled={form.processing}>{form.processing ? 'Publishing…' : 'Publish'}</button></div>
       </header>
       {formErrorList.length > 0 && <div className="shop-editor-form-errors" role="alert">{formErrorList.map(([key, message]) => <p key={key}>{message}</p>)}</div>}
       {form.wasSuccessful && <div className="shop-editor-form-success" role="status">Your shop changes are live.</div>}
       {compactStructureOpen && <button type="button" className="shop-editor-section-backdrop" aria-label="Close section manager" onClick={() => setCompactStructureOpen(false)} />}
       <div className={`shop-editor-workspace${compactStructureOpen || compactPropertiesOpen ? ' has-open-drawer' : ''}`}>
-        <aside className={`shop-editor-side-panel shop-editor-structure ${structureClass}`} aria-label="Page sections" aria-modal={compactStructureOpen || undefined}>
-          <div className="shop-editor-panel-heading"><div><small>PAGE SECTIONS</small><h2>Storefront</h2></div><span>{layout.sections.length}</span><button type="button" aria-label="Close section manager" onClick={() => setCompactStructureOpen(false)}>×</button></div>
-          <div className="shop-editor-section-list">{layout.sections.map((section, index) => <div className={`shop-editor-section-row${section.id === selectedId && inspector === 'section' ? ' is-selected' : ''}${!section.enabled ? ' is-hidden' : ''}`} key={section.id}><button type="button" className="shop-editor-section-open" onClick={() => { setSelectedId(section.id); setSelectedElement(null); setSelectedStickerId(null); setInspector('section'); setAdvancedPropertiesOpen(false); setCompactStructureOpen(false); }}><span className="shop-editor-section-number">{String(index + 1).padStart(2, '0')}</span><span><b>{sectionDisplayLabel(section)}</b><small>{section.enabled ? sectionTitles[section.type] : 'Hidden'}</small></span></button><div className="shop-editor-section-tools"><button type="button" onClick={() => moveSection(section.id, -1)} disabled={index === 0} aria-label="Move section up">↑</button><button type="button" onClick={() => moveSection(section.id, 1)} disabled={index === layout.sections.length - 1} aria-label="Move section down">↓</button><button type="button" onClick={() => updateSection(section.id, (item) => ({ ...item, enabled: !item.enabled }))} disabled={section.type === 'catalog'} aria-label={section.enabled ? 'Hide section' : 'Show section'}>{section.enabled ? '◉' : '○'}</button></div></div>)}</div>
-          <div className="shop-editor-add-section"><button type="button" disabled={layout.sections.length >= 24} onClick={() => { setSectionMenuOpen(!sectionMenuOpen); setElementMenuOpen(false); }}>＋ Add section</button>{sectionMenuOpen && <div className="shop-editor-add-menu">{addableSections.map((item) => <button type="button" key={item.type} onClick={() => addSection(item.type)}><b>{item.label}</b><small>{item.description}</small></button>)}</div>}</div>
+        <aside className={`shop-editor-side-panel shop-editor-structure ${structureClass}`} role={compactStructureOpen ? 'dialog' : undefined} aria-label="Page sections" aria-modal={compactStructureOpen || undefined}>
+          <div className="shop-editor-panel-heading"><div><small>PAGE SECTIONS</small><h2>Storefront</h2></div><span>{layout.sections.length}</span><button type="button" aria-label="Close section manager" onClick={() => setCompactStructureOpen(false)}><span aria-hidden="true">×</span></button></div>
+          <div className="shop-editor-section-list">{layout.sections.map((section, index) => {
+            const label = sectionDisplayLabel(section);
+            return <div className={`shop-editor-section-row${section.id === selectedId && inspector === 'section' ? ' is-selected' : ''}${!section.enabled ? ' is-hidden' : ''}`} key={section.id}><button type="button" className="shop-editor-section-open" onClick={() => { setSelectedId(section.id); setSelectedElement(null); setSelectedStickerId(null); setInspector('section'); setAdvancedPropertiesOpen(false); setCompactStructureOpen(false); }}><span className="shop-editor-section-number">{String(index + 1).padStart(2, '0')}</span><span><b>{label}</b><small>{section.enabled ? sectionTitles[section.type] : 'Hidden'}</small></span></button><div className="shop-editor-section-tools"><button type="button" onClick={() => moveSection(section.id, -1)} disabled={index === 0} aria-label={`Move ${label} up`}><span aria-hidden="true">↑</span></button><button type="button" onClick={() => moveSection(section.id, 1)} disabled={index === layout.sections.length - 1} aria-label={`Move ${label} down`}><span aria-hidden="true">↓</span></button><button type="button" onClick={() => updateSection(section.id, (item) => ({ ...item, enabled: !item.enabled }))} disabled={section.type === 'catalog'} aria-label={section.enabled ? `Hide ${label}` : `Show ${label}`}><span aria-hidden="true">{section.enabled ? '◉' : '○'}</span></button></div></div>;
+          })}</div>
+          <div className="shop-editor-add-section" ref={sectionMenuRef}><button type="button" aria-expanded={sectionMenuOpen} disabled={layout.sections.length >= 24} onClick={() => { setSectionMenuOpen(!sectionMenuOpen); setElementMenuOpen(false); }}><span aria-hidden="true">＋</span> Add section</button>{sectionMenuOpen && <div className="shop-editor-add-menu">{addableSections.map((item) => <button type="button" key={item.type} onClick={() => addSection(item.type)}><b>{item.label}</b><small>{item.description}</small></button>)}</div>}</div>
           <p className="shop-editor-panel-note">Click a section to edit it. Select an element on the canvas to adjust its style.</p>
         </aside>
 
-        <main className="shop-editor-canvas-panel">
-          <div className="shop-editor-canvas-heading"><div><span>LIVE STOREFRONT PREVIEW</span><b>{device === 'desktop' ? 'Desktop view' : 'Mobile view'}</b></div><div className="shop-editor-canvas-heading-actions"><button type="button" aria-label="Open section manager" aria-expanded={compactStructureOpen} onClick={() => { setCompactStructureOpen(!compactStructureOpen); setCompactPropertiesOpen(false); setElementMenuOpen(false); }}>☷<span>Sections</span></button><button type="button" aria-label="Open properties" aria-expanded={compactPropertiesOpen} onClick={() => { setCompactPropertiesOpen(!compactPropertiesOpen); setCompactStructureOpen(false); setElementMenuOpen(false); }}>⚙<span>Properties</span></button></div><small>The preview uses your real shop page</small></div>
+        <main id="main-content" tabIndex={-1} className="shop-editor-canvas-panel">
+          <div className="shop-editor-canvas-heading"><div><span>LIVE STOREFRONT PREVIEW</span><b>{device === 'desktop' ? 'Desktop view' : 'Mobile view'}</b></div><div className="shop-editor-canvas-heading-actions"><button ref={sectionsTriggerRef} type="button" aria-label="Open section manager" aria-expanded={compactStructureOpen} onClick={() => { setCompactStructureOpen(!compactStructureOpen); setCompactPropertiesOpen(false); setElementMenuOpen(false); }}><span aria-hidden="true">☷</span><span>Sections</span></button><button ref={propertiesTriggerRef} type="button" aria-label="Open properties" aria-expanded={compactPropertiesOpen} onClick={() => { setCompactPropertiesOpen(!compactPropertiesOpen); setCompactStructureOpen(false); setElementMenuOpen(false); }}><span aria-hidden="true">⚙</span><span>Properties</span></button></div><small>The preview uses your real shop page</small></div>
           <div className="shop-editor-canvas-viewport">
             <iframe ref={previewFrameRef} title={`${activeStore.name} storefront preview`} className={`shop-editor-preview-frame shop-editor-preview-frame--${device}`} src={`/${encodeURIComponent(activeStore.slug)}?shop_editor_preview=1`} onLoad={syncLivePreview} />
           </div>
         </main>
 
-        <aside className={`shop-editor-side-panel shop-editor-properties ${inspectorClass}`}>
-          <div className="shop-editor-panel-heading"><div><small>PROPERTIES</small><h2>{selectedSticker ? 'Sticker' : inspector === 'element' && selectedElement ? elementLabels[selectedElement] || (selectedElement.startsWith('catalog:sample-') ? 'Sample product element' : 'Element') : inspector === 'section' ? selected ? sectionDisplayLabel(selected) : sectionTitles.hero : inspector === 'shop' ? 'Shop appearance' : 'Shop footer'}</h2></div><button type="button" aria-label="Close properties" onClick={() => setCompactPropertiesOpen(false)}>×</button></div>
+        <aside className={`shop-editor-side-panel shop-editor-properties ${inspectorClass}`} role={compactPropertiesOpen ? 'dialog' : undefined} aria-label="Element and shop properties" aria-modal={compactPropertiesOpen || undefined}>
+          <div className="shop-editor-panel-heading"><div><small>PROPERTIES</small><h2>{selectedSticker ? 'Sticker' : inspector === 'element' && selectedElement ? elementLabels[selectedElement] || (selectedElement.startsWith('catalog:sample-') ? 'Sample product element' : 'Element') : inspector === 'section' ? selected ? sectionDisplayLabel(selected) : sectionTitles.hero : inspector === 'shop' ? 'Shop appearance' : 'Shop footer'}</h2></div><button type="button" aria-label="Close properties" onClick={() => setCompactPropertiesOpen(false)}><span aria-hidden="true">×</span></button></div>
           <div className="shop-editor-inspector-tabs"><button type="button" className={inspector === 'section' ? 'is-active' : ''} onClick={() => { setInspector('section'); setSelectedElement(null); setSelectedStickerId(null); }}>Section</button><button type="button" className={inspector === 'shop' ? 'is-active' : ''} onClick={() => { setInspector('shop'); setSelectedElement(null); setSelectedStickerId(null); }}>Shop</button><button type="button" className={inspector === 'footer' ? 'is-active' : ''} onClick={() => { setInspector('footer'); setSelectedElement(null); setSelectedStickerId(null); }}>Footer</button></div>
 
           {selectedSticker ? <div className="shop-editor-property-fields">

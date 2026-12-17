@@ -35,7 +35,8 @@ export default function CategoryScroller({
   const scroller = useRef<HTMLDivElement>(null);
 
   function scrollCategories() {
-    scroller.current?.scrollBy({ left: scroller.current.clientWidth * 0.78, behavior: 'smooth' });
+    const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scroller.current?.scrollBy({ left: scroller.current.clientWidth * 0.78, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   }
 
   const allCategoryImage = categoryImages[allLabel] ?? categoryImages['All finds'];

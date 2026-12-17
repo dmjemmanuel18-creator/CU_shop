@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, PropsWithChildren } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import Icon from './Icon';
@@ -83,11 +83,22 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
   const { auth, flash, errors } = usePage<SharedProps>().props;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [copiedCreds, setCopiedCreds] = useState(false);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const sidebarCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasMobileOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!mobileOpen) {
+      if (wasMobileOpenRef.current) {
+        wasMobileOpenRef.current = false;
+        mobileMenuBtnRef.current?.focus();
+      }
+      return;
+    }
+    wasMobileOpenRef.current = true;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    sidebarCloseBtnRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMobileOpen(false);
     };
@@ -123,6 +134,7 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
 
   return (
     <div className="admin-shell platform-admin-shell">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Head title={`${title} · Platform Admin`} />
       <button className={`admin-mobile-scrim${mobileOpen ? ' is-visible' : ''}`} aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
 
@@ -132,7 +144,7 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
             <img src="/images/campus-store-logo.png" alt="" />
             <span><strong>Campus Store</strong><small>Platform Admin</small></span>
           </Link>
-          <button type="button" className="admin-sidebar-close" aria-label="Close navigation" onClick={() => setMobileOpen(false)}>
+          <button ref={sidebarCloseBtnRef} type="button" className="admin-sidebar-close" aria-label="Close navigation" onClick={() => setMobileOpen(false)}>
             <Icon name="close" size={18} />
           </button>
         </div>
@@ -145,6 +157,7 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
                 key={item.key}
                 href={item.href}
                 className={`admin-nav-link${active === item.key ? ' is-active' : ''}`}
+                aria-current={active === item.key ? 'page' : undefined}
                 onClick={() => setMobileOpen(false)}
               >
                 <Icon name={item.icon} size={18} />
@@ -160,6 +173,7 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
                 key={item.key}
                 href={item.href}
                 className={`admin-nav-link${active === item.key ? ' is-active' : ''}`}
+                aria-current={active === item.key ? 'page' : undefined}
                 onClick={() => setMobileOpen(false)}
               >
                 <Icon name={item.icon} size={18} />
@@ -175,17 +189,17 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
           <div className="admin-account">
             <span className="admin-account-avatar">{(auth.user?.name ?? 'A').slice(0, 1).toUpperCase()}</span>
             <Link className="admin-account-copy" href="/profile"><strong>{auth.user?.name ?? 'Admin'}</strong><small>Platform admin</small></Link>
-            <button type="button" className="admin-account-menu" aria-label="Log out" onClick={() => router.post('/logout')}>↗</button>
+            <button type="button" className="admin-account-menu" aria-label="Log out" onClick={() => router.post('/logout')}><span aria-hidden="true">↗</span></button>
           </div>
         </div>
       </aside>
 
-      <main className="admin-main">
+      <main id="main-content" tabIndex={-1} className="admin-main">
         <header className="admin-topbar">
-          <button className="admin-mobile-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}>
+          <button ref={mobileMenuBtnRef} className="admin-mobile-menu" type="button" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}>
             <Icon name="menu" size={21} />
           </button>
-          <strong className="platform-topbar-title">{title}</strong>
+          <h1 className="platform-topbar-title">{title}</h1>
           <div className="admin-topbar-actions">
             <NotificationBell />
             <span className="admin-status-pill is-live"><i />Platform Admin</span>

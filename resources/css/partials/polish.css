@@ -1018,6 +1018,12 @@
     top: -4px;
 }
 
+/* 11. Platform admin topbar h1 reset */
+h1.platform-topbar-title {
+    margin: 0;
+    line-height: 1.2;
+}
+
 
 
 

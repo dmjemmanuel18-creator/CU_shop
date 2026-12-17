@@ -45,42 +45,37 @@ export default function PaginationControls({
   });
 
   return (
-    <div
-      className={`mt-4 flex flex-col gap-2.5 border-t border-slate-200/80 pt-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between ${className}`}
-    >
-      <div>
+    <nav aria-label={`${label} pagination`} className={`campus-pagination ${className}`.trim()}>
+      <div className="campus-pagination__summary">
         {from != null && to != null ? (
           <span>
-            Showing <strong className="font-semibold text-slate-900">{from}</strong>–
-            <strong className="font-semibold text-slate-900">{to}</strong> of{' '}
-            <strong className="font-semibold text-slate-900">{total}</strong> {label}
+            Showing <strong>{from}</strong>–<strong>{to}</strong> of <strong>{total}</strong> {label}
           </span>
         ) : (
           <span>
-            Page <strong className="font-semibold text-slate-900">{current_page}</strong> of{' '}
-            <strong className="font-semibold text-slate-900">{last_page}</strong> ({total} {label})
+            Page <strong>{current_page}</strong> of <strong>{last_page}</strong> ({total} {label})
           </span>
         )}
       </div>
 
       {last_page > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="campus-pagination__controls">
           <button
             type="button"
             disabled={!prev_page_url}
             onClick={() => visit(prev_page_url)}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+            className="campus-pagination__btn"
           >
             Previous
           </button>
 
           {pageLinks.length > 0 && (
-            <div className="hidden items-center gap-1 sm:flex">
+            <div className="campus-pagination__pages">
               {pageLinks.map((link, idx) => {
                 const text = cleanLinkLabel(link.label);
                 if (text === '...') {
                   return (
-                    <span key={`dots-${idx}`} className="px-1.5 text-slate-400">
+                    <span key={`dots-${idx}`} className="campus-pagination__dots" aria-hidden="true">
                       …
                     </span>
                   );
@@ -90,12 +85,10 @@ export default function PaginationControls({
                     key={`${text}-${idx}`}
                     type="button"
                     disabled={!link.url || link.active}
+                    aria-current={link.active ? 'page' : undefined}
+                    aria-label={`Page ${text}`}
                     onClick={() => visit(link.url)}
-                    className={`min-w-[2rem] rounded-lg px-2 py-1.5 font-medium transition ${
-                      link.active
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
+                    className={`campus-pagination__btn campus-pagination__page${link.active ? ' is-active' : ''}`}
                   >
                     {text}
                   </button>
@@ -108,12 +101,12 @@ export default function PaginationControls({
             type="button"
             disabled={!next_page_url}
             onClick={() => visit(next_page_url)}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+            className="campus-pagination__btn"
           >
             Next
           </button>
         </div>
       )}
-    </div>
+    </nav>
   );
 }

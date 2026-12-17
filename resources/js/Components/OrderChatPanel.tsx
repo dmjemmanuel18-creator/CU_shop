@@ -74,7 +74,7 @@ export default function OrderChatPanel({ orderNumber, messages: initialMessages,
         <small>{messages.length} {messages.length === 1 ? 'message' : 'messages'}</small>
       </div>
 
-      <div className="order-chat-thread">
+      <div className="order-chat-thread" role="log" aria-live="polite" aria-label="Order messages">
         {messages.length === 0 ? (
           <p className="order-chat-empty">No in-app messages yet.</p>
         ) : (
@@ -100,6 +100,7 @@ export default function OrderChatPanel({ orderNumber, messages: initialMessages,
         <form onSubmit={submit} className="order-chat-form">
           <textarea
             rows={2}
+            aria-label="Order message"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Write a message about pickup, delivery, or this order..."
@@ -109,6 +110,7 @@ export default function OrderChatPanel({ orderNumber, messages: initialMessages,
           <div className="order-chat-controls">
             <input
               type="file"
+              aria-label="Attach an image"
               accept="image/jpeg,image/png,image/webp"
               onChange={(e) => setAttachment(e.target.files?.[0] ?? null)}
             />
@@ -116,7 +118,7 @@ export default function OrderChatPanel({ orderNumber, messages: initialMessages,
               {sending ? 'Sending…' : 'Send message'}
             </button>
           </div>
-          {error && <small className="account-field-error">{error}</small>}
+          {error && <small className="account-field-error" role="alert">{error}</small>}
         </form>
       )}
     </div>

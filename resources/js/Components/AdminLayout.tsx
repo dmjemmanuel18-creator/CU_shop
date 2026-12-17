@@ -66,6 +66,9 @@ export default function AdminLayout({ title, active, stores, activeStore, action
   const commandDialogRef = useRef<HTMLElement | null>(null);
   const commandInputRef = useRef<HTMLInputElement | null>(null);
   const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const sidebarCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasMobileOpenRef = useRef(false);
   const baseUrl = typeof window === 'undefined' ? '/seller-admin' : window.location.pathname;
   const results = useMemo(() => shortcuts.filter((item) => item.label.toLowerCase().includes(search.toLowerCase())), [search]);
 
@@ -124,9 +127,17 @@ export default function AdminLayout({ title, active, stores, activeStore, action
   }, [searchOpen]);
 
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!mobileOpen) {
+      if (wasMobileOpenRef.current) {
+        wasMobileOpenRef.current = false;
+        mobileMenuBtnRef.current?.focus();
+      }
+      return;
+    }
+    wasMobileOpenRef.current = true;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    sidebarCloseBtnRef.current?.focus();
     return () => {
       document.body.style.overflow = previousOverflow;
     };
@@ -159,6 +170,7 @@ export default function AdminLayout({ title, active, stores, activeStore, action
 
   return (
     <div className="admin-shell">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Head title={`${title} · ${activeStore.name}`}>
         <meta name="theme-color" content="#111827" />
       </Head>
@@ -169,7 +181,7 @@ export default function AdminLayout({ title, active, stores, activeStore, action
             <img src="/images/campus-store-logo.png" alt="" />
             <span><strong>Campus Store</strong><small>Seller workspace</small></span>
           </Link>
-          <button type="button" className="admin-sidebar-close" aria-label="Close navigation" onClick={() => setMobileOpen(false)}>
+          <button ref={sidebarCloseBtnRef} type="button" className="admin-sidebar-close" aria-label="Close navigation" onClick={() => setMobileOpen(false)}>
             <Icon name="close" size={18} />
           </button>
         </div>
@@ -180,15 +192,15 @@ export default function AdminLayout({ title, active, stores, activeStore, action
           <select id="admin-store-switcher" value={activeStore.slug} onChange={(event) => router.visit(`${baseUrl}?store=${encodeURIComponent(event.target.value)}`)} aria-label="Choose a shop">
             {stores.map((store) => <option key={store.id} value={store.slug}>{store.name}</option>)}
           </select>
-          <span className="admin-chevron">⌄</span>
+          <span className="admin-chevron" aria-hidden="true">⌄</span>
         </div>
 
         <nav className="admin-nav" aria-label="Seller admin">
           {navGroups.map((group) => <section className="admin-nav-group" key={group.label}>
             <div className="admin-nav-label">{group.label}</div>
-            {group.links.map((item) => item.key === 'design' && activeStore.billingTier === 'paid' ? <a key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} href={storeHref(item.href)} onClick={openShopEditor}>
+            {group.links.map((item) => item.key === 'design' && activeStore.billingTier === 'paid' ? <a key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} aria-current={active === item.key ? 'page' : undefined} href={storeHref(item.href)} onClick={openShopEditor}>
               <Icon name={item.icon as never} size={18} /><span>{activeStore.billingTier === 'paid' ? item.label : 'Store appearance'}</span>
-            </a> : <Link key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} href={item.key === 'plan' ? planHref : storeHref(item.href)} onClick={() => setMobileOpen(false)}>
+            </a> : <Link key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} aria-current={active === item.key ? 'page' : undefined} href={item.key === 'plan' ? planHref : storeHref(item.href)} onClick={() => setMobileOpen(false)}>
               <Icon name={item.icon as never} size={18} /><span>{item.key === 'design' && activeStore.billingTier !== 'paid' ? 'Store appearance' : item.key === 'plan' && activeStore.billingTier !== 'paid' ? 'Upgrade to Pro' : item.label}</span>
               {item.key === 'orders' && stores.length > 0 && activeStore.ordersCount > 0 && <small>{activeStore.ordersCount}</small>}
             </Link>)}
@@ -201,14 +213,14 @@ export default function AdminLayout({ title, active, stores, activeStore, action
           <div className="admin-account">
             <span className="admin-account-avatar">{(auth.user?.name ?? 'S').slice(0, 1).toUpperCase()}</span>
             <Link className="admin-account-copy" href="/profile"><strong>{auth.user?.name ?? 'Seller account'}</strong><small>Profile & account</small></Link>
-            <button type="button" className="admin-account-menu" aria-label="Log out" title="Log out" onClick={() => router.post('/logout')}>↗</button>
+            <button type="button" className="admin-account-menu" aria-label="Log out" title="Log out" onClick={() => router.post('/logout')}><span aria-hidden="true">↗</span></button>
           </div>
         </div>
       </aside>
 
-      <main className="admin-main">
+      <main id="main-content" tabIndex={-1} className="admin-main">
         <header className="admin-topbar">
-          <button className="admin-mobile-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Icon name="menu" size={21} /></button>
+          <button ref={mobileMenuBtnRef} className="admin-mobile-menu" type="button" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Icon name="menu" size={21} /></button>
           <button ref={searchTriggerRef} className="admin-command-trigger" type="button" onClick={() => setSearchOpen(true)}><Icon name="search" size={17} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
           <div className="admin-topbar-actions"><NotificationBell /><span className="admin-status-pill is-live"><Icon name={activeStore.billingTier === 'paid' ? 'sparkles' : 'store'} size={13} />{activeStore.billingTier === 'paid' ? 'Pro' : 'Basic'}</span><span className={`admin-status-pill ${isLive ? 'is-live' : 'is-draft'}`}><i />{isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">View store <Icon name="external" size={15} /></a></div>
         </header>
@@ -227,7 +239,7 @@ export default function AdminLayout({ title, active, stores, activeStore, action
       {searchOpen && <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
         <section ref={commandDialogRef} className="admin-command-dialog" role="dialog" aria-modal="true" aria-label="Search seller workspace">
           <div className="admin-command-input"><Icon name="search" size={19} /><input ref={commandInputRef} placeholder="Search pages and actions…" value={search} onChange={(event) => setSearch(event.target.value)} /><kbd>ESC</kbd></div>
-          <div className="admin-command-results">{results.length ? results.map((item) => item.key === 'design' ? <a key={item.key} href={storeHref(item.href)} onClick={(event) => { setSearchOpen(false); openShopEditor(event); }}><Icon name={item.icon as never} size={17} /><span>{item.label}</span><span className="admin-command-enter">↗</span></a> : <Link key={item.key} href={storeHref(item.href)} onClick={() => setSearchOpen(false)}><Icon name={item.icon as never} size={17} /><span>{item.label}</span><span className="admin-command-enter">↵</span></Link>) : <p>No matching pages.</p>}</div>
+          <div className="admin-command-results">{results.length ? results.map((item) => item.key === 'design' ? <a key={item.key} href={storeHref(item.href)} onClick={(event) => { setSearchOpen(false); openShopEditor(event); }}><Icon name={item.icon as never} size={17} /><span>{item.label}</span><span className="admin-command-enter" aria-hidden="true">↗</span></a> : <Link key={item.key} href={storeHref(item.href)} onClick={() => setSearchOpen(false)}><Icon name={item.icon as never} size={17} /><span>{item.label}</span><span className="admin-command-enter" aria-hidden="true">↵</span></Link>) : <p>No matching pages.</p>}</div>
         </section>
       </div>}
     </div>

@@ -53,8 +53,8 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
                 </Link>
               )) : (
                 <>
-                  <Link className="hero-product" href="/shops"><ProductArt variant={0} label="Campus"><span className="art-arrow">↗</span></ProductArt><div className="hero-product-info"><span>Campus Store</span><b>Explore campus finds</b><strong>All shops ↗</strong></div></Link>
-                  <Link className="hero-product" href="/explore"><ProductArt variant={1} label="CU"><span className="art-arrow">↗</span></ProductArt><div className="hero-product-info"><span>Student sellers</span><b>Discover something new</b><strong>Explore ↗</strong></div></Link>
+                  <Link className="hero-product" href="/shops"><ProductArt variant={0} label="Campus"><span className="art-arrow" aria-hidden="true">↗</span></ProductArt><div className="hero-product-info"><span>Campus Store</span><b>Explore campus finds</b><strong>All shops <span aria-hidden="true">↗</span></strong></div></Link>
+                  <Link className="hero-product" href="/explore"><ProductArt variant={1} label="CU"><span className="art-arrow" aria-hidden="true">↗</span></ProductArt><div className="hero-product-info"><span>Student sellers</span><b>Discover something new</b><strong>Explore <span aria-hidden="true">↗</span></strong></div></Link>
                 </>
               )}
             </div>
