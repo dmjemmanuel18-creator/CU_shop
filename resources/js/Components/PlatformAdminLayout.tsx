@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, PropsWithChildren } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import AccessibleDialog from './AccessibleDialog';
 import Icon from './Icon';
 import NotificationBell from './NotificationBell';
 import type { SharedProps } from '../types';
@@ -46,36 +47,34 @@ export function AdminReasonModal({
   }
 
   return (
-    <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="admin-dialog-heading">
-          <div>
-            <span className="admin-eyebrow">AUDITED ACTION</span>
-            <h2>{title}</h2>
-          </div>
-          <button type="button" className="admin-dialog-close" onClick={onClose} aria-label="Close">×</button>
+    <AccessibleDialog open={open} onClose={onClose} ariaLabel={title}>
+      <div className="admin-dialog-heading">
+        <div>
+          <span className="admin-eyebrow">AUDITED ACTION</span>
+          <h2>{title}</h2>
         </div>
-        <p className="platform-modal-desc">{description}</p>
-        <form onSubmit={submit} className="admin-form-grid">
-          <label className="admin-field admin-field--wide">
-            Reason (recorded in audit log)
-            <textarea
-              rows={3}
-              required
-              minLength={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Explain why this action is being taken..."
-              autoFocus
-            />
-          </label>
-          <div className="admin-form-actions admin-field--wide">
-            <button type="button" className="admin-button admin-button--outline" onClick={onClose}>Cancel</button>
-            <button type="submit" className="admin-button admin-button--primary">{confirmLabel}</button>
-          </div>
-        </form>
-      </section>
-    </div>
+        <button type="button" className="admin-dialog-close" onClick={onClose} aria-label="Close">×</button>
+      </div>
+      <p className="platform-modal-desc">{description}</p>
+      <form onSubmit={submit} className="admin-form-grid">
+        <label className="admin-field admin-field--wide">
+          Reason (recorded in audit log)
+          <textarea
+            rows={3}
+            required
+            minLength={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Explain why this action is being taken..."
+            autoFocus
+          />
+        </label>
+        <div className="admin-form-actions admin-field--wide">
+          <button type="button" className="admin-button admin-button--outline" onClick={onClose}>Cancel</button>
+          <button type="submit" className="admin-button admin-button--primary">{confirmLabel}</button>
+        </div>
+      </form>
+    </AccessibleDialog>
   );
 }
 

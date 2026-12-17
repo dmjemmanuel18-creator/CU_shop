@@ -41,11 +41,14 @@ export default function ResetPassword({ token, email }: Props) {
               {form.hasErrors && <div className="form-alert" role="alert">{form.errors.email || form.errors.password || 'Check your reset details and try again.'}</div>}
               <form onSubmit={submit} className="auth-form">
                 <label htmlFor="email">Email address</label>
-                <input id="email" type="email" value={form.data.email} onChange={(event) => form.setData('email', event.target.value)} required />
+                <input id="email" type="email" value={form.data.email} aria-invalid={Boolean(form.errors.email)} aria-describedby={form.errors.email ? 'reset-email-error' : undefined} onChange={(event) => form.setData('email', event.target.value)} required />
+                {form.errors.email && <span id="reset-email-error" className="field-error" role="alert">{form.errors.email}</span>}
                 <label htmlFor="password">New password</label>
-                <input id="password" type="password" value={form.data.password} onChange={(event) => form.setData('password', event.target.value)} minLength={8} required autoFocus />
+                <input id="password" type="password" value={form.data.password} aria-invalid={Boolean(form.errors.password)} aria-describedby={form.errors.password ? 'reset-password-error' : undefined} onChange={(event) => form.setData('password', event.target.value)} minLength={8} required autoFocus />
+                {form.errors.password && <span id="reset-password-error" className="field-error" role="alert">{form.errors.password}</span>}
                 <label htmlFor="password_confirmation">Confirm new password</label>
-                <input id="password_confirmation" type="password" value={form.data.password_confirmation} onChange={(event) => form.setData('password_confirmation', event.target.value)} minLength={8} required />
+                <input id="password_confirmation" type="password" value={form.data.password_confirmation} aria-invalid={Boolean(form.errors.password_confirmation)} aria-describedby={form.errors.password_confirmation ? 'reset-password-confirm-error' : undefined} onChange={(event) => form.setData('password_confirmation', event.target.value)} minLength={8} required />
+                {form.errors.password_confirmation && <span id="reset-password-confirm-error" className="field-error" role="alert">{form.errors.password_confirmation}</span>}
                 <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Resetting…' : 'Reset password'} <Icon name="arrow-right" size={15} /></button>
               </form>
               <p className="auth-switch"><Link href="/login">Back to log in</Link></p>

@@ -4,6 +4,7 @@ import { router, useForm } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
 import PaginationControls from '../../Components/PaginationControls';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 import { formatNaira } from '../../lib/format';
 import type { PaginatedData } from '../../types';
 
@@ -135,7 +136,11 @@ export default function Products({ activeStore, stores, products, search, status
       )}
     </section>
 
-    {modalOpen && <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}><section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editing ? 'Edit product' : 'Add product'}>
+    <AccessibleDialog
+      open={modalOpen}
+      onClose={() => setModalOpen(false)}
+      ariaLabel={editing ? 'Edit product' : 'Add product'}
+    >
       <div className="admin-dialog-heading"><div><span className="admin-eyebrow">PRODUCT CATALOG</span><h2>{editing ? 'Edit product' : 'Add a product'}</h2></div><button type="button" className="admin-dialog-close" onClick={() => setModalOpen(false)} aria-label="Close">×</button></div>
       <form onSubmit={submit} className="admin-form-grid">
         <label className="admin-field admin-field--wide">Product name<input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} required maxLength={160} placeholder="e.g. Chicken wrap" />{form.errors.name && <small className="admin-field-error">{form.errors.name}</small>}</label>
@@ -213,6 +218,6 @@ export default function Products({ activeStore, stores, products, search, status
         <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={form.data.is_active} onChange={(event) => form.setData('is_active', event.target.checked)} /><span><strong>Show this product in my store</strong><small>You can pause it later without deleting the listing.</small></span></label>
         <div className="admin-form-actions admin-field--wide"><button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button><button type="submit" className="admin-button admin-button--primary" disabled={form.processing}>{form.processing ? 'Saving…' : editing ? 'Save changes' : 'Add product'}</button></div>
       </form>
-    </section></div>}
+    </AccessibleDialog>
   </AdminLayout>;
 }

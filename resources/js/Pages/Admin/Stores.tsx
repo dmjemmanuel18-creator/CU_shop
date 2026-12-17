@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import PlatformAdminLayout, { AdminReasonModal, type AdminBadges } from '../../Components/PlatformAdminLayout';
 import PaginationControls from '../../Components/PaginationControls';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 import type { PaginatedData } from '../../types';
 
 type LinkedAccount = {
@@ -543,218 +544,216 @@ export default function Stores({
         <PaginationControls pagination={verificationRequests} label="verification requests" />
       </section>
 
-      {storeDialogOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setStoreDialogOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editingStore ? 'Edit shop' : 'Create shop'}>
-            <div className="admin-dialog-heading">
-              <div><span className="admin-eyebrow">SHOP MANAGEMENT</span><h2>{editingStore ? `Edit ${editingStore.name}` : 'Create shop & assign owner'}</h2></div>
-              <button type="button" className="admin-dialog-close" onClick={() => setStoreDialogOpen(false)} aria-label="Close">×</button>
-            </div>
-            <form onSubmit={submitStore} className="admin-form-grid">
-              {!editingStore && (
-                <>
-                  <label className="admin-field admin-field--wide">
-                    Owner assignment
-                    <select value={storeForm.data.owner_mode} onChange={(e) => storeForm.setData('owner_mode', e.target.value as 'existing' | 'create')}>
-                      <option value="create">Create a new Gmail + password login for this shop</option>
-                      <option value="existing">Link an existing user account</option>
-                    </select>
-                  </label>
-                  {storeForm.data.owner_mode === 'create' ? (
-                    <>
-                      <label className="admin-field">Owner full name<input value={storeForm.data.owner_name} onChange={(e) => storeForm.setData('owner_name', e.target.value)} required /></label>
-                      <label className="admin-field">Owner Gmail / email<input type="email" value={storeForm.data.owner_email} onChange={(e) => storeForm.setData('owner_email', e.target.value)} required />{storeForm.errors.owner_email && <small className="admin-field-error">{storeForm.errors.owner_email}</small>}</label>
-                      <label className="admin-field admin-field--wide">
-                        Login password
-                        <span style={{ display: 'flex', gap: 8 }}>
-                          <input value={storeForm.data.owner_password} onChange={(e) => storeForm.setData('owner_password', e.target.value)} required minLength={8} style={{ flex: 1 }} />
-                          <button type="button" className="admin-button admin-button--outline" onClick={() => storeForm.setData('owner_password', generateStrongPassword())}>Generate</button>
-                        </span>
-                      </label>
-                    </>
-                  ) : (
-                    <label className="admin-field admin-field--wide">
-                      Existing user
-                      <select value={storeForm.data.owner_user_id} onChange={(e) => storeForm.setData('owner_user_id', e.target.value)}>
-                        <option value="">Choose user account</option>
-                        {userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
-                      </select>
-                      {storeForm.errors.owner_email && <small className="admin-field-error">{storeForm.errors.owner_email}</small>}
-                    </label>
-                  )}
-                </>
-              )}
-
-              <label className="admin-field">Shop name<input value={storeForm.data.name} onChange={(e) => storeForm.setData('name', e.target.value)} required />{storeForm.errors.name && <small className="admin-field-error">{storeForm.errors.name}</small>}</label>
-              <label className="admin-field">URL slug<input value={storeForm.data.slug} onChange={(e) => storeForm.setData('slug', e.target.value)} placeholder="auto-from-name" required={Boolean(editingStore)} />{storeForm.errors.slug && <small className="admin-field-error">{storeForm.errors.slug}</small>}</label>
-              <label className="admin-field">Category<select value={storeForm.data.category} onChange={(e) => storeForm.setData('category', e.target.value)}>{categories.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-              <label className="admin-field">Business type<select value={storeForm.data.business_type} onChange={(e) => storeForm.setData('business_type', e.target.value)}>{Object.entries(businessTypes).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
-              <label className="admin-field">WhatsApp number<input value={storeForm.data.whatsapp_number} onChange={(e) => storeForm.setData('whatsapp_number', e.target.value)} required placeholder="+2348000000000" /></label>
-              <label className="admin-field">Campus zone<select value={storeForm.data.campus_zone} onChange={(e) => storeForm.setData('campus_zone', e.target.value)}><option value="">Select zone</option>{campusZones.map((z) => <option key={z} value={z}>{z}</option>)}</select></label>
-              <label className="admin-field">Plan tier<select value={storeForm.data.billing_tier} onChange={(e) => storeForm.setData('billing_tier', e.target.value)}><option value="basic">Basic</option><option value="paid">Pro (paid)</option></select></label>
-              <label className="admin-field">Status<select value={storeForm.data.status} onChange={(e) => storeForm.setData('status', e.target.value)}><option value="active">Active</option><option value="draft">Draft</option></select></label>
-              <label className="admin-field">Verification<select value={storeForm.data.verification_status} onChange={(e) => storeForm.setData('verification_status', e.target.value)}><option value="verified">Verified</option><option value="pending">Pending</option><option value="rejected">Rejected</option></select></label>
-              <label className="admin-field">Accent color<input type="color" value={storeForm.data.accent_color} onChange={(e) => storeForm.setData('accent_color', e.target.value)} /></label>
-              <label className="admin-field admin-field--wide">Tagline<input value={storeForm.data.tagline} onChange={(e) => storeForm.setData('tagline', e.target.value)} /></label>
-              <label className="admin-field admin-field--wide">Bio<textarea rows={2} value={storeForm.data.bio} onChange={(e) => storeForm.setData('bio', e.target.value)} /></label>
-              <label className="admin-checkbox-field"><input type="checkbox" checked={storeForm.data.is_active} onChange={(e) => storeForm.setData('is_active', e.target.checked)} /><span><strong>Publicly active</strong></span></label>
-              <label className="admin-checkbox-field"><input type="checkbox" checked={storeForm.data.offers_pickup} onChange={(e) => storeForm.setData('offers_pickup', e.target.checked)} /><span><strong>Campus pickup</strong></span></label>
-
-              <div className="admin-form-actions admin-field--wide">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => setStoreDialogOpen(false)}>Cancel</button>
-                <button type="submit" className="admin-button admin-button--primary" disabled={storeForm.processing}>{storeForm.processing ? 'Saving…' : editingStore ? 'Save shop' : 'Create shop'}</button>
-              </div>
-            </form>
-          </section>
+      <AccessibleDialog
+        open={storeDialogOpen}
+        onClose={() => setStoreDialogOpen(false)}
+        ariaLabel={editingStore ? 'Edit shop' : 'Create shop'}
+      >
+        <div className="admin-dialog-heading">
+          <div><span className="admin-eyebrow">SHOP MANAGEMENT</span><h2>{editingStore ? `Edit ${editingStore.name}` : 'Create shop & assign owner'}</h2></div>
+          <button type="button" className="admin-dialog-close" onClick={() => setStoreDialogOpen(false)} aria-label="Close">×</button>
         </div>
-      )}
-
-      {accessStore && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setAccessStore(null); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={`Gmail access for ${accessStore.name}`}>
-            <div className="admin-dialog-heading">
-              <div>
-                <span className="admin-eyebrow">GMAIL ACCESS &amp; CREDENTIALS</span>
-                <h2>{accessStore.name}</h2>
-              </div>
-              <button type="button" className="admin-dialog-close" onClick={() => setAccessStore(null)} aria-label="Close">×</button>
-            </div>
-
-            <div style={{ marginBottom: 16 }}>
-              <strong style={{ fontSize: 13 }}>Currently linked accounts</strong>
-              <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                {accessStore.linkedAccounts.map((acc) => (
-                  <div key={acc.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: 10, borderRadius: 10, border: '1px solid #e2e8f0' }}>
-                    <div>
-                      <strong>{acc.name}</strong> <span className="admin-tag">{acc.accessRole}</span>
-                      <div><small>{acc.email}</small></div>
-                    </div>
-                    <div className="platform-inline-actions">
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => { setResetTargetUser(acc); setResetPassword(generateStrongPassword()); }}>Reset password</button>
-                      {acc.accessRole !== 'owner' && (
-                        <>
-                          <button
-                            type="button"
-                            className="admin-button admin-button--outline"
-                            onClick={() => router.put(`/admin/stores/${encodeURIComponent(accessStore.slug)}/access/${acc.id}`, { access_role: 'owner' }, { preserveScroll: true, onSuccess: () => setAccessStore(null) })}
-                          >
-                            Make owner
-                          </button>
-                          <button
-                            type="button"
-                            className="admin-button admin-button--outline"
-                            onClick={() => router.delete(`/admin/stores/${encodeURIComponent(accessStore.slug)}/access/${acc.id}`, { preserveScroll: true, onSuccess: () => setAccessStore(null) })}
-                          >
-                            Unlink
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {resetTargetUser && (
-              <div style={{ marginBottom: 16, padding: 12, borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1' }}>
-                <strong style={{ fontSize: 13 }}>Set new login password for {resetTargetUser.email}</strong>
-                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                  <input value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} minLength={8} style={{ flex: 1 }} />
-                  <button
-                    type="button"
-                    className="admin-button admin-button--primary"
-                    onClick={() => router.put(`/admin/stores/${encodeURIComponent(accessStore.slug)}/access/${resetTargetUser.id}`, { access_role: resetTargetUser.accessRole, new_password: resetPassword }, { preserveScroll: true, onSuccess: () => setAccessStore(null) })}
-                  >
-                    Save password
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <form onSubmit={submitAccessGrant} className="admin-form-grid">
+        <form onSubmit={submitStore} className="admin-form-grid">
+          {!editingStore && (
+            <>
               <label className="admin-field admin-field--wide">
-                Provisioning mode
-                <select value={accessForm.data.mode} onChange={(e) => accessForm.setData('mode', e.target.value as 'create' | 'link')}>
-                  <option value="create">Create a brand-new Gmail + password login for this shop</option>
-                  <option value="link">Link an existing Gmail/account (with optional password reset)</option>
+                Owner assignment
+                <select value={storeForm.data.owner_mode} onChange={(e) => storeForm.setData('owner_mode', e.target.value as 'existing' | 'create')}>
+                  <option value="create">Create a new Gmail + password login for this shop</option>
+                  <option value="existing">Link an existing user account</option>
                 </select>
               </label>
-
-              {accessForm.data.mode === 'create' ? (
+              {storeForm.data.owner_mode === 'create' ? (
                 <>
-                  <label className="admin-field">Full name<input value={accessForm.data.name} onChange={(e) => accessForm.setData('name', e.target.value)} required /></label>
-                  <label className="admin-field">Gmail / email<input type="email" value={accessForm.data.email} onChange={(e) => accessForm.setData('email', e.target.value)} required />{accessForm.errors.email && <small className="admin-field-error">{accessForm.errors.email}</small>}</label>
+                  <label className="admin-field">Owner full name<input value={storeForm.data.owner_name} onChange={(e) => storeForm.setData('owner_name', e.target.value)} required /></label>
+                  <label className="admin-field">Owner Gmail / email<input type="email" value={storeForm.data.owner_email} onChange={(e) => storeForm.setData('owner_email', e.target.value)} required />{storeForm.errors.owner_email && <small className="admin-field-error">{storeForm.errors.owner_email}</small>}</label>
                   <label className="admin-field admin-field--wide">
-                    Login password (min 8 chars)
+                    Login password
                     <span style={{ display: 'flex', gap: 8 }}>
-                      <input value={accessForm.data.password} onChange={(e) => accessForm.setData('password', e.target.value)} required minLength={8} style={{ flex: 1 }} />
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => accessForm.setData('password', generateStrongPassword())}>Generate</button>
+                      <input value={storeForm.data.owner_password} onChange={(e) => storeForm.setData('owner_password', e.target.value)} required minLength={8} style={{ flex: 1 }} />
+                      <button type="button" className="admin-button admin-button--outline" onClick={() => storeForm.setData('owner_password', generateStrongPassword())}>Generate</button>
                     </span>
                   </label>
                 </>
               ) : (
-                <>
-                  <label className="admin-field admin-field--wide">
-                    Select existing account
-                    <select value={accessForm.data.user_id} onChange={(e) => accessForm.setData('user_id', e.target.value)}>
-                      <option value="">Or type email below</option>
-                      {userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
-                    </select>
-                  </label>
-                  <label className="admin-field">Or lookup by email<input type="email" value={accessForm.data.email} onChange={(e) => accessForm.setData('email', e.target.value)} />{accessForm.errors.email && <small className="admin-field-error">{accessForm.errors.email}</small>}</label>
-                  <label className="admin-field">Optional new password<input value={accessForm.data.new_password} onChange={(e) => accessForm.setData('new_password', e.target.value)} minLength={8} placeholder="Leave blank to keep existing" /></label>
-                </>
+                <label className="admin-field admin-field--wide">
+                  Existing user
+                  <select value={storeForm.data.owner_user_id} onChange={(e) => storeForm.setData('owner_user_id', e.target.value)}>
+                    <option value="">Choose user account</option>
+                    {userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
+                  </select>
+                  {storeForm.errors.owner_email && <small className="admin-field-error">{storeForm.errors.owner_email}</small>}
+                </label>
               )}
+            </>
+          )}
 
-              <label className="admin-field">
-                Shop role
-                <select value={accessForm.data.access_role} onChange={(e) => accessForm.setData('access_role', e.target.value as 'owner' | 'manager')}>
-                  <option value="manager">Shop Manager (shared dashboard login)</option>
-                  <option value="owner">Primary Owner (transfers ownership)</option>
-                </select>
-              </label>
+          <label className="admin-field">Shop name<input value={storeForm.data.name} onChange={(e) => storeForm.setData('name', e.target.value)} required />{storeForm.errors.name && <small className="admin-field-error">{storeForm.errors.name}</small>}</label>
+          <label className="admin-field">URL slug<input value={storeForm.data.slug} onChange={(e) => storeForm.setData('slug', e.target.value)} placeholder="auto-from-name" required={Boolean(editingStore)} />{storeForm.errors.slug && <small className="admin-field-error">{storeForm.errors.slug}</small>}</label>
+          <label className="admin-field">Category<select value={storeForm.data.category} onChange={(e) => storeForm.setData('category', e.target.value)}>{categories.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+          <label className="admin-field">Business type<select value={storeForm.data.business_type} onChange={(e) => storeForm.setData('business_type', e.target.value)}>{Object.entries(businessTypes).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
+          <label className="admin-field">WhatsApp number<input value={storeForm.data.whatsapp_number} onChange={(e) => storeForm.setData('whatsapp_number', e.target.value)} required placeholder="+2348000000000" /></label>
+          <label className="admin-field">Campus zone<select value={storeForm.data.campus_zone} onChange={(e) => storeForm.setData('campus_zone', e.target.value)}><option value="">Select zone</option>{campusZones.map((z) => <option key={z} value={z}>{z}</option>)}</select></label>
+          <label className="admin-field">Plan tier<select value={storeForm.data.billing_tier} onChange={(e) => storeForm.setData('billing_tier', e.target.value)}><option value="basic">Basic</option><option value="paid">Pro (paid)</option></select></label>
+          <label className="admin-field">Status<select value={storeForm.data.status} onChange={(e) => storeForm.setData('status', e.target.value)}><option value="active">Active</option><option value="draft">Draft</option></select></label>
+          <label className="admin-field">Verification<select value={storeForm.data.verification_status} onChange={(e) => storeForm.setData('verification_status', e.target.value)}><option value="verified">Verified</option><option value="pending">Pending</option><option value="rejected">Rejected</option></select></label>
+          <label className="admin-field">Accent color<input type="color" value={storeForm.data.accent_color} onChange={(e) => storeForm.setData('accent_color', e.target.value)} /></label>
+          <label className="admin-field admin-field--wide">Tagline<input value={storeForm.data.tagline} onChange={(e) => storeForm.setData('tagline', e.target.value)} /></label>
+          <label className="admin-field admin-field--wide">Bio<textarea rows={2} value={storeForm.data.bio} onChange={(e) => storeForm.setData('bio', e.target.value)} /></label>
+          <label className="admin-checkbox-field"><input type="checkbox" checked={storeForm.data.is_active} onChange={(e) => storeForm.setData('is_active', e.target.checked)} /><span><strong>Publicly active</strong></span></label>
+          <label className="admin-checkbox-field"><input type="checkbox" checked={storeForm.data.offers_pickup} onChange={(e) => storeForm.setData('offers_pickup', e.target.checked)} /><span><strong>Campus pickup</strong></span></label>
 
-              <label className="admin-checkbox-field admin-field--wide">
-                <input type="checkbox" checked={accessForm.data.grant_shop_access} onChange={(e) => accessForm.setData('grant_shop_access', e.target.checked)} />
-                <span><strong>Activate shop access &amp; email</strong><small>Ensures this account is verified and unlocked for seller admin immediately.</small></span>
-              </label>
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setStoreDialogOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={storeForm.processing}>{storeForm.processing ? 'Saving…' : editingStore ? 'Save shop' : 'Create shop'}</button>
+          </div>
+        </form>
+      </AccessibleDialog>
 
-              <div className="admin-form-actions admin-field--wide">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => setAccessStore(null)}>Close</button>
-                <button type="submit" className="admin-button admin-button--primary" disabled={accessForm.processing}>{accessForm.processing ? 'Saving…' : 'Grant login access'}</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
-
-      {vrDialogOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setVrDialogOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label="Verification record">
-            <div className="admin-dialog-heading">
-              <div><span className="admin-eyebrow">VERIFICATION CRUD</span><h2>{editingVr ? `Edit verification #${editingVr.id}` : 'Add verification record'}</h2></div>
-              <button type="button" className="admin-dialog-close" onClick={() => setVrDialogOpen(false)} aria-label="Close">×</button>
+      {accessStore && (
+        <AccessibleDialog
+          open={Boolean(accessStore)}
+          onClose={() => setAccessStore(null)}
+          ariaLabel={`Gmail access for ${accessStore.name}`}
+        >
+          <div className="admin-dialog-heading">
+            <div>
+              <span className="admin-eyebrow">GMAIL ACCESS &amp; CREDENTIALS</span>
+              <h2>{accessStore.name}</h2>
             </div>
-            <form onSubmit={submitVr} className="admin-form-grid">
-              {!editingVr && (
-                <>
-                  <label className="admin-field">Shop<select value={vrForm.data.store_id} onChange={(e) => vrForm.setData('store_id', e.target.value)} required>{storeOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-                  <label className="admin-field">Method<select value={vrForm.data.method} onChange={(e) => vrForm.setData('method', e.target.value)}><option value="student_email">student_email</option><option value="document">document</option></select></label>
-                </>
-              )}
-              <label className="admin-field">Status<select value={vrForm.data.status} onChange={(e) => vrForm.setData('status', e.target.value)}><option value="pending">pending</option><option value="approved">approved</option><option value="rejected">rejected</option></select></label>
-              <label className="admin-field">Student email<input type="email" value={vrForm.data.student_email} onChange={(e) => vrForm.setData('student_email', e.target.value)} /></label>
-              <label className="admin-field">Document type<input value={vrForm.data.document_type} onChange={(e) => vrForm.setData('document_type', e.target.value)} /></label>
-              <label className="admin-field">Matric/Reg No.<input value={vrForm.data.matric_number} onChange={(e) => vrForm.setData('matric_number', e.target.value)} placeholder="25XX00000/2X0XXXX" /></label>
-              <label className="admin-field admin-field--wide">Review note<textarea rows={2} value={vrForm.data.review_note} onChange={(e) => vrForm.setData('review_note', e.target.value)} /></label>
-              <div className="admin-form-actions admin-field--wide">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => setVrDialogOpen(false)}>Cancel</button>
-                <button type="submit" className="admin-button admin-button--primary" disabled={vrForm.processing}>Save record</button>
+            <button type="button" className="admin-dialog-close" onClick={() => setAccessStore(null)} aria-label="Close">×</button>
+          </div>
+
+          <div style={{ marginBottom: 16 }}>
+            <strong style={{ fontSize: 13 }}>Currently linked accounts</strong>
+            <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+              {accessStore.linkedAccounts.map((acc) => (
+                <div key={acc.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: 10, borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                  <div>
+                    <strong>{acc.name}</strong> <span className="admin-tag">{acc.accessRole}</span>
+                    <div><small>{acc.email}</small></div>
+                  </div>
+                  <div className="platform-inline-actions">
+                    <button type="button" className="admin-button admin-button--outline" onClick={() => { setResetTargetUser(acc); setResetPassword(generateStrongPassword()); }}>Reset password</button>
+                    {acc.accessRole !== 'owner' && (
+                      <>
+                        <button
+                          type="button"
+                          className="admin-button admin-button--outline"
+                          onClick={() => router.put(`/admin/stores/${encodeURIComponent(accessStore.slug)}/access/${acc.id}`, { access_role: 'owner' }, { preserveScroll: true, onSuccess: () => setAccessStore(null) })}
+                        >
+                          Make owner
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-button admin-button--outline"
+                          onClick={() => router.delete(`/admin/stores/${encodeURIComponent(accessStore.slug)}/access/${acc.id}`, { preserveScroll: true, onSuccess: () => setAccessStore(null) })}
+                        >
+                          Unlink
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {resetTargetUser && (
+            <div style={{ marginBottom: 16, padding: 12, borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1' }}>
+              <strong style={{ fontSize: 13 }}>Set new login password for {resetTargetUser.email}</strong>
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <input value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} minLength={8} style={{ flex: 1 }} />
+                <button
+                  type="button"
+                  className="admin-button admin-button--primary"
+                  onClick={() => router.put(`/admin/stores/${encodeURIComponent(accessStore.slug)}/access/${resetTargetUser.id}`, { access_role: resetTargetUser.accessRole, new_password: resetPassword }, { preserveScroll: true, onSuccess: () => setAccessStore(null) })}
+                >
+                  Save password
+                </button>
               </div>
-            </form>
-          </section>
-        </div>
+            </div>
+          )}
+
+          <form onSubmit={submitAccessGrant} className="admin-form-grid">
+            <label className="admin-field admin-field--wide">
+              Provisioning mode
+              <select value={accessForm.data.mode} onChange={(e) => accessForm.setData('mode', e.target.value as 'create' | 'link')}>
+                <option value="create">Create a brand-new Gmail + password login for this shop</option>
+                <option value="link">Link an existing Gmail/account (with optional password reset)</option>
+              </select>
+            </label>
+
+            {accessForm.data.mode === 'create' ? (
+              <>
+                <label className="admin-field">Full name<input value={accessForm.data.name} onChange={(e) => accessForm.setData('name', e.target.value)} required /></label>
+                <label className="admin-field">Gmail / email<input type="email" value={accessForm.data.email} onChange={(e) => accessForm.setData('email', e.target.value)} required />{accessForm.errors.email && <small className="admin-field-error">{accessForm.errors.email}</small>}</label>
+                <label className="admin-field admin-field--wide">
+                  Login password (min 8 chars)
+                  <span style={{ display: 'flex', gap: 8 }}>
+                    <input value={accessForm.data.password} onChange={(e) => accessForm.setData('password', e.target.value)} required minLength={8} style={{ flex: 1 }} />
+                    <button type="button" className="admin-button admin-button--outline" onClick={() => accessForm.setData('password', generateStrongPassword())}>Generate</button>
+                  </span>
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="admin-field admin-field--wide">
+                  Select existing account
+                  <select value={accessForm.data.user_id} onChange={(e) => accessForm.setData('user_id', e.target.value)}>
+                    <option value="">Or type email below</option>
+                    {userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
+                  </select>
+                </label>
+                <label className="admin-field">Or lookup by email<input type="email" value={accessForm.data.email} onChange={(e) => accessForm.setData('email', e.target.value)} />{accessForm.errors.email && <small className="admin-field-error">{accessForm.errors.email}</small>}</label>
+                <label className="admin-field">Optional new password<input value={accessForm.data.new_password} onChange={(e) => accessForm.setData('new_password', e.target.value)} minLength={8} placeholder="Leave blank to keep existing" /></label>
+              </>
+            )}
+
+            <label className="admin-field">
+              Shop role
+              <select value={accessForm.data.access_role} onChange={(e) => accessForm.setData('access_role', e.target.value as 'owner' | 'manager')}>
+                <option value="manager">Shop Manager (shared dashboard login)</option>
+                <option value="owner">Primary Owner (transfers ownership)</option>
+              </select>
+            </label>
+
+            <label className="admin-checkbox-field admin-field--wide">
+              <input type="checkbox" checked={accessForm.data.grant_shop_access} onChange={(e) => accessForm.setData('grant_shop_access', e.target.checked)} />
+              <span><strong>Activate shop access &amp; email</strong><small>Ensures this account is verified and unlocked for seller admin immediately.</small></span>
+            </label>
+
+            <div className="admin-form-actions admin-field--wide">
+              <button type="button" className="admin-button admin-button--outline" onClick={() => setAccessStore(null)}>Close</button>
+              <button type="submit" className="admin-button admin-button--primary" disabled={accessForm.processing}>{accessForm.processing ? 'Saving…' : 'Grant login access'}</button>
+            </div>
+          </form>
+        </AccessibleDialog>
       )}
+
+      <AccessibleDialog open={vrDialogOpen} onClose={() => setVrDialogOpen(false)} ariaLabel="Verification record">
+        <div className="admin-dialog-heading">
+          <div><span className="admin-eyebrow">VERIFICATION CRUD</span><h2>{editingVr ? `Edit verification #${editingVr.id}` : 'Add verification record'}</h2></div>
+          <button type="button" className="admin-dialog-close" onClick={() => setVrDialogOpen(false)} aria-label="Close">×</button>
+        </div>
+        <form onSubmit={submitVr} className="admin-form-grid">
+          {!editingVr && (
+            <>
+              <label className="admin-field">Shop<select value={vrForm.data.store_id} onChange={(e) => vrForm.setData('store_id', e.target.value)} required>{storeOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+              <label className="admin-field">Method<select value={vrForm.data.method} onChange={(e) => vrForm.setData('method', e.target.value)}><option value="student_email">student_email</option><option value="document">document</option></select></label>
+            </>
+          )}
+          <label className="admin-field">Status<select value={vrForm.data.status} onChange={(e) => vrForm.setData('status', e.target.value)}><option value="pending">pending</option><option value="approved">approved</option><option value="rejected">rejected</option></select></label>
+          <label className="admin-field">Student email<input type="email" value={vrForm.data.student_email} onChange={(e) => vrForm.setData('student_email', e.target.value)} /></label>
+          <label className="admin-field">Document type<input value={vrForm.data.document_type} onChange={(e) => vrForm.setData('document_type', e.target.value)} /></label>
+          <label className="admin-field">Matric/Reg No.<input value={vrForm.data.matric_number} onChange={(e) => vrForm.setData('matric_number', e.target.value)} placeholder="25XX00000/2X0XXXX" /></label>
+          <label className="admin-field admin-field--wide">Review note<textarea rows={2} value={vrForm.data.review_note} onChange={(e) => vrForm.setData('review_note', e.target.value)} /></label>
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setVrDialogOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={vrForm.processing}>Save record</button>
+          </div>
+        </form>
+      </AccessibleDialog>
 
       <AdminReasonModal
         open={Boolean(modal)}

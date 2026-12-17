@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import PlatformAdminLayout, { AdminReasonModal, type AdminBadges } from '../../Components/PlatformAdminLayout';
 import PaginationControls from '../../Components/PaginationControls';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 import type { PaginatedData } from '../../types';
 
 type ReportRow = {
@@ -266,61 +267,61 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
         <PaginationControls pagination={reviews} label="reviews" />
       </section>
 
-      {reportCrudOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setReportCrudOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editingReport ? 'Edit report' : 'Create report'}>
-            <div className="admin-dialog-heading">
-              <div><span className="admin-eyebrow">REPORT CRUD</span><h2>{editingReport ? `Edit report #${editingReport.id}` : 'Create report'}</h2></div>
-              <button type="button" className="admin-dialog-close" onClick={() => setReportCrudOpen(false)} aria-label="Close">×</button>
-            </div>
-            <form onSubmit={submitReportCrud} className="admin-form-grid">
-              {!editingReport && (
-                <>
-                  <label className="admin-field">Target type<select value={reportForm.data.reportable_type} onChange={(e) => reportForm.setData('reportable_type', e.target.value)}><option value="store">store</option><option value="product">product</option><option value="review">review</option></select></label>
-                  <label className="admin-field">Target ID<input type="number" min="1" value={reportForm.data.reportable_id} onChange={(e) => reportForm.setData('reportable_id', e.target.value)} required /></label>
-                </>
-              )}
-              <label className="admin-field">Reason<input value={reportForm.data.reason} onChange={(e) => reportForm.setData('reason', e.target.value)} required /></label>
-              <label className="admin-field">Status<select value={reportForm.data.status} onChange={(e) => reportForm.setData('status', e.target.value)}><option value="open">open</option><option value="resolved">resolved</option><option value="dismissed">dismissed</option></select></label>
-              <label className="admin-field admin-field--wide">Details<textarea rows={2} value={reportForm.data.details} onChange={(e) => reportForm.setData('details', e.target.value)} /></label>
-              <label className="admin-field admin-field--wide">Resolution note<textarea rows={2} value={reportForm.data.resolution_note} onChange={(e) => reportForm.setData('resolution_note', e.target.value)} /></label>
-              <div className="admin-form-actions admin-field--wide">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => setReportCrudOpen(false)}>Cancel</button>
-                <button type="submit" className="admin-button admin-button--primary" disabled={reportForm.processing}>Save report</button>
-              </div>
-            </form>
-          </section>
+      <AccessibleDialog
+        open={reportCrudOpen}
+        onClose={() => setReportCrudOpen(false)}
+        ariaLabel={editingReport ? 'Edit report' : 'Create report'}
+      >
+        <div className="admin-dialog-heading">
+          <div><span className="admin-eyebrow">REPORT CRUD</span><h2>{editingReport ? `Edit report #${editingReport.id}` : 'Create report'}</h2></div>
+          <button type="button" className="admin-dialog-close" onClick={() => setReportCrudOpen(false)} aria-label="Close">×</button>
         </div>
-      )}
+        <form onSubmit={submitReportCrud} className="admin-form-grid">
+          {!editingReport && (
+            <>
+              <label className="admin-field">Target type<select value={reportForm.data.reportable_type} onChange={(e) => reportForm.setData('reportable_type', e.target.value)}><option value="store">store</option><option value="product">product</option><option value="review">review</option></select></label>
+              <label className="admin-field">Target ID<input type="number" min="1" value={reportForm.data.reportable_id} onChange={(e) => reportForm.setData('reportable_id', e.target.value)} required /></label>
+            </>
+          )}
+          <label className="admin-field">Reason<input value={reportForm.data.reason} onChange={(e) => reportForm.setData('reason', e.target.value)} required /></label>
+          <label className="admin-field">Status<select value={reportForm.data.status} onChange={(e) => reportForm.setData('status', e.target.value)}><option value="open">open</option><option value="resolved">resolved</option><option value="dismissed">dismissed</option></select></label>
+          <label className="admin-field admin-field--wide">Details<textarea rows={2} value={reportForm.data.details} onChange={(e) => reportForm.setData('details', e.target.value)} /></label>
+          <label className="admin-field admin-field--wide">Resolution note<textarea rows={2} value={reportForm.data.resolution_note} onChange={(e) => reportForm.setData('resolution_note', e.target.value)} /></label>
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setReportCrudOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={reportForm.processing}>Save report</button>
+          </div>
+        </form>
+      </AccessibleDialog>
 
-      {reviewCrudOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setReviewCrudOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editingReview ? 'Edit review' : 'Create review'}>
-            <div className="admin-dialog-heading">
-              <div><span className="admin-eyebrow">REVIEW CRUD</span><h2>{editingReview ? `Edit review #${editingReview.id}` : 'Create review'}</h2></div>
-              <button type="button" className="admin-dialog-close" onClick={() => setReviewCrudOpen(false)} aria-label="Close">×</button>
-            </div>
-            <form onSubmit={submitReviewCrud} className="admin-form-grid">
-              {!editingReview && (
-                <>
-                  <label className="admin-field">Reviewer<select value={reviewForm.data.user_id} onChange={(e) => reviewForm.setData('user_id', e.target.value)} required>{userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
-                  <label className="admin-field">Shop (optional)<select value={reviewForm.data.store_id} onChange={(e) => reviewForm.setData('store_id', e.target.value)}><option value="">None (Standalone item)</option>{storeOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-                  <label className="admin-field admin-field--wide">Product (optional)<select value={reviewForm.data.product_id} onChange={(e) => reviewForm.setData('product_id', e.target.value)}><option value="">Whole shop review</option>{productOptions.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.storeName})</option>)}</select></label>
-                </>
-              )}
-              <label className="admin-field">Rating (1–5)<input type="number" min="1" max="5" value={reviewForm.data.rating} onChange={(e) => reviewForm.setData('rating', e.target.value)} required /></label>
-              <label className="admin-field">Status<select value={reviewForm.data.status} onChange={(e) => reviewForm.setData('status', e.target.value)}><option value="published">published</option><option value="hidden">hidden</option></select></label>
-              <label className="admin-field admin-field--wide">Title<input value={reviewForm.data.title} onChange={(e) => reviewForm.setData('title', e.target.value)} /></label>
-              <label className="admin-field admin-field--wide">Body<textarea rows={2} value={reviewForm.data.body} onChange={(e) => reviewForm.setData('body', e.target.value)} /></label>
-              <label className="admin-field admin-field--wide">Seller reply<textarea rows={2} value={reviewForm.data.seller_reply} onChange={(e) => reviewForm.setData('seller_reply', e.target.value)} /></label>
-              <div className="admin-form-actions admin-field--wide">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => setReviewCrudOpen(false)}>Cancel</button>
-                <button type="submit" className="admin-button admin-button--primary" disabled={reviewForm.processing}>Save review</button>
-              </div>
-            </form>
-          </section>
+      <AccessibleDialog
+        open={reviewCrudOpen}
+        onClose={() => setReviewCrudOpen(false)}
+        ariaLabel={editingReview ? 'Edit review' : 'Create review'}
+      >
+        <div className="admin-dialog-heading">
+          <div><span className="admin-eyebrow">REVIEW CRUD</span><h2>{editingReview ? `Edit review #${editingReview.id}` : 'Create review'}</h2></div>
+          <button type="button" className="admin-dialog-close" onClick={() => setReviewCrudOpen(false)} aria-label="Close">×</button>
         </div>
-      )}
+        <form onSubmit={submitReviewCrud} className="admin-form-grid">
+          {!editingReview && (
+            <>
+              <label className="admin-field">Reviewer<select value={reviewForm.data.user_id} onChange={(e) => reviewForm.setData('user_id', e.target.value)} required>{userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
+              <label className="admin-field">Shop (optional)<select value={reviewForm.data.store_id} onChange={(e) => reviewForm.setData('store_id', e.target.value)}><option value="">None (Standalone item)</option>{storeOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+              <label className="admin-field admin-field--wide">Product (optional)<select value={reviewForm.data.product_id} onChange={(e) => reviewForm.setData('product_id', e.target.value)}><option value="">Whole shop review</option>{productOptions.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.storeName})</option>)}</select></label>
+            </>
+          )}
+          <label className="admin-field">Rating (1–5)<input type="number" min="1" max="5" value={reviewForm.data.rating} onChange={(e) => reviewForm.setData('rating', e.target.value)} required /></label>
+          <label className="admin-field">Status<select value={reviewForm.data.status} onChange={(e) => reviewForm.setData('status', e.target.value)}><option value="published">published</option><option value="hidden">hidden</option></select></label>
+          <label className="admin-field admin-field--wide">Title<input value={reviewForm.data.title} onChange={(e) => reviewForm.setData('title', e.target.value)} /></label>
+          <label className="admin-field admin-field--wide">Body<textarea rows={2} value={reviewForm.data.body} onChange={(e) => reviewForm.setData('body', e.target.value)} /></label>
+          <label className="admin-field admin-field--wide">Seller reply<textarea rows={2} value={reviewForm.data.seller_reply} onChange={(e) => reviewForm.setData('seller_reply', e.target.value)} /></label>
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setReviewCrudOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={reviewForm.processing}>Save review</button>
+          </div>
+        </form>
+      </AccessibleDialog>
 
       <AdminReasonModal
         open={Boolean(reportModal)}

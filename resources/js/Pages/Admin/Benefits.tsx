@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 import PlatformAdminLayout, { AdminReasonModal, type AdminBadges } from '../../Components/PlatformAdminLayout';
 import PaginationControls from '../../Components/PaginationControls';
 import type { PaginatedData } from '../../types';
@@ -362,8 +363,7 @@ export default function Benefits({ badges, benefits, benefitOptions, overrides, 
       </section>
 
       {editing && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setEditing(null); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={`Edit ${editing.name}`}>
+        <AccessibleDialog open={Boolean(editing)} onClose={() => setEditing(null)} ariaLabel={`Edit ${editing.name}`}>
             <div className="admin-dialog-heading">
               <div><span className="admin-eyebrow">{editing.key}</span><h2>Edit plan benefit</h2></div>
               <button type="button" className="admin-dialog-close" onClick={() => setEditing(null)} aria-label="Close">×</button>
@@ -402,8 +402,7 @@ export default function Benefits({ badges, benefits, benefitOptions, overrides, 
                 <button type="submit" className="admin-button admin-button--primary" disabled={editForm.processing}>Save changes</button>
               </div>
             </form>
-          </section>
-        </div>
+        </AccessibleDialog>
       )}
 
       <AdminReasonModal

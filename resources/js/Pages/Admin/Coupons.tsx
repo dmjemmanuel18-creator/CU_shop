@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 import PlatformAdminLayout, { type AdminBadges } from '../../Components/PlatformAdminLayout';
 import PaginationControls from '../../Components/PaginationControls';
 import { formatNaira } from '../../lib/format';
@@ -162,9 +163,7 @@ export default function Coupons({ badges, coupons, search, statusFilter, typeFil
         <PaginationControls pagination={coupons} label="coupons" />
       </section>
 
-      {modalOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setModalOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editing ? 'Edit coupon' : 'Create coupon'}>
+      <AccessibleDialog open={modalOpen} onClose={() => setModalOpen(false)} ariaLabel={editing ? 'Edit coupon' : 'Create coupon'}>
             <div className="admin-dialog-heading">
               <div><span className="admin-eyebrow">COUPON CRUD</span><h2>{editing ? `Edit ${editing.code}` : 'Create coupon'}</h2></div>
               <button type="button" className="admin-dialog-close" onClick={() => setModalOpen(false)} aria-label="Close">×</button>
@@ -185,9 +184,7 @@ export default function Coupons({ badges, coupons, search, statusFilter, typeFil
                 <button type="submit" className="admin-button admin-button--primary" disabled={form.processing}>Save coupon</button>
               </div>
             </form>
-          </section>
-        </div>
-      )}
+      </AccessibleDialog>
     </PlatformAdminLayout>
   );
 }

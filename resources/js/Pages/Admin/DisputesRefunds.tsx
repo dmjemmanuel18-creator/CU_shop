@@ -4,6 +4,7 @@ import { router, useForm } from '@inertiajs/react';
 import PlatformAdminLayout, { AdminReasonModal, type AdminBadges } from '../../Components/PlatformAdminLayout';
 import OrderChatPanel, { type OrderChatMessage } from '../../Components/OrderChatPanel';
 import PaginationControls from '../../Components/PaginationControls';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 import { formatNaira } from '../../lib/format';
 import type { PaginatedData } from '../../types';
 
@@ -305,55 +306,55 @@ export default function DisputesRefunds({ badges, refunds, disputes, search, ref
         <PaginationControls pagination={disputes} label="disputes" />
       </section>
 
-      {refundCrudOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setRefundCrudOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editingRefund ? 'Edit refund' : 'Create refund'}>
-            <div className="admin-dialog-heading">
-              <div><span className="admin-eyebrow">REFUND CRUD</span><h2>{editingRefund ? `Edit refund #${editingRefund.id}` : 'Create refund record'}</h2></div>
-              <button type="button" className="admin-dialog-close" onClick={() => setRefundCrudOpen(false)} aria-label="Close">×</button>
-            </div>
-            <form onSubmit={submitRefundCrud} className="admin-form-grid">
-              {!editingRefund && (
-                <label className="admin-field admin-field--wide">Order<select value={refundForm.data.order_id} onChange={(e) => refundForm.setData('order_id', e.target.value)} required>{orderOptions.map((o) => <option key={o.id} value={o.id}>#{o.orderNumber} · {o.storeName} ({o.buyerName})</option>)}</select></label>
-              )}
-              <label className="admin-field">Amount (₦)<input type="number" step="0.01" min="0.01" value={refundForm.data.amount} onChange={(e) => refundForm.setData('amount', e.target.value)} required /></label>
-              <label className="admin-field">Status<select value={refundForm.data.status} onChange={(e) => refundForm.setData('status', e.target.value)}>{['requested', 'approved', 'processing', 'refunded', 'rejected', 'failed'].map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
-              <label className="admin-field admin-field--wide">Reason<input value={refundForm.data.reason} onChange={(e) => refundForm.setData('reason', e.target.value)} required /></label>
-              <label className="admin-field admin-field--wide">Details<textarea rows={2} value={refundForm.data.details} onChange={(e) => refundForm.setData('details', e.target.value)} /></label>
-              <label className="admin-field admin-field--wide">Review note<textarea rows={2} value={refundForm.data.review_note} onChange={(e) => refundForm.setData('review_note', e.target.value)} /></label>
-              <div className="admin-form-actions admin-field--wide">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => setRefundCrudOpen(false)}>Cancel</button>
-                <button type="submit" className="admin-button admin-button--primary" disabled={refundForm.processing}>Save refund</button>
-              </div>
-            </form>
-          </section>
+      <AccessibleDialog
+        open={refundCrudOpen}
+        onClose={() => setRefundCrudOpen(false)}
+        ariaLabel={editingRefund ? 'Edit refund' : 'Create refund'}
+      >
+        <div className="admin-dialog-heading">
+          <div><span className="admin-eyebrow">REFUND CRUD</span><h2>{editingRefund ? `Edit refund #${editingRefund.id}` : 'Create refund record'}</h2></div>
+          <button type="button" className="admin-dialog-close" onClick={() => setRefundCrudOpen(false)} aria-label="Close">×</button>
         </div>
-      )}
+        <form onSubmit={submitRefundCrud} className="admin-form-grid">
+          {!editingRefund && (
+            <label className="admin-field admin-field--wide">Order<select value={refundForm.data.order_id} onChange={(e) => refundForm.setData('order_id', e.target.value)} required>{orderOptions.map((o) => <option key={o.id} value={o.id}>#{o.orderNumber} · {o.storeName} ({o.buyerName})</option>)}</select></label>
+          )}
+          <label className="admin-field">Amount (₦)<input type="number" step="0.01" min="0.01" value={refundForm.data.amount} onChange={(e) => refundForm.setData('amount', e.target.value)} required /></label>
+          <label className="admin-field">Status<select value={refundForm.data.status} onChange={(e) => refundForm.setData('status', e.target.value)}>{['requested', 'approved', 'processing', 'refunded', 'rejected', 'failed'].map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+          <label className="admin-field admin-field--wide">Reason<input value={refundForm.data.reason} onChange={(e) => refundForm.setData('reason', e.target.value)} required /></label>
+          <label className="admin-field admin-field--wide">Details<textarea rows={2} value={refundForm.data.details} onChange={(e) => refundForm.setData('details', e.target.value)} /></label>
+          <label className="admin-field admin-field--wide">Review note<textarea rows={2} value={refundForm.data.review_note} onChange={(e) => refundForm.setData('review_note', e.target.value)} /></label>
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setRefundCrudOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={refundForm.processing}>Save refund</button>
+          </div>
+        </form>
+      </AccessibleDialog>
 
-      {disputeCrudOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setDisputeCrudOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editingDispute ? 'Edit dispute' : 'Create dispute'}>
-            <div className="admin-dialog-heading">
-              <div><span className="admin-eyebrow">DISPUTE CRUD</span><h2>{editingDispute ? `Edit dispute #${editingDispute.id}` : 'Create dispute record'}</h2></div>
-              <button type="button" className="admin-dialog-close" onClick={() => setDisputeCrudOpen(false)} aria-label="Close">×</button>
-            </div>
-            <form onSubmit={submitDisputeCrud} className="admin-form-grid">
-              {!editingDispute && (
-                <label className="admin-field admin-field--wide">Order<select value={disputeForm.data.order_id} onChange={(e) => disputeForm.setData('order_id', e.target.value)} required>{orderOptions.map((o) => <option key={o.id} value={o.id}>#{o.orderNumber} · {o.storeName} ({o.buyerName})</option>)}</select></label>
-              )}
-              <label className="admin-field">Reason<input value={disputeForm.data.reason} onChange={(e) => disputeForm.setData('reason', e.target.value)} required /></label>
-              <label className="admin-field">Status<select value={disputeForm.data.status} onChange={(e) => disputeForm.setData('status', e.target.value)}>{['open', 'seller_responded', 'resolved', 'closed'].map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
-              <label className="admin-field admin-field--wide">Details<textarea rows={2} value={disputeForm.data.details} onChange={(e) => disputeForm.setData('details', e.target.value)} required /></label>
-              <label className="admin-field admin-field--wide">Seller response<textarea rows={2} value={disputeForm.data.seller_response} onChange={(e) => disputeForm.setData('seller_response', e.target.value)} /></label>
-              <label className="admin-field admin-field--wide">Admin resolution<textarea rows={2} value={disputeForm.data.admin_resolution} onChange={(e) => disputeForm.setData('admin_resolution', e.target.value)} /></label>
-              <div className="admin-form-actions admin-field--wide">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => setDisputeCrudOpen(false)}>Cancel</button>
-                <button type="submit" className="admin-button admin-button--primary" disabled={disputeForm.processing}>Save dispute</button>
-              </div>
-            </form>
-          </section>
+      <AccessibleDialog
+        open={disputeCrudOpen}
+        onClose={() => setDisputeCrudOpen(false)}
+        ariaLabel={editingDispute ? 'Edit dispute' : 'Create dispute'}
+      >
+        <div className="admin-dialog-heading">
+          <div><span className="admin-eyebrow">DISPUTE CRUD</span><h2>{editingDispute ? `Edit dispute #${editingDispute.id}` : 'Create dispute record'}</h2></div>
+          <button type="button" className="admin-dialog-close" onClick={() => setDisputeCrudOpen(false)} aria-label="Close">×</button>
         </div>
-      )}
+        <form onSubmit={submitDisputeCrud} className="admin-form-grid">
+          {!editingDispute && (
+            <label className="admin-field admin-field--wide">Order<select value={disputeForm.data.order_id} onChange={(e) => disputeForm.setData('order_id', e.target.value)} required>{orderOptions.map((o) => <option key={o.id} value={o.id}>#{o.orderNumber} · {o.storeName} ({o.buyerName})</option>)}</select></label>
+          )}
+          <label className="admin-field">Reason<input value={disputeForm.data.reason} onChange={(e) => disputeForm.setData('reason', e.target.value)} required /></label>
+          <label className="admin-field">Status<select value={disputeForm.data.status} onChange={(e) => disputeForm.setData('status', e.target.value)}>{['open', 'seller_responded', 'resolved', 'closed'].map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+          <label className="admin-field admin-field--wide">Details<textarea rows={2} value={disputeForm.data.details} onChange={(e) => disputeForm.setData('details', e.target.value)} required /></label>
+          <label className="admin-field admin-field--wide">Seller response<textarea rows={2} value={disputeForm.data.seller_response} onChange={(e) => disputeForm.setData('seller_response', e.target.value)} /></label>
+          <label className="admin-field admin-field--wide">Admin resolution<textarea rows={2} value={disputeForm.data.admin_resolution} onChange={(e) => disputeForm.setData('admin_resolution', e.target.value)} /></label>
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setDisputeCrudOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={disputeForm.processing}>Save dispute</button>
+          </div>
+        </form>
+      </AccessibleDialog>
 
       <AdminReasonModal
         open={Boolean(refundModal)}

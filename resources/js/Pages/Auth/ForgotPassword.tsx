@@ -29,10 +29,10 @@ export default function ForgotPassword() {
               <span className="eyebrow">FORGOT PASSWORD</span>
               <h2>Get a reset link</h2>
               <p className="auth-subtitle">Reset links expire after 60 minutes.</p>
-              {form.errors.email && <div className="form-alert" role="alert">{form.errors.email}</div>}
+              {form.errors.email && <div id="forgot-email-error" className="form-alert" role="alert">{form.errors.email}</div>}
               <form onSubmit={submit} className="auth-form">
                 <label htmlFor="email">Email address</label>
-                <input id="email" name="email" type="email" value={form.data.email} onChange={(event) => form.setData('email', event.target.value)} placeholder="you@covenantuniversity.edu.ng" autoComplete="email" required autoFocus />
+                <input id="email" name="email" type="email" value={form.data.email} aria-invalid={Boolean(form.errors.email)} aria-describedby={form.errors.email ? 'forgot-email-error' : undefined} onChange={(event) => form.setData('email', event.target.value)} placeholder="you@covenantuniversity.edu.ng" autoComplete="email" required autoFocus />
                 <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Sending link…' : 'Send reset link'} <Icon name="arrow-right" size={15} /></button>
               </form>
               <p className="auth-switch">Remembered your password? <Link href="/login">Back to log in</Link></p>

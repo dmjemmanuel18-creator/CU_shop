@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useState } from 'react';
 import Icon from '../../Components/Icon';
 import PaginationControls from '../../Components/PaginationControls';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 import SiteLayout from '../../Components/SiteLayout';
 import { formatNaira, formatPercent } from '../../lib/format';
 import type { PaginatedData } from '../../types';
@@ -626,15 +627,11 @@ export default function SellingIndex({
         </div>
       </section>
 
-      {modalOpen && (
-        <div
-          className="admin-dialog-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setModalOpen(false);
-          }}
-        >
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editing ? 'Edit item' : 'Add item'}>
+      <AccessibleDialog
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        ariaLabel={editing ? 'Edit item' : 'Add item'}
+      >
             <div className="admin-dialog-heading">
               <div>
                 <span className="admin-eyebrow">DIRECT ITEM LISTING</span>
@@ -915,9 +912,7 @@ export default function SellingIndex({
                 </button>
               </div>
             </form>
-          </section>
-        </div>
-      )}
+      </AccessibleDialog>
     </SiteLayout>
   );
 }

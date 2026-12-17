@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import PlatformAdminLayout, { type AdminBadges } from '../../Components/PlatformAdminLayout';
 import PaginationControls from '../../Components/PaginationControls';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 import type { PaginatedData } from '../../types';
 
 type NotifRow = {
@@ -241,65 +242,53 @@ export default function Engagement({ badges, userNotifications, favorites, cartI
         <PaginationControls pagination={cartItems} label="cart items" />
       </section>
 
-      {notifOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setNotifOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label="Notification dialog">
-            <div className="admin-dialog-heading">
-              <div><span className="admin-eyebrow">NOTIFICATION CRUD</span><h2>{editingNotif ? `Edit notification #${editingNotif.id}` : 'Send notification'}</h2></div>
-              <button type="button" className="admin-dialog-close" onClick={() => setNotifOpen(false)} aria-label="Close">×</button>
-            </div>
-            <form onSubmit={submitNotif} className="admin-form-grid">
-              {!editingNotif && (
-                <>
-                  <label className="admin-field">Audience<select value={notifForm.data.audience} onChange={(e) => notifForm.setData('audience', e.target.value as 'single' | 'all' | 'customers' | 'vendors')}><option value="single">Single user</option><option value="all">All active users</option><option value="customers">All buyers</option><option value="vendors">All sellers</option></select></label>
-                  {notifForm.data.audience === 'single' && (
-                    <label className="admin-field">Recipient<select value={notifForm.data.user_id} onChange={(e) => notifForm.setData('user_id', e.target.value)} required>{userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
-                  )}
-                </>
+      <AccessibleDialog open={notifOpen} onClose={() => setNotifOpen(false)} ariaLabel="Notification dialog">
+        <div className="admin-dialog-heading">
+          <div><span className="admin-eyebrow">NOTIFICATION CRUD</span><h2>{editingNotif ? `Edit notification #${editingNotif.id}` : 'Send notification'}</h2></div>
+          <button type="button" className="admin-dialog-close" onClick={() => setNotifOpen(false)} aria-label="Close">×</button>
+        </div>
+        <form onSubmit={submitNotif} className="admin-form-grid">
+          {!editingNotif && (
+            <>
+              <label className="admin-field">Audience<select value={notifForm.data.audience} onChange={(e) => notifForm.setData('audience', e.target.value as 'single' | 'all' | 'customers' | 'vendors')}><option value="single">Single user</option><option value="all">All active users</option><option value="customers">All buyers</option><option value="vendors">All sellers</option></select></label>
+              {notifForm.data.audience === 'single' && (
+                <label className="admin-field">Recipient<select value={notifForm.data.user_id} onChange={(e) => notifForm.setData('user_id', e.target.value)} required>{userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
               )}
-              <label className="admin-field">Type<input value={notifForm.data.type} onChange={(e) => notifForm.setData('type', e.target.value)} required /></label>
-              <label className="admin-field admin-field--wide">Title<input value={notifForm.data.title} onChange={(e) => notifForm.setData('title', e.target.value)} required /></label>
-              <label className="admin-field admin-field--wide">Body<textarea rows={2} value={notifForm.data.body} onChange={(e) => notifForm.setData('body', e.target.value)} /></label>
-              <label className="admin-field admin-field--wide">Action URL<input value={notifForm.data.action_url} onChange={(e) => notifForm.setData('action_url', e.target.value)} placeholder="/explore" /></label>
-              {editingNotif && (
-                <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={notifForm.data.is_read} onChange={(e) => notifForm.setData('is_read', e.target.checked)} /><span><strong>Marked read</strong></span></label>
-              )}
-              <div className="admin-form-actions admin-field--wide">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => setNotifOpen(false)}>Cancel</button>
-                <button type="submit" className="admin-button admin-button--primary" disabled={notifForm.processing}>Save notification</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
+            </>
+          )}
+          <label className="admin-field">Type<input value={notifForm.data.type} onChange={(e) => notifForm.setData('type', e.target.value)} required /></label>
+          <label className="admin-field admin-field--wide">Title<input value={notifForm.data.title} onChange={(e) => notifForm.setData('title', e.target.value)} required /></label>
+          <label className="admin-field admin-field--wide">Body<textarea rows={2} value={notifForm.data.body} onChange={(e) => notifForm.setData('body', e.target.value)} /></label>
+          <label className="admin-field admin-field--wide">Action URL<input value={notifForm.data.action_url} onChange={(e) => notifForm.setData('action_url', e.target.value)} placeholder="/explore" /></label>
+          {editingNotif && (
+            <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={notifForm.data.is_read} onChange={(e) => notifForm.setData('is_read', e.target.checked)} /><span><strong>Marked read</strong></span></label>
+          )}
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setNotifOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={notifForm.processing}>Save notification</button>
+          </div>
+        </form>
+      </AccessibleDialog>
 
-      {favOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setFavOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label="Add favorite">
-            <div className="admin-dialog-heading"><div><span className="admin-eyebrow">FAVORITE CRUD</span><h2>Add favorite</h2></div><button type="button" className="admin-dialog-close" onClick={() => setFavOpen(false)} aria-label="Close">×</button></div>
-            <form onSubmit={(e) => { e.preventDefault(); favForm.post('/admin/favorites', { preserveScroll: true, onSuccess: () => setFavOpen(false) }); }} className="admin-form-grid">
-              <label className="admin-field admin-field--wide">User<select value={favForm.data.user_id} onChange={(e) => favForm.setData('user_id', e.target.value)}>{userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
-              <label className="admin-field">Type<select value={favForm.data.favoritable_type} onChange={(e) => favForm.setData({ ...favForm.data, favoritable_type: e.target.value as 'product' | 'store', favoritable_id: e.target.value === 'store' ? String(storeOptions[0]?.id ?? '') : String(productOptions[0]?.id ?? '') })}><option value="product">product</option><option value="store">store</option></select></label>
-              <label className="admin-field">Target<select value={favForm.data.favoritable_id} onChange={(e) => favForm.setData('favoritable_id', e.target.value)}>{favForm.data.favoritable_type === 'store' ? storeOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>) : productOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-              <div className="admin-form-actions admin-field--wide"><button type="submit" className="admin-button admin-button--primary" disabled={favForm.processing}>Save favorite</button></div>
-            </form>
-          </section>
-        </div>
-      )}
+      <AccessibleDialog open={favOpen} onClose={() => setFavOpen(false)} ariaLabel="Add favorite">
+        <div className="admin-dialog-heading"><div><span className="admin-eyebrow">FAVORITE CRUD</span><h2>Add favorite</h2></div><button type="button" className="admin-dialog-close" onClick={() => setFavOpen(false)} aria-label="Close">×</button></div>
+        <form onSubmit={(e) => { e.preventDefault(); favForm.post('/admin/favorites', { preserveScroll: true, onSuccess: () => setFavOpen(false) }); }} className="admin-form-grid">
+          <label className="admin-field admin-field--wide">User<select value={favForm.data.user_id} onChange={(e) => favForm.setData('user_id', e.target.value)}>{userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
+          <label className="admin-field">Type<select value={favForm.data.favoritable_type} onChange={(e) => favForm.setData({ ...favForm.data, favoritable_type: e.target.value as 'product' | 'store', favoritable_id: e.target.value === 'store' ? String(storeOptions[0]?.id ?? '') : String(productOptions[0]?.id ?? '') })}><option value="product">product</option><option value="store">store</option></select></label>
+          <label className="admin-field">Target<select value={favForm.data.favoritable_id} onChange={(e) => favForm.setData('favoritable_id', e.target.value)}>{favForm.data.favoritable_type === 'store' ? storeOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>) : productOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <div className="admin-form-actions admin-field--wide"><button type="submit" className="admin-button admin-button--primary" disabled={favForm.processing}>Save favorite</button></div>
+        </form>
+      </AccessibleDialog>
 
-      {cartOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setCartOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label="Add cart item">
-            <div className="admin-dialog-heading"><div><span className="admin-eyebrow">CART CRUD</span><h2>Add item to user cart</h2></div><button type="button" className="admin-dialog-close" onClick={() => setCartOpen(false)} aria-label="Close">×</button></div>
-            <form onSubmit={(e) => { e.preventDefault(); cartForm.post('/admin/cart-items', { preserveScroll: true, onSuccess: () => setCartOpen(false) }); }} className="admin-form-grid">
-              <label className="admin-field admin-field--wide">User<select value={cartForm.data.user_id} onChange={(e) => cartForm.setData('user_id', e.target.value)}>{userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
-              <label className="admin-field">Product<select value={cartForm.data.product_id} onChange={(e) => cartForm.setData('product_id', e.target.value)}>{productOptions.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.storeName})</option>)}</select></label>
-              <label className="admin-field">Quantity<input type="number" min="1" max="99" value={cartForm.data.quantity} onChange={(e) => cartForm.setData('quantity', e.target.value)} required /></label>
-              <div className="admin-form-actions admin-field--wide"><button type="submit" className="admin-button admin-button--primary" disabled={cartForm.processing}>Save cart item</button></div>
-            </form>
-          </section>
-        </div>
-      )}
+      <AccessibleDialog open={cartOpen} onClose={() => setCartOpen(false)} ariaLabel="Add cart item">
+        <div className="admin-dialog-heading"><div><span className="admin-eyebrow">CART CRUD</span><h2>Add item to user cart</h2></div><button type="button" className="admin-dialog-close" onClick={() => setCartOpen(false)} aria-label="Close">×</button></div>
+        <form onSubmit={(e) => { e.preventDefault(); cartForm.post('/admin/cart-items', { preserveScroll: true, onSuccess: () => setCartOpen(false) }); }} className="admin-form-grid">
+          <label className="admin-field admin-field--wide">User<select value={cartForm.data.user_id} onChange={(e) => cartForm.setData('user_id', e.target.value)}>{userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
+          <label className="admin-field">Product<select value={cartForm.data.product_id} onChange={(e) => cartForm.setData('product_id', e.target.value)}>{productOptions.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.storeName})</option>)}</select></label>
+          <label className="admin-field">Quantity<input type="number" min="1" max="99" value={cartForm.data.quantity} onChange={(e) => cartForm.setData('quantity', e.target.value)} required /></label>
+          <div className="admin-form-actions admin-field--wide"><button type="submit" className="admin-button admin-button--primary" disabled={cartForm.processing}>Save cart item</button></div>
+        </form>
+      </AccessibleDialog>
     </PlatformAdminLayout>
   );
 }

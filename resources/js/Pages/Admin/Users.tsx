@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
 import PlatformAdminLayout, { AdminReasonModal, type AdminBadges } from '../../Components/PlatformAdminLayout';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 
 type AdminUserRow = {
   id: number;
@@ -234,10 +235,12 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
         )}
       </section>
 
-      {formModalOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setFormModalOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editingUser ? 'Edit user' : 'Create user'}>
-            <div className="admin-dialog-heading">
+      <AccessibleDialog
+        open={formModalOpen}
+        onClose={() => setFormModalOpen(false)}
+        ariaLabel={editingUser ? 'Edit user' : 'Create user'}
+      >
+        <div className="admin-dialog-heading">
               <div>
                 <span className="admin-eyebrow">USER ACCOUNT CRUD</span>
                 <h2>{editingUser ? `Edit ${editingUser.name}` : 'Create user account'}</h2>
@@ -335,9 +338,7 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
                 <button type="submit" className="admin-button admin-button--primary" disabled={form.processing}>{form.processing ? 'Saving…' : editingUser ? 'Save user' : 'Create user'}</button>
               </div>
             </form>
-          </section>
-        </div>
-      )}
+      </AccessibleDialog>
 
       <AdminReasonModal
         open={Boolean(pendingAction)}

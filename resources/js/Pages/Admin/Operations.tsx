@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import PlatformAdminLayout, { type AdminBadges } from '../../Components/PlatformAdminLayout';
 import PaginationControls from '../../Components/PaginationControls';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 import type { PaginatedData } from '../../types';
 
 type VendorOption = {
@@ -193,46 +194,42 @@ export default function Operations({ badges, subscriptions, notifications, vendo
         <PaginationControls pagination={notifications} label="notification logs" />
       </section>
 
-      {subModalOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setSubModalOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label="Manage seller subscription">
-            <div className="admin-dialog-heading">
-              <div><span className="admin-eyebrow">SUBSCRIPTION CRUD</span><h2>Assign or update seller plan</h2></div>
-              <button type="button" className="admin-dialog-close" onClick={() => setSubModalOpen(false)} aria-label="Close">×</button>
-            </div>
-            <form onSubmit={submitSubscription} className="admin-form-grid">
-              <label className="admin-field admin-field--wide">
-                Vendor account
-                <select
-                  value={selectedVendorId}
-                  onChange={(e) => {
-                    setSelectedVendorId(e.target.value);
-                    const match = vendorOptions.find((v) => String(v.id) === e.target.value);
-                    if (match) {
-                      subForm.setData({
-                        ...subForm.data,
-                        seller_tier: match.sellerTier || 'basic',
-                        subscription_status: match.subscriptionStatus || 'active',
-                        next_payment_at: match.nextPaymentAt ?? '',
-                      });
-                    }
-                  }}
-                >
-                  {vendorOptions.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.email}) · {v.sellerTier}</option>)}
-                </select>
-              </label>
-              <label className="admin-field">Tier<select value={subForm.data.seller_tier} onChange={(e) => subForm.setData('seller_tier', e.target.value)}><option value="none">none (No shop access)</option><option value="basic">basic</option><option value="paid">paid (Pro)</option></select></label>
-              <label className="admin-field">Status<select value={subForm.data.subscription_status} onChange={(e) => subForm.setData('subscription_status', e.target.value)}><option value="active">active</option><option value="non_renewing">non_renewing</option><option value="cancelled">cancelled</option><option value="expired">expired</option></select></label>
-              <label className="admin-field">Next billing / expiry<input type="date" value={subForm.data.next_payment_at} onChange={(e) => subForm.setData('next_payment_at', e.target.value)} /></label>
-              <label className="admin-field admin-field--wide">Audit reason (optional)<input value={subForm.data.reason} onChange={(e) => subForm.setData('reason', e.target.value)} /></label>
-              <div className="admin-form-actions admin-field--wide">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => setSubModalOpen(false)}>Cancel</button>
-                <button type="submit" className="admin-button admin-button--primary" disabled={subForm.processing}>Save subscription</button>
-              </div>
-            </form>
-          </section>
+      <AccessibleDialog open={subModalOpen} onClose={() => setSubModalOpen(false)} ariaLabel="Manage seller subscription">
+        <div className="admin-dialog-heading">
+          <div><span className="admin-eyebrow">SUBSCRIPTION CRUD</span><h2>Assign or update seller plan</h2></div>
+          <button type="button" className="admin-dialog-close" onClick={() => setSubModalOpen(false)} aria-label="Close">×</button>
         </div>
-      )}
+        <form onSubmit={submitSubscription} className="admin-form-grid">
+          <label className="admin-field admin-field--wide">
+            Vendor account
+            <select
+              value={selectedVendorId}
+              onChange={(e) => {
+                setSelectedVendorId(e.target.value);
+                const match = vendorOptions.find((v) => String(v.id) === e.target.value);
+                if (match) {
+                  subForm.setData({
+                    ...subForm.data,
+                    seller_tier: match.sellerTier || 'basic',
+                    subscription_status: match.subscriptionStatus || 'active',
+                    next_payment_at: match.nextPaymentAt ?? '',
+                  });
+                }
+              }}
+            >
+              {vendorOptions.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.email}) · {v.sellerTier}</option>)}
+            </select>
+          </label>
+          <label className="admin-field">Tier<select value={subForm.data.seller_tier} onChange={(e) => subForm.setData('seller_tier', e.target.value)}><option value="none">none (No shop access)</option><option value="basic">basic</option><option value="paid">paid (Pro)</option></select></label>
+          <label className="admin-field">Status<select value={subForm.data.subscription_status} onChange={(e) => subForm.setData('subscription_status', e.target.value)}><option value="active">active</option><option value="non_renewing">non_renewing</option><option value="cancelled">cancelled</option><option value="expired">expired</option></select></label>
+          <label className="admin-field">Next billing / expiry<input type="date" value={subForm.data.next_payment_at} onChange={(e) => subForm.setData('next_payment_at', e.target.value)} /></label>
+          <label className="admin-field admin-field--wide">Audit reason (optional)<input value={subForm.data.reason} onChange={(e) => subForm.setData('reason', e.target.value)} /></label>
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setSubModalOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={subForm.processing}>Save subscription</button>
+          </div>
+        </form>
+      </AccessibleDialog>
     </PlatformAdminLayout>
   );
 }

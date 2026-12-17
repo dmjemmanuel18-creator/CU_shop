@@ -412,10 +412,11 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                     placeholder="Your name"
                     autoComplete="name"
                     aria-invalid={Boolean(errors.name)}
+                    aria-describedby={errors.name ? 'register-name-error' : undefined}
                     required
                     autoFocus
                   />
-                  {errors.name && <span className="field-error">{errors.name}</span>}
+                  {errors.name && <span id="register-name-error" className="field-error" role="alert">{errors.name}</span>}
                   <label htmlFor="email">Email address</label>
                   <input
                     ref={emailInputRef}
@@ -430,9 +431,10 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                     placeholder="you@covenantuniversity.edu.ng"
                     autoComplete="email"
                     aria-invalid={Boolean(errors.email)}
+                    aria-describedby={errors.email ? 'register-email-error' : undefined}
                     required
                   />
-                  {errors.email && <span className="field-error">{errors.email}</span>}
+                  {errors.email && <span id="register-email-error" className="field-error" role="alert">{errors.email}</span>}
                   <div className="auth-field-pair">
                     <div>
                       <label htmlFor="student_id">Matric/Reg No. <span>(optional)</span></label>
@@ -448,8 +450,9 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                         placeholder="25XX00000/2X0XXXX"
                         autoComplete="off"
                         aria-invalid={Boolean(errors.student_id)}
+                        aria-describedby={errors.student_id ? 'register-student-id-error' : undefined}
                       />
-                      {errors.student_id && <span className="field-error">{errors.student_id}</span>}
+                      {errors.student_id && <span id="register-student-id-error" className="field-error" role="alert">{errors.student_id}</span>}
                     </div>
                     <div>
                       <label htmlFor="phone">Phone <span>(optional)</span></label>
@@ -465,8 +468,9 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                         placeholder="0800 000 0000"
                         autoComplete="tel"
                         aria-invalid={Boolean(errors.phone)}
+                        aria-describedby={errors.phone ? 'register-phone-error' : undefined}
                       />
-                      {errors.phone && <span className="field-error">{errors.phone}</span>}
+                      {errors.phone && <span id="register-phone-error" className="field-error" role="alert">{errors.phone}</span>}
                     </div>
                   </div>
                   <label htmlFor="password">Create a password</label>
@@ -482,9 +486,10 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                     placeholder="At least 8 characters"
                     autoComplete="new-password"
                     aria-invalid={Boolean(errors.password)}
+                    aria-describedby={errors.password ? 'register-password-error' : undefined}
                     required
                   />
-                  {errors.password && <span className="field-error">{errors.password}</span>}
+                  {errors.password && <span id="register-password-error" className="field-error" role="alert">{errors.password}</span>}
                   <label htmlFor="password_confirmation">Confirm password</label>
                   <input
                     id="password_confirmation"
@@ -498,9 +503,10 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                     placeholder="Enter it again"
                     autoComplete="new-password"
                     aria-invalid={Boolean(errors.password_confirmation)}
+                    aria-describedby={errors.password_confirmation ? 'register-password-confirmation-error' : undefined}
                     required
                   />
-                  {errors.password_confirmation && <span className="field-error">{errors.password_confirmation}</span>}
+                  {errors.password_confirmation && <span id="register-password-confirmation-error" className="field-error" role="alert">{errors.password_confirmation}</span>}
                   <button className="button button-dark auth-submit" type="submit" disabled={checkingEmail}>
                     {checkingEmail ? 'Checking email…' : 'Continue to billing details'} <Icon name="arrow-right" size={16} />
                   </button>
@@ -522,14 +528,14 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                 {primaryError && <div className="form-alert" role="alert">{errors.billing_hostel || errors.billing_room || primaryError}</div>}
                 <form onSubmit={submit} className="auth-form signup-billing-form">
                   <label htmlFor="billing_hostel">Hostel / hall</label>
-                  <select id="billing_hostel" name="billing_hostel" value={form.data.billing_hostel} aria-invalid={Boolean(errors.billing_hostel)} onChange={(event) => form.setData('billing_hostel', event.target.value)}>
+                  <select id="billing_hostel" name="billing_hostel" value={form.data.billing_hostel} aria-invalid={Boolean(errors.billing_hostel)} aria-describedby={errors.billing_hostel ? 'register-billing-hostel-error' : undefined} onChange={(event) => form.setData('billing_hostel', event.target.value)}>
                     <option value="">Choose your hostel</option>
                     {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
                   </select>
-                  {errors.billing_hostel && <span className="field-error">{errors.billing_hostel}</span>}
+                  {errors.billing_hostel && <span id="register-billing-hostel-error" className="field-error" role="alert">{errors.billing_hostel}</span>}
                   <label htmlFor="billing_room">Room number <span>(optional)</span></label>
-                  <input id="billing_room" name="billing_room" type="text" value={form.data.billing_room} aria-invalid={Boolean(errors.billing_room)} onChange={(event) => form.setData('billing_room', event.target.value)} placeholder="e.g. A204" maxLength={40} />
-                  {errors.billing_room && <span className="field-error">{errors.billing_room}</span>}
+                  <input id="billing_room" name="billing_room" type="text" value={form.data.billing_room} aria-invalid={Boolean(errors.billing_room)} aria-describedby={errors.billing_room ? 'register-billing-room-error' : undefined} onChange={(event) => form.setData('billing_room', event.target.value)} placeholder="e.g. A204" maxLength={40} />
+                  {errors.billing_room && <span id="register-billing-room-error" className="field-error" role="alert">{errors.billing_room}</span>}
                   <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Creating account…' : 'Create account'} <Icon name="user-plus" size={16} /></button>
                 </form>
                 <div className="auth-currency"><span>₦</span> You can add or edit billing details from your profile later.</div>

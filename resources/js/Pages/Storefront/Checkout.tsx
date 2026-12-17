@@ -76,7 +76,7 @@ export default function Checkout({ store }: CheckoutPageProps) {
   return (
     <SiteLayout title={`Checkout · ${store.name}`} headerVariant="storefront" themeStyle={storefrontStyle} storefrontChrome={store.storefrontChrome}>
       <div className="shopfront-page shopfront-checkout-page" style={storefrontStyle}>
-        <main className="section-shell shopfront-checkout-shell">
+        <div className="section-shell shopfront-checkout-shell">
           <nav className="shopfront-product-breadcrumb" aria-label="Breadcrumb">
             <Link href={backHref}>{isStandalone ? 'Item details' : store.name}</Link>
             <Icon name="arrow-right" size={14} />
@@ -119,7 +119,7 @@ export default function Checkout({ store }: CheckoutPageProps) {
               </div>
             </section>
           )}
-        </main>
+        </div>
       </div>
     </SiteLayout>
   );

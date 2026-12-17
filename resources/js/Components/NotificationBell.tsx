@@ -5,7 +5,9 @@ import type { SharedProps } from '../types';
 export default function NotificationBell() {
   const { auth, notifications } = usePage<SharedProps>().props;
   const [open, setOpen] = useState(false);
+  const [liveStatus, setLiveStatus] = useState('');
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -15,7 +17,10 @@ export default function NotificationBell() {
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -51,7 +56,9 @@ export default function NotificationBell() {
 
   return (
     <div className="notif-bell" ref={boxRef}>
+      <span className="sr-only" role="status" aria-live="polite">{liveStatus}</span>
       <button
+        ref={triggerRef}
         type="button"
         className="notif-bell-btn"
         aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
@@ -73,7 +80,10 @@ export default function NotificationBell() {
               <button
                 type="button"
                 className="admin-text-link"
-                onClick={() => router.post('/notifications/read-all', {}, { preserveScroll: true })}
+                onClick={() => router.post('/notifications/read-all', {}, {
+                  preserveScroll: true,
+                  onSuccess: () => setLiveStatus('All notifications marked as read.'),
+                })}
               >
                 Mark all read
               </button>

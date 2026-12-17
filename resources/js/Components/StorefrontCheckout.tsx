@@ -94,6 +94,7 @@ export default function StorefrontCheckout({
   const [paymentMethod, setPaymentMethod] = useState<'contact' | 'paystack'>(onlineCheckoutAvailable ? 'paystack' : 'contact');
   const [contactMethod, setContactMethod] = useState<CheckoutContactMethod['key']>(contacts[0]?.key ?? 'whatsapp');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [contactResult, setContactResult] = useState<ContactResult | null>(null);
   const [copied, setCopied] = useState(false);
@@ -162,6 +163,7 @@ export default function StorefrontCheckout({
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    setFieldErrors({});
 
     if (items.length === 0) {
       setError('Add an item to your cart before checking out.');
@@ -208,6 +210,14 @@ export default function StorefrontCheckout({
       const data = await response.json();
 
       if (!response.ok) {
+        if (data.errors && typeof data.errors === 'object') {
+          const mapped: Record<string, string> = {};
+          for (const [key, val] of Object.entries(data.errors as Record<string, unknown>)) {
+            const msg = Array.isArray(val) ? val[0] : val;
+            if (typeof msg === 'string' && msg) mapped[key] = msg;
+          }
+          setFieldErrors(mapped);
+        }
         const firstFieldError = data.errors ? Object.values(data.errors).flat()[0] : null;
         throw new Error(String(firstFieldError ?? data.message ?? 'We could not place this order. Please try again.'));
       }
@@ -277,9 +287,9 @@ export default function StorefrontCheckout({
 
         <form className="shopfront-checkout-form" onSubmit={submitOrder}>
           <div className="shopfront-checkout-fields">
-            <label>Full name<input value={buyerName} onChange={(event) => setBuyerName(event.target.value)} required maxLength={120} autoComplete="name" /></label>
-            <label>Phone number<input type="tel" value={buyerPhone} onChange={(event) => setBuyerPhone(event.target.value)} required maxLength={30} autoComplete="tel" /></label>
-            {paymentMethod === 'paystack' && <label>Email for payment receipt<input type="email" value={buyerEmail} onChange={(event) => setBuyerEmail(event.target.value)} required maxLength={255} autoComplete="email" /></label>}
+            <label>Full name<input value={buyerName} aria-invalid={Boolean(fieldErrors.buyer_name)} aria-describedby={fieldErrors.buyer_name ? 'checkout-buyer-name-error' : undefined} onChange={(event) => setBuyerName(event.target.value)} required maxLength={120} autoComplete="name" />{fieldErrors.buyer_name && <small id="checkout-buyer-name-error" className="shopfront-checkout-error" role="alert">{fieldErrors.buyer_name}</small>}</label>
+            <label>Phone number<input type="tel" value={buyerPhone} aria-invalid={Boolean(fieldErrors.buyer_phone)} aria-describedby={fieldErrors.buyer_phone ? 'checkout-buyer-phone-error' : undefined} onChange={(event) => setBuyerPhone(event.target.value)} required maxLength={30} autoComplete="tel" />{fieldErrors.buyer_phone && <small id="checkout-buyer-phone-error" className="shopfront-checkout-error" role="alert">{fieldErrors.buyer_phone}</small>}</label>
+            {paymentMethod === 'paystack' && <label>Email for payment receipt<input type="email" value={buyerEmail} aria-invalid={Boolean(fieldErrors.buyer_email)} aria-describedby={fieldErrors.buyer_email ? 'checkout-buyer-email-error' : undefined} onChange={(event) => setBuyerEmail(event.target.value)} required maxLength={255} autoComplete="email" />{fieldErrors.buyer_email && <small id="checkout-buyer-email-error" className="shopfront-checkout-error" role="alert">{fieldErrors.buyer_email}</small>}</label>}
           </div>
 
           <fieldset className="shopfront-checkout-options">
@@ -289,13 +299,14 @@ export default function StorefrontCheckout({
           </fieldset>
 
           {fulfillmentType === 'hostel_delivery' && <label className="shopfront-checkout-select">Delivery area
-            <select value={deliveryZone} onChange={(event) => setDeliveryZone(event.target.value)} required>
+            <select value={deliveryZone} aria-invalid={Boolean(fieldErrors.delivery_zone)} aria-describedby={fieldErrors.delivery_zone ? 'checkout-delivery-zone-error' : undefined} onChange={(event) => setDeliveryZone(event.target.value)} required>
               <option value="">Choose a delivery area</option>
               {deliveryZones.map((zone) => <option value={zone.name} key={zone.name}>{zone.name} · {zone.fee === 0 ? 'Free' : formatNaira(zone.fee)}</option>)}
             </select>
+            {fieldErrors.delivery_zone && <small id="checkout-delivery-zone-error" className="shopfront-checkout-error" role="alert">{fieldErrors.delivery_zone}</small>}
           </label>}
 
-          <label className="shopfront-checkout-notes">Order notes (optional)<textarea rows={2} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Add a size, colour, or delivery note" /></label>
+          <label className="shopfront-checkout-notes">Order notes (optional)<textarea rows={2} maxLength={500} value={notes} aria-invalid={Boolean(fieldErrors.notes)} aria-describedby={fieldErrors.notes ? 'checkout-notes-error' : undefined} onChange={(event) => setNotes(event.target.value)} placeholder="Add a size, colour, or delivery note" />{fieldErrors.notes && <small id="checkout-notes-error" className="shopfront-checkout-error" role="alert">{fieldErrors.notes}</small>}</label>
 
           {!(hideCoupons || isStandalone) && (
             <div className="shopfront-coupon-block">
@@ -304,6 +315,8 @@ export default function StorefrontCheckout({
                 <span className="shopfront-coupon-row">
                   <input
                     value={couponInput}
+                    aria-invalid={Boolean(couponFeedback.error)}
+                    aria-describedby={(couponFeedback.error || couponFeedback.ok) ? 'checkout-coupon-feedback' : undefined}
                     onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                     placeholder="Enter code"
                     maxLength={40}
@@ -322,8 +335,8 @@ export default function StorefrontCheckout({
                   )}
                 </span>
               </label>
-              {couponFeedback.ok && <small style={{ color: '#047857' }}>{couponFeedback.ok}</small>}
-              {couponFeedback.error && <small className="shopfront-checkout-error">{couponFeedback.error}</small>}
+              {couponFeedback.ok && <small id="checkout-coupon-feedback" role="status" aria-live="polite" style={{ color: '#047857' }}>{couponFeedback.ok}</small>}
+              {couponFeedback.error && <small id="checkout-coupon-feedback" role="alert" className="shopfront-checkout-error">{couponFeedback.error}</small>}
             </div>
           )}
 

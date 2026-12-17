@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
+import AccessibleDialog from '../../Components/AccessibleDialog';
 import PlatformAdminLayout, { AdminReasonModal, type AdminBadges } from '../../Components/PlatformAdminLayout';
 import { formatNaira } from '../../lib/format';
 
@@ -236,9 +237,7 @@ export default function Catalog({ badges, products, search, moderationFilter, ca
         )}
       </section>
 
-      {formOpen && (
-        <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setFormOpen(false); }}>
-          <section className="admin-form-dialog" role="dialog" aria-modal="true" aria-label={editing ? 'Edit product' : 'Create product'}>
+      <AccessibleDialog open={formOpen} onClose={() => setFormOpen(false)} ariaLabel={editing ? 'Edit product' : 'Create product'}>
             <div className="admin-dialog-heading">
               <div><span className="admin-eyebrow">PRODUCT CRUD</span><h2>{editing ? `Edit ${editing.name}` : 'Create product'}</h2></div>
               <button type="button" className="admin-dialog-close" onClick={() => setFormOpen(false)} aria-label="Close">×</button>
@@ -326,9 +325,7 @@ export default function Catalog({ badges, products, search, moderationFilter, ca
                 <button type="submit" className="admin-button admin-button--primary" disabled={form.processing}>Save product</button>
               </div>
             </form>
-          </section>
-        </div>
-      )}
+      </AccessibleDialog>
 
       <AdminReasonModal
         open={Boolean(modal)}
