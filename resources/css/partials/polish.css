@@ -2140,6 +2140,154 @@ h1.platform-topbar-title {
     }
 }
 
+/* 15. WCAG AA Contrast, Micro-Typography Floor & Focus Ring Safeguards */
+:root {
+    --a11y-muted: #55645c;
+    --a11y-muted-slate: #526071;
+    --a11y-green-aa: #087451;
+    --a11y-green-aa-hover: #065f46;
+}
+
+/* Primary emerald buttons with white text (>= 5.6:1 contrast) */
+.admin-button--primary,
+.market-search button,
+.catalog-promo-action {
+    background: var(--a11y-green-aa);
+}
+
+.admin-button--primary:hover,
+.market-search button:hover {
+    background: var(--a11y-green-aa-hover);
+}
+
+/* Darken sub-AA muted grays & placeholders on light surfaces (>= 5.7:1 contrast) */
+.eyebrow,
+.market-product-meta,
+.market-search input::placeholder,
+.shopfront-muted-note,
+.shopfront-card-meta,
+.buyer-page-heading p,
+.buyer-order-items-line,
+.admin-eyebrow,
+.admin-stat-card small,
+.admin-step-number,
+.admin-table th,
+.admin-table td small,
+.admin-order-number small,
+.admin-order-buyer small,
+.admin-order-items,
+.admin-order-info span,
+.admin-status-select,
+.admin-muted-note,
+.admin-chart-value,
+.admin-chart-column small,
+.admin-rank-number,
+.admin-ranking-copy small,
+.admin-empty-compact,
+.admin-checkbox-field small,
+.admin-theme-color small,
+.admin-preview-label > span:last-child,
+.shop-editor-info-tip {
+    color: var(--a11y-muted-slate);
+}
+
+/* Dark sidebar muted labels on #0f172a (>= 5.8:1 contrast) */
+.admin-brand small,
+.admin-store-switcher-label,
+.admin-nav-label,
+.admin-account-copy small,
+.admin-chevron {
+    color: #a8b7c9;
+}
+
+.admin-field-error,
+.field-error,
+.account-field-error,
+.shopfront-checkout-error {
+    color: #b42318;
+}
+
+/* Raise micro-labels (<= 10px) to a readable 11px-12px floor */
+.eyebrow,
+.admin-eyebrow,
+.admin-store-switcher-label,
+.admin-nav-label,
+.admin-account-copy small,
+.admin-welcome-kicker,
+.admin-progress-count,
+.admin-step-number,
+.admin-table th,
+.admin-table td small,
+.admin-order-number small,
+.admin-order-buyer small,
+.admin-order-info span,
+.admin-chart-value,
+.admin-chart-column small,
+.admin-rank-number,
+.admin-ranking-copy small,
+.admin-low-stock-list > div > span:last-child,
+.admin-theme-color small,
+.auth-note-card div > span,
+.register-perks > div > span,
+.register-perks small,
+.shop-editor-field label {
+    font-size: max(11px, 0.72rem);
+}
+
+.admin-field,
+.admin-field-error,
+.admin-checkbox-field small,
+.admin-contact-link,
+.admin-order-items,
+.admin-order-info strong,
+.admin-status-select,
+.admin-muted-note,
+.admin-ranking-copy strong,
+.admin-ranking-row > strong,
+.admin-empty-compact,
+.admin-low-stock-list strong,
+.admin-preview-label > span:last-child,
+.auth-note-card b,
+.register-perks b,
+.account-form-grid input,
+.account-form-grid select,
+.shop-editor-field input:not([type=range]):not([type=color]),
+.shop-editor-field select,
+.shop-editor-field textarea,
+.shop-editor-hex-input {
+    font-size: 12px;
+}
+
+/* Focus ring safeguards for all outline:0 / outline:none inputs & containers */
+.admin-store-switcher-wrap:focus-within,
+.admin-command-input:focus-within,
+.shopfront-search:focus-within {
+    outline: 2px solid var(--a11y-green-aa);
+    outline-offset: 2px;
+}
+
+.admin-field input:not([type=checkbox]):not([type=file]):focus-visible,
+.admin-field textarea:focus-visible,
+.admin-field select:focus-visible,
+.admin-zone-row input:focus-visible,
+.shop-editor-field input:not([type=range]):not([type=color]):focus-visible,
+.shop-editor-field select:focus-visible,
+.shop-editor-field textarea:focus-visible,
+.shop-editor-hex-input:focus-visible,
+.account-form-grid input:focus-visible,
+.account-form-grid select:focus-visible,
+.auth-form input:not([type=checkbox]):focus-visible,
+.auth-form select:focus-visible,
+.market-filter-bar select:focus-visible,
+.market-filter-bar input:focus-visible,
+.admin-select-field:focus-visible {
+    outline: 2px solid var(--a11y-green-aa);
+    outline-offset: 1px;
+    border-color: var(--a11y-green-aa);
+    box-shadow: 0 0 0 3px rgba(8, 116, 81, 0.14);
+}
+
+
 
 
 

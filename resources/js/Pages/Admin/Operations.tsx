@@ -121,8 +121,9 @@ export default function Operations({ badges, subscriptions, notifications, vendo
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Seller subscriptions</caption>
             <thead>
-              <tr><th>Seller</th><th>Tier</th><th>Status</th><th>Next payment</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Seller</th><th scope="col">Tier</th><th scope="col">Status</th><th scope="col">Next payment</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {subscriptions.data.map((sub) => (
@@ -132,7 +133,7 @@ export default function Operations({ badges, subscriptions, notifications, vendo
                   <td>{sub.subscriptionStatus || '—'}</td>
                   <td>{sub.nextPaymentAt ? new Date(sub.nextPaymentAt).toLocaleDateString('en-NG') : '—'}</td>
                   <td className="is-right">
-                    <button type="button" className="admin-button admin-button--outline" onClick={() => openSubscriptionModal(sub.id)}>Edit</button>
+                    <button type="button" className="admin-button admin-button--outline" aria-label={`Edit subscription for ${sub.name}`} onClick={() => openSubscriptionModal(sub.id)}>Edit</button>
                   </td>
                 </tr>
               ))}
@@ -165,8 +166,9 @@ export default function Operations({ badges, subscriptions, notifications, vendo
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Transactional notification logs</caption>
             <thead>
-              <tr><th>Recipient</th><th>Event / Subject</th><th>Status</th><th>Attempts</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Recipient</th><th scope="col">Event / Subject</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {notifications.data.map((log) => (
@@ -178,9 +180,9 @@ export default function Operations({ badges, subscriptions, notifications, vendo
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
                       {log.status === 'failed' && (
-                        <button type="button" className="admin-button admin-button--outline" onClick={() => router.post(`/admin/notifications/${log.id}/retry`, {}, { preserveScroll: true })}>Retry</button>
+                        <button type="button" className="admin-button admin-button--outline" aria-label={`Retry notification log #${log.id} to ${log.recipient}`} onClick={() => router.post(`/admin/notifications/${log.id}/retry`, {}, { preserveScroll: true })}>Retry</button>
                       )}
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => { if (window.confirm(`Delete log #${log.id}?`)) router.delete(`/admin/notifications/${log.id}`, { preserveScroll: true }); }}>Delete</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Delete notification log #${log.id} to ${log.recipient}`} onClick={() => { if (window.confirm(`Delete log #${log.id}?`)) router.delete(`/admin/notifications/${log.id}`, { preserveScroll: true }); }}>Delete</button>
                     </div>
                   </td>
                 </tr>

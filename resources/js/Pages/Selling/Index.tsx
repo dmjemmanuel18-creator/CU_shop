@@ -348,14 +348,15 @@ export default function SellingIndex({
                 <>
                 <div className="admin-table-wrap">
                   <table className="admin-table admin-product-table">
+                    <caption className="sr-only">Direct item listings</caption>
                     <thead>
                       <tr>
-                        <th>Item</th>
-                        <th>Category</th>
-                        <th>Price</th>
-                        <th>Stock</th>
-                        <th>Status</th>
-                        <th aria-label="Actions" />
+                        <th scope="col">Item</th>
+                        <th scope="col">Category</th>
+                        <th scope="col">Price</th>
+                        <th scope="col">Stock</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" aria-label="Actions" />
                       </tr>
                     </thead>
                     <tbody>
@@ -561,14 +562,15 @@ export default function SellingIndex({
                 <>
                 <div className="admin-table-wrap">
                   <table className="admin-table">
+                    <caption className="sr-only">Direct item orders</caption>
                     <thead>
                       <tr>
-                        <th>Order</th>
-                        <th>Buyer</th>
-                        <th>Items</th>
-                        <th>Payment</th>
-                        <th>Item total</th>
-                        <th>Fulfillment</th>
+                        <th scope="col">Order</th>
+                        <th scope="col">Buyer</th>
+                        <th scope="col">Items</th>
+                        <th scope="col">Payment</th>
+                        <th scope="col">Item total</th>
+                        <th scope="col">Fulfillment</th>
                       </tr>
                     </thead>
                     <tbody>

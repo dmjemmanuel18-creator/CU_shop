@@ -190,8 +190,9 @@ export default function Catalog({ badges, products, search, moderationFilter, ca
 
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Marketplace product catalog</caption>
             <thead>
-              <tr><th>Product</th><th>Seller</th><th>Price / Stock</th><th>Moderation</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Product</th><th scope="col">Seller</th><th scope="col">Price / Stock</th><th scope="col">Moderation</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {products.data.map((product) => (
@@ -207,13 +208,14 @@ export default function Catalog({ badges, products, search, moderationFilter, ca
                   </td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(product)}>Edit</button>
-                      {product.moderationStatus !== 'approved' && <button type="button" className="admin-button admin-button--outline" onClick={() => setModal({ product, status: 'approved' })}>Approve</button>}
-                      {product.moderationStatus !== 'flagged' && <button type="button" className="admin-button admin-button--outline" onClick={() => setModal({ product, status: 'flagged' })}>Flag</button>}
-                      {product.moderationStatus !== 'hidden' && <button type="button" className="admin-button admin-button--outline" onClick={() => setModal({ product, status: 'hidden' })}>Hide</button>}
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit ${product.name}`} onClick={() => openEdit(product)}>Edit</button>
+                      {product.moderationStatus !== 'approved' && <button type="button" className="admin-button admin-button--outline" aria-label={`Approve ${product.name}`} onClick={() => setModal({ product, status: 'approved' })}>Approve</button>}
+                      {product.moderationStatus !== 'flagged' && <button type="button" className="admin-button admin-button--outline" aria-label={`Flag ${product.name}`} onClick={() => setModal({ product, status: 'flagged' })}>Flag</button>}
+                      {product.moderationStatus !== 'hidden' && <button type="button" className="admin-button admin-button--outline" aria-label={`Hide ${product.name}`} onClick={() => setModal({ product, status: 'hidden' })}>Hide</button>}
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Delete ${product.name}`}
                         onClick={() => {
                           if (window.confirm(`Delete product "${product.name}"?`)) {
                             router.delete(`/admin/products/${product.id}`, { preserveScroll: true });
@@ -231,8 +233,8 @@ export default function Catalog({ badges, products, search, moderationFilter, ca
         </div>
 
         {products.last_page > 1 && (
-          <nav className="admin-pagination">
-            {products.links.map((p, i) => <Link key={i} href={p.url ?? '#'} className={`${p.active ? 'is-active' : ''}${p.url ? '' : ' is-disabled'}`}>{p.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>)}
+          <nav className="admin-pagination" aria-label="Catalog pages">
+            {products.links.map((p, i) => <Link key={i} href={p.url ?? '#'} aria-current={p.active ? 'page' : undefined} className={`${p.active ? 'is-active' : ''}${p.url ? '' : ' is-disabled'}`}>{p.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>)}
           </nav>
         )}
       </section>

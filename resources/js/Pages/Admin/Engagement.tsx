@@ -123,8 +123,9 @@ export default function Engagement({ badges, userNotifications, favorites, cartI
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">User in-app notifications</caption>
             <thead>
-              <tr><th>Recipient</th><th>Title &amp; body</th><th>Status</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Recipient</th><th scope="col">Title &amp; body</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {userNotifications.data.map((n) => (
@@ -137,6 +138,7 @@ export default function Engagement({ badges, userNotifications, favorites, cartI
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Edit notification ${n.title} for ${n.userName}`}
                         onClick={() => {
                           setEditingNotif(n);
                           notifForm.setData({
@@ -153,7 +155,7 @@ export default function Engagement({ badges, userNotifications, favorites, cartI
                       >
                         Edit
                       </button>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => { if (window.confirm(`Delete notification #${n.id}?`)) router.delete(`/admin/user-notifications/${n.id}`, { preserveScroll: true }); }}>Delete</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Delete notification ${n.title} for ${n.userName}`} onClick={() => { if (window.confirm(`Delete notification #${n.id}?`)) router.delete(`/admin/user-notifications/${n.id}`, { preserveScroll: true }); }}>Delete</button>
                     </div>
                   </td>
                 </tr>
@@ -181,8 +183,9 @@ export default function Engagement({ badges, userNotifications, favorites, cartI
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">User saved favorites</caption>
             <thead>
-              <tr><th>User</th><th>Saved item / shop</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">User</th><th scope="col">Saved item / shop</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {favorites.data.map((fav) => (
@@ -190,7 +193,7 @@ export default function Engagement({ badges, userNotifications, favorites, cartI
                   <td><strong>{fav.userName}</strong><small>{fav.userEmail}</small></td>
                   <td><strong>{fav.targetName}</strong><small>{fav.favoritableType}</small></td>
                   <td className="is-right">
-                    <button type="button" className="admin-button admin-button--outline" onClick={() => router.delete(`/admin/favorites/${fav.id}`, { preserveScroll: true })}>Delete</button>
+                    <button type="button" className="admin-button admin-button--outline" aria-label={`Delete favorite ${fav.targetName} for ${fav.userName}`} onClick={() => router.delete(`/admin/favorites/${fav.id}`, { preserveScroll: true })}>Delete</button>
                   </td>
                 </tr>
               ))}
@@ -210,8 +213,9 @@ export default function Engagement({ badges, userNotifications, favorites, cartI
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Active server cart items</caption>
             <thead>
-              <tr><th>Buyer</th><th>Product</th><th>Qty</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Buyer</th><th scope="col">Product</th><th scope="col">Qty</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {cartItems.data.map((c) => (
@@ -224,11 +228,12 @@ export default function Engagement({ badges, userNotifications, favorites, cartI
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Increase quantity of ${c.productName} for ${c.userName}`}
                         onClick={() => router.put(`/admin/cart-items/${c.id}`, { quantity: c.quantity + 1 }, { preserveScroll: true })}
                       >
                         +1 qty
                       </button>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => router.delete(`/admin/cart-items/${c.id}`, { preserveScroll: true })}>Remove</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Remove ${c.productName} from ${c.userName}'s cart`} onClick={() => router.delete(`/admin/cart-items/${c.id}`, { preserveScroll: true })}>Remove</button>
                     </div>
                   </td>
                 </tr>

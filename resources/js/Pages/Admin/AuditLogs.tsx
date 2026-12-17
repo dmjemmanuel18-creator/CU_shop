@@ -46,8 +46,9 @@ export default function AuditLogs({ badges, logs, actionFilter }: Props) {
 
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Platform administration audit logs</caption>
             <thead>
-              <tr><th>Action</th><th>Target</th><th>Actor</th><th>Reason</th><th>Timestamp</th></tr>
+              <tr><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Actor</th><th scope="col">Reason</th><th scope="col">Timestamp</th></tr>
             </thead>
             <tbody>
               {logs.data.map((log) => (
@@ -64,8 +65,8 @@ export default function AuditLogs({ badges, logs, actionFilter }: Props) {
         </div>
 
         {logs.last_page > 1 && (
-          <nav className="admin-pagination">
-            {logs.links.map((p, i) => <Link key={i} href={p.url ?? '#'} className={`${p.active ? 'is-active' : ''}${p.url ? '' : ' is-disabled'}`}>{p.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>)}
+          <nav className="admin-pagination" aria-label="Audit log pages">
+            {logs.links.map((p, i) => <Link key={i} href={p.url ?? '#'} aria-current={p.active ? 'page' : undefined} className={`${p.active ? 'is-active' : ''}${p.url ? '' : ' is-disabled'}`}>{p.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>)}
           </nav>
         )}
       </section>

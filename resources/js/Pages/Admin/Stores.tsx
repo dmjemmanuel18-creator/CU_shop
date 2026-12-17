@@ -389,8 +389,9 @@ export default function Stores({
 
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Campus shops and linked Gmail logins</caption>
             <thead>
-              <tr><th>Shop</th><th>Linked Gmail logins</th><th>Verification</th><th>Status</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Shop</th><th scope="col">Linked Gmail logins</th><th scope="col">Verification</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {stores.data.map((store) => (
@@ -431,18 +432,19 @@ export default function Stores({
                   </td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="admin-button admin-button--primary" onClick={() => openAccessModal(store)}>Gmail access</button>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => openEditStore(store)}>Edit</button>
-                      {store.verificationStatus !== 'verified' && <button type="button" className="admin-button admin-button--outline" onClick={() => setModal({ store, action: 'verify' })}>Approve</button>}
-                      {store.verificationStatus !== 'rejected' && <button type="button" className="admin-button admin-button--outline" onClick={() => setModal({ store, action: 'reject' })}>Reject</button>}
+                      <button type="button" className="admin-button admin-button--primary" aria-label={`Manage Gmail access for ${store.name}`} onClick={() => openAccessModal(store)}>Gmail access</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit shop ${store.name}`} onClick={() => openEditStore(store)}>Edit</button>
+                      {store.verificationStatus !== 'verified' && <button type="button" className="admin-button admin-button--outline" aria-label={`Approve verification for ${store.name}`} onClick={() => setModal({ store, action: 'verify' })}>Approve</button>}
+                      {store.verificationStatus !== 'rejected' && <button type="button" className="admin-button admin-button--outline" aria-label={`Reject verification for ${store.name}`} onClick={() => setModal({ store, action: 'reject' })}>Reject</button>}
                       {store.isSuspended ? (
-                        <button type="button" className="admin-button admin-button--outline" onClick={() => setModal({ store, action: 'reactivate' })}>Reactivate</button>
+                        <button type="button" className="admin-button admin-button--outline" aria-label={`Reactivate ${store.name}`} onClick={() => setModal({ store, action: 'reactivate' })}>Reactivate</button>
                       ) : (
-                        <button type="button" className="admin-button admin-button--outline" onClick={() => setModal({ store, action: 'suspend' })}>Suspend</button>
+                        <button type="button" className="admin-button admin-button--outline" aria-label={`Suspend ${store.name}`} onClick={() => setModal({ store, action: 'suspend' })}>Suspend</button>
                       )}
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Delete shop ${store.name}`}
                         onClick={() => {
                           if (window.confirm(`Delete shop "${store.name}" permanently?`)) {
                             router.delete(`/admin/stores/${encodeURIComponent(store.slug)}`, { preserveScroll: true });
@@ -505,8 +507,9 @@ export default function Stores({
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Seller verification requests</caption>
             <thead>
-              <tr><th>Shop</th><th>Method &amp; details</th><th>Status</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Shop</th><th scope="col">Method &amp; details</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {verificationRequests.data.map((vr) => (
@@ -519,10 +522,11 @@ export default function Stores({
                   <td><span className={`admin-tag ${vr.status === 'approved' ? 'admin-tag--live' : vr.status === 'rejected' ? 'admin-tag--cancelled' : 'admin-tag--pending'}`}>{vr.status}</span>{vr.reviewNote && <small>{vr.reviewNote}</small>}</td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => openEditVr(vr)}>Edit</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit verification request #${vr.id} for ${vr.storeName}`} onClick={() => openEditVr(vr)}>Edit</button>
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Delete verification request #${vr.id} for ${vr.storeName}`}
                         onClick={() => {
                           if (window.confirm(`Delete verification request #${vr.id}?`)) {
                             router.delete(`/admin/verification-requests/${vr.id}`, { preserveScroll: true });

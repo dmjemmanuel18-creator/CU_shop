@@ -188,14 +188,15 @@ export default function Coupons({ activeStore, stores, coupons, search, statusFi
           <>
           <div className="admin-table-wrap">
             <table className="admin-table">
+              <caption className="sr-only">Store promo coupons</caption>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Discount</th>
-                  <th>Conditions</th>
-                  <th>Usage</th>
-                  <th>Status</th>
-                  <th className="is-right">Actions</th>
+                  <th scope="col">Code</th>
+                  <th scope="col">Discount</th>
+                  <th scope="col">Conditions</th>
+                  <th scope="col">Usage</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" className="is-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -221,6 +222,7 @@ export default function Coupons({ activeStore, stores, coupons, search, statusFi
                         <button
                           type="button"
                           className="admin-button admin-button--outline"
+                          aria-label={`${coupon.isActive ? 'Pause' : 'Activate'} coupon ${coupon.code}`}
                           onClick={() => router.patch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/coupons/${coupon.id}/toggle`)}
                         >
                           {coupon.isActive ? 'Pause' : 'Activate'}
@@ -228,6 +230,7 @@ export default function Coupons({ activeStore, stores, coupons, search, statusFi
                         <button
                           type="button"
                           className="admin-button admin-button--outline"
+                          aria-label={`Delete coupon ${coupon.code}`}
                           onClick={() => router.delete(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/coupons/${coupon.id}`)}
                         >
                           Delete

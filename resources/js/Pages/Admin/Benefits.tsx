@@ -170,14 +170,15 @@ export default function Benefits({ badges, benefits, benefitOptions, overrides, 
 
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Subscription plan benefits</caption>
             <thead>
               <tr>
-                <th>Benefit</th>
-                <th>Type</th>
-                <th>Basic tier</th>
-                <th>Pro tier</th>
-                <th>Status</th>
-                <th className="is-right">Actions</th>
+                <th scope="col">Benefit</th>
+                <th scope="col">Type</th>
+                <th scope="col">Basic tier</th>
+                <th scope="col">Pro tier</th>
+                <th scope="col">Status</th>
+                <th scope="col" className="is-right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -197,9 +198,9 @@ export default function Benefits({ badges, benefits, benefitOptions, overrides, 
                   </td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(benefit)}>Edit</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit benefit ${benefit.name}`} onClick={() => openEdit(benefit)}>Edit</button>
                       {!benefit.isCore && (
-                        <button type="button" className="admin-button admin-button--outline" onClick={() => setDeletingBenefit(benefit)}>Delete</button>
+                        <button type="button" className="admin-button admin-button--outline" aria-label={`Delete benefit ${benefit.name}`} onClick={() => setDeletingBenefit(benefit)}>Delete</button>
                       )}
                     </div>
                   </td>
@@ -329,13 +330,14 @@ export default function Benefits({ badges, benefits, benefitOptions, overrides, 
         {overrides.data.length > 0 && (
           <div className="admin-table-wrap">
             <table className="admin-table">
+              <caption className="sr-only">Per-shop benefit overrides</caption>
               <thead>
                 <tr>
-                  <th>Shop</th>
-                  <th>Benefit</th>
-                  <th>Override value</th>
-                  <th>Expires / Note</th>
-                  <th className="is-right">Actions</th>
+                  <th scope="col">Shop</th>
+                  <th scope="col">Benefit</th>
+                  <th scope="col">Override value</th>
+                  <th scope="col">Expires / Note</th>
+                  <th scope="col" className="is-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -351,7 +353,7 @@ export default function Benefits({ badges, benefits, benefitOptions, overrides, 
                       </small>
                     </td>
                     <td className="is-right">
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => setDeletingOverride(item)}>Remove</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Remove ${item.benefitName} override for ${item.storeName}`} onClick={() => setDeletingOverride(item)}>Remove</button>
                     </td>
                   </tr>
                 ))}

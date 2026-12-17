@@ -144,8 +144,9 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Moderation reports</caption>
             <thead>
-              <tr><th>Target</th><th>Reason &amp; details</th><th>Reporter</th><th>Status</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Target</th><th scope="col">Reason &amp; details</th><th scope="col">Reporter</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {reports.data.map((report) => (
@@ -158,13 +159,14 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
                       {report.status === 'open' && (
                         <>
-                          <button type="button" className="admin-button admin-button--primary" onClick={() => setReportModal({ report, status: 'resolved' })}>Resolve</button>
-                          <button type="button" className="admin-button admin-button--outline" onClick={() => setReportModal({ report, status: 'dismissed' })}>Dismiss</button>
+                          <button type="button" className="admin-button admin-button--primary" aria-label={`Resolve report #${report.id}`} onClick={() => setReportModal({ report, status: 'resolved' })}>Resolve</button>
+                          <button type="button" className="admin-button admin-button--outline" aria-label={`Dismiss report #${report.id}`} onClick={() => setReportModal({ report, status: 'dismissed' })}>Dismiss</button>
                         </>
                       )}
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Edit report #${report.id}`}
                         onClick={() => {
                           setEditingReport(report);
                           reportForm.setData({
@@ -180,7 +182,7 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
                       >
                         Edit
                       </button>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => { if (window.confirm(`Delete report #${report.id}?`)) router.delete(`/admin/reports/${report.id}`, { preserveScroll: true }); }}>Delete</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Delete report #${report.id}`} onClick={() => { if (window.confirm(`Delete report #${report.id}?`)) router.delete(`/admin/reports/${report.id}`, { preserveScroll: true }); }}>Delete</button>
                     </div>
                   </td>
                 </tr>
@@ -215,8 +217,9 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Buyer reviews</caption>
             <thead>
-              <tr><th>Review</th><th>Shop / Product</th><th>Rating</th><th>Status</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Review</th><th scope="col">Shop / Product</th><th scope="col">Rating</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {reviews.data.map((review) => (
@@ -228,13 +231,14 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
                       {review.status === 'published' ? (
-                        <button type="button" className="admin-button admin-button--outline" onClick={() => setReviewModal({ review, status: 'hidden' })}>Hide</button>
+                        <button type="button" className="admin-button admin-button--outline" aria-label={`Hide review #${review.id} by ${review.authorName}`} onClick={() => setReviewModal({ review, status: 'hidden' })}>Hide</button>
                       ) : (
-                        <button type="button" className="admin-button admin-button--outline" onClick={() => setReviewModal({ review, status: 'published' })}>Restore</button>
+                        <button type="button" className="admin-button admin-button--outline" aria-label={`Restore review #${review.id} by ${review.authorName}`} onClick={() => setReviewModal({ review, status: 'published' })}>Restore</button>
                       )}
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Edit review #${review.id} by ${review.authorName}`}
                         onClick={() => {
                           setEditingReview(review);
                           reviewForm.setData({
@@ -253,7 +257,7 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
                       >
                         Edit
                       </button>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => { if (window.confirm(`Delete review #${review.id}?`)) router.delete(`/admin/reviews/${review.id}`, { preserveScroll: true }); }}>Delete</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Delete review #${review.id} by ${review.authorName}`} onClick={() => { if (window.confirm(`Delete review #${review.id}?`)) router.delete(`/admin/reviews/${review.id}`, { preserveScroll: true }); }}>Delete</button>
                     </div>
                   </td>
                 </tr>

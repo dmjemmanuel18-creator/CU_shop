@@ -64,14 +64,15 @@ export default function Bookings({ activeStore, stores, bookings, statusFilter }
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
+              <caption className="sr-only">Store service bookings</caption>
               <thead>
                 <tr>
-                  <th>Service</th>
-                  <th>Buyer</th>
-                  <th>Schedule</th>
-                  <th>Details</th>
-                  <th>Status</th>
-                  <th className="is-right">Update</th>
+                  <th scope="col">Service</th>
+                  <th scope="col">Buyer</th>
+                  <th scope="col">Schedule</th>
+                  <th scope="col">Details</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" className="is-right">Update</th>
                 </tr>
               </thead>
               <tbody>
@@ -97,13 +98,13 @@ export default function Bookings({ activeStore, stores, bookings, statusFilter }
                     <td className="is-right">
                       <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
                         {booking.status === 'requested' && (
-                          <button type="button" className="admin-button admin-button--primary" onClick={() => updateStatus(booking.id, 'confirmed')}>Confirm</button>
+                          <button type="button" className="admin-button admin-button--primary" aria-label={`Confirm booking #${booking.id} for ${booking.buyerName}`} onClick={() => updateStatus(booking.id, 'confirmed')}>Confirm</button>
                         )}
                         {['requested', 'confirmed', 'rescheduled'].includes(booking.status) && (
-                          <button type="button" className="admin-button admin-button--outline" onClick={() => updateStatus(booking.id, 'completed')}>Complete</button>
+                          <button type="button" className="admin-button admin-button--outline" aria-label={`Complete booking #${booking.id} for ${booking.buyerName}`} onClick={() => updateStatus(booking.id, 'completed')}>Complete</button>
                         )}
                         {['requested', 'confirmed'].includes(booking.status) && (
-                          <button type="button" className="admin-button admin-button--outline" onClick={() => updateStatus(booking.id, 'cancelled')}>Cancel</button>
+                          <button type="button" className="admin-button admin-button--outline" aria-label={`Cancel booking #${booking.id} for ${booking.buyerName}`} onClick={() => updateStatus(booking.id, 'cancelled')}>Cancel</button>
                         )}
                       </div>
                     </td>
@@ -115,9 +116,9 @@ export default function Bookings({ activeStore, stores, bookings, statusFilter }
         )}
 
         {bookings.last_page > 1 && (
-          <nav className="admin-pagination">
+          <nav className="admin-pagination" aria-label="Booking pages">
             {bookings.links.map((link, idx) => (
-              <Link key={idx} href={link.url ?? '#'} className={`${link.active ? 'is-active' : ''}${link.url ? '' : ' is-disabled'}`}>
+              <Link key={idx} href={link.url ?? '#'} aria-current={link.active ? 'page' : undefined} className={`${link.active ? 'is-active' : ''}${link.url ? '' : ' is-disabled'}`}>
                 {link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}
               </Link>
             ))}

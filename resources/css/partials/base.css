@@ -4,7 +4,7 @@
     --ink: #173b32;
     --ink-deep: #102b25;
     --body: #45554e;
-    --muted: #78837c;
+    --muted: #55645c;
     --cream: #f5f5ef;
     --paper: #fffefa;
     --line: #e4e7dd;
@@ -153,8 +153,8 @@ input[type=file]::file-selector-button, input[type=file]::-webkit-file-upload-bu
 }
 
 input[type=file]::file-selector-button:hover, input[type=file]::-webkit-file-upload-button:hover {
-    border-color: #047857;
-    background: #059669;
+    border-color: #065f46;
+    background: #087451;
     color: white
 }
 

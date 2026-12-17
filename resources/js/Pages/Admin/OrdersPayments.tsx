@@ -206,8 +206,9 @@ export default function OrdersPayments({ badges, orders, reconciliation, search,
 
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Marketplace orders and payments</caption>
             <thead>
-              <tr><th>Order</th><th>Shop</th><th>Buyer</th><th>Payment</th><th className="is-right">Amount &amp; actions</th></tr>
+              <tr><th scope="col">Order</th><th scope="col">Shop</th><th scope="col">Buyer</th><th scope="col">Payment</th><th scope="col" className="is-right">Amount &amp; actions</th></tr>
             </thead>
             <tbody>
               {orders.data.map((order) => (
@@ -219,11 +220,12 @@ export default function OrdersPayments({ badges, orders, reconciliation, search,
                   <td className="is-right">
                     <strong>{formatNaira(order.amountPaid)}</strong>
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => setChatOrder(order)}>Messages ({order.messages.length})</button>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(order)}>Edit</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Messages for order #${order.orderNumber} (${order.messages.length})`} onClick={() => setChatOrder(order)}>Messages ({order.messages.length})</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit order #${order.orderNumber}`} onClick={() => openEdit(order)}>Edit</button>
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Delete order #${order.orderNumber}`}
                         onClick={() => {
                           if (window.confirm(`Delete order #${order.orderNumber}?`)) {
                             router.delete(`/admin/orders/${order.id}`, { preserveScroll: true });
@@ -241,8 +243,8 @@ export default function OrdersPayments({ badges, orders, reconciliation, search,
         </div>
 
         {orders.last_page > 1 && (
-          <nav className="admin-pagination">
-            {orders.links.map((p, i) => <Link key={i} href={p.url ?? '#'} className={`${p.active ? 'is-active' : ''}${p.url ? '' : ' is-disabled'}`}>{p.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>)}
+          <nav className="admin-pagination" aria-label="Order pages">
+            {orders.links.map((p, i) => <Link key={i} href={p.url ?? '#'} aria-current={p.active ? 'page' : undefined} className={`${p.active ? 'is-active' : ''}${p.url ? '' : ' is-disabled'}`}>{p.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>)}
           </nav>
         )}
       </section>

@@ -125,15 +125,16 @@ export default function Payouts({ activeStore, stores, summary, ledger, settleme
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
+              <caption className="sr-only">Online payout reconciliation ledger</caption>
               <thead>
                 <tr>
-                  <th>Order</th>
-                  <th>Status</th>
-                  <th>Gross</th>
-                  <th>Buyer VAT</th>
-                  <th>Seller share</th>
-                  <th>Fees</th>
-                  <th className="is-right">Est. payout</th>
+                  <th scope="col">Order</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Gross</th>
+                  <th scope="col">Buyer VAT</th>
+                  <th scope="col">Seller share</th>
+                  <th scope="col">Fees</th>
+                  <th scope="col" className="is-right">Est. payout</th>
                 </tr>
               </thead>
               <tbody>
@@ -167,13 +168,14 @@ export default function Payouts({ activeStore, stores, summary, ledger, settleme
           </div>
           <div className="admin-table-wrap">
             <table className="admin-table">
+              <caption className="sr-only">Synced Paystack settlement batches</caption>
               <thead>
                 <tr>
-                  <th>Batch ID</th>
-                  <th>Status</th>
-                  <th>Total processed</th>
-                  <th>Fees</th>
-                  <th className="is-right">Net settled</th>
+                  <th scope="col">Batch ID</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Total processed</th>
+                  <th scope="col">Fees</th>
+                  <th scope="col" className="is-right">Net settled</th>
                 </tr>
               </thead>
               <tbody>
@@ -205,13 +207,14 @@ export default function Payouts({ activeStore, stores, summary, ledger, settleme
           </div>
           <div className="admin-table-wrap">
             <table className="admin-table">
+              <caption className="sr-only">Paystack chargebacks</caption>
               <thead>
                 <tr>
-                  <th>Dispute ID</th>
-                  <th>Reference</th>
-                  <th>Status</th>
-                  <th>Reason</th>
-                  <th className="is-right">Amount</th>
+                  <th scope="col">Dispute ID</th>
+                  <th scope="col">Reference</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col" className="is-right">Amount</th>
                 </tr>
               </thead>
               <tbody>

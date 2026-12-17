@@ -89,8 +89,9 @@ export default function Overview({ badges, kpis, recentAuditLogs }: Props) {
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Recent privileged admin actions</caption>
             <thead>
-              <tr><th>Action</th><th>Target</th><th>Actor</th><th>Reason</th></tr>
+              <tr><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Actor</th><th scope="col">Reason</th></tr>
             </thead>
             <tbody>
               {recentAuditLogs.map((log) => (

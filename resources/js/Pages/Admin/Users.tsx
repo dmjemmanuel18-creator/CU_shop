@@ -167,8 +167,9 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
 
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Platform user accounts</caption>
             <thead>
-              <tr><th>User</th><th>Role / Tier</th><th>Activity</th><th>Status</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">User</th><th scope="col">Role / Tier</th><th scope="col">Activity</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {users.data.map((user) => (
@@ -184,7 +185,7 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
                   </td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(user)}>Edit</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit user ${user.name}`} onClick={() => openEdit(user)}>Edit</button>
                       <select
                         aria-label={`Change role for ${user.name}`}
                         value={user.role}
@@ -200,17 +201,18 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
                         <option value="admin">admin</option>
                       </select>
                       {!user.isSuspended && !user.emailVerified && (
-                        <button type="button" className="admin-button admin-button--outline" onClick={() => setPendingAction({ user, mode: 'activate' })}>Activate</button>
+                        <button type="button" className="admin-button admin-button--outline" aria-label={`Activate ${user.name}`} onClick={() => setPendingAction({ user, mode: 'activate' })}>Activate</button>
                       )}
                       {user.isSuspended ? (
-                        <button type="button" className="admin-button admin-button--outline" onClick={() => setPendingAction({ user, mode: 'reactivate' })}>Reactivate</button>
+                        <button type="button" className="admin-button admin-button--outline" aria-label={`Reactivate ${user.name}`} onClick={() => setPendingAction({ user, mode: 'reactivate' })}>Reactivate</button>
                       ) : user.role !== 'admin' ? (
-                        <button type="button" className="admin-button admin-button--outline" onClick={() => setPendingAction({ user, mode: 'deactivate' })}>Deactivate</button>
+                        <button type="button" className="admin-button admin-button--outline" aria-label={`Deactivate ${user.name}`} onClick={() => setPendingAction({ user, mode: 'deactivate' })}>Deactivate</button>
                       ) : null}
                       {user.role !== 'admin' && (
                         <button
                           type="button"
                           className="admin-button admin-button--outline"
+                          aria-label={`Delete user ${user.name}`}
                           onClick={() => {
                             if (window.confirm(`Delete user "${user.email}" permanently?`)) {
                               router.delete(`/admin/users/${user.id}`, { preserveScroll: true });
@@ -229,8 +231,8 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
         </div>
 
         {users.last_page > 1 && (
-          <nav className="admin-pagination">
-            {users.links.map((p, i) => <Link key={i} href={p.url ?? '#'} className={`${p.active ? 'is-active' : ''}${p.url ? '' : ' is-disabled'}`}>{p.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>)}
+          <nav className="admin-pagination" aria-label="User pages">
+            {users.links.map((p, i) => <Link key={i} href={p.url ?? '#'} aria-current={p.active ? 'page' : undefined} className={`${p.active ? 'is-active' : ''}${p.url ? '' : ' is-disabled'}`}>{p.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>)}
           </nav>
         )}
       </section>

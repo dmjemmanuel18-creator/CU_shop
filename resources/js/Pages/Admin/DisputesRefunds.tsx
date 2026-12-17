@@ -149,8 +149,9 @@ export default function DisputesRefunds({ badges, refunds, disputes, search, ref
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Refund requests</caption>
             <thead>
-              <tr><th>Order</th><th>Shop / Buyer</th><th>Reason</th><th>Status</th><th className="is-right">Amount &amp; actions</th></tr>
+              <tr><th scope="col">Order</th><th scope="col">Shop / Buyer</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col" className="is-right">Amount &amp; actions</th></tr>
             </thead>
             <tbody>
               {refunds.data.map((refund) => (
@@ -164,13 +165,14 @@ export default function DisputesRefunds({ badges, refunds, disputes, search, ref
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
                       {['requested', 'failed'].includes(refund.status) && (
                         <>
-                          <button type="button" className="admin-button admin-button--primary" onClick={() => setRefundModal({ refund, action: 'approve' })}>Approve</button>
-                          <button type="button" className="admin-button admin-button--outline" onClick={() => setRefundModal({ refund, action: 'reject' })}>Reject</button>
+                          <button type="button" className="admin-button admin-button--primary" aria-label={`Approve refund for order #${refund.orderNumber}`} onClick={() => setRefundModal({ refund, action: 'approve' })}>Approve</button>
+                          <button type="button" className="admin-button admin-button--outline" aria-label={`Reject refund for order #${refund.orderNumber}`} onClick={() => setRefundModal({ refund, action: 'reject' })}>Reject</button>
                         </>
                       )}
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Edit refund #${refund.id} for order #${refund.orderNumber}`}
                         onClick={() => {
                           setEditingRefund(refund);
                           refundForm.setData({
@@ -189,6 +191,7 @@ export default function DisputesRefunds({ badges, refunds, disputes, search, ref
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Delete refund #${refund.id} for order #${refund.orderNumber}`}
                         onClick={() => { if (window.confirm(`Delete refund #${refund.id}?`)) router.delete(`/admin/refunds/${refund.id}`, { preserveScroll: true }); }}
                       >
                         Delete
@@ -235,8 +238,9 @@ export default function DisputesRefunds({ badges, refunds, disputes, search, ref
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Order disputes</caption>
             <thead>
-              <tr><th>Order</th><th>Shop / Buyer</th><th>Details</th><th>Status</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Order</th><th scope="col">Shop / Buyer</th><th scope="col">Details</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {disputes.data.map((dispute) => (
@@ -264,13 +268,14 @@ export default function DisputesRefunds({ badges, refunds, disputes, search, ref
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
                       {['open', 'seller_responded'].includes(dispute.status) && (
                         <>
-                          <button type="button" className="admin-button admin-button--primary" onClick={() => setDisputeModal({ dispute, status: 'resolved' })}>Resolve</button>
-                          <button type="button" className="admin-button admin-button--outline" onClick={() => setDisputeModal({ dispute, status: 'closed' })}>Close</button>
+                          <button type="button" className="admin-button admin-button--primary" aria-label={`Resolve dispute for order #${dispute.orderNumber}`} onClick={() => setDisputeModal({ dispute, status: 'resolved' })}>Resolve</button>
+                          <button type="button" className="admin-button admin-button--outline" aria-label={`Close dispute for order #${dispute.orderNumber}`} onClick={() => setDisputeModal({ dispute, status: 'closed' })}>Close</button>
                         </>
                       )}
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Edit dispute #${dispute.id} for order #${dispute.orderNumber}`}
                         onClick={() => {
                           setEditingDispute(dispute);
                           disputeForm.setData({
@@ -289,6 +294,7 @@ export default function DisputesRefunds({ badges, refunds, disputes, search, ref
                       <button
                         type="button"
                         className="admin-button admin-button--outline"
+                        aria-label={`Delete dispute #${dispute.id} for order #${dispute.orderNumber}`}
                         onClick={() => { if (window.confirm(`Delete dispute #${dispute.id}?`)) router.delete(`/admin/disputes/${dispute.id}`, { preserveScroll: true }); }}
                       >
                         Delete

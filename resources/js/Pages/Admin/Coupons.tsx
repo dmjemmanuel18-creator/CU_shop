@@ -128,8 +128,9 @@ export default function Coupons({ badges, coupons, search, statusFilter, typeFil
 
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Promo coupons</caption>
             <thead>
-              <tr><th>Code</th><th>Shop</th><th>Discount</th><th>Usage</th><th>Status</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Code</th><th scope="col">Shop</th><th scope="col">Discount</th><th scope="col">Usage</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {coupons.data.map((c) => (
@@ -141,8 +142,8 @@ export default function Coupons({ badges, coupons, search, statusFilter, typeFil
                   <td><span className={`admin-tag ${c.isActive ? 'admin-tag--live' : 'admin-tag--draft'}`}>{c.isActive ? 'Active' : 'Paused'}</span></td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(c)}>Edit</button>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => { if (window.confirm(`Delete coupon "${c.code}"?`)) router.delete(`/admin/coupons/${c.id}`, { preserveScroll: true }); }}>Delete</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit coupon ${c.code}`} onClick={() => openEdit(c)}>Edit</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Delete coupon ${c.code}`} onClick={() => { if (window.confirm(`Delete coupon "${c.code}"?`)) router.delete(`/admin/coupons/${c.id}`, { preserveScroll: true }); }}>Delete</button>
                     </div>
                   </td>
                 </tr>

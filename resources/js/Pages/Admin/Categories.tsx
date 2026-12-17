@@ -84,8 +84,9 @@ export default function Categories({ badges, artworks, search, defaultCategories
 
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Marketplace category artworks</caption>
             <thead>
-              <tr><th>Category</th><th>Artwork path</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Category</th><th scope="col">Artwork path</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {artworks.data.map((art) => (
@@ -94,8 +95,8 @@ export default function Categories({ badges, artworks, search, defaultCategories
                   <td><small>{art.imagePath}</small></td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(art)}>Edit</button>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => { if (window.confirm(`Delete category artwork "${art.category}"?`)) router.delete(`/admin/categories/${art.id}`, { preserveScroll: true }); }}>Delete</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit category ${art.category}`} onClick={() => openEdit(art)}>Edit</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Delete category ${art.category}`} onClick={() => { if (window.confirm(`Delete category artwork "${art.category}"?`)) router.delete(`/admin/categories/${art.id}`, { preserveScroll: true }); }}>Delete</button>
                     </div>
                   </td>
                 </tr>

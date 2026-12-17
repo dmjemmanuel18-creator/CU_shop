@@ -3,7 +3,7 @@
   --admin-ink: #111827;
   --admin-muted: #64748b;
   --admin-border: #e6eaf0;
-  --admin-green: #059669;
+  --admin-green: #087451;
   --admin-green-dark: #047857;
   --admin-surface: #fff;
   display: grid;
@@ -79,7 +79,7 @@
 .admin-mobile-scrim { display:none; }
 .admin-button { display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:39px;padding:0 14px;border:1px solid transparent;border-radius:11px;text-decoration:none;font:650 12px 'DM Sans',sans-serif;white-space:nowrap;cursor:pointer;transition:background .18s,border-color .18s,transform .18s; }
 .admin-button:disabled { opacity:.58;cursor:wait; }
-.admin-button--primary { color:#fff;background:#059669;box-shadow:0 5px 12px rgba(5,150,105,.15); }
+.admin-button--primary { color:#fff;background:#087451;box-shadow:0 5px 12px rgba(8,116,81,.15); }
 .admin-button--primary:hover:not(:disabled) { background:#047857;transform:translateY(-1px); }
 .admin-button--outline { border-color:#e0e6ed;color:#445166;background:#fff; }
 .admin-button--outline:hover { border-color:#a9dcca;color:#06734f;background:#f5fcf8; }

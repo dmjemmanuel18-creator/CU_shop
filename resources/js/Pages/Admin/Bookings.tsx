@@ -123,8 +123,9 @@ export default function Bookings({ badges, bookings, search, statusFilter, servi
 
         <div className="admin-table-wrap">
           <table className="admin-table">
+            <caption className="sr-only">Campus service bookings</caption>
             <thead>
-              <tr><th>Service / Shop</th><th>Buyer</th><th>Slot</th><th>Status</th><th className="is-right">Actions</th></tr>
+              <tr><th scope="col">Service / Shop</th><th scope="col">Buyer</th><th scope="col">Slot</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {bookings.data.map((b) => (
@@ -135,8 +136,8 @@ export default function Bookings({ badges, bookings, search, statusFilter, servi
                   <td><span className="admin-tag">{b.status}</span></td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(b)}>Edit</button>
-                      <button type="button" className="admin-button admin-button--outline" onClick={() => { if (window.confirm(`Delete booking #${b.id}?`)) router.delete(`/admin/bookings/${b.id}`, { preserveScroll: true }); }}>Delete</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit booking #${b.id} for ${b.productName}`} onClick={() => openEdit(b)}>Edit</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Delete booking #${b.id} for ${b.productName}`} onClick={() => { if (window.confirm(`Delete booking #${b.id}?`)) router.delete(`/admin/bookings/${b.id}`, { preserveScroll: true }); }}>Delete</button>
                     </div>
                   </td>
                 </tr>
