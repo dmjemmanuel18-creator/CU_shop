@@ -62,14 +62,14 @@ export default function Index({ orders, bookings = [], search, statusFilter }: P
 
   return (
     <SiteLayout title="My orders" headerVariant="profile">
-      <main className="section-shell buyer-feature-page">
+      <div className="section-shell buyer-feature-page">
         <div className="buyer-page-heading">
           <div>
             <span className="eyebrow">ORDER TRACKING &amp; HISTORY</span>
             <h1>Your orders</h1>
             <p>Track delivery status, download receipts, request refunds, or review verified purchases.</p>
           </div>
-          <Link className="button button-outline" href="/track-order">Guest order lookup</Link>
+          <Link className="button button-outline" href="/track-order"><Icon name="search" size={15} />Guest order lookup</Link>
         </div>
 
         <div className="buyer-toolbar">
@@ -137,8 +137,8 @@ export default function Index({ orders, bookings = [], search, statusFilter }: P
           <nav className="account-pagination" aria-label="Order pages">
             {orders.links.map((link, index) => (
               link.url
-                ? <Link key={index} href={link.url} className={link.active ? 'is-active' : ''}>{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>
-                : <span key={index} className="is-disabled">{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</span>
+                ? <Link key={index} href={link.url} className={link.active ? 'is-active' : ''} aria-current={link.active ? 'page' : undefined}>{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link>
+                : <span key={index} className="is-disabled" aria-disabled="true">{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</span>
             ))}
           </nav>
         )}
@@ -163,7 +163,7 @@ export default function Index({ orders, bookings = [], search, statusFilter }: P
             </div>
           </section>
         )}
-      </main>
+      </div>
     </SiteLayout>
   );
 }

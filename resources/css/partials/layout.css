@@ -417,49 +417,39 @@
 
 .site-footer {
     background: #fffefa;
-    border-top: 1px solid var(--line)
+    border-top: 1px solid rgba(23, 59, 50, 0.1);
 }
 
 .footer-shell {
-    min-height: 93px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px
+    display: block;
 }
 
 .brand-footer {
-    gap: 9px
+    gap: 10px;
 }
 
 .brand-footer .brand-logo {
-    width: 80px;
-    height: 80px
+    width: 48px;
+    height: 48px;
 }
 
 .brand-footer .brand-copy strong {
-    font-size: 17px
+    font-size: 16.5px;
 }
 
 .brand-footer .brand-copy small {
-    font-size: 8px
-}
-
-.footer-shell p {
-    margin: 0;
-    color: #879189;
-    font-size: 11.2px
+    font-size: 8.5px;
 }
 
 .footer-currency {
     color: #758078;
-    font-size: 11.2px
+    font-size: 11.2px;
 }
 
 .footer-currency b {
     font-size: 15.7px;
     color: var(--ink);
-    margin-left: 4px
+    margin-left: 4px;
 }
 
 .flash-message {
@@ -1004,21 +994,8 @@
         margin-top: 4px
     }
 
-    .footer-shell {
-        padding: 20px 0;
-        min-height: 0;
-        display: grid;
-        grid-template-columns: 1fr auto
-    }
-
-    .footer-shell p {
-        grid-column: 1/-1;
-        grid-row: 2
-    }
-
     .footer-currency {
-        grid-column: 2;
-        grid-row: 1
+        font-size: 12px;
     }
 
     .auth-page {

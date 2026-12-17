@@ -38,7 +38,9 @@ export function Brand({ footer = false, compact = false, className = '' }: { foo
 }
 
 export default function SiteLayout({ title, headerVariant, children, description, ogTitle, ogImage, ogUrl, themeStyle, storefrontChrome }: SiteLayoutProps) {
-  const { auth, flash } = usePage<SharedProps>().props;
+  const page = usePage<SharedProps>();
+  const { auth, flash } = page.props;
+  const pathname = (page.url || '/').split('?')[0].split('#')[0] || '/';
   const { count: cartCount } = useCampusCart();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -51,6 +53,72 @@ export default function SiteLayout({ title, headerVariant, children, description
   const isPublicPage = ['home', 'explore', 'stores', 'shops', 'cart', 'profile', 'storefront'].includes(headerVariant);
   const userInitial = (auth.user?.name?.trim().charAt(0) || 'U').toUpperCase();
   const firstName = auth.user?.name?.trim().split(/\s+/)[0] || 'Account';
+  const currentYear = new Date().getFullYear();
+
+  const isActivePath = (target: string) => (target === '/' ? pathname === '/' : pathname === target || pathname.startsWith(`${target}/`));
+  const isLegalPage = ['/terms', '/privacy', '/refund-policy'].some((path) => isActivePath(path));
+  const isTrackingPage = isActivePath('/track-order') || isActivePath('/orders');
+  const isUtilityFooter = headerVariant === 'cart' || headerVariant === 'dashboard' || headerVariant === 'shop-setup';
+
+  const footerContext = (() => {
+    if (isLegalPage) {
+      return {
+        eyebrow: 'CAMPUS STORE POLICIES',
+        title: 'Clear rules for buyers and student sellers',
+        copy: 'Need to check an active purchase or report an order issue? Jump straight to tracking or return to the marketplace.',
+        primary: { label: 'Track an order', href: '/track-order', icon: 'truck' as const },
+        secondary: { label: 'Explore marketplace', href: '/explore' },
+      };
+    }
+    if (isTrackingPage) {
+      return {
+        eyebrow: 'BUYER PROTECTION',
+        title: 'Need help with a campus order?',
+        copy: 'Review cancellation rules, Paystack refund timelines, and how in-app order disputes are resolved.',
+        primary: { label: 'Refund & dispute policy', href: '/refund-policy', icon: 'shield-check' as const },
+        secondary: { label: 'Continue shopping', href: '/explore' },
+      };
+    }
+    if (headerVariant === 'profile') {
+      return {
+        eyebrow: 'YOUR CAMPUS HUB',
+        title: auth.user?.role === 'vendor' ? 'Manage your campus sales & orders' : 'Everything in one place',
+        copy: auth.user?.role === 'vendor'
+          ? 'Jump between your buyer orders, storefront tools, and campus policy guidelines.'
+          : 'Track orders, revisit saved shops, and browse fresh finds across Covenant University.',
+        primary: auth.user?.role === 'vendor'
+          ? (auth.user.storeSlug
+            ? { label: 'Seller dashboard', href: '/seller-admin', icon: 'store' as const }
+            : { label: 'Direct listings', href: '/sell', icon: 'box' as const })
+          : { label: 'Explore marketplace', href: '/explore', icon: 'search' as const },
+        secondary: { label: 'Track an order', href: '/track-order' },
+      };
+    }
+    if (headerVariant === 'explore' || headerVariant === 'stores' || headerVariant === 'shops') {
+      return {
+        eyebrow: 'SELL ON CAMPUS STORE',
+        title: auth.user?.role === 'vendor' ? 'Grow your reach across CU' : 'Have something to sell on campus?',
+        copy: auth.user?.role === 'vendor'
+          ? 'Manage your inventory, respond to campus orders, or customize your storefront anytime.'
+          : 'Open a student storefront or list individual items directly to Covenant University buyers.',
+        primary: auth.user?.role === 'vendor'
+          ? (auth.user.storeSlug
+            ? { label: 'Open seller dashboard', href: '/seller-admin', icon: 'store' as const }
+            : { label: 'Manage direct listings', href: '/sell', icon: 'box' as const })
+          : { label: 'Start selling', href: auth.user ? '/seller-plan' : '/register', icon: 'store' as const },
+        secondary: { label: 'Track an order', href: '/track-order' },
+      };
+    }
+    return {
+      eyebrow: 'COVENANT UNIVERSITY · OTA',
+      title: 'Built for student commerce on campus',
+      copy: 'Browse verified student-run shops, check out with Paystack or direct chat, and track every campus order.',
+      primary: { label: 'Browse campus shops', href: '/shops', icon: 'store' as const },
+      secondary: auth.user
+        ? { label: 'My orders', href: '/orders' }
+        : { label: 'Create an account', href: '/register' },
+    };
+  })();
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -406,24 +474,161 @@ export default function SiteLayout({ title, headerVariant, children, description
           </div>
           <div className="shopfront-footer-bottom section-shell">
             <p data-shop-editor-target={storefrontChrome.editorMode ? 'footer:copyright' : undefined} {...storefrontElementPositionProps('footer:copyright')} style={storefrontElementStyle('footer:copyright')}>{storefrontChrome.copyrightText}</p>
-            <span>Powered by <Link href="/">Campus Store</Link></span>
+            <div className="shopfront-footer-bottom-meta">
+              <Link href="/track-order">Track order</Link>
+              <span aria-hidden="true">·</span>
+              <Link href="/refund-policy">Refund policy</Link>
+              <span aria-hidden="true">·</span>
+              <span>Powered by <Link href="/">Campus Store</Link></span>
+            </div>
+          </div>
+        </footer>
+      ) : headerVariant === 'auth' ? (
+        <footer className="site-footer site-footer--compact">
+          <div className="footer-shell footer-compact-bar">
+            <div className="footer-compact-brand">
+              <Brand footer />
+              <span className="footer-compact-note">Covenant University · Ota, Ogun State</span>
+            </div>
+            <nav className="footer-inline-links" aria-label="Footer links">
+              <Link className={isActivePath('/track-order') ? 'is-current' : undefined} aria-current={isActivePath('/track-order') ? 'page' : undefined} href="/track-order">Track an order</Link>
+              <Link className={isActivePath('/terms') ? 'is-current' : undefined} aria-current={isActivePath('/terms') ? 'page' : undefined} href="/terms">Terms</Link>
+              <Link className={isActivePath('/privacy') ? 'is-current' : undefined} aria-current={isActivePath('/privacy') ? 'page' : undefined} href="/privacy">Privacy</Link>
+              <Link className={isActivePath('/refund-policy') ? 'is-current' : undefined} aria-current={isActivePath('/refund-policy') ? 'page' : undefined} href="/refund-policy">Refund policy</Link>
+            </nav>
+            <span className="footer-pill">₦ NGN · Campus Marketplace</span>
+          </div>
+        </footer>
+      ) : isUtilityFooter ? (
+        <footer className="site-footer site-footer--utility">
+          <div className="footer-shell footer-utility-inner">
+            <div className="footer-utility-top">
+              <div className="footer-utility-brand">
+                <Brand footer />
+                <p>
+                  {headerVariant === 'cart'
+                    ? 'Checkout safely with Paystack or direct seller contact across Covenant University.'
+                    : 'Seller tools, storefront setup, and campus payouts powered by Campus Store.'}
+                </p>
+              </div>
+              <nav className="footer-inline-links" aria-label="Footer quick links">
+                {headerVariant === 'cart' ? (
+                  <>
+                    <Link href="/explore">Continue shopping</Link>
+                    <Link className={isActivePath('/track-order') ? 'is-current' : undefined} aria-current={isActivePath('/track-order') ? 'page' : undefined} href="/track-order">Track an order</Link>
+                  </>
+                ) : (
+                  <>
+                    <Link href="/explore">Marketplace</Link>
+                    <Link href="/seller-plan">Seller plans</Link>
+                    <Link href="/sell">Direct listings</Link>
+                  </>
+                )}
+                <Link className={isActivePath('/terms') ? 'is-current' : undefined} aria-current={isActivePath('/terms') ? 'page' : undefined} href="/terms">Terms</Link>
+                <Link className={isActivePath('/privacy') ? 'is-current' : undefined} aria-current={isActivePath('/privacy') ? 'page' : undefined} href="/privacy">Privacy</Link>
+                <Link className={isActivePath('/refund-policy') ? 'is-current' : undefined} aria-current={isActivePath('/refund-policy') ? 'page' : undefined} href="/refund-policy">Refund policy</Link>
+              </nav>
+            </div>
+            <div className="footer-bottom">
+              <p>© {currentYear} Campus Store · Covenant University, Ota, Ogun State.</p>
+              <div className="footer-trust-pills">
+                <span><Icon name="lock" size={12} /> Paystack Secured</span>
+                <span>₦ NGN</span>
+              </div>
+            </div>
           </div>
         </footer>
       ) : (
-        <footer className="site-footer">
-          <div className="footer-shell">
-            <Brand footer />
-            <p>
-              Made for campus life at Covenant University, Ota, Ogun State.{' '}
-              <Link className="text-link" href="/track-order">Track an order</Link>
-              {' · '}
-              <Link className="text-link" href="/terms">Terms</Link>
-              {' · '}
-              <Link className="text-link" href="/privacy">Privacy</Link>
-              {' · '}
-              <Link className="text-link" href="/refund-policy">Refund policy</Link>
-            </p>
-            <div className="hero-note"><span className="avatar-stack" aria-hidden="true"><i>CU</i><i>+</i><i>₦</i></span><span>Campus sellers<br /></span></div>
+        <footer className={`site-footer site-footer--rich site-footer--${isLegalPage ? 'legal' : isTrackingPage ? 'tracking' : headerVariant}`}>
+          <div className="footer-shell footer-rich-inner">
+            <div className="footer-context-banner">
+              <div className="footer-context-copy">
+                <span className="footer-context-eyebrow">{footerContext.eyebrow}</span>
+                <h2>{footerContext.title}</h2>
+                <p>{footerContext.copy}</p>
+              </div>
+              <div className="footer-context-actions">
+                <Link className="button button-dark" href={footerContext.primary.href}>
+                  <Icon name={footerContext.primary.icon} size={15} />
+                  {footerContext.primary.label}
+                </Link>
+                <Link className="button button-outline" href={footerContext.secondary.href}>
+                  {footerContext.secondary.label}
+                </Link>
+              </div>
+            </div>
+
+            <div className="footer-grid">
+              <div className="footer-brand-col">
+                <Brand footer />
+                <p className="footer-brand-desc">
+                  The student marketplace for Covenant University — connecting campus shops, direct listings, and verified student sellers in Ota.
+                </p>
+                <div className="footer-meta-badges">
+                  <span className="footer-pill"><Icon name="map-pin" size={12} /> Covenant University, Ota</span>
+                  <span className="footer-pill">₦ NGN</span>
+                </div>
+              </div>
+
+              <div className="footer-col">
+                <h3>Marketplace</h3>
+                <ul>
+                  <li><Link className={isActivePath('/') ? 'is-current' : undefined} aria-current={isActivePath('/') ? 'page' : undefined} href="/">Home</Link></li>
+                  <li><Link className={isActivePath('/explore') ? 'is-current' : undefined} aria-current={isActivePath('/explore') ? 'page' : undefined} href="/explore">Explore</Link></li>
+                  <li><Link className={isActivePath('/stores') ? 'is-current' : undefined} aria-current={isActivePath('/stores') ? 'page' : undefined} href="/stores">All products</Link></li>
+                  <li><Link className={isActivePath('/shops') ? 'is-current' : undefined} aria-current={isActivePath('/shops') ? 'page' : undefined} href="/shops">All shops</Link></li>
+                  <li><Link className={isActivePath('/cart') ? 'is-current' : undefined} aria-current={isActivePath('/cart') ? 'page' : undefined} href="/cart">Cart{cartCount > 0 ? ` (${cartCount > 99 ? '99+' : cartCount})` : ''}</Link></li>
+                </ul>
+              </div>
+
+              <div className="footer-col">
+                <h3>Orders &amp; Selling</h3>
+                <ul>
+                  <li><Link className={isActivePath('/track-order') ? 'is-current' : undefined} aria-current={isActivePath('/track-order') ? 'page' : undefined} href="/track-order">Track an order</Link></li>
+                  {auth.user ? (
+                    <>
+                      <li><Link className={isActivePath('/orders') ? 'is-current' : undefined} aria-current={isActivePath('/orders') ? 'page' : undefined} href="/orders">My orders</Link></li>
+                      <li><Link className={isActivePath('/favorites') ? 'is-current' : undefined} aria-current={isActivePath('/favorites') ? 'page' : undefined} href="/favorites">Saved favorites</Link></li>
+                      <li><Link className={isActivePath('/profile') ? 'is-current' : undefined} aria-current={isActivePath('/profile') ? 'page' : undefined} href="/profile">Account profile</Link></li>
+                      {auth.user.role === 'vendor' && (
+                        auth.user.storeSlug ? (
+                          <li><Link href="/seller-admin">Seller dashboard</Link></li>
+                        ) : (
+                          <li><Link className={isActivePath('/sell') ? 'is-current' : undefined} aria-current={isActivePath('/sell') ? 'page' : undefined} href="/sell">Direct listings</Link></li>
+                        )
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <li><Link href="/login">Log in</Link></li>
+                      <li><Link href="/register">Create an account</Link></li>
+                      <li><Link href="/register">Sell on Campus Store</Link></li>
+                    </>
+                  )}
+                </ul>
+              </div>
+
+              <div className="footer-col">
+                <h3>Policies &amp; Trust</h3>
+                <ul>
+                  <li><Link className={isActivePath('/terms') ? 'is-current' : undefined} aria-current={isActivePath('/terms') ? 'page' : undefined} href="/terms">Terms of Service</Link></li>
+                  <li><Link className={isActivePath('/privacy') ? 'is-current' : undefined} aria-current={isActivePath('/privacy') ? 'page' : undefined} href="/privacy">Privacy Policy</Link></li>
+                  <li><Link className={isActivePath('/refund-policy') ? 'is-current' : undefined} aria-current={isActivePath('/refund-policy') ? 'page' : undefined} href="/refund-policy">Refund &amp; Dispute Policy</Link></li>
+                </ul>
+                <div className="footer-trust-note">
+                  <Icon name="shield-check" size={15} />
+                  <span>Verified Pro shops complete CU student ID or @stu.cu.edu.ng checks.</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="footer-bottom">
+              <p>© {currentYear} Campus Store · Made for campus life at Covenant University, Ota, Ogun State.</p>
+              <div className="footer-trust-pills">
+                <span><Icon name="lock" size={12} /> Paystack Secured</span>
+                <span><Icon name="shield-check" size={12} /> Verified Campus Shops</span>
+              </div>
+            </div>
           </div>
         </footer>
       )}

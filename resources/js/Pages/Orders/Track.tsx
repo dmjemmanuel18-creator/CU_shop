@@ -1,7 +1,9 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import Icon from '../../Components/Icon';
 import SiteLayout from '../../Components/SiteLayout';
 import { formatNaira } from '../../lib/format';
+import type { SharedProps } from '../../types';
 
 type Props = {
   searched: boolean;
@@ -21,66 +23,302 @@ type Props = {
   } | null;
 };
 
+const TRACK_STEPS = [
+  { key: 'placed', label: 'Order placed', hint: 'Received by seller' },
+  { key: 'confirmed', label: 'Confirmed', hint: 'Accepted & queued' },
+  { key: 'ready', label: 'Preparing / Ready', hint: 'Packing for handoff' },
+  { key: 'completed', label: 'Completed', hint: 'Delivered or picked up' },
+];
+
+function readableStatus(value: string) {
+  return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function getStepIndex(status: string): number {
+  switch (status) {
+    case 'completed':
+      return 3;
+    case 'preparing':
+    case 'ready_for_pickup':
+      return 2;
+    case 'confirmed':
+      return 1;
+    default:
+      return 0;
+  }
+}
+
 export default function Track({ searched, order }: Props) {
+  const { auth } = usePage<SharedProps>().props;
   const form = useForm({ order_number: '', contact: '' });
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    form.post('/track-order');
+    form.post('/track-order', { preserveScroll: true });
   }
 
+  const isTerminalClosed = order ? ['cancelled', 'refunded'].includes(order.status) : false;
+  const activeStepIndex = order ? getStepIndex(order.status) : 0;
+
   return (
-    <SiteLayout title="Track an order" headerVariant="explore">
-      <main className="section-shell buyer-feature-page">
-        <div className="buyer-page-heading">
-          <div>
-            <span className="eyebrow">ORDER LOOKUP</span>
-            <h1>Track your campus order</h1>
-            <p>Enter both your order number and the email or phone number used at checkout.</p>
+    <SiteLayout
+      title="Track an order · Campus Store"
+      headerVariant="explore"
+      description="Look up your Covenant University Campus Store order status, pickup or hostel delivery details, and payment confirmation."
+    >
+      <div className="track-page-wrap">
+        <section className="track-hero">
+          <div className="section-shell track-hero-inner">
+            <div className="track-hero-copy">
+              <span className="eyebrow">ORDER TRACKING</span>
+              <h1>Track your campus order</h1>
+              <p>Enter your order number and the email address or phone number used at checkout to see live fulfillment and payment status.</p>
+            </div>
+            <div className="track-hero-actions">
+              {auth.user ? (
+                <Link className="button button-dark" href="/orders">
+                  <Icon name="bag" size={15} />
+                  View my orders
+                </Link>
+              ) : (
+                <Link className="button button-outline" href="/login?redirect=/orders">
+                  <Icon name="user" size={15} />
+                  Sign in for full history
+                </Link>
+              )}
+            </div>
           </div>
-          <Link className="button button-outline" href="/orders">Sign in for full history</Link>
-        </div>
+        </section>
 
-        <form className="account-panel buyer-track-form" onSubmit={submit}>
-          <div className="account-form-grid">
-            <label>Order number<input value={form.data.order_number} onChange={(e) => form.setData('order_number', e.target.value)} placeholder="e.g. CS-ABC1234567" required /></label>
-            <label>Checkout email or phone<input value={form.data.contact} onChange={(e) => form.setData('contact', e.target.value)} placeholder="you@covenantuniversity.edu.ng or 080..." required /></label>
-          </div>
-          <button className="button button-dark" type="submit" disabled={form.processing}>Find order</button>
-        </form>
-
-        {searched && !order && (
-          <div className="account-panel buyer-track-empty">
-            <h3>No matching order found</h3>
-            <p>Check that your order number and checkout email or phone number match exactly.</p>
-          </div>
-        )}
-
-        {order && (
-          <section className="account-panel buyer-track-result">
-            <div className="buyer-order-card-top">
+        <div className="section-shell track-content-shell">
+          <section className="track-lookup-card" aria-labelledby="track-lookup-heading">
+            <div className="track-lookup-head">
               <div>
-                <span className="buyer-order-number">#{order.orderNumber}</span>
-                <h2>{order.storeName}</h2>
+                <h2 id="track-lookup-heading">Order lookup</h2>
+                <p>Works for both Paystack online checkouts and direct seller contact orders.</p>
               </div>
-              <div className="buyer-order-badges">
-                <span className={`admin-tag admin-tag--${order.status}`}>{order.status.replaceAll('_', ' ')}</span>
-                <span className={`admin-tag admin-tag--${order.paymentStatus}`}>{order.paymentStatus.replaceAll('_', ' ')}</span>
-              </div>
+              <span className="track-lookup-badge"><Icon name="lock" size={13} /> Verified match required</span>
             </div>
-            <p>Fulfillment: {order.fulfillmentType === 'hostel_delivery' ? `Delivery (${order.deliveryZone ?? 'Campus'})` : `Pickup (${order.pickupLocation ?? 'Campus'})`}</p>
-            <div className="buyer-line-list">
-              {order.items.map((item, idx) => (
-                <div className="buyer-line-row" key={idx}>
-                  <span>{item.quantity} × {item.name}{item.variantName ? ` (${item.variantName})` : ''}</span>
-                  <b>{formatNaira(item.lineTotal)}</b>
+
+            {(form.errors.order_number || form.errors.contact) && (
+              <div className="form-alert" role="alert">
+                {form.errors.order_number || form.errors.contact}
+              </div>
+            )}
+
+            <form className="track-lookup-form" onSubmit={submit}>
+              <div className="track-input-group">
+                <label htmlFor="track-order-number">Order number</label>
+                <div className="track-input-wrap">
+                  <Icon name="package" size={16} />
+                  <input
+                    id="track-order-number"
+                    name="order_number"
+                    value={form.data.order_number}
+                    aria-invalid={Boolean(form.errors.order_number)}
+                    aria-describedby={form.errors.order_number ? 'track-order-number-error' : 'track-order-number-hint'}
+                    onChange={(e) => {
+                      if (form.errors.order_number) form.clearErrors('order_number');
+                      form.setData('order_number', e.target.value);
+                    }}
+                    placeholder="e.g. CS-ABC1234567"
+                    autoComplete="off"
+                    required
+                  />
                 </div>
-              ))}
-              <div className="buyer-line-row is-total"><span>Total</span><b>{formatNaira(order.amountPaid)}</b></div>
-            </div>
+                {form.errors.order_number ? (
+                  <small id="track-order-number-error" className="field-error" role="alert">{form.errors.order_number}</small>
+                ) : (
+                  <small id="track-order-number-hint" className="track-field-hint">Shown on your confirmation page and receipt.</small>
+                )}
+              </div>
+
+              <div className="track-input-group">
+                <label htmlFor="track-contact">Checkout email or phone</label>
+                <div className="track-input-wrap">
+                  <Icon name="user" size={16} />
+                  <input
+                    id="track-contact"
+                    name="contact"
+                    value={form.data.contact}
+                    aria-invalid={Boolean(form.errors.contact)}
+                    aria-describedby={form.errors.contact ? 'track-contact-error' : 'track-contact-hint'}
+                    onChange={(e) => {
+                      if (form.errors.contact) form.clearErrors('contact');
+                      form.setData('contact', e.target.value);
+                    }}
+                    placeholder="you@covenantuniversity.edu.ng or 080..."
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+                {form.errors.contact ? (
+                  <small id="track-contact-error" className="field-error" role="alert">{form.errors.contact}</small>
+                ) : (
+                  <small id="track-contact-hint" className="track-field-hint">Must match the email or phone entered at checkout.</small>
+                )}
+              </div>
+
+              <div className="track-submit-col">
+                <button className="button button-dark track-submit-btn" type="submit" disabled={form.processing}>
+                  <Icon name="search" size={15} />
+                  {form.processing ? 'Searching…' : 'Find order'}
+                </button>
+              </div>
+            </form>
           </section>
-        )}
-      </main>
+
+          {searched && !order && (
+            <section className="track-empty-card" role="status" aria-live="polite">
+              <span className="track-empty-icon" aria-hidden="true"><Icon name="search" size={22} /></span>
+              <div>
+                <h3>No matching order found</h3>
+                <p>We could not find an order matching both that order number and contact detail. Double-check the following:</p>
+                <ul className="track-empty-tips">
+                  <li>Include the full order number prefix (for example, <code>CS-</code>) without extra spaces.</li>
+                  <li>Use the exact email address or phone number submitted when placing the order.</li>
+                  <li>If you placed the order while signed in, open <Link className="text-link" href="/orders">My orders</Link> for instant access.</li>
+                </ul>
+              </div>
+            </section>
+          )}
+
+          {order && (
+            <section className="track-result-card" aria-live="polite">
+              <div className="track-result-head">
+                <div>
+                  <span className="buyer-order-number">ORDER #{order.orderNumber}</span>
+                  <h2>
+                    {order.storeSlug ? (
+                      <Link href={`/${encodeURIComponent(order.storeSlug)}`}>{order.storeName}</Link>
+                    ) : (
+                      order.storeName
+                    )}
+                  </h2>
+                  {order.createdAt && (
+                    <p className="track-result-date">
+                      Placed on {new Date(order.createdAt).toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  )}
+                </div>
+                <div className="buyer-order-badges">
+                  <span className={`admin-tag admin-tag--${order.status}`}>{readableStatus(order.status)}</span>
+                  <span className={`admin-tag admin-tag--${order.paymentStatus}`}>{readableStatus(order.paymentStatus)}</span>
+                </div>
+              </div>
+
+              {isTerminalClosed ? (
+                <div className="track-closed-banner" role="status">
+                  <Icon name="shield-check" size={18} />
+                  <div>
+                    <strong>Order {readableStatus(order.status)}</strong>
+                    <span>
+                      {order.status === 'refunded'
+                        ? 'This order has been refunded. Check your email or signed-in order page for refund notes.'
+                        : 'This order was cancelled and any reserved stock has been released.'}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <ol className="track-stepper" aria-label="Order progress">
+                  {TRACK_STEPS.map((step, index) => {
+                    const isDone = index < activeStepIndex;
+                    const isCurrent = index === activeStepIndex;
+                    return (
+                      <li
+                        key={step.key}
+                        className={`track-step${isDone ? ' is-done' : ''}${isCurrent ? ' is-current' : ''}`}
+                        aria-current={isCurrent ? 'step' : undefined}
+                      >
+                        <span className="track-step-dot" aria-hidden="true">
+                          {isDone ? <Icon name="check" size={13} /> : index + 1}
+                        </span>
+                        <div className="track-step-copy">
+                          <strong>{step.label}</strong>
+                          <small>{step.hint}</small>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+
+              <div className="track-meta-grid">
+                <div className="track-meta-tile">
+                  <span>Fulfillment</span>
+                  <strong>
+                    {order.fulfillmentType === 'hostel_delivery'
+                      ? `Hostel delivery · ${order.deliveryZone ?? 'Campus'}`
+                      : `Campus pickup · ${order.pickupLocation ?? 'Arrange with seller'}`}
+                  </strong>
+                </div>
+                <div className="track-meta-tile">
+                  <span>Payment status</span>
+                  <strong>{readableStatus(order.paymentStatus)}</strong>
+                </div>
+                <div className="track-meta-tile">
+                  <span>Amount paid / due</span>
+                  <strong>{formatNaira(order.amountPaid)}</strong>
+                </div>
+              </div>
+
+              <div className="track-items-box">
+                <h3>Order summary</h3>
+                <div className="buyer-line-list">
+                  {order.items.map((item, idx) => (
+                    <div className="buyer-line-row" key={idx}>
+                      <span>
+                        {item.quantity} × {item.name}
+                        {item.variantName ? <em className="track-variant-note"> ({item.variantName})</em> : ''}
+                      </span>
+                      <b>{formatNaira(item.lineTotal)}</b>
+                    </div>
+                  ))}
+                  <div className="buyer-line-row is-total">
+                    <span>Total</span>
+                    <b>{formatNaira(order.amountPaid)}</b>
+                  </div>
+                </div>
+              </div>
+
+              <div className="track-result-actions">
+                <Link
+                  className="button button-dark"
+                  href={auth.user ? `/orders/${encodeURIComponent(order.orderNumber)}` : `/login?redirect=${encodeURIComponent(`/orders/${order.orderNumber}`)}`}
+                >
+                  <Icon name="message" size={15} />
+                  {auth.user ? 'Open full order, receipt & chat' : 'Sign in to view receipt & chat'}
+                </Link>
+                {order.storeSlug && (
+                  <Link className="button button-outline" href={`/${encodeURIComponent(order.storeSlug)}`}>
+                    <Icon name="store" size={15} />
+                    Visit {order.storeName}
+                  </Link>
+                )}
+                <Link className="text-link" href="/refund-policy">Refund &amp; dispute policy</Link>
+              </div>
+            </section>
+          )}
+
+          <section className="track-guide-grid" aria-label="How order tracking works">
+            <article className="track-guide-card">
+              <span className="track-guide-icon" aria-hidden="true"><Icon name="package" size={18} /></span>
+              <h3>1. Locate your order code</h3>
+              <p>Every Campus Store checkout generates a unique code (starting with <code>CS-</code>) shown on your confirmation screen and receipt.</p>
+            </article>
+            <article className="track-guide-card">
+              <span className="track-guide-icon" aria-hidden="true"><Icon name="truck" size={18} /></span>
+              <h3>2. Follow live campus stages</h3>
+              <p>See when your seller confirms your order, prepares it for pickup or hostel delivery, and marks fulfillment complete.</p>
+            </article>
+            <article className="track-guide-card">
+              <span className="track-guide-icon" aria-hidden="true"><Icon name="shield-check" size={18} /></span>
+              <h3>3. Manage receipts &amp; disputes</h3>
+              <p>Signed-in buyers can download VAT receipts, message the seller in-app, or submit a refund request under our <Link className="text-link" href="/refund-policy">Refund Policy</Link>.</p>
+            </article>
+          </section>
+        </div>
+      </div>
     </SiteLayout>
   );
 }
