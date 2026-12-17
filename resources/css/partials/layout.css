@@ -586,7 +586,7 @@
     flex: 0 0 auto
 }
 
-.auth-note-card b, .auth-note-card span {
+.auth-note-card b, .auth-note-card div>span {
     display: block
 }
 
