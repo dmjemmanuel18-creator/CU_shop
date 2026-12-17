@@ -931,5 +931,93 @@
     }
 }
 
+/* 10. Store editor style property info tooltips */
+.shop-editor-label-row,
+.shop-editor-field > span.shop-editor-label-row,
+.shop-editor-color-field > span.shop-editor-label-row,
+.admin-field > span.shop-editor-label-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: 1.3;
+    min-width: 0;
+}
+
+.shop-editor-label-value {
+    margin-left: auto;
+    color: #84958c;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.shop-editor-info-tip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    border: 1px solid #b9c9c0;
+    border-radius: 999px;
+    background: #f4f8f5;
+    color: #4b6357;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 10px;
+    font-style: italic;
+    font-weight: 700;
+    line-height: 1;
+    cursor: help;
+    user-select: none;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.shop-editor-info-tip:hover,
+.shop-editor-info-tip:focus-visible {
+    border-color: #087451;
+    background: #e1f5ea;
+    color: #065f46;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(8, 116, 81, 0.14);
+}
+
+.shop-editor-info-popover {
+    position: fixed;
+    z-index: 9999;
+    padding: 8px 11px;
+    border-radius: 10px;
+    background: #102b25;
+    color: #f8faf8;
+    font: 500 11.5px/1.45 var(--sans);
+    letter-spacing: normal;
+    text-transform: none;
+    box-shadow: 0 10px 26px rgba(10, 28, 24, 0.28);
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.shop-editor-info-popover--top {
+    transform: translateY(-100%);
+}
+
+.shop-editor-info-popover-arrow {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: #102b25;
+    transform: translateX(-50%) rotate(45deg);
+}
+
+.shop-editor-info-popover--top .shop-editor-info-popover-arrow {
+    bottom: -4px;
+}
+
+.shop-editor-info-popover--bottom .shop-editor-info-popover-arrow {
+    top: -4px;
+}
+
+
 
 
