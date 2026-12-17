@@ -2287,6 +2287,146 @@ h1.platform-topbar-title {
     box-shadow: 0 0 0 3px rgba(8, 116, 81, 0.14);
 }
 
+/* 16. Store Editor Live Contrast Guardrail */
+.shop-editor-contrast-box {
+    margin-top: 10px;
+    padding: 10px 11px;
+    border-radius: 10px;
+    border: 1px solid #dbe4df;
+    background: #f8fbf9;
+    display: grid;
+    gap: 8px;
+}
+
+.shop-editor-contrast-box.has-warning {
+    border-color: #f3c48f;
+    background: #fffaf2;
+}
+
+.shop-editor-contrast-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #273849;
+}
+
+.shop-editor-contrast-summary {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+
+.shop-editor-contrast-summary.is-pass {
+    background: #e1f5ea;
+    color: #065f46;
+}
+
+.shop-editor-contrast-summary.is-warn {
+    background: #fef0d9;
+    color: #9a3412;
+}
+
+.shop-editor-contrast-list {
+    display: grid;
+    gap: 6px;
+}
+
+.shop-editor-contrast-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    color: #334155;
+}
+
+.shop-editor-contrast-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.shop-editor-contrast-label > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.shop-editor-contrast-swatch {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 20px;
+    border-radius: 5px;
+    border: 1px solid rgba(15, 23, 42, 0.16);
+    font-style: normal;
+    font-size: 10.5px;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.shop-editor-contrast-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.shop-editor-contrast-badge {
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.shop-editor-contrast-badge.is-pass {
+    background: #e1f5ea;
+    color: #065f46;
+}
+
+.shop-editor-contrast-badge.is-warn {
+    background: #fef0d9;
+    color: #9a3412;
+}
+
+.shop-editor-contrast-badge.is-fail {
+    background: #fee4e2;
+    color: #b42318;
+}
+
+.shop-editor-contrast-fix {
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid #087451;
+    background: #ffffff;
+    color: #065f46;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.shop-editor-contrast-fix:hover {
+    background: #087451;
+    color: #ffffff;
+}
+
+.shop-editor-contrast-alert {
+    margin: 0;
+    padding-top: 6px;
+    border-top: 1px solid rgba(180, 83, 9, 0.16);
+    font-size: 11px;
+    line-height: 1.45;
+    color: #9a3412;
+}
+
+
 
 
 

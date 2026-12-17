@@ -3,6 +3,7 @@ import type { CSSProperties, FormEvent } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import type { ActiveAdminStore, AdminStore } from '../../Components/AdminLayout';
 import StyleInfoTip from '../../Components/StyleInfoTip';
+import ContrastGuardrail from '../../Components/ContrastGuardrail';
 import type { ElementAppearance } from '../../lib/storefrontElements';
 
 type SectionType = 'hero' | 'announcement' | 'shop_details' | 'catalog' | 'contact' | 'campus_details' | 'hours' | 'policies' | 'call_to_action' | 'custom';
@@ -647,6 +648,19 @@ export default function Design({ activeStore, bannerStyles, layoutStyles, layout
               {appearanceChoices.filter((field) => field.key === 'textAlign').map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><select value={selectedElementAppearance[field.key] || ''} onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value || null)}><option value="">Theme default</option>{field.options.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>)}
               <div className="shop-editor-field-pair">{numericAppearanceFields.filter((field) => ['width', 'height'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><input type="number" min={field.min} max={field.max} value={selectedElementAppearance[field.key] ?? ''} placeholder="Theme default" onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value === '' ? null : clamp(Number(event.target.value), field.min, field.max))} /></label>)}</div>
               <label className="shop-editor-color-field"><span className="shop-editor-label-row">Background <StyleInfoTip label="Background" text="Fills the area behind this element with a solid background color." /></span><input type="color" value={selectedElementAppearance.backgroundColor || form.data.surface_color} onChange={(event) => updateElementStyle(selectedElement, 'backgroundColor', event.target.value)} /><button type="button" onClick={() => updateElementStyle(selectedElement, 'backgroundColor', null)}>Reset</button></label>
+              {(selectedElementAppearance.color || selectedElementAppearance.backgroundColor) && (
+                <ContrastGuardrail
+                  heading="Element contrast"
+                  pairs={[
+                    {
+                      label: 'Element text / fill',
+                      fg: selectedElementAppearance.color || selected?.style.textColor || form.data.text_color,
+                      bg: selectedElementAppearance.backgroundColor || selected?.style.surfaceColor || selected?.style.backgroundColor || form.data.surface_color,
+                      onFix: (suggested) => updateElementStyle(selectedElement, 'color', suggested),
+                    },
+                  ]}
+                />
+              )}
               <label className="shop-editor-color-field"><span className="shop-editor-label-row">Border color <StyleInfoTip label="Border color" text="Sets the color of this element’s border (pair with Border width and Border style)." /></span><input type="color" value={selectedElementAppearance.borderColor || form.data.border_color} onChange={(event) => updateElementStyle(selectedElement, 'borderColor', event.target.value)} /><button type="button" onClick={() => updateElementStyle(selectedElement, 'borderColor', null)}>Reset</button></label>
               {numericAppearanceFields.filter((field) => ['borderRadius', 'paddingX', 'paddingY'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><input type="number" min={field.min} max={field.max} step={field.step} value={selectedElementAppearance[field.key] ?? ''} placeholder="Theme default" onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value === '' ? null : clamp(Number(event.target.value), field.min, field.max))} /></label>)}
               <label className="shop-editor-field"><span className="shop-editor-label-row">Opacity (%) <StyleInfoTip label="Opacity" text="Controls transparency from faint (10%) to completely solid (100%)." /><span className="shop-editor-label-value">{selectedElementAppearance.opacity ?? 100}%</span></span><input type="range" min="10" max="100" value={selectedElementAppearance.opacity ?? 100} onChange={(event) => updateElementStyle(selectedElement, 'opacity', Number(event.target.value))} /></label>
@@ -680,13 +694,60 @@ export default function Design({ activeStore, bannerStyles, layoutStyles, layout
             {fieldsBySection[selected.type].map((field) => <label className="shop-editor-field" key={field.key}>{field.label}{field.multiline ? <textarea rows={4} maxLength={600} value={selected.content[field.key] || ''} placeholder={field.placeholder} onChange={(event) => updateContent(selected.id, field.key, event.target.value)} /> : <input maxLength={field.key.toLowerCase().includes('url') ? 500 : 140} value={selected.content[field.key] || ''} placeholder={field.placeholder} onChange={(event) => updateContent(selected.id, field.key, event.target.value)} />}{field.key.toLowerCase().includes('url') && selected.content[field.key] && !safeLink(selected.content[field.key] || '') && <small className="shop-editor-error-hint">Use https:// or a local path beginning with /.</small>}</label>)}
             {selected.type === 'custom' && <div className="shop-editor-field">Section image{selected.id.startsWith('element-image-') && !selected.content.imagePath && !previews[selected.id] && <p className="shop-editor-field-note">Choose an image here to add it to your shop.</p>}<div className="shop-editor-image-row">{(previews[selected.id] || selected.content.imageUrl) && <img src={previews[selected.id] || selected.content.imageUrl || ''} alt="Custom content preview" />}<label className="shop-editor-upload"><span>＋ Choose image</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => updateSectionImage(selected.id, event.target.files?.[0])} /></label>{(selected.content.imagePath || previews[selected.id]) && <button type="button" onClick={() => updateSectionImage(selected.id)}>Remove</button>}</div>{formErrors[`section_images.${selected.id}`] && <small className="shop-editor-error-hint">{formErrors[`section_images.${selected.id}`]}</small>}</div>}
             <div className="shop-editor-property-group"><b>Layout and spacing</b><label className="shop-editor-field"><span className="shop-editor-label-row">Preset <StyleInfoTip label="Preset" text={sectionStyleHelp.layout} /></span><select value={selected.style.layout} onChange={(event) => updateSectionStyle(selected.id, 'layout', event.target.value as SectionStyle['layout'])}><option value="default">Standard</option><option value="wide">Wide</option>{selected.type === 'custom' && <option value="split">Split content</option>}<option value="card">Framed card</option></select></label><label className="shop-editor-field"><span className="shop-editor-label-row">Alignment <StyleInfoTip label="Alignment" text={sectionStyleHelp.alignment} /></span><select value={selected.style.alignment} onChange={(event) => updateSectionStyle(selected.id, 'alignment', event.target.value as SectionStyle['alignment'])}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label className="shop-editor-field"><span className="shop-editor-label-row">Spacing <StyleInfoTip label="Spacing" text={sectionStyleHelp.spacing} /></span><select value={selected.style.spacing} onChange={(event) => updateSectionStyle(selected.id, 'spacing', event.target.value as SectionStyle['spacing'])}><option value="compact">Compact</option><option value="normal">Standard</option><option value="spacious">Spacious</option></select></label></div>
-            <div className="shop-editor-property-group"><b>Section colors</b>{([['backgroundColor', 'Background', form.data.background_color], ['surfaceColor', 'Card surface', form.data.surface_color], ['textColor', 'Text', form.data.text_color], ['accentColor', 'Accent', form.data.accent_color], ['borderColor', 'Border', form.data.border_color]] as [Exclude<keyof SectionStyle, 'layout' | 'alignment' | 'spacing'>, string, string][]).map(([key, label, fallback]) => <label className="shop-editor-color-field" key={key}><span className="shop-editor-label-row">{label} <StyleInfoTip label={label} text={sectionStyleHelp[key]} /></span><input type="color" value={selected.style[key] || fallback} onChange={(event) => updateSectionStyle(selected.id, key, event.target.value)} /><button type="button" onClick={() => updateSectionStyle(selected.id, key, null)}>Reset</button></label>)}</div>
+            <div className="shop-editor-property-group"><b>Section colors</b>{([['backgroundColor', 'Background', form.data.background_color], ['surfaceColor', 'Card surface', form.data.surface_color], ['textColor', 'Text', form.data.text_color], ['accentColor', 'Accent', form.data.accent_color], ['borderColor', 'Border', form.data.border_color]] as [Exclude<keyof SectionStyle, 'layout' | 'alignment' | 'spacing'>, string, string][]).map(([key, label, fallback]) => <label className="shop-editor-color-field" key={key}><span className="shop-editor-label-row">{label} <StyleInfoTip label={label} text={sectionStyleHelp[key]} /></span><input type="color" value={selected.style[key] || fallback} onChange={(event) => updateSectionStyle(selected.id, key, event.target.value)} /><button type="button" onClick={() => updateSectionStyle(selected.id, key, null)}>Reset</button></label>)}
+              <ContrastGuardrail
+                heading="Section contrast"
+                pairs={[
+                  {
+                    label: 'Text on background',
+                    fg: selected.style.textColor || form.data.text_color,
+                    bg: selected.style.backgroundColor || form.data.background_color,
+                    onFix: (suggested) => updateSectionStyle(selected.id, 'textColor', suggested),
+                  },
+                  {
+                    label: 'Text on card surface',
+                    fg: selected.style.textColor || form.data.text_color,
+                    bg: selected.style.surfaceColor || form.data.surface_color,
+                    onFix: (suggested) => updateSectionStyle(selected.id, 'textColor', suggested),
+                  },
+                ]}
+              />
+            </div>
             <button type="button" className="shop-editor-danger-button" disabled={selected.type === 'catalog'} onClick={() => removeSection(selected.id)}>Remove section</button>
           </div> : inspector === 'shop' ? <div className="shop-editor-property-fields">
             <label className="shop-editor-field">Shop tagline<input maxLength={100} value={form.data.tagline} onChange={(event) => form.setData('tagline', event.target.value)} /></label><label className="shop-editor-field">About your shop<textarea rows={4} maxLength={500} value={form.data.bio} onChange={(event) => form.setData('bio', event.target.value)} /></label>
             <label className="shop-editor-field"><span className="shop-editor-label-row">Banner style <StyleInfoTip label="Banner style" text={shopStyleHelp.banner_style} /></span><select value={form.data.banner_style} onChange={(event) => form.setData('banner_style', event.target.value)}>{Object.entries(bannerStyles).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label className="shop-editor-field"><span className="shop-editor-label-row">Product card layout <StyleInfoTip label="Product card layout" text={shopStyleHelp.layout_style} /></span><select value={form.data.layout_style} onChange={(event) => form.setData('layout_style', event.target.value)}>{Object.entries(layoutStyles).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
             <div className="shop-editor-property-group"><b>Brand images</b>{([['logo', 'Shop logo', design.logoUrl], ['cover_image', 'Shop banner image', design.coverImageUrl], ['landing_card_image', 'Marketplace card image', design.landingCardImageUrl]] as ['logo' | 'cover_image' | 'landing_card_image', string, string | null][]).map(([key, label, current]) => <div className="shop-editor-field" key={key}>{label}<div className="shop-editor-image-row">{(previews[key] || current) && <img src={previews[key] || current || ''} alt="" />}<label className="shop-editor-upload"><span>{form.data[key]?.name || 'Choose image'}</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => updateFilePreview(key, event.target.files?.[0])} /></label></div></div>)}</div>
-            <div className="shop-editor-property-group"><b>Shop color profile</b>{([['accent_color', 'Accent'], ['background_color', 'Page background'], ['surface_color', 'Cards and surfaces'], ['text_color', 'Main text'], ['muted_text_color', 'Secondary text'], ['border_color', 'Borders']] as [ThemeColorKey, string][]).map(([key, label]) => <label className="shop-editor-color-field" key={key}><span className="shop-editor-label-row">{label} <StyleInfoTip label={label} text={shopStyleHelp[key]} /></span><input type="color" value={form.data[key]} onChange={(event) => form.setData(key, event.target.value)} /><input className="shop-editor-hex-input" value={form.data[key]} onChange={(event) => form.setData(key, event.target.value)} /></label>)}</div>
+            <div className="shop-editor-property-group"><b>Shop color profile</b>{([['accent_color', 'Accent'], ['background_color', 'Page background'], ['surface_color', 'Cards and surfaces'], ['text_color', 'Main text'], ['muted_text_color', 'Secondary text'], ['border_color', 'Borders']] as [ThemeColorKey, string][]).map(([key, label]) => <label className="shop-editor-color-field" key={key}><span className="shop-editor-label-row">{label} <StyleInfoTip label={label} text={shopStyleHelp[key]} /></span><input type="color" value={form.data[key]} onChange={(event) => form.setData(key, event.target.value)} /><input className="shop-editor-hex-input" value={form.data[key]} onChange={(event) => form.setData(key, event.target.value)} /></label>)}
+              <ContrastGuardrail
+                heading="Theme contrast check"
+                pairs={[
+                  {
+                    label: 'Main text / Page',
+                    fg: form.data.text_color,
+                    bg: form.data.background_color,
+                    onFix: (suggested) => form.setData('text_color', suggested),
+                  },
+                  {
+                    label: 'Main text / Cards',
+                    fg: form.data.text_color,
+                    bg: form.data.surface_color,
+                    onFix: (suggested) => form.setData('text_color', suggested),
+                  },
+                  {
+                    label: 'Muted text / Cards',
+                    fg: form.data.muted_text_color,
+                    bg: form.data.surface_color,
+                    onFix: (suggested) => form.setData('muted_text_color', suggested),
+                  },
+                  {
+                    label: 'White text / Accent',
+                    fg: '#ffffff',
+                    bg: form.data.accent_color,
+                  },
+                ]}
+              />
+            </div>
           </div> : <div className="shop-editor-property-fields">
             <label className="shop-editor-field">Copyright line<input maxLength={180} value={layout.footer.copyrightText} placeholder={`© ${new Date().getFullYear()} ${activeStore.name}`} onChange={(event) => setLayoutConfig({ ...layout, footer: { ...layout.footer, copyrightText: event.target.value } })} /></label>
             {socialProfiles.length > 0 && <div className="shop-editor-profile-summary"><b>Profiles from shop settings</b><small>These update automatically with your contact details.</small>{socialProfiles.map((profile) => <span key={profile.id}>{profile.label}</span>)}</div>}
