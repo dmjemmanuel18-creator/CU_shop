@@ -335,6 +335,56 @@ class NotificationDispatcher
         );
     }
 
+    public function sendDirectSellerVerificationEmail(User $seller, string $studentEmail, string $confirmUrl): void
+    {
+        $this->dispatchMail(
+            user: $seller,
+            recipient: $studentEmail,
+            eventType: 'seller.direct_verification_link',
+            idempotencyKey: 'seller.direct_verification_link:' . hash('sha256', $confirmUrl),
+            subject: 'Verify your Campus Store Direct Seller badge',
+            headline: "Verify {$seller->name} with your student email",
+            lines: [
+                'Click the button below to verify your Covenant University student status for your Direct Plus seller badge.',
+                'This verification link expires in ' . (int) config('campus.verification_token_ttl_hours', 24) . ' hours.',
+            ],
+            actionLabel: 'Verify my seller badge',
+            actionUrl: $confirmUrl,
+        );
+    }
+
+    public function notifyDirectVerificationStatus(User $seller, string $status, ?string $note = null): void
+    {
+        if (blank($seller->email)) {
+            return;
+        }
+
+        $label = ucfirst($status);
+        $this->dispatchMail(
+            user: $seller,
+            recipient: $seller->email,
+            eventType: "seller.direct_verification_{$status}",
+            idempotencyKey: "seller.direct_verification:{$seller->id}:{$status}:" . now()->format('Y-m-d-H-i'),
+            subject: "Direct Seller verification {$label}",
+            headline: "Direct seller verification status: {$label}",
+            lines: array_values(array_filter([
+                "Your Campus Store direct seller verification was updated to: {$label}.",
+                $note ? "Reviewer note: {$note}" : null,
+            ])),
+            actionLabel: 'Open Direct Listings',
+            actionUrl: route('sell.index'),
+        );
+
+        $this->dispatchInstantAlerts(
+            user: $seller,
+            whatsappPhone: $seller->whatsapp_number ?: $seller->phone,
+            telegramChatId: $seller->telegram_chat_id,
+            eventType: "seller.direct_verification_{$status}",
+            idempotencyBase: "seller.direct_verification:{$seller->id}:{$status}:" . now()->format('Y-m-d-H-i'),
+            message: "Campus Store: Your direct seller verification status is now {$label}.",
+        );
+    }
+
     public function notifyChargebackReceived(Store $store, PaystackChargeback $chargeback): void
     {
         $store->loadMissing('user');

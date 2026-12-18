@@ -145,6 +145,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('sell')->name('sell.')->group(function () {
         Route::get('/', [StandaloneSellingController::class, 'index'])->name('index');
         Route::put('/settings', [StandaloneSellingController::class, 'updateSettings'])->name('settings.update');
+        Route::post('/verification', [StandaloneSellingController::class, 'submitVerification'])->name('verification.submit');
         Route::post('/products', [StandaloneSellingController::class, 'storeProduct'])->name('products.store');
         Route::put('/products/{product}', [StandaloneSellingController::class, 'updateProduct'])->name('products.update');
         Route::patch('/products/{product}/active', [StandaloneSellingController::class, 'toggleProduct'])->name('products.active');

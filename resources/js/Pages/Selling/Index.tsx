@@ -94,6 +94,26 @@ interface DirectPlanInfo {
   } | null;
 }
 
+interface DirectVerificationInfo {
+  status: string;
+  verified: boolean;
+  eligible: boolean;
+  note: string | null;
+  verifiedAt: string | null;
+  defaultMatric: string;
+  studentEmailDomains: string[];
+  documentTypes: Record<string, string>;
+  latestRequest: {
+    id: number;
+    method: string;
+    status: string;
+    studentEmail: string | null;
+    documentType: string | null;
+    reviewNote: string | null;
+    createdAt: string | null;
+  } | null;
+}
+
 interface SellingIndexProps {
   products: PaginatedData<StandaloneProduct>;
   orders: PaginatedData<StandaloneOrder>;
@@ -104,6 +124,7 @@ interface SellingIndexProps {
   listingLimit: number | null;
   commissionPercentage: number;
   directPlan?: DirectPlanInfo;
+  verification?: DirectVerificationInfo;
   categories: string[];
   campusZones: string[];
   hasShopAccess: boolean;
@@ -176,6 +197,7 @@ export default function SellingIndex({
   listingLimit,
   commissionPercentage,
   directPlan,
+  verification,
   categories,
   campusZones,
   hasShopAccess,
@@ -199,6 +221,32 @@ export default function SellingIndex({
     pickup_location: sellerSettings.pickupLocation ?? '',
     bank_code: '',
     account_number: '',
+  });
+
+  const documentTypes = verification?.documentTypes ?? {
+    student_id: 'Student ID Card',
+    course_form: 'Signed Course Registration Form',
+    admission_letter: 'Admission Letter',
+    fee_receipt: 'School Fees Receipt',
+    other: 'Other Official Student Document',
+  };
+  const studentEmailDomains = verification?.studentEmailDomains ?? ['stu.cu.edu.ng'];
+  const [verifyMethod, setVerifyMethod] = useState<'student_email' | 'document'>('student_email');
+  const verificationForm = useForm<{
+    method: 'student_email' | 'document';
+    student_email: string;
+    document_type: string;
+    matric_number: string;
+    document: File | null;
+    selfie: File | null;
+    verification?: string;
+  }>({
+    method: 'student_email',
+    student_email: '',
+    document_type: Object.keys(documentTypes)[0] ?? 'student_id',
+    matric_number: verification?.defaultMatric ?? '',
+    document: null,
+    selfie: null,
   });
 
   const isPlusTier = directPlan?.tier === 'plus' || listingLimit === null;
@@ -287,6 +335,19 @@ export default function SellingIndex({
       onSuccess: () => {
         settingsForm.setData((prev) => ({ ...prev, bank_code: '', account_number: '' }));
       },
+    });
+  }
+
+  function submitVerification(event: FormEvent) {
+    event.preventDefault();
+    verificationForm.transform((data) => ({ ...data, method: verifyMethod }));
+    verificationForm.post('/sell/verification', {
+      forceFormData: true,
+      preserveScroll: true,
+      onSuccess: () => {
+        verificationForm.setData((prev) => ({ ...prev, document: null, selfie: null }));
+      },
+      onFinish: () => verificationForm.transform((data) => data),
     });
   }
 
@@ -641,6 +702,138 @@ export default function SellingIndex({
                   </button>
                 </div>
               </form>
+            </section>
+
+            <section className="account-panel" id="seller-verification">
+              <div className="account-panel-heading">
+                <span className="account-panel-icon"><Icon name="shield-check" size={18} /></span>
+                <div>
+                  <h2>Campus seller verification</h2>
+                  <p>
+                    Current status: <strong style={{ textTransform: 'capitalize' }}>{verification?.status ?? (directPlan?.verificationStatus ?? 'unverified')}</strong>
+                    {verification?.verified && <span className="shopfront-product-verified"> · Verified badge active</span>}
+                    {verification?.note ? ` — ${verification.note}` : ''}
+                  </p>
+                </div>
+              </div>
+
+              {!(verification?.eligible ?? isPlusTier) ? (
+                <div className="seller-listing-notice is-full">
+                  <span>
+                    <strong>Direct Plus required for Campus Seller verification</strong>
+                    <small>
+                      Upgrade to Direct Plus (₦{(directPlan?.plusPrice ?? 2000).toLocaleString('en-NG')}/mo) to unlock unlimited listings, {formatPercent(directPlan?.plusCommissionPercentage ?? 15)}% split commission, and verify via your @{studentEmailDomains[0] ?? 'stu.cu.edu.ng'} student email or CU student ID for a Verified badge across the marketplace.
+                    </small>
+                  </span>
+                  <Link className="admin-button admin-button--primary" href="/seller-plan?mode=direct&from=sell">
+                    Upgrade to Direct Plus
+                  </Link>
+                </div>
+              ) : (
+                <div>
+                  {verification?.latestRequest && (
+                    <p style={{ marginBottom: 12, fontSize: 13 }}>
+                      Latest request ({verification.latestRequest.method.replace('_', ' ')}):{' '}
+                      <strong style={{ textTransform: 'capitalize' }}>{verification.latestRequest.status}</strong>
+                      {verification.latestRequest.reviewNote ? ` — ${verification.latestRequest.reviewNote}` : ''}
+                    </p>
+                  )}
+
+                  {verification?.verified ? (
+                    <div className="seller-listing-notice">
+                      <span>
+                        <strong>Verified Campus Direct Seller badge is live</strong>
+                        <small>Buyers see your Verified badge on all of your direct listings across Explore, All Products, item pages, and cart.</small>
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="admin-filter-tabs" style={{ marginBottom: 14 }}>
+                        <button
+                          type="button"
+                          className={verifyMethod === 'student_email' ? 'is-active' : ''}
+                          onClick={() => setVerifyMethod('student_email')}
+                        >
+                          Student email link
+                        </button>
+                        <button
+                          type="button"
+                          className={verifyMethod === 'document' ? 'is-active' : ''}
+                          onClick={() => setVerifyMethod('document')}
+                        >
+                          Upload student document
+                        </button>
+                      </div>
+
+                      <form onSubmit={submitVerification} className="admin-form-grid">
+                        {verifyMethod === 'student_email' ? (
+                          <label className="admin-field admin-field--wide">
+                            Covenant University student email ({studentEmailDomains.map((d) => `@${d}`).join(', ')})
+                            <input
+                              type="email"
+                              value={verificationForm.data.student_email}
+                              onChange={(e) => verificationForm.setData('student_email', e.target.value)}
+                              placeholder={`yourname@${studentEmailDomains[0] ?? 'stu.cu.edu.ng'}`}
+                              required
+                            />
+                            {verificationForm.errors.student_email && <small className="admin-field-error">{verificationForm.errors.student_email}</small>}
+                          </label>
+                        ) : (
+                          <>
+                            <label className="admin-field">
+                              Document type
+                              <select
+                                value={verificationForm.data.document_type}
+                                onChange={(e) => verificationForm.setData('document_type', e.target.value)}
+                              >
+                                {Object.entries(documentTypes).map(([key, label]) => (
+                                  <option key={key} value={key}>{label}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="admin-field">
+                              Matric/Reg No. (optional)
+                              <input
+                                value={verificationForm.data.matric_number}
+                                onChange={(e) => verificationForm.setData('matric_number', e.target.value)}
+                                placeholder="25XX00000/2X0XXXX"
+                              />
+                            </label>
+                            <label className="admin-field admin-field--wide">
+                              Student document (JPG, PNG, WebP, or PDF, max 5MB)
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,application/pdf"
+                                onChange={(e) => verificationForm.setData('document', e.target.files?.[0] ?? null)}
+                                required
+                              />
+                              {verificationForm.errors.document && <small className="admin-field-error">{verificationForm.errors.document}</small>}
+                            </label>
+                            <label className="admin-field admin-field--wide">
+                              Selfie holding document (optional)
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={(e) => verificationForm.setData('selfie', e.target.files?.[0] ?? null)}
+                              />
+                            </label>
+                          </>
+                        )}
+                        {verificationForm.errors.verification && <small className="admin-field-error admin-field--wide">{verificationForm.errors.verification}</small>}
+                        <div className="admin-form-actions admin-field--wide">
+                          <button type="submit" className="admin-button admin-button--primary" disabled={verificationForm.processing}>
+                            {verificationForm.processing
+                              ? 'Submitting…'
+                              : verifyMethod === 'student_email'
+                                ? 'Send verification link'
+                                : 'Submit for admin verification'}
+                          </button>
+                        </div>
+                      </form>
+                    </>
+                  )}
+                </div>
+              )}
             </section>
 
             <section className="account-panel" id="direct-orders">

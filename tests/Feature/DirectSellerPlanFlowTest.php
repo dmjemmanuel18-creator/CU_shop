@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Product;
 use App\Models\Store;
+use App\Models\StoreVerificationRequest;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\SellerSubscriptionLifecycleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -272,5 +275,146 @@ class DirectSellerPlanFlowTest extends TestCase
         $this->assertSame('verified', $seller->direct_verification_status);
         $this->assertTrue($seller->isDirectVerified());
         $this->assertNull($seller->directListingLimit());
+    }
+
+    public function test_direct_seller_verification_is_plus_only_and_surfaces_verified_badge_across_marketplace(): void
+    {
+        Storage::fake('local');
+
+        $freeSeller = $this->verifiedUser([
+            'name' => 'Free Direct Unverified',
+            'email' => 'free-verify@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'free',
+            'password' => 'password123',
+        ]);
+
+        // Free direct sellers cannot submit verification
+        $this->actingAs($freeSeller)
+            ->from('/sell')
+            ->post('/sell/verification', [
+                'method' => 'student_email',
+                'student_email' => 'free@stu.cu.edu.ng',
+            ])
+            ->assertSessionHasErrors('verification');
+
+        $this->assertSame(0, StoreVerificationRequest::whereNull('store_id')->where('user_id', $freeSeller->id)->count());
+
+        // Upgrade to Direct Plus and list a standalone item
+        $plusSeller = $this->verifiedUser([
+            'name' => 'Plus Verified Direct',
+            'email' => 'plus-verify@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'plus',
+            'direct_paystack_subscription_status' => 'active',
+            'direct_paystack_subscription_next_payment_at' => now()->addMonth(),
+            'whatsapp_number' => '+2348012345678',
+            'password' => 'password123',
+        ]);
+
+        $product = Product::create([
+            'store_id' => null,
+            'user_id' => $plusSeller->id,
+            'name' => 'Verified Casio Calculator',
+            'slug' => 'verified-casio-calculator',
+            'category' => Store::CATEGORIES[3],
+            'price' => 12000,
+            'stock' => 5,
+            'is_active' => true,
+        ]);
+
+        // Rejects non-CU student email domain
+        $this->actingAs($plusSeller)
+            ->from('/sell')
+            ->post('/sell/verification', [
+                'method' => 'student_email',
+                'student_email' => 'seller@gmail.com',
+            ])
+            ->assertSessionHasErrors('student_email');
+
+        // Submits valid @stu.cu.edu.ng email and confirms with token
+        $this->actingAs($plusSeller)
+            ->post('/sell/verification', [
+                'method' => 'student_email',
+                'student_email' => 'student.plus@stu.cu.edu.ng',
+            ])
+            ->assertRedirect(route('sell.index'));
+
+        $verificationReq = StoreVerificationRequest::whereNull('store_id')
+            ->where('user_id', $plusSeller->id)
+            ->latest()
+            ->firstOrFail();
+        $this->assertSame('pending', $verificationReq->status);
+        $this->assertSame('pending', $plusSeller->fresh()->direct_verification_status);
+
+        // Set a known raw token to test confirmation endpoint cleanly
+        $rawToken = 'direct-plus-verify-token-1234567890';
+        $verificationReq->update(['verification_token_hash' => hash('sha256', $rawToken)]);
+
+        $this->actingAs($plusSeller)
+            ->get(route('seller-verification.confirm', [
+                'verificationRequest' => $verificationReq->id,
+                'token' => $rawToken,
+            ]))
+            ->assertRedirect(route('sell.index'));
+
+        $plusSeller->refresh();
+        $this->assertSame('verified', $plusSeller->direct_verification_status);
+        $this->assertNotNull($plusSeller->direct_verified_at);
+        $this->assertTrue($plusSeller->isDirectVerified());
+
+        // Verified badge surfaces across buyer-facing views: Explore, Item Page, and Cart
+        auth()->logout();
+        $this->get('/explore')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Marketplace/Explore')
+                ->where('products.0.slug', $product->slug)
+                ->where('products.0.store.isStandalone', true)
+                ->where('products.0.store.verified', true));
+
+        $this->get('/items/' . $product->slug)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Storefront/Product')
+                ->where('store.isStandalone', true)
+                ->where('store.verified', true));
+
+        $this->getJson('/cart')
+            ->assertOk()
+            ->assertJsonPath('stores.0.slug', 'seller-' . $plusSeller->id)
+            ->assertJsonPath('stores.0.verified', true);
+
+        // Plus seller can also submit student document verification
+        $docSeller = $this->verifiedUser([
+            'name' => 'Plus Doc Seller',
+            'email' => 'plus-doc@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'plus',
+            'direct_paystack_subscription_status' => 'active',
+            'direct_paystack_subscription_next_payment_at' => now()->addMonth(),
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($docSeller)
+            ->post('/sell/verification', [
+                'method' => 'document',
+                'document_type' => 'student_id',
+                'matric_number' => '25AB01234',
+                'document' => UploadedFile::fake()->create('student-id.pdf', 120, 'application/pdf'),
+            ])
+            ->assertRedirect(route('sell.index'));
+
+        $docReq = StoreVerificationRequest::whereNull('store_id')
+            ->where('user_id', $docSeller->id)
+            ->latest()
+            ->firstOrFail();
+        $this->assertSame('document', $docReq->method);
+        $this->assertSame('pending', $docReq->status);
+        $this->assertSame('25AB01234', $docSeller->fresh()->student_id);
+        Storage::disk('local')->assertExists((string) $docReq->document_path);
     }
 }

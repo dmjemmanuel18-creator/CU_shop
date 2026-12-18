@@ -382,7 +382,7 @@ class MarketplaceController extends Controller
                 'name' => $seller?->name ?? 'Direct seller',
                 'slug' => 'seller-' . ($seller?->id ?? $product->user_id),
                 'category' => $product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]),
-                'verified' => false,
+                'verified' => (bool) $seller?->isDirectVerified(),
                 'billingTier' => 'basic',
                 'isStandalone' => true,
             ] : [

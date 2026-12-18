@@ -214,7 +214,7 @@ export default function ProductDetail({
               {store.isStandalone ? (
                 <div className="shopfront-product-seller">
                   <span className="shopfront-product-seller-icon"><Icon name="user" size={17} /></span>
-                  <span><small>Sold by</small><b>{store.name}</b></span>
+                  <span><small>Sold by</small><b>{store.name}{store.verified && <span className="shopfront-product-verified"> · Verified</span>}</b></span>
                 </div>
               ) : (
                 <Link className="shopfront-product-seller" href={`/${encodeURIComponent(store.slug)}`}>

@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\Store;
+use App\Models\StoreVerificationRequest;
 use App\Models\User;
 use App\Services\ImageUploadService;
 use App\Services\NotificationDispatcher;
@@ -169,6 +170,12 @@ class StandaloneSellingController extends Controller
                 'hasArchivedProDesign' => is_array($store->archived_pro_design) && $store->archived_pro_design !== [],
             ])->values();
 
+        $latestVerification = StoreVerificationRequest::query()
+            ->whereNull('store_id')
+            ->where('user_id', $user->id)
+            ->latest()
+            ->first();
+
         return Inertia::render('Selling/Index', [
             'products' => $products,
             'orders' => $orders,
@@ -188,6 +195,25 @@ class StandaloneSellingController extends Controller
                 'verificationStatus' => $user->direct_verification_status ?: 'unverified',
                 'verified' => $user->isDirectVerified(),
                 'grace' => $directGrace,
+            ],
+            'verification' => [
+                'status' => $user->direct_verification_status ?: 'unverified',
+                'verified' => $user->isDirectVerified(),
+                'eligible' => $user->hasActiveDirectPlusPlan(),
+                'note' => $user->direct_verification_note,
+                'verifiedAt' => $user->direct_verified_at?->toIso8601String(),
+                'defaultMatric' => $user->student_id ?? '',
+                'studentEmailDomains' => config('campus.student_email_domains', ['stu.cu.edu.ng']),
+                'documentTypes' => StoreVerificationRequest::DOCUMENT_TYPES,
+                'latestRequest' => $latestVerification ? [
+                    'id' => (int) $latestVerification->id,
+                    'method' => $latestVerification->method,
+                    'status' => $latestVerification->status,
+                    'studentEmail' => $latestVerification->student_email,
+                    'documentType' => $latestVerification->document_type,
+                    'reviewNote' => $latestVerification->review_note,
+                    'createdAt' => $latestVerification->created_at?->toIso8601String(),
+                ] : null,
             ],
             'categories' => Store::CATEGORIES,
             'campusZones' => Store::CAMPUS_ZONES,
@@ -294,6 +320,113 @@ class StandaloneSellingController extends Controller
         ], $payoutUpdates));
 
         return redirect()->route('sell.index')->with('status', 'Direct seller contact & payout settings updated.');
+    }
+
+    public function submitVerification(
+        Request $request,
+        NotificationDispatcher $notifications,
+    ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user->role === 'vendor', 403);
+
+        if (! $user->hasActiveDirectPlusPlan()) {
+            throw ValidationException::withMessages([
+                'verification' => 'Upgrade to Direct Plus before verifying your seller identity.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'method' => ['required', Rule::in(['student_email', 'document'])],
+            'student_email' => ['nullable', 'email', 'max:255'],
+            'document_type' => ['nullable', Rule::in(array_keys(StoreVerificationRequest::DOCUMENT_TYPES))],
+            'matric_number' => ['nullable', 'string', 'max:60'],
+            'document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            'selfie' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        if ($validated['method'] === 'student_email') {
+            $studentEmail = strtolower(trim((string) ($validated['student_email'] ?? '')));
+            $domains = config('campus.student_email_domains', ['stu.cu.edu.ng']);
+            $emailDomain = Str::after($studentEmail, '@');
+
+            if ($studentEmail === '' || ! str_contains($studentEmail, '@') || ! in_array($emailDomain, $domains, true)) {
+                $allowedList = implode(', ', array_map(fn (string $d) => '@' . $d, $domains));
+                throw ValidationException::withMessages([
+                    'student_email' => "Enter a valid Covenant University student email ({$allowedList}).",
+                ]);
+            }
+
+            $rawToken = Str::random(64);
+            $ttlHours = max(1, (int) config('campus.verification_token_ttl_hours', 24));
+
+            StoreVerificationRequest::whereNull('store_id')
+                ->where('user_id', $user->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'superseded']);
+
+            $verification = StoreVerificationRequest::create([
+                'store_id' => null,
+                'user_id' => $user->id,
+                'method' => 'student_email',
+                'student_email' => $studentEmail,
+                'verification_token_hash' => hash('sha256', $rawToken),
+                'token_expires_at' => now()->addHours($ttlHours),
+                'status' => 'pending',
+            ]);
+
+            $confirmUrl = route('seller-verification.confirm', [
+                'verificationRequest' => $verification->id,
+                'token' => $rawToken,
+            ]);
+
+            $notifications->sendDirectSellerVerificationEmail($user, $studentEmail, $confirmUrl);
+
+            $user->forceFill([
+                'direct_verification_status' => 'pending',
+                'direct_verification_note' => "Verification link sent to {$studentEmail}.",
+            ])->save();
+
+            return redirect()->route('sell.index')
+                ->with('status', "Verification link sent to {$studentEmail}. Open the link in your inbox to activate your Verified Direct Seller badge.");
+        }
+
+        if (! $request->hasFile('document')) {
+            throw ValidationException::withMessages([
+                'document' => 'Upload a valid student ID, course form, admission letter, or school fees receipt.',
+            ]);
+        }
+
+        $documentType = $validated['document_type'] ?: 'student_id';
+        $documentPath = $request->file('document')->store('verifications/direct/' . $user->id, 'local');
+        $selfiePath = $request->hasFile('selfie')
+            ? $request->file('selfie')->store('verifications/direct/' . $user->id, 'local')
+            : null;
+
+        StoreVerificationRequest::whereNull('store_id')
+            ->where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->update(['status' => 'superseded']);
+
+        StoreVerificationRequest::create([
+            'store_id' => null,
+            'user_id' => $user->id,
+            'method' => 'document',
+            'document_type' => $documentType,
+            'document_path' => $documentPath,
+            'selfie_path' => $selfiePath,
+            'matric_number' => filled($validated['matric_number'] ?? null) ? trim((string) $validated['matric_number']) : null,
+            'status' => 'pending',
+        ]);
+
+        if (filled($validated['matric_number'] ?? null) && blank($user->student_id)) {
+            $user->student_id = trim((string) $validated['matric_number']);
+        }
+        $user->direct_verification_status = 'pending';
+        $user->direct_verification_note = 'Student document submitted for platform admin verification.';
+        $user->save();
+
+        return redirect()->route('sell.index')
+            ->with('status', 'Your student document has been sent to the platform admin for Direct Seller verification.');
     }
 
     public function storeProduct(Request $request): JsonResponse|RedirectResponse

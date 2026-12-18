@@ -126,22 +126,56 @@ class StoreVerificationController extends Controller
         string $token,
         NotificationDispatcher $notifications,
     ): RedirectResponse {
-        $verificationRequest->loadMissing('store');
+        $verificationRequest->loadMissing(['store', 'user']);
         $store = $verificationRequest->store;
+        $seller = $verificationRequest->user;
+        $isDirect = $verificationRequest->store_id === null;
 
-        if (! $store || $verificationRequest->method !== 'student_email' || $verificationRequest->status !== 'pending') {
+        if (($isDirect && ! $seller) || (! $isDirect && ! $store) || $verificationRequest->method !== 'student_email' || $verificationRequest->status !== 'pending') {
             return redirect()->route('explore')
-                ->with('status', 'That shop verification link has already been used or is no longer active.');
+                ->with('status', 'That verification link has already been used or is no longer active.');
         }
 
         if ($verificationRequest->token_expires_at === null || $verificationRequest->token_expires_at->isPast()) {
             return redirect()->route('explore')
-                ->with('status', 'That shop verification link has expired. Request a new one from Shop Settings.');
+                ->with('status', $isDirect
+                    ? 'That verification link has expired. Request a new one from Direct Listings.'
+                    : 'That shop verification link has expired. Request a new one from Shop Settings.');
         }
 
         if (! filled($verificationRequest->verification_token_hash)
             || ! hash_equals((string) $verificationRequest->verification_token_hash, hash('sha256', $token))) {
             abort(403, 'Invalid verification link.');
+        }
+
+        if ($isDirect) {
+            if (! $seller->hasActiveDirectPlusPlan()) {
+                return redirect()->route('seller-plan.show', ['mode' => 'direct', 'from' => 'sell'])
+                    ->with('status', 'An active Direct Plus plan is required to complete seller verification.');
+            }
+
+            $verificationRequest->update([
+                'status' => 'approved',
+                'verification_token_hash' => null,
+                'review_note' => 'Verified via Covenant University student email link.',
+                'reviewed_at' => now(),
+            ]);
+
+            $seller->forceFill([
+                'direct_verification_status' => 'verified',
+                'direct_verified_at' => now(),
+                'direct_verification_note' => "Verified via {$verificationRequest->student_email}",
+            ])->save();
+
+            $notifications->notifyDirectVerificationStatus($seller, 'verified', "Verified via {$verificationRequest->student_email}");
+
+            if ($request->user()?->is($seller)) {
+                return redirect()->route('sell.index')
+                    ->with('status', 'Your Verified Direct Seller badge is now active!');
+            }
+
+            return redirect()->route('login.show')
+                ->with('status', 'Your Verified Direct Seller badge is now active! Sign in to manage your direct listings.');
         }
 
         if (! app(PlanBenefitService::class)->hasShopVerification($store)) {

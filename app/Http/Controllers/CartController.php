@@ -51,7 +51,7 @@ class CartController extends Controller
                 'name' => $seller->name . ' · Direct seller',
                 'slug' => 'seller-' . $seller->id,
                 'category' => 'Direct Listings',
-                'verified' => false,
+                'verified' => $seller->isDirectVerified(),
                 'onlineCheckoutEnabled' => $paystack->canCheckoutStandaloneSeller($seller),
                 'onlineCheckoutAvailable' => $paystack->canCheckoutStandaloneSeller($seller),
                 'onlineCheckoutMessage' => $paystack->standaloneCheckoutUnavailableReason($seller),

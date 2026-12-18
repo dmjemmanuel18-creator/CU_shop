@@ -685,7 +685,7 @@ class CartApiController extends Controller
                     'name' => ($resolvedSeller?->name ?? 'Direct seller') . ' · Direct seller',
                     'slug' => 'seller-' . ($resolvedSeller?->id ?? $product->user_id),
                     'category' => $product->category ?: ($store?->category ?? Store::CATEGORIES[0]),
-                    'verified' => false,
+                    'verified' => (bool) $resolvedSeller?->isDirectVerified(),
                     'billingTier' => 'basic',
                     'isStandalone' => true,
                 ],
