@@ -160,10 +160,18 @@ class DirectAdminController extends Controller
                 ])->values(),
             ]);
 
+        $allBase = Product::query()->availableAsStandaloneForSeller($user->id);
+        $productStats = [
+            'total' => (clone $allBase)->count(),
+            'active' => (clone $allBase)->where('is_active', true)->count(),
+            'outOfStock' => (clone $allBase)->where('stock', '<=', 0)->count(),
+        ];
+
         return Inertia::render('DirectAdmin/Workspace', [
             'section' => 'products',
             'directWorkspace' => $this->workspaceProps($user, $paystack),
             'products' => $products,
+            'productStats' => $productStats,
             'search' => $search,
             'productStatusFilter' => $productStatus,
             'categories' => Store::CATEGORIES,
@@ -222,10 +230,18 @@ class DirectAdminController extends Controller
                 ])->values(),
             ]);
 
+        $ordersBase = $user->standaloneOrders();
+        $orderStats = [
+            'total' => (clone $ordersBase)->count(),
+            'pending' => (clone $ordersBase)->whereIn('status', ['pending', 'awaiting_payment', 'preparing', 'ready_for_pickup'])->count(),
+            'completed' => (clone $ordersBase)->where('status', 'completed')->count(),
+        ];
+
         return Inertia::render('DirectAdmin/Workspace', [
             'section' => 'orders',
             'directWorkspace' => $this->workspaceProps($user, $paystack),
             'orders' => $orders,
+            'orderStats' => $orderStats,
             'search' => $search,
             'orderStatusFilter' => $orderStatus,
         ]);

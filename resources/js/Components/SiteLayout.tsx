@@ -305,20 +305,20 @@ export default function SiteLayout({ title, headerVariant, children, description
                         <>
                           <Link className="nav-account-item" href="/seller-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
                             <Icon name="store" size={15} />
-                            <span>Seller dashboard</span>
+                            <span>My dashboard</span>
                           </Link>
                           {auth.user.hasDirectPlus && (
                             <Link className="nav-account-item" href="/direct-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
                               <Icon name="sparkles" size={15} />
-                              <span>Direct Plus Admin</span>
+                              <span>Direct dashboard</span>
                             </Link>
                           )}
                         </>
                       ) : (
                         <>
                           <Link className="nav-account-item" href={auth.user.hasDirectPlus ? '/direct-admin' : '/sell'} role="menuitem" onClick={() => setAccountMenuOpen(false)}>
-                            <Icon name={auth.user.hasDirectPlus ? 'sparkles' : 'box'} size={15} />
-                            <span>{auth.user.hasDirectPlus ? 'Direct Plus Admin' : 'Direct listings'}</span>
+                            <Icon name={auth.user.hasDirectPlus ? 'store' : 'box'} size={15} />
+                            <span>{auth.user.hasDirectPlus ? 'My dashboard' : 'Direct listings'}</span>
                           </Link>
                           <Link className="nav-account-item" href={auth.user.hasLockedStore ? '/seller-plan?from=seller-admin' : '/seller-plan?from=register'} role="menuitem" onClick={() => setAccountMenuOpen(false)}>
                             <Icon name={auth.user.hasLockedStore ? 'lock' : 'store'} size={15} />
@@ -442,15 +442,15 @@ export default function SiteLayout({ title, headerVariant, children, description
                   {isPublicPage && auth.user.role === 'vendor' && (
                     auth.user.storeSlug ? (
                       <>
-                        <Link href="/seller-admin" onClick={() => setMobileNavOpen(false)}>Seller dashboard</Link>
+                        <Link href="/seller-admin" onClick={() => setMobileNavOpen(false)}>My dashboard</Link>
                         {auth.user.hasDirectPlus && (
-                          <Link href="/direct-admin" onClick={() => setMobileNavOpen(false)}>Direct Plus Admin</Link>
+                          <Link href="/direct-admin" onClick={() => setMobileNavOpen(false)}>Direct dashboard</Link>
                         )}
                       </>
                     ) : (
                       <>
                         <Link href={auth.user.hasDirectPlus ? '/direct-admin' : '/sell'} onClick={() => setMobileNavOpen(false)}>
-                          {auth.user.hasDirectPlus ? 'Direct Plus Admin' : 'Direct listings'}
+                          {auth.user.hasDirectPlus ? 'My dashboard' : 'Direct listings'}
                         </Link>
                         <Link href={auth.user.hasLockedStore ? '/seller-plan?from=seller-admin' : '/seller-plan?from=register'} onClick={() => setMobileNavOpen(false)}>
                           {auth.user.hasLockedStore ? 'Unlock shop' : 'Open a shop'}
@@ -619,9 +619,9 @@ export default function SiteLayout({ title, headerVariant, children, description
                       {auth.user.role === 'vendor' && (
                         auth.user.storeSlug ? (
                           <>
-                            <li><Link href="/seller-admin">Seller dashboard</Link></li>
+                            <li><Link href="/seller-admin">My dashboard</Link></li>
                             {auth.user.hasDirectPlus && (
-                              <li><Link href="/direct-admin">Direct Plus Admin</Link></li>
+                              <li><Link href="/direct-admin">Direct dashboard</Link></li>
                             )}
                           </>
                         ) : (
@@ -632,7 +632,7 @@ export default function SiteLayout({ title, headerVariant, children, description
                                 aria-current={isActivePath(auth.user.hasDirectPlus ? '/direct-admin' : '/sell') ? 'page' : undefined}
                                 href={auth.user.hasDirectPlus ? '/direct-admin' : '/sell'}
                               >
-                                {auth.user.hasDirectPlus ? 'Direct Plus Admin' : 'Direct listings'}
+                                {auth.user.hasDirectPlus ? 'My dashboard' : 'Direct listings'}
                               </Link>
                             </li>
                             {auth.user.hasLockedStore && (

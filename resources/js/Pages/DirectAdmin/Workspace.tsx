@@ -5,7 +5,7 @@ import AccessibleDialog from '../../Components/AccessibleDialog';
 import DirectAdminLayout, { type DirectWorkspaceMeta } from '../../Components/DirectAdminLayout';
 import Icon from '../../Components/Icon';
 import PaginationControls from '../../Components/PaginationControls';
-import { formatNaira, formatPercent } from '../../lib/format';
+import { formatNaira } from '../../lib/format';
 import type { PaginatedData } from '../../types';
 
 type SpecificationDraft = { label: string; value: string };
@@ -141,7 +141,9 @@ interface Props {
     price: number;
   }[];
   products?: PaginatedData<DirectProduct>;
+  productStats?: { total: number; active: number; outOfStock: number };
   orders?: PaginatedData<DirectOrder>;
+  orderStats?: { total: number; pending: number; completed: number };
   search?: string;
   productStatusFilter?: string;
   orderStatusFilter?: string;
@@ -200,8 +202,8 @@ const SECTION_TITLES: Record<Props['section'], string> = {
   home: 'Home',
   products: 'Listings',
   orders: 'Orders',
-  payouts: 'Payouts & commission',
-  verification: 'Campus verification',
+  payouts: 'Payouts',
+  verification: 'Verification',
   settings: 'Settings',
 };
 
@@ -217,7 +219,9 @@ export default function Workspace({
   recentOrders = [],
   lowStockProducts = [],
   products,
+  productStats,
   orders,
+  orderStats,
   search = '',
   productStatusFilter = 'all',
   orderStatusFilter = 'all',
@@ -270,8 +274,6 @@ export default function Workspace({
     document: null,
     selfie: null,
   });
-
-  const splitHalf = directWorkspace.commissionPercentage / 2;
 
   function openCreate() {
     setEditing(null);
@@ -369,8 +371,8 @@ export default function Workspace({
     {
       complete: setup.hasProducts,
       number: '01',
-      title: 'Publish your first direct listing',
-      copy: 'Add unlimited individual products with gallery photos, specs, and variants.',
+      title: 'Add your first listing',
+      copy: 'List something buyers can order directly on campus.',
       href: '/direct-admin/products',
       action: 'Add listing',
       icon: 'box' as const,
@@ -378,8 +380,8 @@ export default function Workspace({
     {
       complete: setup.isVerified,
       number: '02',
-      title: 'Verify your Campus Seller badge',
-      copy: 'Verify via @stu.cu.edu.ng email or CU student ID so buyers see your Verified badge.',
+      title: 'Verify your seller badge',
+      copy: 'Confirm your CU student status to build buyer trust.',
       href: '/direct-admin/verification',
       action: 'Verify identity',
       icon: 'shield-check' as const,
@@ -387,10 +389,10 @@ export default function Workspace({
     {
       complete: setup.hasContactOrPayout,
       number: '03',
-      title: 'Connect WhatsApp & Paystack payouts',
-      copy: `Receive direct orders on WhatsApp or accept Paystack card payments at ${formatPercent(directWorkspace.commissionPercentage)}% split commission.`,
+      title: 'Set up how orders work',
+      copy: 'Choose your buyer contact, pickup spot, and payout account.',
       href: '/direct-admin/settings',
-      action: 'Configure settings',
+      action: 'Review settings',
       icon: 'settings' as const,
     },
   ] : [];
@@ -401,16 +403,13 @@ export default function Workspace({
         <>
           <section className="admin-welcome-card">
             <div>
-              <span className="admin-welcome-kicker">DIRECT PLUS WORKSPACE, AT A GLANCE</span>
+              <span className="admin-welcome-kicker">YOUR CAMPUS BUSINESS, AT A GLANCE</span>
               <h2>Welcome back, {directWorkspace.sellerName}</h2>
-              <p>
-                Manage your unlimited campus listings, track direct orders, and accept Paystack payouts at{' '}
-                <strong>{formatPercent(directWorkspace.commissionPercentage)}% split commission</strong> ({formatPercent(splitHalf)}% buyer VAT + {formatPercent(splitHalf)}% from payout).
-              </p>
+              <p>Manage your listings, keep orders moving and grow your campus sales.</p>
               <div className="admin-welcome-actions">
                 <Link className="admin-button admin-button--light" href="/direct-admin/products"><Icon name="plus" size={17} />Add listing</Link>
                 <Link className="admin-button admin-button--glass" href="/direct-admin/verification">
-                  {directWorkspace.verified ? 'Verified badge active' : 'Verify seller badge'} <Icon name="arrow-up-right" size={16} />
+                  {directWorkspace.verified ? 'Verified' : 'Get verified'} <Icon name="arrow-up-right" size={16} />
                 </Link>
               </div>
             </div>
@@ -418,7 +417,7 @@ export default function Workspace({
             <span className="admin-welcome-orbit admin-welcome-orbit--one" /><span className="admin-welcome-orbit admin-welcome-orbit--two" />
           </section>
 
-          <section className="admin-stat-grid" aria-label="Direct Plus overview">
+          <section className="admin-stat-grid" aria-label="Dashboard overview">
             <article className="admin-stat-card">
               <span className="admin-stat-icon admin-tone-green"><Icon name="bag" size={18} /></span>
               <span className="admin-stat-label">Orders</span>
@@ -427,28 +426,22 @@ export default function Workspace({
             </article>
             <article className="admin-stat-card">
               <span className="admin-stat-icon admin-tone-violet"><Icon name="box" size={18} /></span>
-              <span className="admin-stat-label">Listings (Unlimited)</span>
+              <span className="admin-stat-label">Listings</span>
               <strong>{stats.products}</strong>
-              <small>{stats.activeProducts} active on marketplace</small>
+              <small>{stats.activeProducts} active listings</small>
             </article>
             <article className="admin-stat-card">
               <span className="admin-stat-icon admin-tone-amber"><Icon name="chart" size={18} /></span>
               <span className="admin-stat-label">Online sales</span>
               <strong>{formatNaira(stats.onlineSales)}</strong>
-              <small>{stats.paidOrders} paid Paystack orders</small>
-            </article>
-            <article className="admin-stat-card">
-              <span className="admin-stat-icon admin-tone-green"><Icon name="wallet" size={18} /></span>
-              <span className="admin-stat-label">Est. net payout</span>
-              <strong>{formatNaira(stats.estimatedNetPayout)}</strong>
-              <small>{formatPercent(directWorkspace.commissionPercentage)}% split · contact free</small>
+              <small>{stats.paidOrders} paid online orders</small>
             </article>
           </section>
 
           {checklist.some((item) => !item.complete) && (
             <section className="admin-panel admin-setup-panel">
               <div className="admin-section-heading">
-                <div><span className="admin-eyebrow">GET STARTED</span><h2>Complete your Direct Plus setup</h2><p>Unlock maximum buyer trust and seamless payouts.</p></div>
+                <div><span className="admin-eyebrow">GET STARTED</span><h2>Set up your workspace</h2><p>Complete a few essentials to give buyers a better experience.</p></div>
                 <span className="admin-progress-count">{checklist.filter((item) => item.complete).length} / 3 done</span>
               </div>
               <div className="admin-setup-grid">
@@ -469,16 +462,16 @@ export default function Workspace({
           )}
 
           {lowStockProducts.length > 0 && (
-            <section className="admin-panel" style={{ marginBottom: 18 }}>
+            <section className="admin-panel">
               <div className="admin-section-heading">
-                <div><span className="admin-eyebrow">INVENTORY WATCH</span><h2>Low-stock listings</h2><p>Items at or below their low-stock threshold.</p></div>
-                <Link className="admin-button admin-button--outline" href="/direct-admin/products">Restock listings <Icon name="arrow-right" size={15} /></Link>
+                <div><span className="admin-eyebrow">INVENTORY</span><h2>Low stock</h2><p>Items at or below their alert threshold.</p></div>
+                <Link className="admin-button admin-button--outline" href="/direct-admin/products">Restock <Icon name="arrow-right" size={15} /></Link>
               </div>
               <div className="admin-low-stock-list">
                 {lowStockProducts.map((item) => (
-                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #edf0f3' }}>
-                    <div><strong>{item.name}</strong><small style={{ display: 'block', color: '#64748b' }}>{formatNaira(item.price)}</small></div>
-                    <span className="admin-tag admin-tag--pending">{item.stock} left (alert ≤ {item.lowStockThreshold})</span>
+                  <div className="direct-admin-low-stock-row" key={item.id}>
+                    <div><strong>{item.name}</strong><small>{formatNaira(item.price)}</small></div>
+                    <span className="admin-tag admin-tag--pending">{item.stock} left</span>
                   </div>
                 ))}
               </div>
@@ -487,7 +480,7 @@ export default function Workspace({
 
           <section className="admin-panel">
             <div className="admin-section-heading">
-              <div><span className="admin-eyebrow">LATEST ACTIVITY</span><h2>Recent direct orders</h2><p>Orders placed across your individual listings.</p></div>
+              <div><span className="admin-eyebrow">LATEST ACTIVITY</span><h2>Recent orders</h2><p>Your latest buyer orders.</p></div>
               <Link className="admin-button admin-button--outline" href="/direct-admin/orders">View all orders <Icon name="arrow-right" size={15} /></Link>
             </div>
             {recentOrders.length ? (
@@ -513,7 +506,7 @@ export default function Workspace({
               <div className="admin-empty-state">
                 <span><Icon name="bag" size={22} /></span>
                 <h3>No orders yet</h3>
-                <p>When buyers purchase your individual items, orders will appear here.</p>
+                <p>When buyers place orders, you’ll see them here.</p>
                 <Link href="/direct-admin/products" className="admin-text-link">Add your first listing <Icon name="arrow-right" size={15} /></Link>
               </div>
             )}
@@ -522,249 +515,260 @@ export default function Workspace({
       )}
 
       {section === 'products' && products && (
-        <section className="admin-panel">
-          <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
-            <div className="admin-filter-tabs">
-              {['all', 'active', 'inactive'].map((ps) => (
-                <button
-                  key={ps}
-                  type="button"
-                  className={productStatusFilter === ps ? 'is-active' : ''}
-                  onClick={() => router.get('/direct-admin/products', { q: query || undefined, product_status: ps }, { preserveState: true, preserveScroll: true, replace: true })}
-                >
-                  {ps === 'inactive' ? 'Paused' : ps}
-                </button>
-              ))}
-            </div>
-            <form
-              className="admin-search-field"
-              onSubmit={(e) => {
-                e.preventDefault();
-                router.get('/direct-admin/products', { q: query || undefined, product_status: productStatusFilter }, { preserveState: true, preserveScroll: true, replace: true });
-              }}
-            >
-              <Icon name="search" size={16} />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search direct listings" />
-            </form>
-          </div>
-
-          {products.data.length > 0 ? (
-            <>
-              <div className="admin-table-wrap">
-                <table className="admin-table admin-product-table">
-                  <caption className="sr-only">Direct Plus listings</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Item</th>
-                      <th scope="col">Category</th>
-                      <th scope="col">Price</th>
-                      <th scope="col">Stock</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" className="is-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {products.data.map((product) => (
-                      <tr key={product.id}>
-                        <td>
-                          <div className="admin-product-name">
-                            <span className="admin-product-thumb">
-                              {product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}
-                            </span>
-                            <span>
-                              <strong>{product.name}</strong>
-                              <small>
-                                <a className="text-link" href={`/items/${encodeURIComponent(product.slug)}`} target="_blank" rel="noreferrer">View live ↗</a>
-                                {(product.variants?.length ?? 0) > 0 && ` · ${product.variants?.length} variants`}
-                              </small>
-                            </span>
-                          </div>
-                        </td>
-                        <td>{product.category}</td>
-                        <td><strong>{formatNaira(product.price)}</strong></td>
-                        <td>{product.stock}</td>
-                        <td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--pending'}`}>{product.active ? 'Active' : 'Paused'}</span></td>
-                        <td className="is-right">
-                          <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                            <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(product)}>Edit</button>
-                            <button type="button" className="admin-button admin-button--outline" onClick={() => router.patch(`/sell/products/${product.id}/active`, {}, { preserveScroll: true })}>
-                              {product.active ? 'Pause' : 'Resume'}
-                            </button>
-                            <button
-                              type="button"
-                              className="admin-button admin-button--outline"
-                              onClick={() => { if (window.confirm(`Delete "${product.name}"?`)) router.delete(`/sell/products/${product.id}`, { preserveScroll: true }); }}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <PaginationControls pagination={products} label="listings" />
-            </>
-          ) : (
-            <div className="admin-empty-state">
-              <span><Icon name="box" size={22} /></span>
-              <h3>No listings yet</h3>
-              <p>Your Direct Plus plan supports unlimited individual product listings across Campus Store.</p>
-              <button type="button" className="admin-button admin-button--primary" onClick={openCreate}>
-                <Icon name="plus" size={16} />Add your first listing
-              </button>
-            </div>
+        <>
+          {productStats && (
+            <section className="admin-stat-grid admin-stat-grid--compact">
+              <article className="admin-stat-card"><span className="admin-stat-label">All listings</span><strong>{productStats.total}</strong><small>In your catalog</small></article>
+              <article className="admin-stat-card"><span className="admin-stat-label">Active</span><strong>{productStats.active}</strong><small>Visible to buyers</small></article>
+              <article className="admin-stat-card"><span className="admin-stat-label">Out of stock</span><strong>{productStats.outOfStock}</strong><small>Restock to sell again</small></article>
+            </section>
           )}
-        </section>
+          <section className="admin-panel">
+            <div className="admin-list-toolbar">
+              <div className="admin-filter-tabs">
+                {['all', 'active', 'inactive'].map((ps) => (
+                  <button
+                    key={ps}
+                    type="button"
+                    className={productStatusFilter === ps ? 'is-active' : ''}
+                    onClick={() => router.get('/direct-admin/products', { q: query || undefined, product_status: ps }, { preserveState: true, preserveScroll: true, replace: true })}
+                  >
+                    {ps === 'inactive' ? 'Paused' : ps}
+                  </button>
+                ))}
+              </div>
+              <form
+                className="admin-search-field"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  router.get('/direct-admin/products', { q: query || undefined, product_status: productStatusFilter }, { preserveState: true, preserveScroll: true, replace: true });
+                }}
+              >
+                <Icon name="search" size={16} />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search listings" />
+              </form>
+            </div>
+
+            {products.data.length > 0 ? (
+              <>
+                <div className="admin-table-wrap">
+                  <table className="admin-table admin-product-table">
+                    <caption className="sr-only">Direct listings</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Item</th>
+                        <th scope="col">Category</th>
+                        <th scope="col">Price</th>
+                        <th scope="col">Stock</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" className="is-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {products.data.map((product) => (
+                        <tr key={product.id}>
+                          <td>
+                            <div className="admin-product-name">
+                              <span className="admin-product-thumb">
+                                {product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}
+                              </span>
+                              <span>
+                                <strong>{product.name}</strong>
+                                <small>
+                                  <a className="text-link" href={`/items/${encodeURIComponent(product.slug)}`} target="_blank" rel="noreferrer">View live ↗</a>
+                                  {(product.variants?.length ?? 0) > 0 && ` · ${product.variants?.length} variants`}
+                                </small>
+                              </span>
+                            </div>
+                          </td>
+                          <td>{product.category}</td>
+                          <td><strong>{formatNaira(product.price)}</strong></td>
+                          <td>{product.stock}</td>
+                          <td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--pending'}`}>{product.active ? 'Active' : 'Paused'}</span></td>
+                          <td className="is-right">
+                            <div className="platform-inline-actions direct-admin-actions-end">
+                              <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(product)}>Edit</button>
+                              <button type="button" className="admin-button admin-button--outline" onClick={() => router.patch(`/sell/products/${product.id}/active`, {}, { preserveScroll: true })}>
+                                {product.active ? 'Pause' : 'Resume'}
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-button admin-button--outline"
+                                onClick={() => { if (window.confirm(`Delete "${product.name}"?`)) router.delete(`/sell/products/${product.id}`, { preserveScroll: true }); }}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationControls pagination={products} label="listings" />
+              </>
+            ) : (
+              <div className="admin-empty-state">
+                <span><Icon name="box" size={22} /></span>
+                <h3>No listings yet</h3>
+                <p>Add an item to start selling across Campus Store.</p>
+                <button type="button" className="admin-button admin-button--primary" onClick={openCreate}>
+                  <Icon name="plus" size={16} />Add listing
+                </button>
+              </div>
+            )}
+          </section>
+        </>
       )}
 
       {section === 'orders' && orders && (
-        <section className="admin-panel">
-          <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
-            <div className="admin-filter-tabs">
-              {['all', 'pending', 'preparing', 'ready_for_pickup', 'completed', 'cancelled'].map((os) => (
-                <button
-                  key={os}
-                  type="button"
-                  className={orderStatusFilter === os ? 'is-active' : ''}
-                  onClick={() => router.get('/direct-admin/orders', { q: query || undefined, order_status: os }, { preserveState: true, preserveScroll: true, replace: true })}
-                >
-                  {os === 'all' ? 'All orders' : os.replaceAll('_', ' ')}
-                </button>
-              ))}
-            </div>
-            <form
-              className="admin-search-field"
-              onSubmit={(e) => {
-                e.preventDefault();
-                router.get('/direct-admin/orders', { q: query || undefined, order_status: orderStatusFilter }, { preserveState: true, preserveScroll: true, replace: true });
-              }}
-            >
-              <Icon name="search" size={16} />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search order #, buyer, or phone" />
-            </form>
-          </div>
-
-          {orders.data.length > 0 ? (
-            <>
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <caption className="sr-only">Direct Plus orders</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Order</th>
-                      <th scope="col">Buyer</th>
-                      <th scope="col">Items</th>
-                      <th scope="col">Payment</th>
-                      <th scope="col">Total</th>
-                      <th scope="col" className="is-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orders.data.map((order) => (
-                      <tr key={order.id}>
-                        <td><strong>#{order.orderNumber}</strong><small>{shortDate(order.createdAt)}</small></td>
-                        <td><strong>{order.buyerName}</strong><small>{order.buyerPhone}{order.pickupLocation ? ` · ${order.pickupLocation}` : ''}</small></td>
-                        <td>
-                          {order.items.map((item, idx) => (
-                            <div key={idx} style={{ fontSize: 12 }}>
-                              {item.quantity}× {item.name}{item.variantName ? ` (${item.variantName})` : ''}
-                            </div>
-                          ))}
-                        </td>
-                        <td>
-                          <span className={`admin-tag admin-tag--${order.paymentStatus}`}>{order.paymentStatus.replaceAll('_', ' ')}</span>
-                          <small style={{ display: 'block', marginTop: 2 }}>{order.paymentMethod}</small>
-                        </td>
-                        <td><strong>{formatNaira(order.total)}</strong></td>
-                        <td className="is-right">
-                          {['contact_pending', 'paid'].includes(order.paymentStatus) ? (
-                            <select
-                              aria-label={`Update status for order ${order.orderNumber}`}
-                              className="admin-select-field"
-                              value={order.status}
-                              onChange={(e) => router.patch(`/sell/orders/${order.id}/status`, { status: e.target.value }, { preserveScroll: true })}
-                            >
-                              {!ORDER_STATUSES.some((s) => s.value === order.status) && <option value={order.status}>{order.status.replaceAll('_', ' ')}</option>}
-                              {ORDER_STATUSES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
-                            </select>
-                          ) : (
-                            <span className={`admin-tag admin-tag--${order.status}`}>{order.status.replaceAll('_', ' ')}</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <PaginationControls pagination={orders} label="orders" />
-            </>
-          ) : (
-            <div className="admin-empty-state">
-              <span><Icon name="bag" size={22} /></span>
-              <h3>No direct orders match this filter</h3>
-              <p>Orders from buyers checking out your individual listings will appear here.</p>
-            </div>
+        <>
+          {orderStats && (
+            <section className="admin-stat-grid admin-stat-grid--compact">
+              <article className="admin-stat-card"><span className="admin-stat-label">All orders</span><strong>{orderStats.total}</strong><small>Total orders</small></article>
+              <article className="admin-stat-card"><span className="admin-stat-label">Open</span><strong>{orderStats.pending}</strong><small>In progress</small></article>
+              <article className="admin-stat-card"><span className="admin-stat-label">Completed</span><strong>{orderStats.completed}</strong><small>Fulfilled orders</small></article>
+            </section>
           )}
-        </section>
+          <section className="admin-panel">
+            <div className="admin-list-toolbar">
+              <div className="admin-filter-tabs">
+                {['all', 'pending', 'preparing', 'ready_for_pickup', 'completed', 'cancelled'].map((os) => (
+                  <button
+                    key={os}
+                    type="button"
+                    className={orderStatusFilter === os ? 'is-active' : ''}
+                    onClick={() => router.get('/direct-admin/orders', { q: query || undefined, order_status: os }, { preserveState: true, preserveScroll: true, replace: true })}
+                  >
+                    {os === 'all' ? 'All orders' : os.replaceAll('_', ' ')}
+                  </button>
+                ))}
+              </div>
+              <form
+                className="admin-search-field"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  router.get('/direct-admin/orders', { q: query || undefined, order_status: orderStatusFilter }, { preserveState: true, preserveScroll: true, replace: true });
+                }}
+              >
+                <Icon name="search" size={16} />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search order #, buyer, or phone" />
+              </form>
+            </div>
+
+            {orders.data.length > 0 ? (
+              <>
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <caption className="sr-only">Direct orders</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Order</th>
+                        <th scope="col">Buyer</th>
+                        <th scope="col">Items</th>
+                        <th scope="col">Payment</th>
+                        <th scope="col">Total</th>
+                        <th scope="col" className="is-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {orders.data.map((order) => (
+                        <tr key={order.id}>
+                          <td><strong>#{order.orderNumber}</strong><small>{shortDate(order.createdAt)}</small></td>
+                          <td><strong>{order.buyerName}</strong><small>{order.buyerPhone}{order.pickupLocation ? ` · ${order.pickupLocation}` : ''}</small></td>
+                          <td>
+                            {order.items.map((item, idx) => (
+                              <div className="direct-admin-order-item" key={idx}>
+                                {item.quantity}× {item.name}{item.variantName ? ` (${item.variantName})` : ''}
+                              </div>
+                            ))}
+                          </td>
+                          <td>
+                            <span className={`admin-tag admin-tag--${order.paymentStatus}`}>{order.paymentStatus.replaceAll('_', ' ')}</span>
+                            <small className="direct-admin-submeta">{order.paymentMethod}</small>
+                          </td>
+                          <td><strong>{formatNaira(order.total)}</strong></td>
+                          <td className="is-right">
+                            {['contact_pending', 'paid'].includes(order.paymentStatus) ? (
+                              <select
+                                aria-label={`Update status for order ${order.orderNumber}`}
+                                className="admin-select-field"
+                                value={order.status}
+                                onChange={(e) => router.patch(`/sell/orders/${order.id}/status`, { status: e.target.value }, { preserveScroll: true })}
+                              >
+                                {!ORDER_STATUSES.some((s) => s.value === order.status) && <option value={order.status}>{order.status.replaceAll('_', ' ')}</option>}
+                                {ORDER_STATUSES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
+                              </select>
+                            ) : (
+                              <span className={`admin-tag admin-tag--${order.status}`}>{order.status.replaceAll('_', ' ')}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationControls pagination={orders} label="orders" />
+              </>
+            ) : (
+              <div className="admin-empty-state">
+                <span><Icon name="bag" size={22} /></span>
+                <h3>No orders yet</h3>
+                <p>Orders from buyers checking out your listings will appear here.</p>
+              </div>
+            )}
+          </section>
+        </>
       )}
 
       {section === 'payouts' && payoutSummary && (
         <>
-          <section className="admin-stat-grid" aria-label="Direct Plus payout summary">
+          <section className="admin-stat-grid" aria-label="Payout summary">
             <article className="admin-stat-card">
-              <span className="admin-stat-icon admin-tone-green"><Icon name="chart" size={18} /></span>
-              <span className="admin-stat-label">Gross online sales</span>
-              <strong>{formatNaira(payoutSummary.summary.grossSales)}</strong>
-              <small>Paid Paystack direct orders</small>
-            </article>
-            <article className="admin-stat-card">
-              <span className="admin-stat-icon admin-tone-violet"><Icon name="wallet" size={18} /></span>
-              <span className="admin-stat-label">Buyer VAT ({formatPercent(splitHalf)}%)</span>
-              <strong>{formatNaira(payoutSummary.summary.buyerVatCollected)}</strong>
-              <small>Seller share ({formatPercent(splitHalf)}%): {formatNaira(payoutSummary.summary.sellerCommissionShare)}</small>
-            </article>
-            <article className="admin-stat-card">
-              <span className="admin-stat-icon admin-tone-amber"><Icon name="lock" size={18} /></span>
-              <span className="admin-stat-label">Paystack fees &amp; refunds</span>
-              <strong>{formatNaira(payoutSummary.summary.paystackFees + payoutSummary.summary.refundsTotal)}</strong>
-              <small>Fees {formatNaira(payoutSummary.summary.paystackFees)} · Refunds {formatNaira(payoutSummary.summary.refundsTotal)}</small>
-            </article>
-            <article className="admin-stat-card">
-              <span className="admin-stat-icon admin-tone-green"><Icon name="check" size={18} /></span>
-              <span className="admin-stat-label">Est. net seller payout</span>
+              <span className="admin-stat-icon admin-tone-green"><Icon name="wallet" size={18} /></span>
+              <span className="admin-stat-label">Est. net payout</span>
               <strong>{formatNaira(payoutSummary.summary.estimatedNetSellerPayout)}</strong>
               <small>{payoutSummary.summary.subaccountConnected ? `${payoutSummary.summary.bankName ?? 'Bank'} ···${payoutSummary.summary.accountLastFour ?? ''}` : 'Connect bank in Settings'}</small>
+            </article>
+            <article className="admin-stat-card">
+              <span className="admin-stat-icon admin-tone-violet"><Icon name="chart" size={18} /></span>
+              <span className="admin-stat-label">Gross online sales</span>
+              <strong>{formatNaira(payoutSummary.summary.grossSales)}</strong>
+              <small>Paid online orders</small>
+            </article>
+            <article className="admin-stat-card">
+              <span className="admin-stat-icon admin-tone-amber"><Icon name="check" size={18} /></span>
+              <span className="admin-stat-label">Fees &amp; refunds</span>
+              <strong>{formatNaira(payoutSummary.summary.paystackFees + payoutSummary.summary.refundsTotal)}</strong>
+              <small>Fees {formatNaira(payoutSummary.summary.paystackFees)}</small>
             </article>
           </section>
 
           {!payoutSummary.summary.subaccountConnected && (
-            <div className="seller-listing-notice is-full" style={{ marginBottom: 18 }}>
+            <div className="seller-listing-notice is-full direct-admin-notice">
               <span>
-                <strong>Connect your Paystack payout bank account</strong>
-                <small>Link your 10-digit Nigerian bank account in Settings to accept Paystack card &amp; bank transfer checkout on your listings.</small>
+                <strong>Connect your payout bank account</strong>
+                <small>Link your Nigerian bank account in Settings to accept online payments.</small>
               </span>
-              <Link className="admin-button admin-button--primary" href="/direct-admin/settings">Connect payout bank</Link>
+              <Link className="admin-button admin-button--primary" href="/direct-admin/settings">Connect bank</Link>
             </div>
           )}
 
           <section className="admin-panel">
             <div className="admin-section-heading">
-              <div><span className="admin-eyebrow">PAYOUT LEDGER</span><h2>Direct Paystack transactions</h2><p>Direct Plus applies {formatPercent(payoutSummary.summary.commissionRate)}% total split commission on online Paystack orders.</p></div>
+              <div><span className="admin-eyebrow">TRANSACTIONS</span><h2>Payout history</h2><p>Your online order payouts and settlements.</p></div>
             </div>
             {payoutSummary.ledger.length > 0 ? (
               <div className="admin-table-wrap">
                 <table className="admin-table">
-                  <caption className="sr-only">Direct Plus Paystack payout ledger</caption>
+                  <caption className="sr-only">Paystack payout history</caption>
                   <thead>
                     <tr>
                       <th scope="col">Order</th>
                       <th scope="col">Status</th>
-                      <th scope="col">Item total</th>
-                      <th scope="col">Buyer VAT</th>
-                      <th scope="col">Seller share</th>
-                      <th scope="col" className="is-right">Paid date</th>
+                      <th scope="col">Gross</th>
+                      <th scope="col">Fees</th>
+                      <th scope="col" className="is-right">Date</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -773,8 +777,7 @@ export default function Workspace({
                         <td><strong>#{row.orderNumber}</strong></td>
                         <td><span className={`admin-tag admin-tag--${row.status}`}>{row.status}</span></td>
                         <td>{formatNaira(row.total)}</td>
-                        <td>{formatNaira(row.buyerVat)}</td>
-                        <td>{formatNaira(row.sellerCommissionShare)}</td>
+                        <td>{formatNaira(row.paymentFee)}</td>
                         <td className="is-right">{shortDate(row.paidAt)}</td>
                       </tr>
                     ))}
@@ -784,8 +787,8 @@ export default function Workspace({
             ) : (
               <div className="admin-empty-state">
                 <span><Icon name="wallet" size={22} /></span>
-                <h3>No Paystack payouts yet</h3>
-                <p>Paid online direct orders and their commission breakdown will appear here.</p>
+                <h3>No payouts yet</h3>
+                <p>Completed online orders will appear here.</p>
               </div>
             )}
           </section>
@@ -797,31 +800,31 @@ export default function Workspace({
           <div className="admin-settings-section-icon"><Icon name="shield-check" size={20} /></div>
           <div className="admin-settings-section-body">
             <span className="admin-eyebrow">CAMPUS TRUST BADGE</span>
-            <h2>Direct Plus seller verification</h2>
+            <h2>Seller verification</h2>
             <p>
-              Current status: <strong style={{ textTransform: 'capitalize' }}>{verification.status}</strong>
-              {verification.verified && <span className="shopfront-product-verified"> · Verified badge active</span>}
+              Status: <strong className="direct-admin-cap">{verification.status}</strong>
+              {verification.verified && <span className="shopfront-product-verified"> · Verified</span>}
               {verification.note ? ` — ${verification.note}` : ''}
             </p>
 
             {verification.latestRequest && (
-              <p style={{ marginTop: 10, marginBottom: 12, fontSize: 13 }}>
+              <p className="direct-admin-verify-meta">
                 Latest request ({verification.latestRequest.method.replace('_', ' ')}):{' '}
-                <strong style={{ textTransform: 'capitalize' }}>{verification.latestRequest.status}</strong>
+                <strong className="direct-admin-cap">{verification.latestRequest.status}</strong>
                 {verification.latestRequest.reviewNote ? ` — ${verification.latestRequest.reviewNote}` : ''}
               </p>
             )}
 
             {verification.verified ? (
-              <div className="seller-listing-notice" style={{ marginTop: 14 }}>
+              <div className="seller-listing-notice direct-admin-notice">
                 <span>
-                  <strong>Your Verified Direct Seller badge is live across Campus Store</strong>
-                  <small>Buyers see your Verified badge on all of your direct listings across Explore, All Products, item pages, and cart.</small>
+                  <strong>Verified badge active</strong>
+                  <small>Buyers see your Verified badge on all of your listings across Campus Store.</small>
                 </span>
               </div>
             ) : (
-              <div style={{ marginTop: 14 }}>
-                <div className="admin-filter-tabs" style={{ marginBottom: 14 }}>
+              <div className="direct-admin-verify-body">
+                <div className="admin-filter-tabs direct-admin-tabs-gap">
                   <button type="button" className={verifyMethod === 'student_email' ? 'is-active' : ''} onClick={() => setVerifyMethod('student_email')}>
                     Student email link
                   </button>
@@ -869,7 +872,7 @@ export default function Workspace({
                   {verificationForm.errors.verification && <small className="admin-field-error admin-field--wide">{verificationForm.errors.verification}</small>}
                   <div className="admin-form-actions admin-field--wide">
                     <button type="submit" className="admin-button admin-button--primary" disabled={verificationForm.processing}>
-                      {verificationForm.processing ? 'Submitting…' : verifyMethod === 'student_email' ? 'Send verification link' : 'Submit for admin verification'}
+                      {verificationForm.processing ? 'Submitting…' : verifyMethod === 'student_email' ? 'Send verification link' : 'Submit for review'}
                     </button>
                   </div>
                 </form>
@@ -880,14 +883,14 @@ export default function Workspace({
       )}
 
       {section === 'settings' && sellerSettings && (
-        <form onSubmit={submitSettings}>
+        <form onSubmit={submitSettings} className="direct-admin-settings-form">
           <section className="admin-panel admin-settings-section">
             <div className="admin-settings-section-icon"><Icon name="message" size={20} /></div>
             <div className="admin-settings-section-body">
-              <span className="admin-eyebrow">BUYER CONTACT &amp; PICKUP</span>
-              <h2>How direct buyers reach you</h2>
-              <p>Keep your phone, WhatsApp, and campus pickup zone updated for smooth campus meetups.</p>
-              <div className="admin-form-grid" style={{ marginTop: 14 }}>
+              <span className="admin-eyebrow">BUYER CONTACT</span>
+              <h2>How buyers reach you</h2>
+              <p>Keep your phone, WhatsApp, and campus pickup spot up to date.</p>
+              <div className="admin-form-grid direct-admin-form-spaced">
                 <label className="admin-field">
                   Phone number
                   <input value={settingsForm.data.phone} onChange={(e) => settingsForm.setData('phone', e.target.value)} placeholder="+234 800 000 0000" />
@@ -913,7 +916,7 @@ export default function Workspace({
                   </select>
                 </label>
                 <label className="admin-toggle-card admin-field--wide">
-                  <span><strong>Offer campus pickup</strong><small>Let buyers arrange campus pickup on your direct listings.</small></span>
+                  <span><strong>Offer campus pickup</strong><small>Let buyers collect orders at your chosen campus spot.</small></span>
                   <input type="checkbox" checked={settingsForm.data.offers_pickup} onChange={(e) => settingsForm.setData('offers_pickup', e.target.checked)} />
                 </label>
               </div>
@@ -921,21 +924,21 @@ export default function Workspace({
           </section>
 
           {paystackConfigured && (
-            <section className="admin-panel admin-settings-section" style={{ marginTop: 18 }}>
+            <section className="admin-panel admin-settings-section">
               <div className="admin-settings-section-icon"><Icon name="wallet" size={20} /></div>
               <div className="admin-settings-section-body">
-                <span className="admin-eyebrow">PAYSTACK PAYOUT ACCOUNT</span>
+                <span className="admin-eyebrow">PAYOUT ACCOUNT</span>
                 <h2>Online checkout bank details</h2>
-                <p>Accept card, bank transfer, and USSD checkout at {formatPercent(directWorkspace.commissionPercentage)}% Direct Plus split commission.</p>
+                <p>Accept card, bank transfer, and USSD payments directly to your bank account.</p>
                 {sellerSettings.subaccountConnected && (
-                  <div className="seller-listing-notice" style={{ marginTop: 12, marginBottom: 14 }}>
+                  <div className="seller-listing-notice direct-admin-notice">
                     <span>
-                      <strong>Payout bank connected: {sellerSettings.bankName || 'Verified bank'} (···{sellerSettings.payoutAccountLastFour || '****'})</strong>
-                      <small>{sellerSettings.payoutAccountName || 'Paystack subaccount active'} — leave bank fields blank to keep your current account.</small>
+                      <strong>{sellerSettings.bankName || 'Connected bank'} (···{sellerSettings.payoutAccountLastFour || '****'})</strong>
+                      <small>{sellerSettings.payoutAccountName || 'Payout account active'} — leave bank fields blank to keep this account.</small>
                     </span>
                   </div>
                 )}
-                <div className="admin-form-grid" style={{ marginTop: 14 }}>
+                <div className="admin-form-grid direct-admin-form-spaced">
                   <label className="admin-field">
                     Payout bank
                     <select value={settingsForm.data.bank_code} onChange={(e) => settingsForm.setData('bank_code', e.target.value)}>
@@ -959,7 +962,7 @@ export default function Workspace({
             </section>
           )}
 
-          <div className="admin-form-actions" style={{ marginTop: 16 }}>
+          <div className="admin-form-actions">
             <button type="submit" className="admin-button admin-button--primary" disabled={settingsForm.processing}>
               {settingsForm.processing ? 'Saving…' : 'Save settings'}
             </button>
@@ -967,9 +970,9 @@ export default function Workspace({
         </form>
       )}
 
-      <AccessibleDialog open={modalOpen} onClose={() => setModalOpen(false)} ariaLabel={editing ? 'Edit direct listing' : 'Add direct listing'}>
+      <AccessibleDialog open={modalOpen} onClose={() => setModalOpen(false)} ariaLabel={editing ? 'Edit listing' : 'Add listing'}>
         <div className="admin-dialog-heading">
-          <div><span className="admin-eyebrow">DIRECT PLUS LISTING</span><h2>{editing ? 'Edit listing' : 'Add a new listing'}</h2></div>
+          <div><span className="admin-eyebrow">LISTING</span><h2>{editing ? 'Edit listing' : 'Add a new listing'}</h2></div>
           <button type="button" className="admin-dialog-close" onClick={() => setModalOpen(false)} aria-label="Close">×</button>
         </div>
         <form onSubmit={submitProduct} className="admin-form-grid">

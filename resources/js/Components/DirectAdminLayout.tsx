@@ -4,7 +4,6 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import Icon from './Icon';
 import NotificationBell from './NotificationBell';
 import { useDialogFocus } from '../lib/useDialogFocus';
-import { formatPercent } from '../lib/format';
 import type { SharedProps } from '../types';
 
 export type DirectWorkspaceMeta = {
@@ -131,7 +130,7 @@ export default function DirectAdminLayout({ title, active, workspace, actions, c
   return (
     <div className="admin-shell">
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <Head title={`${title} · Direct Plus Admin`}>
+      <Head title={`${title} · ${workspace.sellerName}`}>
         <meta name="theme-color" content="#111827" />
       </Head>
       <button className={`admin-mobile-scrim${mobileOpen ? ' is-visible' : ''}`} aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
@@ -140,19 +139,19 @@ export default function DirectAdminLayout({ title, active, workspace, actions, c
         <div className="admin-sidebar-head">
           <Link className="admin-brand" href="/direct-admin">
             <img src="/images/campus-store-logo.png" alt="" />
-            <span><strong>Campus Store</strong><small>Direct Plus Admin</small></span>
+            <span><strong>Campus Store</strong><small>Seller workspace</small></span>
           </Link>
           <button ref={sidebarCloseBtnRef} type="button" className="admin-sidebar-close" aria-label="Close navigation" onClick={() => setMobileOpen(false)}>
             <Icon name="close" size={18} />
           </button>
         </div>
 
-        <div className="admin-store-switcher-label">Your direct workspace</div>
-        <div className="admin-store-switcher-wrap" style={{ paddingRight: 12 }}>
+        <div className="admin-store-switcher-label">Your account</div>
+        <div className="admin-store-switcher-wrap direct-admin-account-pill">
           <span className="admin-store-avatar admin-store-avatar--placeholder">{(workspace.sellerName || 'D').slice(0, 1).toUpperCase()}</span>
-          <div style={{ minWidth: 0, display: 'grid', gap: 1 }}>
-            <strong style={{ fontSize: 12, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{workspace.sellerName}</strong>
-            <small style={{ fontSize: 10, color: '#9ca3af' }}>Direct Plus · Unlimited</small>
+          <div className="direct-admin-account-meta">
+            <strong>{workspace.sellerName}</strong>
+            <small>Direct Plus</small>
           </div>
         </div>
 
@@ -202,17 +201,17 @@ export default function DirectAdminLayout({ title, active, workspace, actions, c
       <main id="main-content" tabIndex={-1} className="admin-main">
         <header className="admin-topbar">
           <button ref={mobileMenuBtnRef} className="admin-mobile-menu" type="button" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Icon name="menu" size={21} /></button>
-          <button ref={searchTriggerRef} className="admin-command-trigger" type="button" onClick={() => setSearchOpen(true)}><Icon name="search" size={17} /><span>Search Direct Plus admin</span><kbd>Ctrl K</kbd></button>
+          <button ref={searchTriggerRef} className="admin-command-trigger" type="button" onClick={() => setSearchOpen(true)}><Icon name="search" size={17} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
           <div className="admin-topbar-actions">
             <NotificationBell />
             <span className={`admin-status-pill ${workspace.grace ? 'is-demo' : 'is-live'}`}>
               <Icon name={workspace.grace ? 'lock' : 'sparkles'} size={13} />
-              {workspace.grace ? `Direct Plus · Grace (${workspace.grace.daysRemaining}d left)` : 'Direct Plus'}
+              {workspace.grace ? `Plus · Grace (${workspace.grace.daysRemaining}d left)` : 'Plus'}
             </span>
             <span className={`admin-status-pill ${workspace.verified ? 'is-live' : 'is-draft'}`}>
               <i />{verificationLabel}
             </span>
-            <Link className="admin-view-link" href="/explore">Marketplace <Icon name="external" size={15} /></Link>
+            <Link className="admin-view-link" href="/explore">View marketplace <Icon name="external" size={15} /></Link>
           </div>
         </header>
 
@@ -223,21 +222,19 @@ export default function DirectAdminLayout({ title, active, workspace, actions, c
                 <Icon name="lock" size={17} />
                 <div>
                   <strong>
-                    Missed Direct Plus payment — {workspace.grace.daysRemaining} {workspace.grace.daysRemaining === 1 ? 'day' : 'days'} remaining before reverting to Free
+                    Missed payment — {workspace.grace.daysRemaining} {workspace.grace.daysRemaining === 1 ? 'day' : 'days'} remaining before reverting to Free
                   </strong>
                   <p>
-                    Your Direct Plus Seller Admin, unlimited listings, {formatPercent(workspace.commissionPercentage)}% split commission, and Campus Seller verification remain active
-                    {formattedGraceDate ? ` until ${formattedGraceDate}` : ' for 7 days'}.
-                    Renew before the grace week ends to keep Direct Plus active (otherwise your account reverts to Direct Free capped at {workspace.freeListingLimit} new listings and {formatPercent(workspace.freeCommissionPercentage)}% split commission).
+                    Your Direct Plus features remain active{formattedGraceDate ? ` until ${formattedGraceDate}` : ' for 7 days'}. Renew before the grace window ends to avoid reverting to Direct Free.
                   </p>
                 </div>
               </div>
-              <Link className="admin-button admin-button--primary" href="/seller-plan?mode=direct&from=sell">Renew Direct Plus</Link>
+              <Link className="admin-button admin-button--primary" href="/seller-plan?mode=direct&from=sell">Renew plan</Link>
             </div>
           )}
 
           <div className="admin-page-heading">
-            <div><div className="admin-eyebrow">DIRECT PLUS SELLER ADMIN</div><h1>{title}</h1></div>
+            <div><div className="admin-eyebrow">{workspace.sellerName}</div><h1>{title}</h1></div>
             {actions && <div className="admin-heading-actions">{actions}</div>}
           </div>
           {flash.status && <div className="admin-flash" role="status"><Icon name="check" size={16} /><span>{flash.status}</span></div>}
@@ -248,8 +245,8 @@ export default function DirectAdminLayout({ title, active, workspace, actions, c
 
       {searchOpen && (
         <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
-          <section ref={commandDialogRef} className="admin-command-dialog" role="dialog" aria-modal="true" aria-label="Search Direct Plus admin">
-            <div className="admin-command-input"><Icon name="search" size={19} /><input ref={commandInputRef} placeholder="Jump to Direct Plus pages…" value={search} onChange={(event) => setSearch(event.target.value)} /><kbd>ESC</kbd></div>
+          <section ref={commandDialogRef} className="admin-command-dialog" role="dialog" aria-modal="true" aria-label="Search seller workspace">
+            <div className="admin-command-input"><Icon name="search" size={19} /><input ref={commandInputRef} placeholder="Search pages and actions…" value={search} onChange={(event) => setSearch(event.target.value)} /><kbd>ESC</kbd></div>
             <div className="admin-command-results">
               {results.length ? results.map((item) => (
                 <Link key={item.key} href={item.href} onClick={() => setSearchOpen(false)}>
