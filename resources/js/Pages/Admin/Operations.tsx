@@ -13,6 +13,9 @@ type VendorOption = {
   sellerTier: string;
   subscriptionStatus: string | null;
   nextPaymentAt: string | null;
+  directTier?: string;
+  directSubscriptionStatus?: string | null;
+  directNextPaymentAt?: string | null;
 };
 
 type SubscriptionRow = {
@@ -22,6 +25,10 @@ type SubscriptionRow = {
   sellerTier: string;
   subscriptionStatus: string | null;
   nextPaymentAt: string | null;
+  directTier?: string;
+  directSubscriptionStatus?: string | null;
+  directNextPaymentAt?: string | null;
+  directVerified?: boolean;
 };
 
 type NotificationLogRow = {
@@ -51,12 +58,20 @@ type Props = {
 export default function Operations({ badges, subscriptions, notifications, vendorOptions, search, tierFilter, subStatusFilter, logStatusFilter, channelFilter }: Props) {
   const [query, setQuery] = useState(search);
   const [subModalOpen, setSubModalOpen] = useState(false);
+  const [directSubModalOpen, setDirectSubModalOpen] = useState(false);
   const [selectedVendorId, setSelectedVendorId] = useState<string>(vendorOptions[0]?.id ? String(vendorOptions[0].id) : '');
 
   const subForm = useForm({
     seller_tier: 'basic',
     subscription_status: 'active',
     next_payment_at: '',
+    reason: '',
+  });
+
+  const directSubForm = useForm({
+    direct_tier: 'free',
+    direct_subscription_status: 'active',
+    direct_next_payment_at: '',
     reason: '',
   });
 
@@ -73,12 +88,34 @@ export default function Operations({ badges, subscriptions, notifications, vendo
     setSubModalOpen(true);
   }
 
+  function openDirectSubscriptionModal(vendorId?: number) {
+    const match = vendorOptions.find((v) => v.id === vendorId) ?? vendorOptions[0];
+    if (!match) return;
+    setSelectedVendorId(String(match.id));
+    directSubForm.setData({
+      direct_tier: match.directTier || 'free',
+      direct_subscription_status: match.directSubscriptionStatus || 'active',
+      direct_next_payment_at: match.directNextPaymentAt ?? '',
+      reason: '',
+    });
+    setDirectSubModalOpen(true);
+  }
+
   function submitSubscription(e: FormEvent) {
     e.preventDefault();
     if (!selectedVendorId) return;
     subForm.put(`/admin/subscriptions/${selectedVendorId}`, {
       preserveScroll: true,
       onSuccess: () => setSubModalOpen(false),
+    });
+  }
+
+  function submitDirectSubscription(e: FormEvent) {
+    e.preventDefault();
+    if (!selectedVendorId) return;
+    directSubForm.put(`/admin/direct-subscriptions/${selectedVendorId}`, {
+      preserveScroll: true,
+      onSuccess: () => setDirectSubModalOpen(false),
     });
   }
 
@@ -102,7 +139,10 @@ export default function Operations({ badges, subscriptions, notifications, vendo
         <div className="admin-section-heading">
           <div><span className="admin-eyebrow">SUBSCRIPTION BILLING</span><h2>Seller subscriptions ({subscriptions.total})</h2></div>
           {vendorOptions.length > 0 && (
-            <button type="button" className="admin-button admin-button--primary" onClick={() => openSubscriptionModal()}>Assign / edit subscription</button>
+            <div className="platform-inline-actions">
+              <button type="button" className="admin-button admin-button--outline" onClick={() => openDirectSubscriptionModal()}>Manage Direct tier</button>
+              <button type="button" className="admin-button admin-button--primary" onClick={() => openSubscriptionModal()}>Assign / edit shop plan</button>
+            </div>
           )}
         </div>
         <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
@@ -123,7 +163,7 @@ export default function Operations({ badges, subscriptions, notifications, vendo
           <table className="admin-table">
             <caption className="sr-only">Seller subscriptions</caption>
             <thead>
-              <tr><th scope="col">Seller</th><th scope="col">Tier</th><th scope="col">Status</th><th scope="col">Next payment</th><th scope="col" className="is-right">Actions</th></tr>
+              <tr><th scope="col">Seller</th><th scope="col">Shop tier</th><th scope="col">Shop status</th><th scope="col">Direct tier</th><th scope="col">Next payment</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
               {subscriptions.data.map((sub) => (
@@ -131,14 +171,24 @@ export default function Operations({ badges, subscriptions, notifications, vendo
                   <td><strong>{sub.name}</strong><small>{sub.email}</small></td>
                   <td><span className="admin-tag">{sub.sellerTier}</span></td>
                   <td>{sub.subscriptionStatus || '—'}</td>
-                  <td>{sub.nextPaymentAt ? new Date(sub.nextPaymentAt).toLocaleDateString('en-NG') : '—'}</td>
+                  <td>
+                    <span className={`admin-tag${sub.directTier === 'plus' ? ' admin-tag--live' : ''}`}>
+                      {sub.directTier || 'free'}
+                      {sub.directVerified ? ' · verified' : ''}
+                    </span>
+                    {sub.directSubscriptionStatus && <small style={{ display: 'block', marginTop: 2 }}>{sub.directSubscriptionStatus.replace('_', ' ')}</small>}
+                  </td>
+                  <td>{sub.nextPaymentAt ? new Date(sub.nextPaymentAt).toLocaleDateString('en-NG') : (sub.directNextPaymentAt ? new Date(sub.directNextPaymentAt).toLocaleDateString('en-NG') : '—')}</td>
                   <td className="is-right">
-                    <button type="button" className="admin-button admin-button--outline" aria-label={`Edit subscription for ${sub.name}`} onClick={() => openSubscriptionModal(sub.id)}>Edit</button>
+                    <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit direct tier for ${sub.name}`} onClick={() => openDirectSubscriptionModal(sub.id)}>Direct tier</button>
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit subscription for ${sub.name}`} onClick={() => openSubscriptionModal(sub.id)}>Shop plan</button>
+                    </div>
                   </td>
                 </tr>
               ))}
               {subscriptions.data.length === 0 && (
-                <tr><td colSpan={5} className="text-center py-6 text-slate-500">No subscriptions match the current filter.</td></tr>
+                <tr><td colSpan={6} className="text-center py-6 text-slate-500">No subscriptions match the current filter.</td></tr>
               )}
             </tbody>
           </table>
@@ -229,6 +279,43 @@ export default function Operations({ badges, subscriptions, notifications, vendo
           <div className="admin-form-actions admin-field--wide">
             <button type="button" className="admin-button admin-button--outline" onClick={() => setSubModalOpen(false)}>Cancel</button>
             <button type="submit" className="admin-button admin-button--primary" disabled={subForm.processing}>Save subscription</button>
+          </div>
+        </form>
+      </AccessibleDialog>
+
+      <AccessibleDialog open={directSubModalOpen} onClose={() => setDirectSubModalOpen(false)} ariaLabel="Manage direct seller tier">
+        <div className="admin-dialog-heading">
+          <div><span className="admin-eyebrow">DIRECT SELLER TIER</span><h2>Assign or update Free / Plus</h2></div>
+          <button type="button" className="admin-dialog-close" onClick={() => setDirectSubModalOpen(false)} aria-label="Close">×</button>
+        </div>
+        <form onSubmit={submitDirectSubscription} className="admin-form-grid">
+          <label className="admin-field admin-field--wide">
+            Vendor account
+            <select
+              value={selectedVendorId}
+              onChange={(e) => {
+                setSelectedVendorId(e.target.value);
+                const match = vendorOptions.find((v) => String(v.id) === e.target.value);
+                if (match) {
+                  directSubForm.setData({
+                    ...directSubForm.data,
+                    direct_tier: match.directTier || 'free',
+                    direct_subscription_status: match.directSubscriptionStatus || 'active',
+                    direct_next_payment_at: match.directNextPaymentAt ?? '',
+                  });
+                }
+              }}
+            >
+              {vendorOptions.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.email}) · Direct {v.directTier || 'free'}</option>)}
+            </select>
+          </label>
+          <label className="admin-field">Direct tier<select value={directSubForm.data.direct_tier} onChange={(e) => directSubForm.setData('direct_tier', e.target.value)}><option value="free">free (10 items, 20% split)</option><option value="plus">plus (unlimited, 15% split, verified)</option></select></label>
+          <label className="admin-field">Status<select value={directSubForm.data.direct_subscription_status} onChange={(e) => directSubForm.setData('direct_subscription_status', e.target.value)}><option value="active">active</option><option value="non_renewing">non_renewing</option><option value="grace_period">grace_period</option><option value="cancelled">cancelled</option><option value="expired">expired</option></select></label>
+          <label className="admin-field">Next billing / expiry<input type="date" value={directSubForm.data.direct_next_payment_at} onChange={(e) => directSubForm.setData('direct_next_payment_at', e.target.value)} /></label>
+          <label className="admin-field admin-field--wide">Audit reason (optional)<input value={directSubForm.data.reason} onChange={(e) => directSubForm.setData('reason', e.target.value)} /></label>
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setDirectSubModalOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={directSubForm.processing}>Save direct tier</button>
           </div>
         </form>
       </AccessibleDialog>

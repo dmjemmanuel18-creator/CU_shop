@@ -9,7 +9,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\NotificationDispatcher;
 use App\Support\AdminContext;
-use Carbon\Carbon;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +31,9 @@ class AdminOperationsController extends Controller
             ->where('role', 'vendor')
             ->where(function ($query): void {
                 $query->whereIn('seller_tier', ['basic', 'paid'])
-                    ->orWhereNotNull('paystack_subscription_status');
+                    ->orWhereNotNull('paystack_subscription_status')
+                    ->orWhere('direct_tier', 'plus')
+                    ->orWhereNotNull('direct_paystack_subscription_status');
             })
             ->latest('updated_at');
 
@@ -64,6 +66,10 @@ class AdminOperationsController extends Controller
                 'sellerTier' => $vendor->seller_tier,
                 'subscriptionStatus' => $vendor->paystack_subscription_status,
                 'nextPaymentAt' => $vendor->paystack_subscription_next_payment_at?->toIso8601String(),
+                'directTier' => $vendor->effectiveDirectTier(),
+                'directSubscriptionStatus' => $vendor->direct_paystack_subscription_status,
+                'directNextPaymentAt' => $vendor->direct_paystack_subscription_next_payment_at?->toIso8601String(),
+                'directVerified' => $vendor->isDirectVerified(),
             ]);
 
         $logQuery = NotificationLog::query()->latest();
@@ -118,7 +124,18 @@ class AdminOperationsController extends Controller
                 ->where('is_suspended', false)
                 ->orderBy('name')
                 ->limit(150)
-                ->get(['id', 'name', 'email', 'seller_tier', 'paystack_subscription_status', 'paystack_subscription_next_payment_at'])
+                ->get([
+                    'id',
+                    'name',
+                    'email',
+                    'seller_tier',
+                    'paystack_subscription_status',
+                    'paystack_subscription_next_payment_at',
+                    'direct_tier',
+                    'direct_paystack_subscription_status',
+                    'direct_paystack_subscription_next_payment_at',
+                    'direct_subscription_grace_ends_at',
+                ])
                 ->map(fn (User $v) => [
                     'id' => (int) $v->id,
                     'name' => $v->name,
@@ -126,6 +143,9 @@ class AdminOperationsController extends Controller
                     'sellerTier' => $v->seller_tier,
                     'subscriptionStatus' => $v->paystack_subscription_status,
                     'nextPaymentAt' => $v->paystack_subscription_next_payment_at?->format('Y-m-d'),
+                    'directTier' => $v->direct_tier ?: 'free',
+                    'directSubscriptionStatus' => $v->direct_paystack_subscription_status,
+                    'directNextPaymentAt' => $v->direct_paystack_subscription_next_payment_at?->format('Y-m-d'),
                 ])->values(),
         ]);
     }
@@ -190,6 +210,67 @@ class AdminOperationsController extends Controller
         );
 
         return back()->with('status', "Subscription for {$user->email} updated ({$tier}).");
+    }
+
+    public function updateDirectSubscription(
+        Request $request,
+        User $user,
+        AuditLogger $audit,
+        \App\Services\SellerSubscriptionLifecycleService $lifecycle,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'direct_tier' => ['required', Rule::in(['free', 'plus'])],
+            'direct_subscription_status' => ['nullable', Rule::in(['active', 'non_renewing', 'grace_period', 'cancelled', 'expired'])],
+            'direct_next_payment_at' => ['nullable', 'date'],
+            'reason' => ['nullable', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $before = [
+            'direct_tier' => $user->direct_tier ?: 'free',
+            'direct_paystack_subscription_status' => $user->direct_paystack_subscription_status,
+            'direct_next_payment_at' => $user->direct_paystack_subscription_next_payment_at?->toDateString(),
+        ];
+
+        $tier = $validated['direct_tier'];
+        $status = $tier === 'free'
+            ? (($validated['direct_subscription_status'] ?? null) ?: 'expired')
+            : (($validated['direct_subscription_status'] ?? null) ?: 'active');
+        $nextPayment = $tier === 'free'
+            ? null
+            : (filled($validated['direct_next_payment_at'] ?? null) ? Carbon::parse($validated['direct_next_payment_at'])->endOfDay() : now()->addDays(30));
+
+        if ($tier === 'free' || in_array($status, ['expired', 'cancelled'], true)) {
+            $lifecycle->expireDirectPlusToFree($user, in_array($status, ['expired', 'cancelled'], true) ? $status : 'expired');
+        } elseif ($status === 'grace_period') {
+            $lifecycle->enterDirectGracePeriod($user);
+            if ($nextPayment !== null) {
+                $user->forceFill(['direct_subscription_grace_ends_at' => $nextPayment])->save();
+            }
+        } else {
+            $lifecycle->activateDirectPlusPlan($user, $user->direct_paystack_subscription_code, $nextPayment);
+            if ($status !== 'active') {
+                $user->forceFill(['direct_paystack_subscription_status' => $status])->save();
+            }
+        }
+
+        $user->refresh();
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'direct_subscription.updated',
+            targetType: 'user',
+            targetId: (int) $user->id,
+            reason: $validated['reason'] ?? 'Updated direct seller subscription via admin console.',
+            before: $before,
+            after: [
+                'direct_tier' => $user->direct_tier,
+                'direct_paystack_subscription_status' => $user->direct_paystack_subscription_status,
+                'direct_next_payment_at' => $user->direct_paystack_subscription_next_payment_at?->toDateString(),
+            ],
+            request: $request,
+        );
+
+        return back()->with('status', "Direct seller tier for {$user->email} updated ({$user->direct_tier}).");
     }
 
     public function destroyNotificationLog(Request $request, NotificationLog $notificationLog, AuditLogger $audit): RedirectResponse

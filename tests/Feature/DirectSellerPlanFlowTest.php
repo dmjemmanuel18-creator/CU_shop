@@ -417,4 +417,74 @@ class DirectSellerPlanFlowTest extends TestCase
         $this->assertSame('25AB01234', $docSeller->fresh()->student_id);
         Storage::disk('local')->assertExists((string) $docReq->document_path);
     }
+
+    public function test_platform_admin_can_review_direct_verification_and_manage_direct_tier(): void
+    {
+        $admin = $this->verifiedUser([
+            'name' => 'Platform Admin',
+            'email' => 'admin-direct-test@cushop.edu',
+            'role' => 'admin',
+            'password' => 'password123',
+        ]);
+
+        $seller = $this->verifiedUser([
+            'name' => 'Managed Direct Seller',
+            'email' => 'managed-direct@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'free',
+            'password' => 'password123',
+        ]);
+
+        // Admin promotes vendor to Direct Plus
+        $this->actingAs($admin)
+            ->put("/admin/direct-subscriptions/{$seller->id}", [
+                'direct_tier' => 'plus',
+                'direct_subscription_status' => 'active',
+                'direct_next_payment_at' => now()->addMonth()->format('Y-m-d'),
+                'reason' => 'Manual Direct Plus grant',
+            ])
+            ->assertRedirect();
+
+        $seller->refresh();
+        $this->assertSame('plus', $seller->direct_tier);
+        $this->assertTrue($seller->hasActiveDirectPlusPlan());
+
+        // Create a pending direct seller verification request and approve it via Admin Stores
+        $vr = StoreVerificationRequest::create([
+            'store_id' => null,
+            'user_id' => $seller->id,
+            'method' => 'document',
+            'document_type' => 'student_id',
+            'matric_number' => '25CD09876',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($admin)
+            ->put("/admin/verification-requests/{$vr->id}", [
+                'status' => 'approved',
+                'review_note' => 'CU ID verified by admin',
+            ])
+            ->assertRedirect();
+
+        $seller->refresh();
+        $this->assertSame('approved', $vr->fresh()->status);
+        $this->assertSame('verified', $seller->direct_verification_status);
+        $this->assertNotNull($seller->direct_verified_at);
+        $this->assertTrue($seller->isDirectVerified());
+
+        // Admin downgrades back to Direct Free -> pauses verified badge
+        $this->actingAs($admin)
+            ->put("/admin/direct-subscriptions/{$seller->id}", [
+                'direct_tier' => 'free',
+                'direct_subscription_status' => 'expired',
+                'reason' => 'Direct Plus ended',
+            ])
+            ->assertRedirect();
+
+        $seller->refresh();
+        $this->assertSame('free', $seller->direct_tier);
+        $this->assertSame('pending', $seller->direct_verification_status);
+        $this->assertFalse($seller->isDirectVerified());
+    }
 }

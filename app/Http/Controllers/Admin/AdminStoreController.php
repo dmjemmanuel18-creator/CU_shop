@@ -174,8 +174,9 @@ class AdminStoreController extends Controller
             ->withQueryString()
             ->through(fn (StoreVerificationRequest $vr) => [
                 'id' => (int) $vr->id,
-                'storeId' => (int) $vr->store_id,
-                'storeName' => $vr->store?->name ?? 'Unknown',
+                'storeId' => $vr->store_id ? (int) $vr->store_id : null,
+                'isDirect' => $vr->store_id === null,
+                'storeName' => $vr->store?->name ?? ('Direct Seller · ' . ($vr->user?->name ?? 'Seller')),
                 'storeSlug' => $vr->store?->slug ?? '',
                 'userName' => $vr->user?->name ?? '',
                 'userEmail' => $vr->user?->email ?? '',
@@ -778,6 +779,7 @@ class AdminStoreController extends Controller
         Request $request,
         StoreVerificationRequest $verificationRequest,
         AuditLogger $audit,
+        NotificationDispatcher $notifications,
     ): RedirectResponse {
         $validated = $request->validate([
             'status' => ['required', Rule::in(['pending', 'approved', 'rejected'])],
@@ -788,6 +790,7 @@ class AdminStoreController extends Controller
         ]);
 
         $before = ['status' => $verificationRequest->status];
+        $verificationRequest->loadMissing(['store', 'user']);
         $verificationRequest->update([
             'status' => $validated['status'],
             'student_email' => ($validated['student_email'] ?? null) ?: null,
@@ -798,15 +801,25 @@ class AdminStoreController extends Controller
             'reviewed_at' => $validated['status'] !== 'pending' ? now() : null,
         ]);
 
+        $mappedStatus = match ($validated['status']) {
+            'approved' => 'verified',
+            'rejected' => 'rejected',
+            default => 'pending',
+        };
+
         if ($verificationRequest->store) {
             $verificationRequest->store->update([
-                'verification_status' => match ($validated['status']) {
-                    'approved' => 'verified',
-                    'rejected' => 'rejected',
-                    default => 'pending',
-                },
+                'verification_status' => $mappedStatus,
                 'verification_note' => ($validated['review_note'] ?? null) ?: $verificationRequest->store->verification_note,
             ]);
+        } elseif ($verificationRequest->user) {
+            $directUser = $verificationRequest->user;
+            $directUser->forceFill([
+                'direct_verification_status' => $mappedStatus,
+                'direct_verified_at' => $mappedStatus === 'verified' ? ($directUser->direct_verified_at ?? now()) : null,
+                'direct_verification_note' => ($validated['review_note'] ?? null) ?: $directUser->direct_verification_note,
+            ])->save();
+            $notifications->notifyDirectVerificationStatus($directUser, $mappedStatus, ($validated['review_note'] ?? null) ?: null);
         }
 
         $audit->log(

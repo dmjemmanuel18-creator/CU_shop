@@ -321,6 +321,7 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
 
         Route::get('/operations', [AdminOperationsController::class, 'index'])->name('operations');
         Route::put('/subscriptions/{user}', [AdminOperationsController::class, 'updateSubscription'])->name('subscriptions.update');
+        Route::put('/direct-subscriptions/{user}', [AdminOperationsController::class, 'updateDirectSubscription'])->name('direct-subscriptions.update');
         Route::get('/benefits', [AdminPlanBenefitController::class, 'index'])->name('benefits');
         Route::post('/benefits', [AdminPlanBenefitController::class, 'store'])->name('benefits.store');
         Route::put('/benefits/{benefit}', [AdminPlanBenefitController::class, 'update'])->name('benefits.update');
