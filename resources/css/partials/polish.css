@@ -2784,6 +2784,334 @@ input[type="checkbox"]:focus-visible {
     margin-top: 14px;
 }
 
+/* 22. Unified Dropdown, Select & Multiple-Choice List System (Header Profile Style + Ease-In) */
+@keyframes cuDropdownEaseIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.975);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes cuDropdownEaseInUp {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.975);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes cuDisclosureEaseIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes cuTooltipEaseInTop {
+    from {
+        opacity: 0;
+        transform: translateY(calc(-100% + 5px)) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(-100%) scale(1);
+    }
+}
+
+/* Header profile dropdown ease-in entrance */
+.nav-account-menu {
+    transform-origin: top right;
+    animation: cuDropdownEaseIn 0.2s ease-in both;
+    will-change: opacity, transform;
+}
+
+/* Global enhanced <select> floating listbox menu */
+.cu-select-menu {
+    position: fixed;
+    z-index: 9998;
+    display: grid;
+    gap: 2px;
+    padding: 6px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-family: var(--sans, 'DM Sans', sans-serif);
+    animation: cuDropdownEaseIn 0.2s ease-in both;
+    will-change: opacity, transform;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+
+.cu-select-menu.is-top {
+    animation-name: cuDropdownEaseInUp;
+}
+
+.cu-select-menu::-webkit-scrollbar {
+    width: 6px;
+}
+
+.cu-select-menu::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.cu-select-menu::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+}
+
+.cu-select-menu::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+.cu-select-group-label {
+    padding: 8px 10px 6px;
+    margin-top: 2px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.cu-select-group-label:first-child {
+    margin-top: 0;
+}
+
+.cu-select-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #334155;
+    font: 600 13.5px/1.35 var(--sans, 'DM Sans', sans-serif);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.cu-select-option:hover,
+.cu-select-option.is-active {
+    background: #f1f5f9;
+    color: var(--ink, #173b32);
+}
+
+.cu-select-option.is-selected {
+    background: #f0faf5;
+    color: var(--ink, #173b32);
+    font-weight: 700;
+}
+
+.cu-select-option.is-selected.is-active,
+.cu-select-option.is-selected:hover {
+    background: #e3f5ec;
+    color: var(--ink, #173b32);
+}
+
+.cu-select-option:disabled,
+.cu-select-option[aria-disabled="true"] {
+    color: #94a3b8;
+    background: transparent;
+    cursor: not-allowed;
+    font-weight: 500;
+}
+
+.cu-select-option-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cu-select-option-tick {
+    flex-shrink: 0;
+    color: var(--ink, #173b32);
+}
+
+.cu-select-check {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 5px;
+    background: #fff;
+    color: #fff;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.cu-select-check.is-checked {
+    border-color: var(--ink, #173b32);
+    background: var(--ink, #173b32);
+}
+
+/* Global <select> trigger parity with .nav-account-trigger */
+select:not([data-native-select="true"]):not([multiple]) {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2366736c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 11px center;
+    background-size: 14px 14px;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+select:not([data-native-select="true"]):not([multiple]):disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+select:not([data-native-select="true"]):not([multiple])[data-cu-select-open="true"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23173b32' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m18 15-6-6-6 6'/%3E%3C/svg%3E");
+}
+
+select:not([data-native-select="true"]):not([multiple]):not(:disabled):hover,
+select:not([data-native-select="true"]):not([multiple])[data-cu-select-open="true"] {
+    border-color: #b7d7c6;
+    background-color: #f6fbf8;
+    box-shadow: 0 4px 14px rgba(23, 59, 50, 0.07);
+}
+
+/* Preserve dark sidebar store-switcher trigger styling */
+.admin-store-switcher-wrap select:not([data-native-select="true"]):not([multiple]) {
+    padding-right: 4px;
+    background-image: none;
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.admin-store-switcher-wrap select:not([data-native-select="true"]):not([multiple]):hover,
+.admin-store-switcher-wrap select:not([data-native-select="true"]):not([multiple])[data-cu-select-open="true"] {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+/* Notification bell dropdown parity + ease-in */
+.notif-bell-menu {
+    padding: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+    transform-origin: top right;
+    animation: cuDropdownEaseIn 0.2s ease-in both;
+    will-change: opacity, transform;
+}
+
+.notif-bell-item {
+    border-radius: 9px;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.notif-bell-item:hover {
+    background: #f1f5f9;
+}
+
+/* Store editor dropdown menus parity + ease-in */
+.shop-editor-add-menu,
+.shop-editor-sticker-menu {
+    padding: 6px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+    transform-origin: top left;
+    animation: cuDropdownEaseIn 0.2s ease-in both;
+    will-change: opacity, transform;
+}
+
+.shop-editor-add-menu button {
+    border-radius: 9px;
+    padding: 9px 10px;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.shop-editor-add-menu button:hover {
+    background: #f1f5f9;
+    color: var(--ink, #173b32);
+}
+
+.shop-editor-sticker-menu > div button {
+    border-radius: 9px;
+    transition: background-color 0.14s ease;
+}
+
+.shop-editor-sticker-menu > div button:hover {
+    background: #f1f5f9;
+}
+
+/* Style info popover parity + ease-in */
+.shop-editor-info-popover {
+    padding: 9px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+    color: #334155;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+    animation: cuDropdownEaseIn 0.18s ease-in both;
+}
+
+.shop-editor-info-popover--top {
+    animation-name: cuTooltipEaseInTop;
+}
+
+.shop-editor-info-popover-arrow {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+}
+
+.shop-editor-info-popover--top .shop-editor-info-popover-arrow {
+    border-top: 0;
+    border-left: 0;
+}
+
+.shop-editor-info-popover--bottom .shop-editor-info-popover-arrow {
+    border-bottom: 0;
+    border-right: 0;
+}
+
+/* Expandable disclosure lists / cards ease-in */
+details[open] > :not(summary) {
+    animation: cuDisclosureEaseIn 0.2s ease-in both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nav-account-menu,
+    .cu-select-menu,
+    .notif-bell-menu,
+    .shop-editor-add-menu,
+    .shop-editor-sticker-menu,
+    .shop-editor-info-popover,
+    details[open] > :not(summary) {
+        animation: none !important;
+    }
+}
+
+
 
 
 
