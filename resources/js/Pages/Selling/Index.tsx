@@ -88,6 +88,10 @@ interface DirectPlanInfo {
   plusAvailable: boolean;
   verificationStatus: string;
   verified: boolean;
+  grace?: {
+    endsAt: string;
+    daysRemaining: number;
+  } | null;
 }
 
 interface SellingIndexProps {
@@ -198,6 +202,15 @@ export default function SellingIndex({
   });
 
   const isPlusTier = directPlan?.tier === 'plus' || listingLimit === null;
+  const directGrace = directPlan?.grace ?? null;
+  const formattedDirectGraceEnd = directGrace?.endsAt
+    ? (() => {
+        const parsed = new Date(directGrace.endsAt);
+        return Number.isNaN(parsed.getTime())
+          ? null
+          : parsed.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
+      })()
+    : null;
   const limitReached = listingLimit !== null && totalProductsCount >= listingLimit;
   const splitHalf = commissionPercentage / 2;
 
@@ -316,6 +329,27 @@ export default function SellingIndex({
             </div>
           </header>
 
+          {directGrace && (
+            <div className="admin-grace-banner" role="alert">
+              <div className="admin-grace-banner-copy">
+                <Icon name="lock" size={17} />
+                <div>
+                  <strong>
+                    Missed Direct Plus payment — {directGrace.daysRemaining} {directGrace.daysRemaining === 1 ? 'day' : 'days'} remaining before reverting to Free
+                  </strong>
+                  <p>
+                    Your Direct Plus benefits (unlimited listings, {formatPercent(commissionPercentage)}% split commission, and Campus Seller verification) stay active
+                    {formattedDirectGraceEnd ? ` until ${formattedDirectGraceEnd}` : ' for 7 days'}.
+                    Renew before the grace window ends to avoid reverting to Direct Free (capped at {directPlan?.freeListingLimit ?? 10} new listings and {formatPercent(directPlan?.freeCommissionPercentage ?? 20)}% split commission).
+                  </p>
+                </div>
+              </div>
+              <Link className="admin-button admin-button--primary" href="/seller-plan?mode=direct&from=sell">
+                Renew Direct Plus
+              </Link>
+            </div>
+          )}
+
           {lockedStores.length > 0 && (
             <div className="locked-shop-selling-banner" role="status">
               <div className="locked-shop-selling-copy">
@@ -356,11 +390,16 @@ export default function SellingIndex({
               </small>
               {productForm.errors.listing_limit && <small className="admin-field-error">{productForm.errors.listing_limit}</small>}
             </span>
-            {!hasShopAccess && (
-              <Link className="admin-button admin-button--primary" href="/selling-options">
-                Compare plans
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <Link className="admin-button admin-button--primary" href="/seller-plan?mode=direct&from=sell">
+                {isPlusTier ? 'Manage Direct Plus' : `Upgrade to Plus (₦${(directPlan?.plusPrice ?? 2000).toLocaleString('en-NG')}/mo)`}
               </Link>
-            )}
+              {!hasShopAccess && (
+                <Link className="admin-button admin-button--outline" href="/seller-plan?mode=shop&from=sell">
+                  Compare shop plans
+                </Link>
+              )}
+            </div>
           </div>
 
           <div className="account-overview-stats">

@@ -264,6 +264,34 @@ class PlanBenefitService
             ->all();
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public function summaryBulletsForDirectTier(string $tier): array
+    {
+        $limit = max(1, (int) config('paystack.direct_free_product_limit', 10));
+        $freePct = rtrim(rtrim(number_format((float) config('paystack.direct_free_commission_percentage', 20), 2, '.', ''), '0'), '.');
+        $plusPct = rtrim(rtrim(number_format((float) config('paystack.direct_plus_commission_percentage', 15), 2, '.', ''), '0'), '.');
+
+        if ($tier === 'plus') {
+            return [
+                'Unlimited individual item listings',
+                "{$plusPct}% lower commission, split between buyer and seller",
+                'Verified Campus Seller badge (@stu.cu.edu.ng or CU ID)',
+                'Commission-free contact checkout (WhatsApp / phone)',
+                'Direct Paystack card & bank transfer payouts',
+            ];
+        }
+
+        return [
+            "Up to {$limit} individual item listings",
+            "{$freePct}% commission, split between buyer and seller",
+            'Standard seller profile (verified badge on Plus)',
+            'Commission-free contact checkout (WhatsApp / phone)',
+            'No monthly fee — upgrade to Direct Plus or a shop anytime',
+        ];
+    }
+
     private function configuredCommissionForTier(string $tier): float
     {
         $explicit = config("paystack.tier_commission_percentages.{$tier}");

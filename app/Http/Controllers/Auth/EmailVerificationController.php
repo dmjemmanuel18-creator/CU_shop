@@ -78,8 +78,19 @@ class EmailVerificationController extends Controller
         }
 
         if ($request->session()->pull('post_activation_sell_standalone') === true && $user->role === 'vendor') {
+            $directPlan = (string) $request->session()->pull('post_activation_direct_plan', 'direct_free');
+            if ($directPlan === 'direct_plus' && ! $user->hasActiveDirectPlusPlan()) {
+                return redirect()->route('seller-plan.show', [
+                    'mode' => 'direct',
+                    'from' => 'signup',
+                    'selected' => 'plus',
+                ])->with('status', 'Your seller account is activated. Complete your Direct Plus subscription to unlock unlimited listings, lower commission, and verification.');
+            }
+
+            $limit = max(1, (int) config('paystack.direct_free_product_limit', 10));
+
             return redirect()->route('sell.index')
-                ->with('status', 'Your seller account is activated. List individual items directly or open a shop anytime.');
+                ->with('status', "Your seller account is activated. List up to {$limit} items on Direct Free, upgrade to Direct Plus, or open a shop anytime.");
         }
 
         if ($user->isAdmin()) {

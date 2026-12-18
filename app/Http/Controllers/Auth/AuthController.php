@@ -47,6 +47,21 @@ class AuthController extends Controller
                     'commissionPercentage' => $paystack->directCommissionPercentageForTier('free'),
                     'listingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
                 ],
+                'direct' => [
+                    'free' => [
+                        'price' => 0,
+                        'commissionPercentage' => $paystack->directCommissionPercentageForTier('free'),
+                        'listingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
+                        'benefits' => $benefits->summaryBulletsForDirectTier('free'),
+                        'available' => true,
+                    ],
+                    'plus' => [
+                        'price' => (int) config('paystack.direct_plus_plan_price', 2000),
+                        'commissionPercentage' => $paystack->directCommissionPercentageForTier('plus'),
+                        'benefits' => $benefits->summaryBulletsForDirectTier('plus'),
+                        'available' => $paystack->isDirectPlusCheckoutAvailable(),
+                    ],
+                ],
             ],
         ]);
     }
@@ -92,7 +107,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'role' => ['required', Rule::in(['customer', 'vendor'])],
             'open_shop' => ['nullable', 'boolean'],
-            'selected_plan' => ['nullable', Rule::in(['basic', 'pro'])],
+            'selected_plan' => ['nullable', Rule::in(['basic', 'pro', 'direct_free', 'direct_plus'])],
             'name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',
@@ -145,8 +160,8 @@ class AuthController extends Controller
         if ($openShop) {
             $request->session()->put('shop_setup_available', true);
             $request->session()->put('post_activation_open_shop', true);
-            $request->session()->forget('post_activation_sell_standalone');
-            if (filled($validated['selected_plan'] ?? null)) {
+            $request->session()->forget(['post_activation_sell_standalone', 'post_activation_direct_plan']);
+            if (in_array($validated['selected_plan'] ?? null, ['basic', 'pro'], true)) {
                 $request->session()->put('post_activation_plan', $validated['selected_plan']);
             } else {
                 $request->session()->forget('post_activation_plan');
@@ -155,8 +170,12 @@ class AuthController extends Controller
             $request->session()->forget(['shop_setup_available', 'post_activation_open_shop', 'post_activation_plan']);
             if ($user->role === 'vendor' && ($validated['open_shop'] ?? null) === false) {
                 $request->session()->put('post_activation_sell_standalone', true);
+                $directSelection = in_array($validated['selected_plan'] ?? null, ['direct_free', 'direct_plus'], true)
+                    ? $validated['selected_plan']
+                    : 'direct_free';
+                $request->session()->put('post_activation_direct_plan', $directSelection);
             } else {
-                $request->session()->forget('post_activation_sell_standalone');
+                $request->session()->forget(['post_activation_sell_standalone', 'post_activation_direct_plan']);
             }
         }
 

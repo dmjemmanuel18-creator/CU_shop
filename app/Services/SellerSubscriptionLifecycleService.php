@@ -168,16 +168,116 @@ class SellerSubscriptionLifecycleService
     }
 
     /**
+     * Transition an overdue Direct Plus subscription into its 7-day grace period,
+     * keeping Plus benefits active temporarily with an urgent warning notification.
+     */
+    public function enterDirectGracePeriod(User $user): void
+    {
+        DB::transaction(function () use ($user): void {
+            $graceEndsAt = now()->addDays(self::GRACE_DAYS);
+
+            $user->direct_tier = 'plus';
+            $user->direct_paystack_subscription_status = 'grace_period';
+            $user->direct_paystack_subscription_next_payment_at = null;
+            $user->direct_paystack_pending_plan_reference = null;
+            $user->direct_subscription_grace_ends_at = $graceEndsAt;
+            $user->save();
+
+            UserNotification::create([
+                'user_id' => $user->id,
+                'type' => 'direct_subscription_grace_warning',
+                'title' => 'Missed Direct Plus payment — 7-day grace period active',
+                'body' => sprintf(
+                    'Your Direct Plus payment window passed. Your unlimited listings, lower commission, and verified badge stay active until %s. Renew within 7 days to avoid reverting to Direct Free.',
+                    $graceEndsAt->format('M j, Y'),
+                ),
+                'action_url' => '/seller-plan?mode=direct&from=sell',
+            ]);
+        });
+
+        $this->refreshAuthenticatedUser($user);
+    }
+
+    /**
+     * Revert an expired Direct Plus seller back to Direct Free after the 7-day grace period ends.
+     * Existing listings remain live, new listings past the Free cap are blocked, and any verified badge
+     * is paused (while keeping direct_verified_at so renewal restores it automatically).
+     */
+    public function expireDirectPlusToFree(User $user, string $status = 'expired'): void
+    {
+        DB::transaction(function () use ($user, $status): void {
+            $wasVerified = $user->direct_verification_status === 'verified';
+
+            $user->direct_tier = 'free';
+            $user->direct_paystack_subscription_status = $status;
+            $user->direct_paystack_subscription_next_payment_at = null;
+            $user->direct_paystack_pending_plan_reference = null;
+            $user->direct_subscription_grace_ends_at = null;
+            if ($wasVerified) {
+                $user->direct_verification_status = 'pending';
+                $user->direct_verification_note = 'Verified badge paused while Direct Plus is inactive. Renew Direct Plus to restore it automatically.';
+            }
+            $user->save();
+
+            if ($status === 'expired') {
+                UserNotification::create([
+                    'user_id' => $user->id,
+                    'type' => 'direct_plan_expired',
+                    'title' => 'Direct Plus expired — reverted to Direct Free',
+                    'body' => 'Your 7-day Direct Plus grace period ended. Your existing listings remain live, Paystack orders now use the Direct Free commission rate, and any verified badge is paused until you renew Direct Plus.',
+                    'action_url' => '/seller-plan?mode=direct&from=sell',
+                ]);
+            }
+        });
+
+        $this->refreshAuthenticatedUser($user);
+    }
+
+    /**
+     * Activate or renew a Direct Plus subscription, clearing grace period and restoring any paused verified badge.
+     */
+    public function activateDirectPlusPlan(
+        User $user,
+        ?string $subscriptionCode = null,
+        ?Carbon $nextPaymentAt = null,
+    ): void {
+        DB::transaction(function () use ($user, $subscriptionCode, $nextPaymentAt): void {
+            if ($subscriptionCode !== null && $subscriptionCode !== '') {
+                $user->direct_paystack_subscription_code = $subscriptionCode;
+            }
+
+            $user->direct_tier = 'plus';
+            $user->direct_paystack_subscription_status = 'active';
+            $user->direct_paystack_subscription_next_payment_at = $nextPaymentAt ?? now()->addMonth();
+            $user->direct_paystack_pending_plan_reference = null;
+            $user->direct_subscription_grace_ends_at = null;
+
+            if ($user->direct_verified_at !== null && $user->direct_verification_status !== 'rejected') {
+                $user->direct_verification_status = 'verified';
+                $user->direct_verification_note = 'Verified Campus Direct Seller.';
+            }
+
+            $user->save();
+        });
+
+        $this->refreshAuthenticatedUser($user);
+    }
+
+    /**
      * Process scheduled expirations:
-     * 1) Move newly overdue active/non_renewing plans into their 7-day Basic grace period.
+     * 1) Move newly overdue active/non_renewing shop plans into their 7-day Basic grace period.
      * 2) Lock shops whose 7-day grace period has elapsed.
+     * 3) Move newly overdue active/non_renewing Direct Plus plans into their 7-day grace period.
+     * 4) Revert Direct Plus accounts whose 7-day grace period has elapsed back to Direct Free.
      *
-     * @return array{grace_started: int, shops_locked: int}
+     * @return array{grace_started: int, shops_locked: int, direct_grace_started: int, direct_reverted: int}
      */
     public function processExpirations(): array
     {
         $graceStarted = 0;
         $shopsLocked = 0;
+        $directGraceStarted = 0;
+        $directReverted = 0;
 
         User::query()
             ->whereIn('seller_tier', ['basic', 'paid'])
@@ -204,9 +304,36 @@ class SellerSubscriptionLifecycleService
                 }
             });
 
+        User::query()
+            ->where('direct_tier', 'plus')
+            ->whereIn('direct_paystack_subscription_status', ['active', 'non_renewing'])
+            ->whereNotNull('direct_paystack_subscription_next_payment_at')
+            ->where('direct_paystack_subscription_next_payment_at', '<=', now())
+            ->orderBy('id')
+            ->chunkById(100, function ($users) use (&$directGraceStarted): void {
+                foreach ($users as $user) {
+                    $this->enterDirectGracePeriod($user);
+                    $directGraceStarted++;
+                }
+            });
+
+        User::query()
+            ->where('direct_paystack_subscription_status', 'grace_period')
+            ->whereNotNull('direct_subscription_grace_ends_at')
+            ->where('direct_subscription_grace_ends_at', '<=', now())
+            ->orderBy('id')
+            ->chunkById(100, function ($users) use (&$directReverted): void {
+                foreach ($users as $user) {
+                    $this->expireDirectPlusToFree($user, 'expired');
+                    $directReverted++;
+                }
+            });
+
         return [
             'grace_started' => $graceStarted,
             'shops_locked' => $shopsLocked,
+            'direct_grace_started' => $directGraceStarted,
+            'direct_reverted' => $directReverted,
         ];
     }
 

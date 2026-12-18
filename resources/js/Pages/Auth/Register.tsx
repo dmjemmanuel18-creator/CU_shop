@@ -26,6 +26,10 @@ type Props = {
       commissionPercentage: number;
       listingLimit: number;
     };
+    direct?: {
+      free: PlanSummary;
+      plus: PlanSummary;
+    };
   };
 };
 
@@ -55,7 +59,7 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
   const form = useForm({
     role: '' as '' | 'customer' | 'vendor',
     open_shop: null as boolean | null,
-    selected_plan: '' as '' | 'basic' | 'pro',
+    selected_plan: '' as '' | 'basic' | 'pro' | 'direct_free' | 'direct_plus',
     name: '',
     email: '',
     student_id: '',
@@ -92,7 +96,32 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
   };
 
   const noShopPlan = sellerPlans?.noShop ?? { commissionPercentage: 20, listingLimit: 10 };
-  const noShopSummary = `Sell up to ${noShopPlan.listingLimit} individual items directly (${formatPercent(noShopPlan.commissionPercentage)}% split commission: ${formatPercent(noShopPlan.commissionPercentage / 2)}% buyer VAT + ${formatPercent(noShopPlan.commissionPercentage / 2)}% from payout) — no shop access.`;
+  const directFreePlan: PlanSummary = sellerPlans?.direct?.free ?? {
+    price: 0,
+    commissionPercentage: noShopPlan.commissionPercentage,
+    listingLimit: noShopPlan.listingLimit,
+    benefits: [
+      `Up to ${noShopPlan.listingLimit} individual item listings`,
+      `${formatPercent(noShopPlan.commissionPercentage)}% commission, split between buyer and seller`,
+      'Standard seller profile (verified badge on Plus)',
+      'Commission-free contact checkout (WhatsApp / phone)',
+      'No monthly fee — upgrade to Direct Plus or a shop anytime',
+    ],
+    available: true,
+  };
+  const directPlusPlan: PlanSummary = sellerPlans?.direct?.plus ?? {
+    price: 2000,
+    commissionPercentage: 15,
+    benefits: [
+      'Unlimited individual item listings',
+      '15% lower commission, split between buyer and seller',
+      'Verified Campus Seller badge (@stu.cu.edu.ng or CU ID)',
+      'Commission-free contact checkout (WhatsApp / phone)',
+      'Direct Paystack card & bank transfer payouts',
+    ],
+    available: true,
+  };
+  const noShopSummary = `View Free (₦0/mo · up to ${directFreePlan.listingLimit ?? 10} items, ${formatPercent(directFreePlan.commissionPercentage)}% split) & Plus (₦${directPlusPlan.price.toLocaleString('en-NG')}/mo · unlimited, ${formatPercent(directPlusPlan.commissionPercentage)}% split & verification).`;
 
   const proPlan: PlanSummary = sellerPlans?.pro ?? {
     price: 5000,
@@ -120,35 +149,33 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
   }
 
   function chooseShopPreference(openShop: boolean) {
-    form.clearErrors('open_shop');
-    if (openShop) {
-      form.setData((current) => ({ ...current, open_shop: true }));
-      transitionTo('plan');
-      return;
-    }
-
-    form.setData((current) => ({ ...current, open_shop: false, selected_plan: '' }));
-    transitionTo('details');
+    form.clearErrors('open_shop', 'selected_plan');
+    form.setData((current) => ({ ...current, open_shop: openShop, selected_plan: '' }));
+    transitionTo('plan');
   }
 
-  function chooseSignupPlan(plan: 'basic' | 'pro') {
+  function chooseSignupPlan(plan: 'basic' | 'pro' | 'direct_free' | 'direct_plus') {
     form.clearErrors('open_shop', 'selected_plan');
+    const isShopTier = plan === 'basic' || plan === 'pro';
     form.setData((current) => ({
       ...current,
-      open_shop: true,
+      open_shop: isShopTier,
       selected_plan: plan,
     }));
     transitionTo('details');
   }
 
-  function declinePaidPlan() {
+  function switchPlanGroup(openShop: boolean) {
     form.clearErrors('open_shop', 'selected_plan');
     form.setData((current) => ({
       ...current,
-      open_shop: false,
+      open_shop: openShop,
       selected_plan: '',
     }));
-    transitionTo('details');
+  }
+
+  function declinePaidPlan() {
+    switchPlanGroup(false);
   }
 
   async function continueToBilling(event: FormEvent<HTMLFormElement>) {
@@ -301,11 +328,11 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                 </div>
               </>}
 
-              {stage === 'plan' && <>
+              {stage === 'plan' && form.data.open_shop === true && <>
                 <button className="signup-back-button" type="button" onClick={() => transitionTo('shop-preference', 'backward')}><Icon name="arrow-left" size={14} />Back</button>
                 <span className="eyebrow">CHOOSE YOUR SHOP PLAN</span>
                 <h2>Compare Basic and Pro plans</h2>
-                <p className="auth-subtitle">Select one of the two paid tiers below to complete checkout after activating your email. If you prefer not to pay, you can continue without shop access.</p>
+                <p className="auth-subtitle">Select one of the two paid tiers below to complete checkout after activating your email. If you prefer not to pay for a shop, compare Direct Free &amp; Plus tiers instead.</p>
                 <div className="seller-plan-cards" aria-label="Paid shop plans">
                   <article className={`seller-plan-card${form.data.selected_plan === 'basic' ? ' is-current' : ''}`}>
                     <div className="seller-plan-card-title">
@@ -354,10 +381,57 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                 <div className="seller-plan-decline">
                   <div>
                     <strong>Don’t want a shop subscription right now?</strong>
-                    <small>Sell up to {noShopPlan.listingLimit} individual items without a shop ({formatPercent(noShopPlan.commissionPercentage)}% split commission), or subscribe anytime later.</small>
+                    <small>Compare Direct Free (up to {directFreePlan.listingLimit ?? 10} items, ₦0/mo) and Direct Plus (unlimited &amp; verified, ₦{directPlusPlan.price.toLocaleString('en-NG')}/mo) without a shop.</small>
                   </div>
                   <button type="button" className="admin-button admin-button--outline" onClick={declinePaidPlan}>
-                    Continue without a shop
+                    Compare direct plans
+                  </button>
+                </div>
+              </>}
+
+              {stage === 'plan' && form.data.open_shop === false && <>
+                <button className="signup-back-button" type="button" onClick={() => transitionTo('shop-preference', 'backward')}><Icon name="arrow-left" size={14} />Back</button>
+                <span className="eyebrow">CHOOSE YOUR DIRECT SELLER PLAN</span>
+                <h2>Compare Free and Plus plans</h2>
+                <p className="auth-subtitle">Sell individual items directly on Campus Store without opening a shop. Start for free or choose Plus for unlimited listings, lower commission, and verification.</p>
+                <div className="seller-plan-cards" aria-label="Direct seller plans">
+                  <article className={`seller-plan-card${form.data.selected_plan === 'direct_free' ? ' is-current' : ''}`}>
+                    <div className="seller-plan-card-title">
+                      <span><Icon name="box" size={18} /></span>
+                      <div><h3>Free</h3><small>Start selling directly</small></div>
+                    </div>
+                    <p className="seller-plan-price">₦0 <small>/ month</small></p>
+                    <ul>
+                      {directFreePlan.benefits.map((item, idx) => <li key={idx}>{item}</li>)}
+                    </ul>
+                    <button type="button" className="button button-dark seller-plan-select" onClick={() => chooseSignupPlan('direct_free')}>
+                      Choose Free <Icon name="arrow-right" size={15} />
+                    </button>
+                  </article>
+
+                  <article className={`seller-plan-card seller-plan-card-pro${form.data.selected_plan === 'direct_plus' ? ' is-current' : ''}`}>
+                    <span className="seller-plan-popular">PLUS</span>
+                    <div className="seller-plan-card-title">
+                      <span><Icon name="sparkles" size={18} /></span>
+                      <div><h3>Plus</h3><small>Unlimited &amp; verified</small></div>
+                    </div>
+                    <p className="seller-plan-price">₦{directPlusPlan.price.toLocaleString('en-NG')} <small>/ month</small></p>
+                    <ul>
+                      {directPlusPlan.benefits.map((item, idx) => <li key={idx}>{item}</li>)}
+                    </ul>
+                    <button type="button" className="button button-dark seller-plan-select" onClick={() => chooseSignupPlan('direct_plus')}>
+                      Choose Plus <Icon name="arrow-right" size={15} />
+                    </button>
+                  </article>
+                </div>
+
+                <div className="seller-plan-decline">
+                  <div>
+                    <strong>Want your own campus storefront link instead?</strong>
+                    <small>Compare Basic (₦{basicPlan.price.toLocaleString('en-NG')}/mo) and Pro (₦{proPlan.price.toLocaleString('en-NG')}/mo) shop plans with custom storefronts.</small>
+                  </div>
+                  <button type="button" className="admin-button admin-button--outline" onClick={() => switchPlanGroup(true)}>
+                    Compare shop plans
                   </button>
                 </div>
               </>}
@@ -366,7 +440,7 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                 <button
                   className="signup-back-button"
                   type="button"
-                  onClick={() => transitionTo(isSeller ? (form.data.open_shop ? 'plan' : 'shop-preference') : 'role', 'backward')}
+                  onClick={() => transitionTo(isSeller ? 'plan' : 'role', 'backward')}
                 >
                   <Icon name="arrow-left" size={14} />Back
                 </button>
@@ -383,8 +457,10 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                 )}
                 {isSeller && form.data.open_shop === false && (
                   <div className="signup-plan-pill">
-                    <span>No shop plan selected · <strong>No shop access</strong></span>
-                    <button type="button" onClick={() => transitionTo('plan', 'backward')}>Choose a plan</button>
+                    <span>
+                      Selected direct tier: <strong>{form.data.selected_plan === 'direct_plus' ? `Plus (₦${directPlusPlan.price.toLocaleString('en-NG')}/mo)` : 'Free (₦0/mo · up to ' + (directFreePlan.listingLimit ?? 10) + ' items)'}</strong>
+                    </span>
+                    <button type="button" onClick={() => transitionTo('plan', 'backward')}>Change plan</button>
                   </div>
                 )}
                 {checkoutRedirect && <div className="form-alert" role="status">Create an account to continue your checkout. Your cart items are saved.</div>}

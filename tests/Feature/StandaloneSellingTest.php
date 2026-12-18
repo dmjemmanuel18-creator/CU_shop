@@ -30,6 +30,10 @@ class StandaloneSellingTest extends TestCase
 
         $this->actingAs($seller)
             ->post('/selling-options', ['choice' => 'without_shop'])
+            ->assertRedirect(route('seller-plan.show', ['mode' => 'direct', 'from' => 'signup']));
+
+        $this->actingAs($seller)
+            ->post('/seller-plan', ['tier' => 'direct_free', 'source' => 'signup'])
             ->assertRedirect(route('sell.index'));
 
         $this->get('/sell')

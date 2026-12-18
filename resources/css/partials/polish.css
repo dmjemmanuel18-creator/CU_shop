@@ -2660,6 +2660,44 @@ input[type="checkbox"]:focus-visible {
     transform: translateX(18px);
 }
 
+/* 20. Seller Plan Mode Switcher (Shop Plans vs Direct Seller Plans) */
+.seller-plan-mode-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px;
+    margin-bottom: 18px;
+    border-radius: 999px;
+    border: 1px solid #dfe7e1;
+    background: #f4f8f5;
+}
+
+.seller-plan-mode-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #52645a;
+    font: 600 12.5px var(--sans);
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.seller-plan-mode-tabs button:hover {
+    color: #173b32;
+}
+
+.seller-plan-mode-tabs button.is-active {
+    background: #173b32;
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(16, 43, 37, 0.16);
+}
+
+
 
 
 

@@ -15,6 +15,9 @@ class ExpireSellerSubscriptions extends Command
     {
         $summary = $lifecycle->processExpirations();
         $this->info("Started {$summary['grace_started']} grace period(s) and locked {$summary['shops_locked']} expired shop(s).");
+        if ($summary['direct_grace_started'] > 0 || $summary['direct_reverted'] > 0) {
+            $this->info("Direct Plus: started {$summary['direct_grace_started']} grace period(s) and reverted {$summary['direct_reverted']} expired account(s) to Free.");
+        }
 
         return self::SUCCESS;
     }

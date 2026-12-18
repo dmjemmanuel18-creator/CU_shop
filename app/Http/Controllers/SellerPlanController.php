@@ -25,6 +25,7 @@ class SellerPlanController extends Controller
         abort_unless($user->role === 'vendor', 403);
 
         $source = $this->resolveSource($request, $user);
+        $mode = $this->resolveMode($request, $source);
         $storeSlug = $this->resolveStoreSlug($request, $user, $source);
 
         $request->session()->put('seller_plan_source', $source);
@@ -34,8 +35,18 @@ class SellerPlanController extends Controller
             $request->session()->forget('seller_plan_store_slug');
         }
 
-        $requestedSelection = trim((string) $request->query('selected', (string) $request->session()->get('post_activation_plan', '')));
-        $preselectedTier = in_array($requestedSelection, ['basic', 'pro'], true) ? $requestedSelection : null;
+        $requestedSelection = trim((string) $request->query(
+            'selected',
+            (string) ($mode === 'direct'
+                ? $request->session()->get('post_activation_direct_plan', '')
+                : $request->session()->get('post_activation_plan', ''))
+        ));
+        $preselectedTier = match ($requestedSelection) {
+            'basic', 'pro' => $requestedSelection,
+            'free', 'direct_free' => 'direct_free',
+            'plus', 'direct_plus' => 'direct_plus',
+            default => null,
+        };
 
         $paystack = app(PaystackService::class);
         $benefits = app(PlanBenefitService::class);
@@ -50,10 +61,18 @@ class SellerPlanController extends Controller
             ? max(1, (int) ceil(now()->diffInSeconds($user->subscription_grace_ends_at, false) / 86400))
             : 0;
 
+        $directInGracePeriod = $user->isInDirectGracePeriod();
+        $directPlusActive = $user->hasActiveDirectPlusPlan() && ! $directInGracePeriod;
+        $directCurrentTier = $user->effectiveDirectTier();
+        $directGraceDaysRemaining = $directInGracePeriod && $user->direct_subscription_grace_ends_at
+            ? max(1, (int) ceil(now()->diffInSeconds($user->direct_subscription_grace_ends_at, false) / 86400))
+            : 0;
+
         $lockedStoresCount = $user->stores()->where('is_demo', false)->whereNotNull('locked_at')->count();
         $hasArchivedProDesign = $user->stores()->where('is_demo', false)->whereNotNull('archived_pro_design')->exists();
 
         return Inertia::render('Auth/SellerPlan', [
+            'mode' => $mode,
             'currentTier' => $currentTier,
             'planSelected' => $hasPaidPlan,
             'preselectedTier' => $preselectedTier,
@@ -72,6 +91,18 @@ class SellerPlanController extends Controller
             'proBenefits' => $benefits->summaryBulletsForTier('paid'),
             'basicAvailable' => $paystack->isConfigured() && filled(config('paystack.basic_plan_code')),
             'proAvailable' => $paystack->isConfigured() && filled(config('paystack.pro_plan_code')),
+            'directCurrentTier' => $directCurrentTier,
+            'directPlusActive' => $directPlusActive,
+            'directInGracePeriod' => $directInGracePeriod,
+            'directGraceEndsAt' => $directInGracePeriod ? $user->direct_subscription_grace_ends_at?->toIso8601String() : null,
+            'directGraceDaysRemaining' => $directGraceDaysRemaining,
+            'directFreeListingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
+            'directFreeCommissionPercentage' => $paystack->directCommissionPercentageForTier('free'),
+            'directPlusCommissionPercentage' => $paystack->directCommissionPercentageForTier('plus'),
+            'directPlusPrice' => (int) config('paystack.direct_plus_plan_price', 2000),
+            'directPlusAvailable' => $paystack->isDirectPlusCheckoutAvailable(),
+            'directFreeBenefits' => $benefits->summaryBulletsForDirectTier('free'),
+            'directPlusBenefits' => $benefits->summaryBulletsForDirectTier('plus'),
             'source' => $source,
             'storeSlug' => $storeSlug,
         ]);
@@ -83,8 +114,8 @@ class SellerPlanController extends Controller
         abort_unless($user->role === 'vendor', 403);
 
         $validated = $request->validate([
-            'tier' => ['required', Rule::in(['basic', 'pro', 'none'])],
-            'source' => ['nullable', Rule::in(['signup', 'seller-admin'])],
+            'tier' => ['required', Rule::in(['basic', 'pro', 'none', 'direct_free', 'direct_plus'])],
+            'source' => ['nullable', Rule::in(['signup', 'seller-admin', 'sell'])],
             'store_slug' => ['nullable', 'string', 'max:60'],
         ]);
         $tier = $validated['tier'];
@@ -98,6 +129,70 @@ class SellerPlanController extends Controller
             $request->session()->put('seller_plan_store_slug', $storeSlug);
         } else {
             $request->session()->forget('seller_plan_store_slug');
+        }
+
+        if ($tier === 'direct_free') {
+            $request->session()->forget([
+                'shop_setup_available',
+                'post_activation_open_shop',
+                'post_activation_plan',
+                'post_activation_sell_standalone',
+                'post_activation_direct_plan',
+                'seller_plan_source',
+                'seller_plan_store_slug',
+            ]);
+
+            if ($user->hasActiveDirectPlusPlan() && ! $user->isInDirectGracePeriod()) {
+                return redirect()->route('sell.index')
+                    ->with('status', 'Your Direct Plus subscription remains active until its paid-through date.');
+            }
+
+            if (! $user->isInDirectGracePeriod()) {
+                $user->forceFill([
+                    'direct_tier' => 'free',
+                    'direct_paystack_pending_plan_reference' => null,
+                ])->save();
+                if (Auth::user()?->is($user)) {
+                    Auth::setUser($user->fresh());
+                }
+            }
+
+            $limit = max(1, (int) config('paystack.direct_free_product_limit', 10));
+
+            return redirect()->route('sell.index')
+                ->with('status', "Your Direct Free workspace is ready. List up to {$limit} individual items or upgrade to Direct Plus anytime.");
+        }
+
+        if ($tier === 'direct_plus') {
+            if ($user->hasActiveDirectPlusPlan() && ! $user->isInDirectGracePeriod()) {
+                $request->session()->forget(['post_activation_sell_standalone', 'post_activation_direct_plan']);
+
+                return redirect()->route('sell.index')
+                    ->with('status', 'Your Direct Plus plan is already active.');
+            }
+
+            $reference = 'CS-DPLUS-' . strtoupper(Str::random(24));
+            $wasInGrace = $user->isInDirectGracePeriod();
+            $user->forceFill([
+                'direct_paystack_pending_plan_reference' => $reference,
+                ...(! $wasInGrace ? ['direct_paystack_subscription_status' => 'pending'] : []),
+            ])->save();
+
+            try {
+                $payment = $paystack->initializeSubscription($user, 'direct_plus', $reference, $source);
+            } catch (Throwable $exception) {
+                $user->forceFill([
+                    'direct_paystack_pending_plan_reference' => null,
+                    ...(! $wasInGrace ? ['direct_paystack_subscription_status' => null] : []),
+                ])->save();
+                report($exception);
+
+                return back()->withErrors([
+                    'tier' => 'Direct Plus checkout could not be started. Please try again or continue with Direct Free.',
+                ]);
+            }
+
+            return Inertia::location($payment['authorization_url']);
         }
 
         if ($tier === 'none') {
@@ -189,7 +284,20 @@ class SellerPlanController extends Controller
         $reference = (string) $request->query('reference', $request->query('trxref', ''));
         $authenticatedSeller = $request->user();
 
-        if ($authenticatedSeller?->role === 'vendor' && (
+        if ($authenticatedSeller?->role === 'vendor'
+            && $reference !== ''
+            && str_starts_with($reference, 'CS-DPLUS-')
+            && $authenticatedSeller->hasActiveDirectPlusPlan()
+            && ! $authenticatedSeller->isInDirectGracePeriod()
+            && $authenticatedSeller->direct_paystack_pending_plan_reference === null
+        ) {
+            $request->session()->forget(['post_activation_sell_standalone', 'post_activation_direct_plan', 'seller_plan_source', 'seller_plan_store_slug']);
+
+            return redirect()->route('sell.index')
+                ->with('status', 'Your Direct Plus plan is active! Unlimited listings, lower split commission, and Campus Seller verification are now unlocked.');
+        }
+
+        if ($authenticatedSeller?->role === 'vendor' && ! str_starts_with($reference, 'CS-DPLUS-') && (
             ($reference === '' && $authenticatedSeller->hasActiveShopPlan())
             || $authenticatedSeller->hasActiveProPlan()
             || (
@@ -220,7 +328,9 @@ class SellerPlanController extends Controller
 
         try {
             $transaction = $paystack->verify($reference);
-            $matchedPendingUser = User::where('paystack_pending_plan_reference', $reference)->first();
+            $matchedPendingUser = User::where('paystack_pending_plan_reference', $reference)
+                ->orWhere('direct_paystack_pending_plan_reference', $reference)
+                ->first();
             $user = $matchedPendingUser
                 ?? $this->findVerifiedTransactionUser($transaction)
                 ?? ($authenticatedSeller?->role === 'vendor' ? $authenticatedSeller : null);
@@ -232,6 +342,15 @@ class SellerPlanController extends Controller
             $tier = $this->resolvePlanFromTransaction($transaction, $reference);
 
             if (! $this->validSubscriptionTransaction($transaction, $user, $reference, $tier)) {
+                if ($tier === 'direct_plus') {
+                    if ($user->direct_paystack_pending_plan_reference === $reference) {
+                        $this->failPendingDirectPlan($user);
+                    }
+
+                    return redirect()->route('seller-plan.show', ['mode' => 'direct'])
+                        ->withErrors(['tier' => 'The Direct Plus subscription payment could not be verified. Your account remains on Direct Free.']);
+                }
+
                 if ($user->paystack_pending_plan_reference === $reference) {
                     $this->failPendingPlan($user);
                 }
@@ -243,12 +362,22 @@ class SellerPlanController extends Controller
             }
 
             $subscription = is_array($transaction['subscription'] ?? null) ? $transaction['subscription'] : [];
-            $this->activatePlan(
-                $user,
-                $tier,
-                $subscription['subscription_code'] ?? $subscription['code'] ?? null,
-                $subscription['next_payment_date'] ?? null,
-            );
+            if ($tier === 'direct_plus') {
+                app(SellerSubscriptionLifecycleService::class)->activateDirectPlusPlan(
+                    $user,
+                    is_string($subscription['subscription_code'] ?? $subscription['code'] ?? null)
+                        ? (string) ($subscription['subscription_code'] ?? $subscription['code'])
+                        : null,
+                    $this->dateValue($subscription['next_payment_date'] ?? null) ?? now()->addMonth(),
+                );
+            } else {
+                $this->activatePlan(
+                    $user,
+                    $tier,
+                    $subscription['subscription_code'] ?? $subscription['code'] ?? null,
+                    $subscription['next_payment_date'] ?? null,
+                );
+            }
 
             if (! Auth::check() && $matchedPendingUser?->is($user)) {
                 Auth::login($user);
@@ -257,17 +386,35 @@ class SellerPlanController extends Controller
                 Auth::setUser($user->fresh());
             }
 
+            if ($tier === 'direct_plus') {
+                $request->session()->forget([
+                    'post_activation_sell_standalone',
+                    'post_activation_direct_plan',
+                    'seller_plan_source',
+                    'seller_plan_store_slug',
+                ]);
+
+                return redirect()->route('sell.index')
+                    ->with('status', 'Your Direct Plus plan is active! Unlimited listings, lower split commission, and Campus Seller verification are now unlocked.');
+            }
+
             return $this->afterPlanActivation($request, $user, $tier, $transaction);
         } catch (Throwable $exception) {
             report($exception);
             $refreshedSeller = $authenticatedSeller?->fresh();
-            if ($refreshedSeller instanceof User && $refreshedSeller->role === 'vendor' && $refreshedSeller->hasActiveShopPlan()) {
-                $activeTier = $refreshedSeller->hasActiveProPlan() ? 'paid' : 'basic';
+            if ($refreshedSeller instanceof User && $refreshedSeller->role === 'vendor') {
+                if (str_starts_with($reference, 'CS-DPLUS-') && $refreshedSeller->hasActiveDirectPlusPlan() && ! $refreshedSeller->isInDirectGracePeriod()) {
+                    return redirect()->route('sell.index')
+                        ->with('status', 'Your Direct Plus plan is active! Unlimited listings, lower split commission, and Campus Seller verification are now unlocked.');
+                }
+                if (! str_starts_with($reference, 'CS-DPLUS-') && $refreshedSeller->hasActiveShopPlan()) {
+                    $activeTier = $refreshedSeller->hasActiveProPlan() ? 'paid' : 'basic';
 
-                return $this->afterPlanActivation($request, $refreshedSeller, $activeTier);
+                    return $this->afterPlanActivation($request, $refreshedSeller, $activeTier);
+                }
             }
 
-            return redirect()->route('seller-plan.show')
+            return redirect()->route('seller-plan.show', str_starts_with($reference, 'CS-DPLUS-') ? ['mode' => 'direct'] : [])
                 ->withErrors(['tier' => 'We could not verify the subscription payment yet. Please refresh or contact support before retrying.']);
         }
     }
@@ -276,21 +423,29 @@ class SellerPlanController extends Controller
     {
         if ($event === 'charge.success') {
             $reference = (string) ($data['reference'] ?? '');
-            $user = User::where('paystack_pending_plan_reference', $reference)->first();
-            if ($user && $reference !== '') {
-                $transaction = $paystack->verify($reference);
-                $tier = $this->resolvePlanFromTransaction($transaction, $reference);
-                if ($this->validSubscriptionTransaction($transaction, $user, $reference, $tier)) {
-                    $subscription = is_array($transaction['subscription'] ?? null) ? $transaction['subscription'] : [];
-                    $this->activatePlan(
-                        $user,
-                        $tier,
-                        $subscription['subscription_code'] ?? $subscription['code'] ?? null,
-                        $subscription['next_payment_date'] ?? null,
-                    );
-                }
+            if ($reference !== '') {
+                $user = User::where('paystack_pending_plan_reference', $reference)
+                    ->orWhere('direct_paystack_pending_plan_reference', $reference)
+                    ->first();
+                if ($user) {
+                    $transaction = $paystack->verify($reference);
+                    $tier = $this->resolvePlanFromTransaction($transaction, $reference);
+                    if ($this->validSubscriptionTransaction($transaction, $user, $reference, $tier)) {
+                        $subscription = is_array($transaction['subscription'] ?? null) ? $transaction['subscription'] : [];
+                        $subCode = is_string($subscription['subscription_code'] ?? $subscription['code'] ?? null)
+                            ? (string) ($subscription['subscription_code'] ?? $subscription['code'])
+                            : null;
+                        $nextPayment = $this->dateValue($subscription['next_payment_date'] ?? null) ?? now()->addMonth();
 
-                return;
+                        if ($tier === 'direct_plus') {
+                            app(SellerSubscriptionLifecycleService::class)->activateDirectPlusPlan($user, $subCode, $nextPayment);
+                        } else {
+                            $this->activatePlan($user, $tier, $subCode, $subscription['next_payment_date'] ?? null);
+                        }
+                    }
+
+                    return;
+                }
             }
         }
 
@@ -310,7 +465,7 @@ class SellerPlanController extends Controller
             return;
         }
 
-        $user = $this->findSubscriptionUser($data);
+        $user = $this->findSubscriptionUser($data, $matchedTier);
         if (! $user) {
             return;
         }
@@ -318,16 +473,47 @@ class SellerPlanController extends Controller
         $subscriptionCode = $this->subscriptionCode($data);
         $nextPaymentAt = $this->dateValue($data['next_payment_date'] ?? $data['subscription']['next_payment_date'] ?? null);
 
-        if ($event === 'subscription.create' || $event === 'invoice.payment_success' || $event === 'charge.success') {
-            if ($event === 'subscription.create' && filled($subscriptionCode)) {
-                $user->paystack_subscription_code = $subscriptionCode;
+        if ($matchedTier === 'direct_plus') {
+            if ($event === 'subscription.create' || $event === 'invoice.payment_success' || $event === 'charge.success') {
+                app(SellerSubscriptionLifecycleService::class)->activateDirectPlusPlan(
+                    $user,
+                    $subscriptionCode !== '' ? $subscriptionCode : null,
+                    $nextPaymentAt ?? now()->addMonth(),
+                );
+
+                return;
             }
-            $user->paystack_subscription_next_payment_at = $nextPaymentAt ?? now()->addMonth();
-            $user->paystack_subscription_status = 'active';
-            $user->paystack_pending_plan_reference = null;
-            $this->applyTier($user, $matchedTier);
-            $user->seller_plan_selected = true;
-            $user->save();
+
+            if ($event === 'subscription.not_renew') {
+                $user->direct_paystack_subscription_status = 'non_renewing';
+                if ($nextPaymentAt) {
+                    $user->direct_paystack_subscription_next_payment_at = $nextPaymentAt;
+                }
+                $user->save();
+
+                return;
+            }
+
+            if ($event === 'subscription.disable' || $event === 'invoice.payment_failed') {
+                if ($subscriptionCode !== '' && filled($user->direct_paystack_subscription_code) && ! hash_equals((string) $user->direct_paystack_subscription_code, $subscriptionCode)) {
+                    return;
+                }
+
+                if (! $user->isInDirectGracePeriod() && $user->direct_tier === 'plus') {
+                    app(SellerSubscriptionLifecycleService::class)->enterDirectGracePeriod($user);
+                }
+            }
+
+            return;
+        }
+
+        if ($event === 'subscription.create' || $event === 'invoice.payment_success' || $event === 'charge.success') {
+            app(SellerSubscriptionLifecycleService::class)->activatePlan(
+                $user,
+                $matchedTier,
+                $subscriptionCode !== '' ? $subscriptionCode : null,
+                $nextPaymentAt ?? now()->addMonth(),
+            );
 
             return;
         }
@@ -357,12 +543,18 @@ class SellerPlanController extends Controller
     {
         $summary = app(SellerSubscriptionLifecycleService::class)->processExpirations();
 
-        return $summary['grace_started'] + $summary['shops_locked'];
+        return $summary['grace_started']
+            + $summary['shops_locked']
+            + $summary['direct_grace_started']
+            + $summary['direct_reverted'];
     }
 
     private function resolvePlanFromTransaction(array $transaction, string $reference): string
     {
         $metadataPlan = data_get($transaction, 'metadata.seller_plan');
+        if ($metadataPlan === 'direct_plus') {
+            return 'direct_plus';
+        }
         if ($metadataPlan === 'basic') {
             return 'basic';
         }
@@ -372,8 +564,12 @@ class SellerPlanController extends Controller
 
         $transactionPlanCode = data_get($transaction, 'plan_object.plan_code', data_get($transaction, 'plan'));
         if (is_string($transactionPlanCode) && $transactionPlanCode !== '') {
+            $directPlusPlanCode = (string) config('paystack.direct_plus_plan_code');
             $basicPlanCode = (string) config('paystack.basic_plan_code');
             $proPlanCode = (string) config('paystack.pro_plan_code');
+            if ($directPlusPlanCode !== '' && hash_equals($directPlusPlanCode, $transactionPlanCode)) {
+                return 'direct_plus';
+            }
             if ($basicPlanCode !== '' && hash_equals($basicPlanCode, $transactionPlanCode)) {
                 return 'basic';
             }
@@ -382,6 +578,9 @@ class SellerPlanController extends Controller
             }
         }
 
+        if (str_starts_with($reference, 'CS-DPLUS-')) {
+            return 'direct_plus';
+        }
         if (str_starts_with($reference, 'CS-BASIC-')) {
             return 'basic';
         }
@@ -391,12 +590,16 @@ class SellerPlanController extends Controller
 
     private function validSubscriptionTransaction(array $transaction, User $user, string $reference, string $tier): bool
     {
-        $expectedAmount = $tier === 'basic'
-            ? (int) config('paystack.basic_plan_price', 3500) * 100
-            : (int) config('paystack.pro_plan_price', 5000) * 100;
-        $configuredPlanCode = $tier === 'basic'
-            ? (string) config('paystack.basic_plan_code')
-            : (string) config('paystack.pro_plan_code');
+        $expectedAmount = match ($tier) {
+            'direct_plus' => (int) config('paystack.direct_plus_plan_price', 2000) * 100,
+            'basic' => (int) config('paystack.basic_plan_price', 3500) * 100,
+            default => (int) config('paystack.pro_plan_price', 5000) * 100,
+        };
+        $configuredPlanCode = match ($tier) {
+            'direct_plus' => (string) config('paystack.direct_plus_plan_code'),
+            'basic' => (string) config('paystack.basic_plan_code'),
+            default => (string) config('paystack.pro_plan_code'),
+        };
 
         $transactionAmount = (int) ($transaction['amount'] ?? 0);
         $transactionFee = max(0, (int) ($transaction['fees'] ?? 0));
@@ -422,8 +625,12 @@ class SellerPlanController extends Controller
     {
         $planCode = data_get($data, 'plan.plan_code', data_get($data, 'plan_code'));
         if (is_string($planCode) && $planCode !== '') {
+            $directPlusPlanCode = (string) config('paystack.direct_plus_plan_code');
             $proPlanCode = (string) config('paystack.pro_plan_code');
             $basicPlanCode = (string) config('paystack.basic_plan_code');
+            if ($directPlusPlanCode !== '' && hash_equals($directPlusPlanCode, $planCode)) {
+                return 'direct_plus';
+            }
             if ($proPlanCode !== '' && hash_equals($proPlanCode, $planCode)) {
                 return 'paid';
             }
@@ -434,6 +641,9 @@ class SellerPlanController extends Controller
 
         $subscriptionCode = $this->subscriptionCode($data);
         if ($subscriptionCode !== '') {
+            if (User::where('direct_paystack_subscription_code', $subscriptionCode)->exists()) {
+                return 'direct_plus';
+            }
             $user = User::where('paystack_subscription_code', $subscriptionCode)->first();
             if ($user) {
                 return $user->seller_tier === 'paid' ? 'paid' : 'basic';
@@ -443,10 +653,16 @@ class SellerPlanController extends Controller
         return null;
     }
 
-    private function findSubscriptionUser(array $data): ?User
+    private function findSubscriptionUser(array $data, ?string $matchedTier = null): ?User
     {
         $code = $this->subscriptionCode($data);
         if ($code !== '') {
+            if ($matchedTier === 'direct_plus') {
+                $byDirectSub = User::where('direct_paystack_subscription_code', $code)->first();
+                if ($byDirectSub) {
+                    return $byDirectSub;
+                }
+            }
             $bySubscription = User::where('paystack_subscription_code', $code)->first();
             if ($bySubscription) {
                 return $bySubscription;
@@ -456,6 +672,16 @@ class SellerPlanController extends Controller
         $email = data_get($data, 'customer.email', data_get($data, 'email'));
         if (! is_string($email) || $email === '') {
             return null;
+        }
+
+        if ($matchedTier === 'direct_plus') {
+            return User::where('role', 'vendor')
+                ->where('email', $email)
+                ->where(function ($query): void {
+                    $query->whereNotNull('direct_paystack_pending_plan_reference')
+                        ->orWhere('direct_tier', 'plus');
+                })
+                ->first();
         }
 
         return User::where('role', 'vendor')
@@ -533,16 +759,26 @@ class SellerPlanController extends Controller
     private function resolveSource(Request $request, User $user): string
     {
         $from = (string) $request->query('from', '');
-        if (in_array($from, ['signup', 'seller-admin'], true)) {
+        if (in_array($from, ['signup', 'seller-admin', 'sell'], true)) {
             return $from;
         }
 
         $sessionSource = $request->session()->get('seller_plan_source');
-        if (is_string($sessionSource) && in_array($sessionSource, ['signup', 'seller-admin'], true)) {
+        if (is_string($sessionSource) && in_array($sessionSource, ['signup', 'seller-admin', 'sell'], true)) {
             return $sessionSource;
         }
 
         return $user->stores()->exists() ? 'seller-admin' : 'signup';
+    }
+
+    private function resolveMode(Request $request, string $source): string
+    {
+        $mode = trim((string) $request->query('mode', ''));
+        if (in_array($mode, ['shop', 'direct'], true)) {
+            return $mode;
+        }
+
+        return $source === 'sell' ? 'direct' : 'shop';
     }
 
     private function resolveStoreSlug(Request $request, User $user, string $source): ?string
@@ -610,6 +846,16 @@ class SellerPlanController extends Controller
             $user->paystack_subscription_status = 'failed';
             $user->seller_tier = 'none';
             $user->seller_plan_selected = false;
+        }
+        $user->save();
+    }
+
+    private function failPendingDirectPlan(User $user): void
+    {
+        $user->direct_paystack_pending_plan_reference = null;
+        if (! $user->hasActiveDirectPlusPlan()) {
+            $user->direct_paystack_subscription_status = 'failed';
+            $user->direct_tier = 'free';
         }
         $user->save();
     }

@@ -1,12 +1,14 @@
 import { Link, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
 import { formatPercent } from '../../lib/format';
 
 type Props = {
+  mode?: 'shop' | 'direct';
   currentTier: 'none' | 'basic' | 'pro';
   planSelected: boolean;
-  preselectedTier?: 'basic' | 'pro' | null;
+  preselectedTier?: 'basic' | 'pro' | 'direct_free' | 'direct_plus' | null;
   inGracePeriod?: boolean;
   graceEndsAt?: string | null;
   graceDaysRemaining?: number;
@@ -22,11 +24,24 @@ type Props = {
   proBenefits?: string[];
   basicAvailable: boolean;
   proAvailable: boolean;
-  source: 'signup' | 'seller-admin';
+  directCurrentTier?: 'free' | 'plus';
+  directPlusActive?: boolean;
+  directInGracePeriod?: boolean;
+  directGraceEndsAt?: string | null;
+  directGraceDaysRemaining?: number;
+  directFreeListingLimit?: number;
+  directFreeCommissionPercentage?: number;
+  directPlusCommissionPercentage?: number;
+  directPlusPrice?: number;
+  directPlusAvailable?: boolean;
+  directFreeBenefits?: string[];
+  directPlusBenefits?: string[];
+  source: 'signup' | 'seller-admin' | 'sell';
   storeSlug: string | null;
 };
 
 export default function SellerPlan({
+  mode = 'shop',
   currentTier,
   planSelected,
   preselectedTier = null,
@@ -45,40 +60,74 @@ export default function SellerPlan({
   proBenefits = [],
   basicAvailable,
   proAvailable,
+  directCurrentTier = 'free',
+  directPlusActive = false,
+  directInGracePeriod = false,
+  directGraceEndsAt = null,
+  directGraceDaysRemaining = 0,
+  directFreeListingLimit = 10,
+  directFreeCommissionPercentage = 20,
+  directPlusCommissionPercentage = 15,
+  directPlusPrice = 2000,
+  directPlusAvailable = false,
+  directFreeBenefits = [],
+  directPlusBenefits = [],
   source,
   storeSlug,
 }: Props) {
+  const [activeMode, setActiveMode] = useState<'shop' | 'direct'>(mode);
   const basicForm = useForm({ tier: 'basic' as const, source, store_slug: storeSlug ?? '' });
   const proForm = useForm({ tier: 'pro' as const, source, store_slug: storeSlug ?? '' });
   const declineForm = useForm({ tier: 'none' as const, source, store_slug: storeSlug ?? '' });
-  const processing = basicForm.processing || proForm.processing || declineForm.processing;
-  const tierError = basicForm.errors.tier || proForm.errors.tier || declineForm.errors.tier;
+  const directFreeForm = useForm({ tier: 'direct_free' as const, source, store_slug: '' });
+  const directPlusForm = useForm({ tier: 'direct_plus' as const, source, store_slug: '' });
+  const processing = basicForm.processing || proForm.processing || declineForm.processing || directFreeForm.processing || directPlusForm.processing;
+  const tierError = basicForm.errors.tier || proForm.errors.tier || declineForm.errors.tier || directFreeForm.errors.tier || directPlusForm.errors.tier;
 
-  const choose = (tier: 'basic' | 'pro' | 'none') => {
-    const targetForm = tier === 'basic' ? basicForm : tier === 'pro' ? proForm : declineForm;
+  const choose = (tier: 'basic' | 'pro' | 'none' | 'direct_free' | 'direct_plus') => {
+    const targetForm = tier === 'basic'
+      ? basicForm
+      : tier === 'pro'
+        ? proForm
+        : tier === 'direct_free'
+          ? directFreeForm
+          : tier === 'direct_plus'
+            ? directPlusForm
+            : declineForm;
     targetForm.post('/seller-plan', { preserveScroll: true });
   };
 
   const backToAdminHref = storeSlug ? `/seller-admin?store=${encodeURIComponent(storeSlug)}` : '/seller-admin';
-  const formattedGraceEnd = graceEndsAt
-    ? (() => {
-        const parsed = new Date(graceEndsAt);
-        return Number.isNaN(parsed.getTime())
-          ? null
-          : parsed.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
-      })()
-    : null;
+  const formatDate = (iso: string | null) => {
+    if (!iso) return null;
+    const parsed = new Date(iso);
+    return Number.isNaN(parsed.getTime())
+      ? null
+      : parsed.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+  const formattedGraceEnd = formatDate(graceEndsAt);
+  const formattedDirectGraceEnd = formatDate(directGraceEndsAt);
+  const isDirectMode = activeMode === 'direct';
 
   return (
-    <SiteLayout title="Choose your seller plan" headerVariant="auth">
+    <SiteLayout title={isDirectMode ? 'Choose your direct seller plan' : 'Choose your seller plan'} headerVariant="auth">
       <section className="auth-page">
         <div className="auth-shell auth-shell-register seller-plan-shell">
           <div className="auth-story auth-story-register">
             <Brand compact className="auth-brand" />
             <div className="auth-story-content">
               <span className="eyebrow eyebrow-light">SELL ON CAMPUS STORE</span>
-              <h1>Choose the plan<br />that launches your shop.</h1>
-              <p>Opening and running a campus shop requires an active Basic or Pro subscription billed monthly through Paystack.</p>
+              {isDirectMode ? (
+                <>
+                  <h1>Sell directly,<br />at your own pace.</h1>
+                  <p>List individual items on the Campus Marketplace without opening a storefront — start on Free or upgrade to Plus for unlimited items, lower commission, and verification.</p>
+                </>
+              ) : (
+                <>
+                  <h1>Choose the plan<br />that launches your shop.</h1>
+                  <p>Opening and running a campus shop requires an active Basic or Pro subscription billed monthly through Paystack.</p>
+                </>
+              )}
               <div className="register-perks">
                 <div><span>01</span><p><b>Built for campus</b><small>Reach buyers across Covenant University.</small></p></div>
                 <div><span>02</span><p><b>Transparent billing</b><small>Commission rates are shown clearly before checkout.</small></p></div>
@@ -87,160 +136,327 @@ export default function SellerPlan({
           </div>
           <div className="auth-form-side auth-form-side-register">
             <div className="auth-form-wrap seller-plan-content">
-              <span className="eyebrow">YOUR SELLER PLAN</span>
-              <h2>{source === 'seller-admin' ? 'Manage your shop subscription' : 'Select a paid plan to open your shop'}</h2>
-              <p className="auth-subtitle">Both Basic and Pro renew monthly through Paystack. Without an active paid plan, shop access stays locked.</p>
-              {source === 'seller-admin' && currentTier !== 'none' && (
-                <p className="auth-subtitle">
-                  <a className="text-link" href={backToAdminHref}>&larr; Back to seller admin</a>
-                </p>
-              )}
-              {tierError && <div className="form-alert" role="alert">{tierError}</div>}
-
-              {inGracePeriod && (
-                <div className="seller-plan-alert-banner is-warning" role="alert">
-                  <Icon name="lock" size={17} />
-                  <div>
-                    <strong>
-                      Missed payment — {graceDaysRemaining || 7} {(graceDaysRemaining || 7) === 1 ? 'day' : 'days'} left before shop access is locked
-                    </strong>
-                    <p>
-                      Your {previousTier === 'pro' ? 'Pro' : 'Basic'} payment window passed, so your shop is temporarily running on the <b>Basic tier</b>
-                      {formattedGraceEnd ? ` until ${formattedGraceEnd}` : ' for 7 days'}.
-                      {hasArchivedProDesign
-                        ? ' Custom Store Editor styling has been archived (your logos, banners, images, and Basic accent color remain intact) and returns automatically when you renew Pro.'
-                        : ' Your logos, banners, images, and Basic accent color remain intact.'}{' '}
-                      Renew below before the grace period ends to prevent your shop from being locked.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {!inGracePeriod && hasLockedShop && (
-                <div className="seller-plan-alert-banner is-locked" role="status">
-                  <Icon name="lock" size={17} />
-                  <div>
-                    <strong>Your shop is currently locked and hidden from buyers</strong>
-                    <p>
-                      Your 7-day subscription grace period ended. Your storefront is hidden on the marketplace, while all of your active products remain purchasable as individual items (manageable under{' '}
-                      <Link className="text-link" href="/sell">Direct listings</Link>). Renew a Basic or Pro plan below to immediately unlock your shop
-                      {hasArchivedProDesign ? ' — renewing Pro also restores all of your saved custom Store Editor designs and promo tags.' : '.'}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="seller-plan-cards">
-                <article className={`seller-plan-card${currentTier === 'basic' || (currentTier === 'none' && preselectedTier === 'basic') ? ' is-current' : ''}`}>
-                  <div className="seller-plan-card-title">
-                    <span><Icon name="store" size={18} /></span>
-                    <div>
-                      <h3>Basic</h3>
-                      <small>
-                        {currentTier === 'basic' && planSelected
-                          ? 'Current plan'
-                          : inGracePeriod
-                            ? 'Temporary 7-day grace tier'
-                            : preselectedTier === 'basic'
-                              ? 'Selected during signup'
-                              : 'Essential storefront'}
-                      </small>
-                    </div>
-                  </div>
-                  <p className="seller-plan-price">₦{basicPrice.toLocaleString('en-NG')} <small>/ month</small></p>
-                  <ul>
-                    {(basicBenefits.length > 0 ? basicBenefits : [
-                      `Up to ${basicListingLimit} product listings`,
-                      `${formatPercent(basicCommissionPercentage)}% commission, split between buyer and seller`,
-                      'Standard storefront appearance (logo & accent color)',
-                      'Standard product cards (no promo tags)',
-                      'Standard seller profile (verified badge on Pro)',
-                      'Standard search & category placement',
-                    ]).map((item, idx) => <li key={idx}>{item}</li>)}
-                  </ul>
-                  <button
-                    type="button"
-                    className="button button-dark seller-plan-select"
-                    disabled={processing || !basicAvailable || (currentTier === 'basic' && planSelected) || currentTier === 'pro'}
-                    onClick={() => choose('basic')}
-                  >
-                    {basicForm.processing
-                      ? 'Connecting to Paystack…'
-                      : currentTier === 'basic' && planSelected
-                        ? 'Basic active'
-                        : currentTier === 'pro'
-                          ? 'Pro subscription active'
-                          : basicAvailable
-                            ? (inGracePeriod || hasLockedShop ? 'Renew on Basic' : 'Continue with Basic')
-                            : 'Basic checkout unavailable'}
-                    {(currentTier === 'none' || inGracePeriod) && basicAvailable && <Icon name="arrow-right" size={15} />}
-                  </button>
-                  {!basicAvailable && <small className="seller-plan-unavailable">Basic Paystack checkout is currently unavailable.</small>}
-                </article>
-
-                <article className={`seller-plan-card seller-plan-card-pro${currentTier === 'pro' || (currentTier === 'none' && preselectedTier === 'pro') ? ' is-current' : ''}`}>
-                  <span className="seller-plan-popular">PRO</span>
-                  <div className="seller-plan-card-title">
-                    <span><Icon name="sparkles" size={18} /></span>
-                    <div>
-                      <h3>Pro</h3>
-                      <small>{currentTier === 'pro' ? 'Current plan' : preselectedTier === 'pro' ? 'Selected during signup' : 'Grow your reach'}</small>
-                    </div>
-                  </div>
-                  <p className="seller-plan-price">₦{proPrice.toLocaleString('en-NG')} <small>/ month</small></p>
-                  <ul>
-                    {(proBenefits.length > 0 ? proBenefits : [
-                      'Unlimited product listings',
-                      'Full storefront editor access',
-                      'Featured / Top Vendor badges',
-                      'Homepage and category boost',
-                      'Product promo tags',
-                      `${formatPercent(proCommissionPercentage)}% commission, split between buyer and seller`,
-                    ]).map((item, idx) => <li key={idx}>{item}</li>)}
-                  </ul>
-                  <button
-                    type="button"
-                    className="button button-dark seller-plan-select"
-                    disabled={processing || !proAvailable || currentTier === 'pro'}
-                    onClick={() => choose('pro')}
-                  >
-                    {proForm.processing
-                      ? 'Connecting to Paystack…'
-                      : currentTier === 'pro'
-                        ? 'Pro active'
-                        : proAvailable
-                          ? (inGracePeriod || hasLockedShop
-                              ? (hasArchivedProDesign ? 'Renew Pro & restore design' : 'Renew on Pro')
-                              : currentTier === 'basic'
-                                ? 'Upgrade to Pro'
-                                : 'Continue with Pro')
-                          : 'Pro checkout unavailable'}
-                    {currentTier !== 'pro' && proAvailable && <Icon name="arrow-right" size={15} />}
-                  </button>
-                  {!proAvailable && <small className="seller-plan-unavailable">Pro checkout is currently unavailable.</small>}
-                </article>
+              <div className="seller-plan-mode-tabs" role="tablist" aria-label="Seller plan type">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isDirectMode}
+                  className={!isDirectMode ? 'is-active' : ''}
+                  onClick={() => setActiveMode('shop')}
+                >
+                  <Icon name="store" size={14} /> Shop plans (Basic &amp; Pro)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isDirectMode}
+                  className={isDirectMode ? 'is-active' : ''}
+                  onClick={() => setActiveMode('direct')}
+                >
+                  <Icon name="box" size={14} /> Direct seller (Free &amp; Plus)
+                </button>
               </div>
 
-              {currentTier === 'none' && !hasLockedShop && (
-                <div className="seller-plan-decline">
-                  <div>
-                    <strong>Prefer not to subscribe right now?</strong>
-                    <small>You will not have shop access, and you can list up to 10 individual items on Direct Free (20% split commission) or upgrade to Direct Plus for unlimited items.</small>
-                  </div>
-                  <button
-                    type="button"
-                    className="admin-button admin-button--outline"
-                    disabled={processing}
-                    onClick={() => choose('none')}
-                  >
-                    {declineForm.processing ? 'Continuing…' : 'Continue without a shop'}
-                  </button>
-                </div>
-              )}
+              {isDirectMode ? (
+                <>
+                  <span className="eyebrow">DIRECT SELLER PLANS</span>
+                  <h2>{source === 'sell' ? 'Manage your direct seller tier' : 'Compare Direct Free and Direct Plus'}</h2>
+                  <p className="auth-subtitle">Sell individual items without a storefront. Direct Free is ₦0/month up to {directFreeListingLimit} items; Direct Plus unlocks unlimited listings, lower split commission, and Campus Seller verification.</p>
+                  {(source === 'sell' || directPlusActive) && (
+                    <p className="auth-subtitle">
+                      <Link className="text-link" href="/sell">&larr; Back to direct listings</Link>
+                    </p>
+                  )}
+                  {tierError && <div className="form-alert" role="alert">{tierError}</div>}
 
-              <p className="seller-plan-footnote">
-                <Icon name="lock" size={13} /> Secure recurring payments are handled by Paystack. If a subscription is not active, shop creation and storefront management remain disabled.
-              </p>
+                  {directInGracePeriod && (
+                    <div className="seller-plan-alert-banner is-warning" role="alert">
+                      <Icon name="lock" size={17} />
+                      <div>
+                        <strong>
+                          Missed Direct Plus payment — {directGraceDaysRemaining || 7} {(directGraceDaysRemaining || 7) === 1 ? 'day' : 'days'} left before reverting to Free
+                        </strong>
+                        <p>
+                          Your Direct Plus payment window passed, so your unlimited listings, {formatPercent(directPlusCommissionPercentage)}% split commission, and verified badge stay active
+                          {formattedDirectGraceEnd ? ` until ${formattedDirectGraceEnd}` : ' for 7 days'}.
+                          Renew below before the grace period ends, or your account will revert to Direct Free (existing items remain live, new listings past {directFreeListingLimit} pause, and your verified badge pauses until renewal).
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="seller-plan-cards" aria-label="Direct seller plans">
+                    <article className={`seller-plan-card${(directCurrentTier === 'free' && !directInGracePeriod) || preselectedTier === 'direct_free' ? ' is-current' : ''}`}>
+                      <div className="seller-plan-card-title">
+                        <span><Icon name="box" size={18} /></span>
+                        <div>
+                          <h3>Free</h3>
+                          <small>
+                            {directCurrentTier === 'free' && !directInGracePeriod
+                              ? 'Current direct tier'
+                              : preselectedTier === 'direct_free'
+                                ? 'Selected during signup'
+                                : 'Start selling directly'}
+                          </small>
+                        </div>
+                      </div>
+                      <p className="seller-plan-price">₦0 <small>/ month</small></p>
+                      <ul>
+                        {(directFreeBenefits.length > 0 ? directFreeBenefits : [
+                          `Up to ${directFreeListingLimit} individual item listings`,
+                          `${formatPercent(directFreeCommissionPercentage)}% commission, split between buyer and seller`,
+                          'Standard seller profile (verified badge on Plus)',
+                          'Commission-free contact checkout (WhatsApp / phone)',
+                          'No monthly fee — upgrade to Direct Plus or a shop anytime',
+                        ]).map((item, idx) => <li key={idx}>{item}</li>)}
+                      </ul>
+                      <button
+                        type="button"
+                        className="button button-dark seller-plan-select"
+                        disabled={processing || directPlusActive}
+                        onClick={() => choose('direct_free')}
+                      >
+                        {directFreeForm.processing
+                          ? 'Opening workspace…'
+                          : directPlusActive
+                            ? 'Direct Plus active'
+                            : 'Continue with Free'}
+                        {!directPlusActive && <Icon name="arrow-right" size={15} />}
+                      </button>
+                    </article>
+
+                    <article className={`seller-plan-card seller-plan-card-pro${directPlusActive || directInGracePeriod || preselectedTier === 'direct_plus' ? ' is-current' : ''}`}>
+                      <span className="seller-plan-popular">PLUS</span>
+                      <div className="seller-plan-card-title">
+                        <span><Icon name="sparkles" size={18} /></span>
+                        <div>
+                          <h3>Plus</h3>
+                          <small>
+                            {directPlusActive
+                              ? 'Current direct tier'
+                              : directInGracePeriod
+                                ? '7-day renewal grace active'
+                                : preselectedTier === 'direct_plus'
+                                  ? 'Selected during signup'
+                                  : 'Unlimited & verified'}
+                          </small>
+                        </div>
+                      </div>
+                      <p className="seller-plan-price">₦{directPlusPrice.toLocaleString('en-NG')} <small>/ month</small></p>
+                      <ul>
+                        {(directPlusBenefits.length > 0 ? directPlusBenefits : [
+                          'Unlimited individual item listings',
+                          `${formatPercent(directPlusCommissionPercentage)}% lower commission, split between buyer and seller`,
+                          'Verified Campus Seller badge (@stu.cu.edu.ng or CU ID)',
+                          'Commission-free contact checkout (WhatsApp / phone)',
+                          'Direct Paystack card & bank transfer payouts',
+                        ]).map((item, idx) => <li key={idx}>{item}</li>)}
+                      </ul>
+                      <button
+                        type="button"
+                        className="button button-dark seller-plan-select"
+                        disabled={processing || !directPlusAvailable || directPlusActive}
+                        onClick={() => choose('direct_plus')}
+                      >
+                        {directPlusForm.processing
+                          ? 'Connecting to Paystack…'
+                          : directPlusActive
+                            ? 'Direct Plus active'
+                            : directPlusAvailable
+                              ? (directInGracePeriod ? 'Renew Direct Plus' : 'Upgrade to Plus')
+                              : 'Direct Plus checkout unavailable'}
+                        {!directPlusActive && directPlusAvailable && <Icon name="arrow-right" size={15} />}
+                      </button>
+                      {!directPlusAvailable && <small className="seller-plan-unavailable">Direct Plus Paystack plan code is not configured yet.</small>}
+                    </article>
+                  </div>
+
+                  <div className="seller-plan-decline">
+                    <div>
+                      <strong>Ready for your own campus storefront link?</strong>
+                      <small>Compare Basic (₦{basicPrice.toLocaleString('en-NG')}/mo) and Pro (₦{proPrice.toLocaleString('en-NG')}/mo) shop plans with custom storefronts &amp; Store Editor.</small>
+                    </div>
+                    <button
+                      type="button"
+                      className="admin-button admin-button--outline"
+                      onClick={() => setActiveMode('shop')}
+                    >
+                      Compare shop plans
+                    </button>
+                  </div>
+
+                  <p className="seller-plan-footnote">
+                    <Icon name="lock" size={13} /> Secure recurring payments are handled by Paystack. If Direct Plus expires after its 7-day grace window, existing listings stay live on Direct Free.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <span className="eyebrow">YOUR SELLER PLAN</span>
+                  <h2>{source === 'seller-admin' ? 'Manage your shop subscription' : 'Select a paid plan to open your shop'}</h2>
+                  <p className="auth-subtitle">Both Basic and Pro renew monthly through Paystack. Without an active paid plan, shop access stays locked.</p>
+                  {source === 'seller-admin' && currentTier !== 'none' && (
+                    <p className="auth-subtitle">
+                      <a className="text-link" href={backToAdminHref}>&larr; Back to seller admin</a>
+                    </p>
+                  )}
+                  {tierError && <div className="form-alert" role="alert">{tierError}</div>}
+
+                  {inGracePeriod && (
+                    <div className="seller-plan-alert-banner is-warning" role="alert">
+                      <Icon name="lock" size={17} />
+                      <div>
+                        <strong>
+                          Missed payment — {graceDaysRemaining || 7} {(graceDaysRemaining || 7) === 1 ? 'day' : 'days'} left before shop access is locked
+                        </strong>
+                        <p>
+                          Your {previousTier === 'pro' ? 'Pro' : 'Basic'} payment window passed, so your shop is temporarily running on the <b>Basic tier</b>
+                          {formattedGraceEnd ? ` until ${formattedGraceEnd}` : ' for 7 days'}.
+                          {hasArchivedProDesign
+                            ? ' Custom Store Editor styling has been archived (your logos, banners, images, and Basic accent color remain intact) and returns automatically when you renew Pro.'
+                            : ' Your logos, banners, images, and Basic accent color remain intact.'}{' '}
+                          Renew below before the grace period ends to prevent your shop from being locked.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {!inGracePeriod && hasLockedShop && (
+                    <div className="seller-plan-alert-banner is-locked" role="status">
+                      <Icon name="lock" size={17} />
+                      <div>
+                        <strong>Your shop is currently locked and hidden from buyers</strong>
+                        <p>
+                          Your 7-day subscription grace period ended. Your storefront is hidden on the marketplace, while all of your active products remain purchasable as individual items (manageable under{' '}
+                          <Link className="text-link" href="/sell">Direct listings</Link>). Renew a Basic or Pro plan below to immediately unlock your shop
+                          {hasArchivedProDesign ? ' — renewing Pro also restores all of your saved custom Store Editor designs and promo tags.' : '.'}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="seller-plan-cards">
+                    <article className={`seller-plan-card${currentTier === 'basic' || (currentTier === 'none' && preselectedTier === 'basic') ? ' is-current' : ''}`}>
+                      <div className="seller-plan-card-title">
+                        <span><Icon name="store" size={18} /></span>
+                        <div>
+                          <h3>Basic</h3>
+                          <small>
+                            {currentTier === 'basic' && planSelected
+                              ? 'Current plan'
+                              : inGracePeriod
+                                ? 'Temporary 7-day grace tier'
+                                : preselectedTier === 'basic'
+                                  ? 'Selected during signup'
+                                  : 'Essential storefront'}
+                          </small>
+                        </div>
+                      </div>
+                      <p className="seller-plan-price">₦{basicPrice.toLocaleString('en-NG')} <small>/ month</small></p>
+                      <ul>
+                        {(basicBenefits.length > 0 ? basicBenefits : [
+                          `Up to ${basicListingLimit} product listings`,
+                          `${formatPercent(basicCommissionPercentage)}% commission, split between buyer and seller`,
+                          'Standard storefront appearance (logo & accent color)',
+                          'Standard product cards (no promo tags)',
+                          'Standard seller profile (verified badge on Pro)',
+                          'Standard search & category placement',
+                        ]).map((item, idx) => <li key={idx}>{item}</li>)}
+                      </ul>
+                      <button
+                        type="button"
+                        className="button button-dark seller-plan-select"
+                        disabled={processing || !basicAvailable || (currentTier === 'basic' && planSelected) || currentTier === 'pro'}
+                        onClick={() => choose('basic')}
+                      >
+                        {basicForm.processing
+                          ? 'Connecting to Paystack…'
+                          : currentTier === 'basic' && planSelected
+                            ? 'Basic active'
+                            : currentTier === 'pro'
+                              ? 'Pro subscription active'
+                              : basicAvailable
+                                ? (inGracePeriod || hasLockedShop ? 'Renew on Basic' : 'Continue with Basic')
+                                : 'Basic checkout unavailable'}
+                        {(currentTier === 'none' || inGracePeriod) && basicAvailable && <Icon name="arrow-right" size={15} />}
+                      </button>
+                      {!basicAvailable && <small className="seller-plan-unavailable">Basic Paystack checkout is currently unavailable.</small>}
+                    </article>
+
+                    <article className={`seller-plan-card seller-plan-card-pro${currentTier === 'pro' || (currentTier === 'none' && preselectedTier === 'pro') ? ' is-current' : ''}`}>
+                      <span className="seller-plan-popular">PRO</span>
+                      <div className="seller-plan-card-title">
+                        <span><Icon name="sparkles" size={18} /></span>
+                        <div>
+                          <h3>Pro</h3>
+                          <small>{currentTier === 'pro' ? 'Current plan' : preselectedTier === 'pro' ? 'Selected during signup' : 'Grow your reach'}</small>
+                        </div>
+                      </div>
+                      <p className="seller-plan-price">₦{proPrice.toLocaleString('en-NG')} <small>/ month</small></p>
+                      <ul>
+                        {(proBenefits.length > 0 ? proBenefits : [
+                          'Unlimited product listings',
+                          'Full storefront editor access',
+                          'Featured / Top Vendor badges',
+                          'Homepage and category boost',
+                          'Product promo tags',
+                          `${formatPercent(proCommissionPercentage)}% commission, split between buyer and seller`,
+                        ]).map((item, idx) => <li key={idx}>{item}</li>)}
+                      </ul>
+                      <button
+                        type="button"
+                        className="button button-dark seller-plan-select"
+                        disabled={processing || !proAvailable || currentTier === 'pro'}
+                        onClick={() => choose('pro')}
+                      >
+                        {proForm.processing
+                          ? 'Connecting to Paystack…'
+                          : currentTier === 'pro'
+                            ? 'Pro active'
+                            : proAvailable
+                              ? (inGracePeriod || hasLockedShop
+                                  ? (hasArchivedProDesign ? 'Renew Pro & restore design' : 'Renew on Pro')
+                                  : currentTier === 'basic'
+                                    ? 'Upgrade to Pro'
+                                    : 'Continue with Pro')
+                              : 'Pro checkout unavailable'}
+                        {currentTier !== 'pro' && proAvailable && <Icon name="arrow-right" size={15} />}
+                      </button>
+                      {!proAvailable && <small className="seller-plan-unavailable">Pro checkout is currently unavailable.</small>}
+                    </article>
+                  </div>
+
+                  {currentTier === 'none' && !hasLockedShop && (
+                    <div className="seller-plan-decline">
+                      <div>
+                        <strong>Prefer not to open a shop right now?</strong>
+                        <small>Compare Direct Free (up to {directFreeListingLimit} items, {formatPercent(directFreeCommissionPercentage)}% split) and Direct Plus (unlimited &amp; verified, ₦{directPlusPrice.toLocaleString('en-NG')}/mo).</small>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        <button
+                          type="button"
+                          className="admin-button admin-button--outline"
+                          disabled={processing}
+                          onClick={() => setActiveMode('direct')}
+                        >
+                          View direct plans
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-button admin-button--outline"
+                          disabled={processing}
+                          onClick={() => choose('none')}
+                        >
+                          {declineForm.processing ? 'Continuing…' : 'Continue without a shop'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="seller-plan-footnote">
+                    <Icon name="lock" size={13} /> Secure recurring payments are handled by Paystack. If a subscription is not active, shop creation and storefront management remain disabled.
+                  </p>
+                </>
+              )}
             </div>
           </div>
         </div>

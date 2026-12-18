@@ -153,6 +153,11 @@ class StandaloneSellingController extends Controller
 
         $limit = $user->directListingLimit();
         $directTier = $user->effectiveDirectTier();
+        $directInGrace = $user->isInDirectGracePeriod();
+        $directGrace = $directInGrace && $user->direct_subscription_grace_ends_at ? [
+            'endsAt' => $user->direct_subscription_grace_ends_at->toIso8601String(),
+            'daysRemaining' => max(1, (int) ceil(now()->diffInSeconds($user->direct_subscription_grace_ends_at, false) / 86400)),
+        ] : null;
         $lockedStores = $user->stores()
             ->where('is_demo', false)
             ->whereNotNull('locked_at')
@@ -182,6 +187,7 @@ class StandaloneSellingController extends Controller
                 'plusAvailable' => $paystack->isDirectPlusCheckoutAvailable(),
                 'verificationStatus' => $user->direct_verification_status ?: 'unverified',
                 'verified' => $user->isDirectVerified(),
+                'grace' => $directGrace,
             ],
             'categories' => Store::CATEGORIES,
             'campusZones' => Store::CAMPUS_ZONES,
