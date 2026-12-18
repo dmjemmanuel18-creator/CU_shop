@@ -16,6 +16,21 @@ class EnsureActiveShopPlan
             abort(401);
         }
 
+        if ($user->isAdmin()) {
+            if (
+                $user->hasTwoFactorEnabled()
+                && (int) $request->session()->get('admin_2fa_verified_user_id') !== (int) $user->id
+            ) {
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => 'Two-factor authentication is required.'], 403);
+                }
+
+                return redirect()->route('admin.2fa.show');
+            }
+
+            return $next($request);
+        }
+
         if ($user->role !== 'vendor') {
             abort(403);
         }

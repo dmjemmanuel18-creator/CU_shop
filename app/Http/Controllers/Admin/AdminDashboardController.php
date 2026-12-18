@@ -22,9 +22,9 @@ class AdminDashboardController extends Controller
                 (SELECT COUNT(*) FROM users) AS total_users,
                 (SELECT COUNT(*) FROM users WHERE role = 'vendor') AS vendors_count,
                 (SELECT COUNT(*) FROM users WHERE is_suspended = 1) AS suspended_users,
-                (SELECT COUNT(*) FROM stores INNER JOIN users ON users.id = stores.user_id WHERE stores.is_active = 1 AND stores.status = 'active' AND stores.suspended_at IS NULL AND users.is_suspended = 0) AS active_stores,
-                (SELECT COUNT(*) FROM stores) AS total_stores,
-                (SELECT COUNT(*) FROM stores WHERE billing_tier = 'paid') AS pro_stores,
+                (SELECT COUNT(*) FROM stores INNER JOIN users ON users.id = stores.user_id WHERE stores.is_active = 1 AND stores.status = 'active' AND stores.is_demo = 0 AND stores.suspended_at IS NULL AND users.is_suspended = 0) AS active_stores,
+                (SELECT COUNT(*) FROM stores WHERE is_demo = 0) AS total_stores,
+                (SELECT COUNT(*) FROM stores WHERE billing_tier = 'paid' AND is_demo = 0) AS pro_stores,
                 (SELECT COUNT(*) FROM products WHERE is_active = 1 AND moderation_status != 'hidden') AS active_products,
                 (SELECT COUNT(*) FROM orders) AS total_orders
         ");

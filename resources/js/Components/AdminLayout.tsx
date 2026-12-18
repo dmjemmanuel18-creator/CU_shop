@@ -12,13 +12,14 @@ export type AdminStore = {
   slug: string;
   status: string;
   isActive: boolean;
+  isDemo?: boolean;
   verificationStatus: string;
   billingTier?: 'basic' | 'paid' | 'free';
   productsCount: number;
   ordersCount: number;
 };
 
-export type ActiveAdminStore = Pick<AdminStore, 'id' | 'name' | 'slug' | 'status' | 'isActive' | 'verificationStatus'> & {
+export type ActiveAdminStore = Pick<AdminStore, 'id' | 'name' | 'slug' | 'status' | 'isActive' | 'isDemo' | 'verificationStatus'> & {
   billingTier: 'basic' | 'paid' | 'free';
   category: string;
   tagline: string | null;
@@ -132,10 +133,14 @@ export default function AdminLayout({ title, active, stores, activeStore, action
     if (!popup) window.location.assign(storeHref('/seller-admin/design'));
     else popup.focus();
   };
-  const isLive = activeStore.isActive && activeStore.status === 'active';
-  const statusLabel = activeStore.verificationStatus === 'verified'
-    ? 'Verified'
-    : activeStore.status === 'draft' ? 'Draft' : 'Pending review';
+  const isDemo = Boolean(activeStore.isDemo);
+  const isPlatformAdmin = auth.user?.role === 'admin';
+  const isLive = !isDemo && activeStore.isActive && activeStore.status === 'active';
+  const statusLabel = isDemo
+    ? 'Demo · Hidden'
+    : activeStore.verificationStatus === 'verified'
+      ? 'Verified'
+      : activeStore.status === 'draft' ? 'Draft' : 'Pending review';
 
   return (
     <div className="admin-shell">
@@ -167,18 +172,25 @@ export default function AdminLayout({ title, active, stores, activeStore, action
         <nav className="admin-nav" aria-label="Seller admin">
           {navGroups.map((group) => <section className="admin-nav-group" key={group.label}>
             <div className="admin-nav-label">{group.label}</div>
-            {group.links.map((item) => item.key === 'design' && activeStore.billingTier === 'paid' ? <a key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} aria-current={active === item.key ? 'page' : undefined} href={storeHref(item.href)} onClick={openShopEditor}>
-              <Icon name={item.icon as never} size={18} /><span>{activeStore.billingTier === 'paid' ? item.label : 'Store appearance'}</span>
-            </a> : <Link key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} aria-current={active === item.key ? 'page' : undefined} href={item.key === 'plan' ? planHref : storeHref(item.href)} onClick={() => setMobileOpen(false)}>
-              <Icon name={item.icon as never} size={18} /><span>{item.key === 'design' && activeStore.billingTier !== 'paid' ? 'Store appearance' : item.key === 'plan' && activeStore.billingTier !== 'paid' ? 'Upgrade to Pro' : item.label}</span>
-              {item.key === 'orders' && stores.length > 0 && activeStore.ordersCount > 0 && <small>{activeStore.ordersCount}</small>}
-            </Link>)}
+            {group.links
+              .filter((item) => !(isPlatformAdmin && isDemo && item.key === 'plan'))
+              .map((item) => item.key === 'design' && activeStore.billingTier === 'paid' ? <a key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} aria-current={active === item.key ? 'page' : undefined} href={storeHref(item.href)} onClick={openShopEditor}>
+                <Icon name={item.icon as never} size={18} /><span>{activeStore.billingTier === 'paid' ? item.label : 'Store appearance'}</span>
+              </a> : <Link key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} aria-current={active === item.key ? 'page' : undefined} href={item.key === 'plan' ? planHref : storeHref(item.href)} onClick={() => setMobileOpen(false)}>
+                <Icon name={item.icon as never} size={18} /><span>{item.key === 'design' && activeStore.billingTier !== 'paid' ? 'Store appearance' : item.key === 'plan' && activeStore.billingTier !== 'paid' ? 'Upgrade to Pro' : item.label}</span>
+                {item.key === 'orders' && stores.length > 0 && activeStore.ordersCount > 0 && <small>{activeStore.ordersCount}</small>}
+              </Link>)}
           </section>)}
         </nav>
 
         <div className="admin-sidebar-bottom">
-          <a className="admin-nav-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer"><Icon name="external" size={18} /><span>View storefront</span></a>
-          <Link className="admin-nav-link" href="/stores/create?new=1"><Icon name="plus" size={18} /><span>Open another shop</span></Link>
+          {isPlatformAdmin && (
+            <Link className="admin-nav-link" href="/admin"><Icon name="shield-check" size={18} /><span>Platform Admin</span></Link>
+          )}
+          <a className="admin-nav-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer"><Icon name="external" size={18} /><span>{isDemo ? 'Preview demo store' : 'View storefront'}</span></a>
+          {!isPlatformAdmin && (
+            <Link className="admin-nav-link" href="/stores/create?new=1"><Icon name="plus" size={18} /><span>Open another shop</span></Link>
+          )}
           <div className="admin-account">
             <span className="admin-account-avatar">{(auth.user?.name ?? 'S').slice(0, 1).toUpperCase()}</span>
             <Link className="admin-account-copy" href="/profile"><strong>{auth.user?.name ?? 'Seller account'}</strong><small>Profile & account</small></Link>
@@ -191,10 +203,21 @@ export default function AdminLayout({ title, active, stores, activeStore, action
         <header className="admin-topbar">
           <button ref={mobileMenuBtnRef} className="admin-mobile-menu" type="button" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Icon name="menu" size={21} /></button>
           <button ref={searchTriggerRef} className="admin-command-trigger" type="button" onClick={() => setSearchOpen(true)}><Icon name="search" size={17} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
-          <div className="admin-topbar-actions"><NotificationBell /><span className="admin-status-pill is-live"><Icon name={activeStore.billingTier === 'paid' ? 'sparkles' : 'store'} size={13} />{activeStore.billingTier === 'paid' ? 'Pro' : 'Basic'}</span><span className={`admin-status-pill ${isLive ? 'is-live' : 'is-draft'}`}><i />{isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">View store <Icon name="external" size={15} /></a></div>
+          <div className="admin-topbar-actions"><NotificationBell /><span className="admin-status-pill is-live"><Icon name={activeStore.billingTier === 'paid' ? 'sparkles' : 'store'} size={13} />{activeStore.billingTier === 'paid' ? 'Pro' : 'Basic'}</span><span className={`admin-status-pill ${isDemo ? 'is-demo' : isLive ? 'is-live' : 'is-draft'}`}><i />{isDemo ? 'Demo · Hidden' : isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">{isDemo ? 'Preview demo' : 'View store'} <Icon name="external" size={15} /></a></div>
         </header>
 
         <div className="admin-page-wrap">
+          {isDemo && (
+            <div className="admin-demo-banner" role="status">
+              <div className="admin-demo-banner-copy">
+                <Icon name="shield-check" size={16} />
+                <span><strong>Admin testing sandbox:</strong> This demo shop and its products are hidden from the public marketplace and return 404 to non-admin visitors.</span>
+              </div>
+              {isPlatformAdmin && (
+                <Link className="admin-button admin-button--outline" href="/admin">Back to Platform Admin</Link>
+              )}
+            </div>
+          )}
           <div className="admin-page-heading">
             <div><div className="admin-eyebrow">{activeStore.name}</div><h1>{title}</h1></div>
             {actions && <div className="admin-heading-actions">{actions}</div>}

@@ -320,10 +320,16 @@ export default function SiteLayout({ title, headerVariant, children, description
                       )
                     )}
                     {auth.user.role === 'admin' && (
-                      <Link className="nav-account-item" href="/admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
-                        <Icon name="shield-check" size={15} />
-                        <span>Admin console</span>
-                      </Link>
+                      <>
+                        <Link className="nav-account-item" href="/admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                          <Icon name="shield-check" size={15} />
+                          <span>Admin console</span>
+                        </Link>
+                        <Link className="nav-account-item" href="/seller-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                          <Icon name="store" size={15} />
+                          <span>Seller admin (Demo)</span>
+                        </Link>
+                      </>
                     )}
                     <div className="nav-account-divider" role="separator" />
                     <button
@@ -436,7 +442,10 @@ export default function SiteLayout({ title, headerVariant, children, description
                     )
                   )}
                   {auth.user.role === 'admin' && (
-                    <Link href="/admin" onClick={() => setMobileNavOpen(false)}>Admin console</Link>
+                    <>
+                      <Link href="/admin" onClick={() => setMobileNavOpen(false)}>Admin console</Link>
+                      <Link href="/seller-admin" onClick={() => setMobileNavOpen(false)}>Seller admin (Demo)</Link>
+                    </>
                   )}
                   <button
                     type="button"

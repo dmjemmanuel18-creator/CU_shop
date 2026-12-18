@@ -161,6 +161,7 @@ class Store extends Model
         'cover_image_path',
         'landing_card_image_path',
         'is_active',
+        'is_demo',
         'suspended_at',
         'suspension_reason',
     ];
@@ -187,6 +188,7 @@ class Store extends Model
     {
         return [
             'is_active' => 'boolean',
+            'is_demo' => 'boolean',
             'subcategories' => 'array',
             'delivery_zones' => 'array',
             'free_delivery_threshold' => 'decimal:2',
@@ -289,6 +291,7 @@ class Store extends Model
     {
         return $query->where('stores.is_active', true)
             ->where('stores.status', 'active')
+            ->where('stores.is_demo', false)
             ->whereNull('stores.suspended_at')
             ->whereHas('user', fn (Builder $user) => $user->where('is_suspended', false));
     }

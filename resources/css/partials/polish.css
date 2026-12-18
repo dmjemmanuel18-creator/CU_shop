@@ -2426,6 +2426,45 @@ h1.platform-topbar-title {
     color: #9a3412;
 }
 
+/* 17. Admin Demo Sandbox Banner & Status Pill */
+.admin-status-pill.is-demo {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f5d08a;
+}
+
+.admin-status-pill.is-demo i {
+    background: #d97706;
+}
+
+.admin-demo-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 18px;
+    margin-bottom: 18px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: #fffbeb;
+    border: 1px solid #f5d08a;
+    color: #78350f;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.admin-demo-banner-copy {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.admin-demo-banner-copy .site-icon {
+    color: #b45309;
+    flex-shrink: 0;
+}
+
+
 
 
 

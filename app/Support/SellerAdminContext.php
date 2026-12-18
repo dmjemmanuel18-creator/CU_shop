@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Store;
+use App\Services\AdminDemoStoreService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -13,11 +14,20 @@ class SellerAdminContext
         $user = $request->user();
         abort_unless($user, 401);
 
+        $demoStore = null;
+        if ($user->isAdmin()) {
+            $demoStore = app(AdminDemoStoreService::class)->ensureFor($user);
+        }
+
         $stores = $user->accessibleStores();
         $slug = trim((string) $request->query('store', ''));
 
         if ($slug !== '') {
             return $stores->where('slug', $slug)->firstOrFail();
+        }
+
+        if ($demoStore) {
+            return $demoStore;
         }
 
         $store = $stores->latest()->first();
@@ -52,6 +62,7 @@ class SellerAdminContext
                 'slug' => $store->slug,
                 'status' => $store->status,
                 'isActive' => (bool) $store->is_active,
+                'isDemo' => (bool) $store->is_demo,
                 'verificationStatus' => $store->verification_status,
                 'billingTier' => $store->billing_tier,
                 'productsCount' => (int) $store->products_count,
@@ -63,6 +74,7 @@ class SellerAdminContext
                 'slug' => $activeStore->slug,
                 'status' => $activeStore->status,
                 'isActive' => (bool) $activeStore->is_active,
+                'isDemo' => (bool) $activeStore->is_demo,
                 'verificationStatus' => $activeStore->verification_status,
                 'billingTier' => $activeStore->billing_tier,
                 'category' => $activeStore->category,

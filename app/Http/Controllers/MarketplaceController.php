@@ -296,6 +296,7 @@ class MarketplaceController extends Controller
                     $storeProduct->whereNotNull('products.store_id')
                         ->where('stores.is_active', true)
                         ->where('stores.status', 'active')
+                        ->where('stores.is_demo', false)
                         ->whereNull('stores.suspended_at')
                         ->where('store_owners.is_suspended', false);
                 })->orWhere(function ($standaloneProduct) {

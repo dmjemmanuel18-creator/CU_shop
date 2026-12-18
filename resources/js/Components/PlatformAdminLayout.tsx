@@ -184,6 +184,7 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
         </nav>
 
         <div className="admin-sidebar-bottom">
+          <Link className="admin-nav-link" href="/seller-admin"><Icon name="store" size={18} /><span>Seller Admin (Demo)</span></Link>
           <Link className="admin-nav-link" href="/explore"><Icon name="external" size={18} /><span>Marketplace</span></Link>
           <div className="admin-account">
             <span className="admin-account-avatar">{(auth.user?.name ?? 'A').slice(0, 1).toUpperCase()}</span>

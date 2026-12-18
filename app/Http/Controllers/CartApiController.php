@@ -105,9 +105,14 @@ class CartApiController extends Controller
             $entries,
         ))));
 
+        $isAdmin = $request->user()->isAdmin();
         $productsById = Product::where('is_active', true)
             ->where('moderation_status', '!=', 'hidden')
             ->whereIn('id', $productIds)
+            ->when(! $isAdmin, fn ($q) => $q->where(function ($sub) {
+                $sub->whereNull('store_id')
+                    ->orWhereHas('store', fn ($store) => $store->where('is_demo', false));
+            }))
             ->get()
             ->keyBy('id');
 
