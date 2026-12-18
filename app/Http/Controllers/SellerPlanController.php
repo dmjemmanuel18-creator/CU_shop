@@ -167,7 +167,7 @@ class SellerPlanController extends Controller
             if ($user->hasActiveDirectPlusPlan() && ! $user->isInDirectGracePeriod()) {
                 $request->session()->forget(['post_activation_sell_standalone', 'post_activation_direct_plan']);
 
-                return redirect()->route('sell.index')
+                return redirect()->route('direct-admin.home')
                     ->with('status', 'Your Direct Plus plan is already active.');
             }
 
@@ -293,8 +293,8 @@ class SellerPlanController extends Controller
         ) {
             $request->session()->forget(['post_activation_sell_standalone', 'post_activation_direct_plan', 'seller_plan_source', 'seller_plan_store_slug']);
 
-            return redirect()->route('sell.index')
-                ->with('status', 'Your Direct Plus plan is active! Unlimited listings, lower split commission, and Campus Seller verification are now unlocked.');
+            return redirect()->route('direct-admin.home')
+                ->with('status', 'Your Direct Plus plan is active! Welcome to your Direct Plus Seller Admin.');
         }
 
         if ($authenticatedSeller?->role === 'vendor' && ! str_starts_with($reference, 'CS-DPLUS-') && (
@@ -394,8 +394,8 @@ class SellerPlanController extends Controller
                     'seller_plan_store_slug',
                 ]);
 
-                return redirect()->route('sell.index')
-                    ->with('status', 'Your Direct Plus plan is active! Unlimited listings, lower split commission, and Campus Seller verification are now unlocked.');
+                return redirect()->route('direct-admin.home')
+                    ->with('status', 'Your Direct Plus plan is active! Welcome to your Direct Plus Seller Admin.');
             }
 
             return $this->afterPlanActivation($request, $user, $tier, $transaction);
@@ -404,8 +404,8 @@ class SellerPlanController extends Controller
             $refreshedSeller = $authenticatedSeller?->fresh();
             if ($refreshedSeller instanceof User && $refreshedSeller->role === 'vendor') {
                 if (str_starts_with($reference, 'CS-DPLUS-') && $refreshedSeller->hasActiveDirectPlusPlan() && ! $refreshedSeller->isInDirectGracePeriod()) {
-                    return redirect()->route('sell.index')
-                        ->with('status', 'Your Direct Plus plan is active! Unlimited listings, lower split commission, and Campus Seller verification are now unlocked.');
+                    return redirect()->route('direct-admin.home')
+                        ->with('status', 'Your Direct Plus plan is active! Welcome to your Direct Plus Seller Admin.');
                 }
                 if (! str_starts_with($reference, 'CS-DPLUS-') && $refreshedSeller->hasActiveShopPlan()) {
                     $activeTier = $refreshedSeller->hasActiveProPlan() ? 'paid' : 'basic';

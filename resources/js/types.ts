@@ -7,6 +7,7 @@ export interface UserSummary {
   role: string;
   storeSlug?: string | null;
   hasLockedStore?: boolean;
+  hasDirectPlus?: boolean;
   inGracePeriod?: boolean;
   emailVerified?: boolean;
   twoFactorEnabled?: boolean;

@@ -302,15 +302,23 @@ export default function SiteLayout({ title, headerVariant, children, description
                     </Link>
                     {isPublicPage && auth.user.role === 'vendor' && (
                       auth.user.storeSlug ? (
-                        <Link className="nav-account-item" href="/seller-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
-                          <Icon name="store" size={15} />
-                          <span>Seller dashboard</span>
-                        </Link>
+                        <>
+                          <Link className="nav-account-item" href="/seller-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                            <Icon name="store" size={15} />
+                            <span>Seller dashboard</span>
+                          </Link>
+                          {auth.user.hasDirectPlus && (
+                            <Link className="nav-account-item" href="/direct-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                              <Icon name="sparkles" size={15} />
+                              <span>Direct Plus Admin</span>
+                            </Link>
+                          )}
+                        </>
                       ) : (
                         <>
-                          <Link className="nav-account-item" href="/sell" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
-                            <Icon name="box" size={15} />
-                            <span>Direct listings</span>
+                          <Link className="nav-account-item" href={auth.user.hasDirectPlus ? '/direct-admin' : '/sell'} role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                            <Icon name={auth.user.hasDirectPlus ? 'sparkles' : 'box'} size={15} />
+                            <span>{auth.user.hasDirectPlus ? 'Direct Plus Admin' : 'Direct listings'}</span>
                           </Link>
                           <Link className="nav-account-item" href={auth.user.hasLockedStore ? '/seller-plan?from=seller-admin' : '/seller-plan?from=register'} role="menuitem" onClick={() => setAccountMenuOpen(false)}>
                             <Icon name={auth.user.hasLockedStore ? 'lock' : 'store'} size={15} />
@@ -433,10 +441,17 @@ export default function SiteLayout({ title, headerVariant, children, description
                   <Link href="/notifications" onClick={() => setMobileNavOpen(false)}>Notifications</Link>
                   {isPublicPage && auth.user.role === 'vendor' && (
                     auth.user.storeSlug ? (
-                      <Link href="/seller-admin" onClick={() => setMobileNavOpen(false)}>Seller dashboard</Link>
+                      <>
+                        <Link href="/seller-admin" onClick={() => setMobileNavOpen(false)}>Seller dashboard</Link>
+                        {auth.user.hasDirectPlus && (
+                          <Link href="/direct-admin" onClick={() => setMobileNavOpen(false)}>Direct Plus Admin</Link>
+                        )}
+                      </>
                     ) : (
                       <>
-                        <Link href="/sell" onClick={() => setMobileNavOpen(false)}>Direct listings</Link>
+                        <Link href={auth.user.hasDirectPlus ? '/direct-admin' : '/sell'} onClick={() => setMobileNavOpen(false)}>
+                          {auth.user.hasDirectPlus ? 'Direct Plus Admin' : 'Direct listings'}
+                        </Link>
                         <Link href={auth.user.hasLockedStore ? '/seller-plan?from=seller-admin' : '/seller-plan?from=register'} onClick={() => setMobileNavOpen(false)}>
                           {auth.user.hasLockedStore ? 'Unlock shop' : 'Open a shop'}
                         </Link>
@@ -603,10 +618,23 @@ export default function SiteLayout({ title, headerVariant, children, description
                       <li><Link className={isActivePath('/profile') ? 'is-current' : undefined} aria-current={isActivePath('/profile') ? 'page' : undefined} href="/profile">Account profile</Link></li>
                       {auth.user.role === 'vendor' && (
                         auth.user.storeSlug ? (
-                          <li><Link href="/seller-admin">Seller dashboard</Link></li>
+                          <>
+                            <li><Link href="/seller-admin">Seller dashboard</Link></li>
+                            {auth.user.hasDirectPlus && (
+                              <li><Link href="/direct-admin">Direct Plus Admin</Link></li>
+                            )}
+                          </>
                         ) : (
                           <>
-                            <li><Link className={isActivePath('/sell') ? 'is-current' : undefined} aria-current={isActivePath('/sell') ? 'page' : undefined} href="/sell">Direct listings</Link></li>
+                            <li>
+                              <Link
+                                className={isActivePath(auth.user.hasDirectPlus ? '/direct-admin' : '/sell') ? 'is-current' : undefined}
+                                aria-current={isActivePath(auth.user.hasDirectPlus ? '/direct-admin' : '/sell') ? 'page' : undefined}
+                                href={auth.user.hasDirectPlus ? '/direct-admin' : '/sell'}
+                              >
+                                {auth.user.hasDirectPlus ? 'Direct Plus Admin' : 'Direct listings'}
+                              </Link>
+                            </li>
                             {auth.user.hasLockedStore && (
                               <li><Link href="/seller-plan?from=seller-admin">Unlock shop</Link></li>
                             )}

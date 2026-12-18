@@ -1,0 +1,1026 @@
+import { Link, router, useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
+import AccessibleDialog from '../../Components/AccessibleDialog';
+import DirectAdminLayout, { type DirectWorkspaceMeta } from '../../Components/DirectAdminLayout';
+import Icon from '../../Components/Icon';
+import PaginationControls from '../../Components/PaginationControls';
+import { formatNaira, formatPercent } from '../../lib/format';
+import type { PaginatedData } from '../../types';
+
+type SpecificationDraft = { label: string; value: string };
+type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
+type GalleryImage = { id: number; url: string; isPrimary: boolean };
+
+interface DirectProduct {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  specifications?: SpecificationDraft[];
+  usefulInfo?: string | null;
+  category: string;
+  price: number;
+  stock: number;
+  lowStockThreshold: number;
+  imageUrl: string | null;
+  images?: GalleryImage[];
+  active: boolean;
+  variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[];
+}
+
+interface DirectOrder {
+  id: number;
+  orderNumber: string;
+  buyerName: string;
+  buyerPhone: string;
+  status: string;
+  paymentStatus: string;
+  paymentMethod: string;
+  total: number;
+  amountPaid: number;
+  fulfillmentType: string;
+  pickupLocation: string | null;
+  createdAt: string | null;
+  items: { name: string; variantName: string | null; quantity: number; lineTotal: number }[];
+}
+
+interface PayoutSummary {
+  summary: {
+    grossSales: number;
+    buyerVatCollected: number;
+    platformCommission: number;
+    sellerCommissionShare: number;
+    paystackFees: number;
+    refundsTotal: number;
+    estimatedNetSellerPayout: number;
+    commissionRate: number;
+    subaccountConnected: boolean;
+    bankName: string | null;
+    accountLastFour: string | null;
+  };
+  ledger: {
+    id: number;
+    orderNumber: string;
+    total: number;
+    paymentTotal: number;
+    buyerVat: number;
+    sellerCommissionShare: number;
+    paymentFee: number;
+    status: string;
+    paidAt: string | null;
+  }[];
+}
+
+interface VerificationInfo {
+  status: string;
+  verified: boolean;
+  eligible: boolean;
+  note: string | null;
+  verifiedAt: string | null;
+  defaultMatric: string;
+  studentEmailDomains: string[];
+  documentTypes: Record<string, string>;
+  latestRequest: {
+    id: number;
+    method: string;
+    status: string;
+    studentEmail: string | null;
+    documentType: string | null;
+    reviewNote: string | null;
+    createdAt: string | null;
+  } | null;
+}
+
+interface SellerSettings {
+  phone: string | null;
+  whatsappNumber: string | null;
+  campusZone: string | null;
+  offersPickup: boolean;
+  pickupLocation: string | null;
+  subaccountConnected: boolean;
+  bankName: string | null;
+  payoutAccountName: string | null;
+  payoutAccountLastFour: string | null;
+}
+
+interface Props {
+  section: 'home' | 'products' | 'orders' | 'payouts' | 'verification' | 'settings';
+  directWorkspace: DirectWorkspaceMeta;
+  stats?: {
+    products: number;
+    activeProducts: number;
+    orders: number;
+    pendingOrders: number;
+    paidOrders: number;
+    onlineSales: number;
+    estimatedNetPayout: number;
+  };
+  setup?: {
+    hasProducts: boolean;
+    isVerified: boolean;
+    hasContactOrPayout: boolean;
+  };
+  recentOrders?: {
+    id: number;
+    orderNumber: string;
+    buyerName: string;
+    status: string;
+    paymentStatus: string;
+    paymentMethod: string;
+    total: number;
+    itemsCount: number;
+    createdAt: string | null;
+  }[];
+  lowStockProducts?: {
+    id: number;
+    name: string;
+    slug: string;
+    stock: number;
+    lowStockThreshold: number;
+    price: number;
+  }[];
+  products?: PaginatedData<DirectProduct>;
+  orders?: PaginatedData<DirectOrder>;
+  search?: string;
+  productStatusFilter?: string;
+  orderStatusFilter?: string;
+  categories?: string[];
+  campusZones?: string[];
+  payoutSummary?: PayoutSummary;
+  verification?: VerificationInfo;
+  paystackConfigured?: boolean;
+  paystackBanks?: { name: string; code: string }[];
+  sellerSettings?: SellerSettings;
+}
+
+type ProductFormData = {
+  name: string;
+  category: string;
+  description: string;
+  specifications: SpecificationDraft[];
+  useful_info: string;
+  price: string;
+  stock: string;
+  low_stock_threshold: string;
+  is_active: boolean;
+  image: File | null;
+  images: File[];
+  remove_image_ids: number[];
+  primary_image_id: number | null;
+  variants: VariantDraft[];
+  listing_limit?: string;
+};
+
+const emptyProductForm = (defaultCategory: string): ProductFormData => ({
+  name: '',
+  category: defaultCategory,
+  description: '',
+  specifications: [],
+  useful_info: '',
+  price: '',
+  stock: '1',
+  low_stock_threshold: '5',
+  is_active: true,
+  image: null,
+  images: [],
+  remove_image_ids: [],
+  primary_image_id: null,
+  variants: [],
+});
+
+const ORDER_STATUSES = [
+  { value: 'preparing', label: 'Preparing' },
+  { value: 'ready_for_pickup', label: 'Ready for pickup' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
+const SECTION_TITLES: Record<Props['section'], string> = {
+  home: 'Home',
+  products: 'Listings',
+  orders: 'Orders',
+  payouts: 'Payouts & commission',
+  verification: 'Campus verification',
+  settings: 'Settings',
+};
+
+function shortDate(date: string | null) {
+  return date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(date)) : '—';
+}
+
+export default function Workspace({
+  section,
+  directWorkspace,
+  stats,
+  setup,
+  recentOrders = [],
+  lowStockProducts = [],
+  products,
+  orders,
+  search = '',
+  productStatusFilter = 'all',
+  orderStatusFilter = 'all',
+  categories = [],
+  campusZones = [],
+  payoutSummary,
+  verification,
+  paystackConfigured = false,
+  paystackBanks = [],
+  sellerSettings,
+}: Props) {
+  const [query, setQuery] = useState(search);
+  const defaultCategory = categories[0] ?? 'Apparel';
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<DirectProduct | null>(null);
+  const productForm = useForm<ProductFormData>(emptyProductForm(defaultCategory));
+
+  const settingsForm = useForm({
+    phone: sellerSettings?.phone ?? '',
+    whatsapp_number: sellerSettings?.whatsappNumber ?? '',
+    campus_zone: sellerSettings?.campusZone ?? '',
+    offers_pickup: sellerSettings?.offersPickup ?? true,
+    pickup_location: sellerSettings?.pickupLocation ?? '',
+    bank_code: '',
+    account_number: '',
+  });
+
+  const documentTypes = verification?.documentTypes ?? {
+    student_id: 'Student ID Card',
+    course_form: 'Signed Course Registration Form',
+    admission_letter: 'Admission Letter',
+    fee_receipt: 'School Fees Receipt',
+    other: 'Other Official Student Document',
+  };
+  const studentEmailDomains = verification?.studentEmailDomains ?? ['stu.cu.edu.ng'];
+  const [verifyMethod, setVerifyMethod] = useState<'student_email' | 'document'>('student_email');
+  const verificationForm = useForm<{
+    method: 'student_email' | 'document';
+    student_email: string;
+    document_type: string;
+    matric_number: string;
+    document: File | null;
+    selfie: File | null;
+    verification?: string;
+  }>({
+    method: 'student_email',
+    student_email: '',
+    document_type: Object.keys(documentTypes)[0] ?? 'student_id',
+    matric_number: verification?.defaultMatric ?? '',
+    document: null,
+    selfie: null,
+  });
+
+  const splitHalf = directWorkspace.commissionPercentage / 2;
+
+  function openCreate() {
+    setEditing(null);
+    productForm.clearErrors();
+    productForm.setData(emptyProductForm(defaultCategory));
+    setModalOpen(true);
+  }
+
+  function openEdit(product: DirectProduct) {
+    setEditing(product);
+    productForm.clearErrors();
+    productForm.setData({
+      name: product.name,
+      category: product.category || defaultCategory,
+      description: product.description ?? '',
+      specifications: (product.specifications ?? []).map((spec) => ({ label: spec.label, value: spec.value })),
+      useful_info: product.usefulInfo ?? '',
+      price: String(product.price),
+      stock: String(product.stock),
+      low_stock_threshold: String(product.lowStockThreshold ?? 5),
+      is_active: product.active,
+      image: null,
+      images: [],
+      remove_image_ids: [],
+      primary_image_id: product.images?.find((img) => img.isPrimary)?.id ?? null,
+      variants: (product.variants ?? []).map((v) => ({
+        id: v.id,
+        name: v.name,
+        size: v.size ?? '',
+        color: v.color ?? '',
+        price: v.price !== null ? String(v.price) : '',
+        stock: String(v.stock),
+        low_stock_threshold: String(v.lowStockThreshold ?? 5),
+      })),
+    });
+    setModalOpen(true);
+  }
+
+  function submitProduct(event: FormEvent) {
+    event.preventDefault();
+    const url = editing ? `/sell/products/${editing.id}` : '/sell/products';
+    const options = {
+      forceFormData: true,
+      preserveScroll: true,
+      onSuccess: () => {
+        setModalOpen(false);
+        setEditing(null);
+        productForm.reset();
+      },
+      onFinish: () => productForm.transform((data) => data),
+    };
+
+    if (editing) {
+      productForm.transform((data) => ({ ...data, _method: 'put' }));
+      productForm.post(url, options);
+    } else {
+      productForm.post(url, options);
+    }
+  }
+
+  function submitSettings(event: FormEvent) {
+    event.preventDefault();
+    settingsForm.put('/sell/settings', {
+      preserveScroll: true,
+      onSuccess: () => {
+        settingsForm.setData((prev) => ({ ...prev, bank_code: '', account_number: '' }));
+      },
+    });
+  }
+
+  function submitVerification(event: FormEvent) {
+    event.preventDefault();
+    verificationForm.transform((data) => ({ ...data, method: verifyMethod }));
+    verificationForm.post('/sell/verification', {
+      forceFormData: true,
+      preserveScroll: true,
+      onSuccess: () => {
+        verificationForm.setData((prev) => ({ ...prev, document: null, selfie: null }));
+      },
+      onFinish: () => verificationForm.transform((data) => data),
+    });
+  }
+
+  const headerActions = section === 'products' ? (
+    <button type="button" className="admin-button admin-button--primary" onClick={openCreate}>
+      <Icon name="plus" size={16} />Add listing
+    </button>
+  ) : section === 'home' ? (
+    <Link className="admin-button admin-button--primary" href="/direct-admin/products">
+      <Icon name="plus" size={16} />Manage listings
+    </Link>
+  ) : undefined;
+
+  const checklist = setup ? [
+    {
+      complete: setup.hasProducts,
+      number: '01',
+      title: 'Publish your first direct listing',
+      copy: 'Add unlimited individual products with gallery photos, specs, and variants.',
+      href: '/direct-admin/products',
+      action: 'Add listing',
+      icon: 'box' as const,
+    },
+    {
+      complete: setup.isVerified,
+      number: '02',
+      title: 'Verify your Campus Seller badge',
+      copy: 'Verify via @stu.cu.edu.ng email or CU student ID so buyers see your Verified badge.',
+      href: '/direct-admin/verification',
+      action: 'Verify identity',
+      icon: 'shield-check' as const,
+    },
+    {
+      complete: setup.hasContactOrPayout,
+      number: '03',
+      title: 'Connect WhatsApp & Paystack payouts',
+      copy: `Receive direct orders on WhatsApp or accept Paystack card payments at ${formatPercent(directWorkspace.commissionPercentage)}% split commission.`,
+      href: '/direct-admin/settings',
+      action: 'Configure settings',
+      icon: 'settings' as const,
+    },
+  ] : [];
+
+  return (
+    <DirectAdminLayout title={SECTION_TITLES[section]} active={section} workspace={directWorkspace} actions={headerActions}>
+      {section === 'home' && stats && (
+        <>
+          <section className="admin-welcome-card">
+            <div>
+              <span className="admin-welcome-kicker">DIRECT PLUS WORKSPACE, AT A GLANCE</span>
+              <h2>Welcome back, {directWorkspace.sellerName}</h2>
+              <p>
+                Manage your unlimited campus listings, track direct orders, and accept Paystack payouts at{' '}
+                <strong>{formatPercent(directWorkspace.commissionPercentage)}% split commission</strong> ({formatPercent(splitHalf)}% buyer VAT + {formatPercent(splitHalf)}% from payout).
+              </p>
+              <div className="admin-welcome-actions">
+                <Link className="admin-button admin-button--light" href="/direct-admin/products"><Icon name="plus" size={17} />Add listing</Link>
+                <Link className="admin-button admin-button--glass" href="/direct-admin/verification">
+                  {directWorkspace.verified ? 'Verified badge active' : 'Verify seller badge'} <Icon name="arrow-up-right" size={16} />
+                </Link>
+              </div>
+            </div>
+            <div className="admin-welcome-mark"><img src="/images/campus-store-logo.png" alt="" /></div>
+            <span className="admin-welcome-orbit admin-welcome-orbit--one" /><span className="admin-welcome-orbit admin-welcome-orbit--two" />
+          </section>
+
+          <section className="admin-stat-grid" aria-label="Direct Plus overview">
+            <article className="admin-stat-card">
+              <span className="admin-stat-icon admin-tone-green"><Icon name="bag" size={18} /></span>
+              <span className="admin-stat-label">Orders</span>
+              <strong>{stats.orders}</strong>
+              <small>{stats.pendingOrders} need attention</small>
+            </article>
+            <article className="admin-stat-card">
+              <span className="admin-stat-icon admin-tone-violet"><Icon name="box" size={18} /></span>
+              <span className="admin-stat-label">Listings (Unlimited)</span>
+              <strong>{stats.products}</strong>
+              <small>{stats.activeProducts} active on marketplace</small>
+            </article>
+            <article className="admin-stat-card">
+              <span className="admin-stat-icon admin-tone-amber"><Icon name="chart" size={18} /></span>
+              <span className="admin-stat-label">Online sales</span>
+              <strong>{formatNaira(stats.onlineSales)}</strong>
+              <small>{stats.paidOrders} paid Paystack orders</small>
+            </article>
+            <article className="admin-stat-card">
+              <span className="admin-stat-icon admin-tone-green"><Icon name="wallet" size={18} /></span>
+              <span className="admin-stat-label">Est. net payout</span>
+              <strong>{formatNaira(stats.estimatedNetPayout)}</strong>
+              <small>{formatPercent(directWorkspace.commissionPercentage)}% split · contact free</small>
+            </article>
+          </section>
+
+          {checklist.some((item) => !item.complete) && (
+            <section className="admin-panel admin-setup-panel">
+              <div className="admin-section-heading">
+                <div><span className="admin-eyebrow">GET STARTED</span><h2>Complete your Direct Plus setup</h2><p>Unlock maximum buyer trust and seamless payouts.</p></div>
+                <span className="admin-progress-count">{checklist.filter((item) => item.complete).length} / 3 done</span>
+              </div>
+              <div className="admin-setup-grid">
+                {checklist.map((item) => (
+                  <article className={`admin-setup-card${item.complete ? ' is-complete' : ''}`} key={item.number}>
+                    <div className="admin-setup-card-top">
+                      <span className="admin-step-number">{item.number}</span>
+                      <span className="admin-setup-icon"><Icon name={item.icon} size={19} /></span>
+                      {item.complete && <span className="admin-complete-mark"><Icon name="check" size={14} /></span>}
+                    </div>
+                    <h3>{item.title}</h3>
+                    <p>{item.copy}</p>
+                    <Link href={item.href} className="admin-text-link">{item.complete ? 'Review' : item.action}<Icon name="arrow-right" size={15} /></Link>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {lowStockProducts.length > 0 && (
+            <section className="admin-panel" style={{ marginBottom: 18 }}>
+              <div className="admin-section-heading">
+                <div><span className="admin-eyebrow">INVENTORY WATCH</span><h2>Low-stock listings</h2><p>Items at or below their low-stock threshold.</p></div>
+                <Link className="admin-button admin-button--outline" href="/direct-admin/products">Restock listings <Icon name="arrow-right" size={15} /></Link>
+              </div>
+              <div className="admin-low-stock-list">
+                {lowStockProducts.map((item) => (
+                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #edf0f3' }}>
+                    <div><strong>{item.name}</strong><small style={{ display: 'block', color: '#64748b' }}>{formatNaira(item.price)}</small></div>
+                    <span className="admin-tag admin-tag--pending">{item.stock} left (alert ≤ {item.lowStockThreshold})</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="admin-panel">
+            <div className="admin-section-heading">
+              <div><span className="admin-eyebrow">LATEST ACTIVITY</span><h2>Recent direct orders</h2><p>Orders placed across your individual listings.</p></div>
+              <Link className="admin-button admin-button--outline" href="/direct-admin/orders">View all orders <Icon name="arrow-right" size={15} /></Link>
+            </div>
+            {recentOrders.length ? (
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <caption className="sr-only">Recent direct orders</caption>
+                  <thead><tr><th scope="col">Order</th><th scope="col">Buyer</th><th scope="col">Date</th><th scope="col">Payment</th><th scope="col">Status</th><th scope="col" className="is-right">Total</th></tr></thead>
+                  <tbody>
+                    {recentOrders.map((order) => (
+                      <tr key={order.id}>
+                        <td><strong>#{order.orderNumber}</strong><small>{order.itemsCount} items</small></td>
+                        <td>{order.buyerName}</td>
+                        <td>{shortDate(order.createdAt)}</td>
+                        <td><span className={`admin-tag admin-tag--${order.paymentStatus}`}>{order.paymentStatus.replaceAll('_', ' ')}</span></td>
+                        <td><span className={`admin-tag admin-tag--${order.status}`}>{order.status.replaceAll('_', ' ')}</span></td>
+                        <td className="is-right"><strong>{formatNaira(order.total)}</strong></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="admin-empty-state">
+                <span><Icon name="bag" size={22} /></span>
+                <h3>No orders yet</h3>
+                <p>When buyers purchase your individual items, orders will appear here.</p>
+                <Link href="/direct-admin/products" className="admin-text-link">Add your first listing <Icon name="arrow-right" size={15} /></Link>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {section === 'products' && products && (
+        <section className="admin-panel">
+          <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
+            <div className="admin-filter-tabs">
+              {['all', 'active', 'inactive'].map((ps) => (
+                <button
+                  key={ps}
+                  type="button"
+                  className={productStatusFilter === ps ? 'is-active' : ''}
+                  onClick={() => router.get('/direct-admin/products', { q: query || undefined, product_status: ps }, { preserveState: true, preserveScroll: true, replace: true })}
+                >
+                  {ps === 'inactive' ? 'Paused' : ps}
+                </button>
+              ))}
+            </div>
+            <form
+              className="admin-search-field"
+              onSubmit={(e) => {
+                e.preventDefault();
+                router.get('/direct-admin/products', { q: query || undefined, product_status: productStatusFilter }, { preserveState: true, preserveScroll: true, replace: true });
+              }}
+            >
+              <Icon name="search" size={16} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search direct listings" />
+            </form>
+          </div>
+
+          {products.data.length > 0 ? (
+            <>
+              <div className="admin-table-wrap">
+                <table className="admin-table admin-product-table">
+                  <caption className="sr-only">Direct Plus listings</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Item</th>
+                      <th scope="col">Category</th>
+                      <th scope="col">Price</th>
+                      <th scope="col">Stock</th>
+                      <th scope="col">Status</th>
+                      <th scope="col" className="is-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {products.data.map((product) => (
+                      <tr key={product.id}>
+                        <td>
+                          <div className="admin-product-name">
+                            <span className="admin-product-thumb">
+                              {product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}
+                            </span>
+                            <span>
+                              <strong>{product.name}</strong>
+                              <small>
+                                <a className="text-link" href={`/items/${encodeURIComponent(product.slug)}`} target="_blank" rel="noreferrer">View live ↗</a>
+                                {(product.variants?.length ?? 0) > 0 && ` · ${product.variants?.length} variants`}
+                              </small>
+                            </span>
+                          </div>
+                        </td>
+                        <td>{product.category}</td>
+                        <td><strong>{formatNaira(product.price)}</strong></td>
+                        <td>{product.stock}</td>
+                        <td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--pending'}`}>{product.active ? 'Active' : 'Paused'}</span></td>
+                        <td className="is-right">
+                          <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
+                            <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(product)}>Edit</button>
+                            <button type="button" className="admin-button admin-button--outline" onClick={() => router.patch(`/sell/products/${product.id}/active`, {}, { preserveScroll: true })}>
+                              {product.active ? 'Pause' : 'Resume'}
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-button admin-button--outline"
+                              onClick={() => { if (window.confirm(`Delete "${product.name}"?`)) router.delete(`/sell/products/${product.id}`, { preserveScroll: true }); }}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <PaginationControls pagination={products} label="listings" />
+            </>
+          ) : (
+            <div className="admin-empty-state">
+              <span><Icon name="box" size={22} /></span>
+              <h3>No listings yet</h3>
+              <p>Your Direct Plus plan supports unlimited individual product listings across Campus Store.</p>
+              <button type="button" className="admin-button admin-button--primary" onClick={openCreate}>
+                <Icon name="plus" size={16} />Add your first listing
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {section === 'orders' && orders && (
+        <section className="admin-panel">
+          <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
+            <div className="admin-filter-tabs">
+              {['all', 'pending', 'preparing', 'ready_for_pickup', 'completed', 'cancelled'].map((os) => (
+                <button
+                  key={os}
+                  type="button"
+                  className={orderStatusFilter === os ? 'is-active' : ''}
+                  onClick={() => router.get('/direct-admin/orders', { q: query || undefined, order_status: os }, { preserveState: true, preserveScroll: true, replace: true })}
+                >
+                  {os === 'all' ? 'All orders' : os.replaceAll('_', ' ')}
+                </button>
+              ))}
+            </div>
+            <form
+              className="admin-search-field"
+              onSubmit={(e) => {
+                e.preventDefault();
+                router.get('/direct-admin/orders', { q: query || undefined, order_status: orderStatusFilter }, { preserveState: true, preserveScroll: true, replace: true });
+              }}
+            >
+              <Icon name="search" size={16} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search order #, buyer, or phone" />
+            </form>
+          </div>
+
+          {orders.data.length > 0 ? (
+            <>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <caption className="sr-only">Direct Plus orders</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Order</th>
+                      <th scope="col">Buyer</th>
+                      <th scope="col">Items</th>
+                      <th scope="col">Payment</th>
+                      <th scope="col">Total</th>
+                      <th scope="col" className="is-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orders.data.map((order) => (
+                      <tr key={order.id}>
+                        <td><strong>#{order.orderNumber}</strong><small>{shortDate(order.createdAt)}</small></td>
+                        <td><strong>{order.buyerName}</strong><small>{order.buyerPhone}{order.pickupLocation ? ` · ${order.pickupLocation}` : ''}</small></td>
+                        <td>
+                          {order.items.map((item, idx) => (
+                            <div key={idx} style={{ fontSize: 12 }}>
+                              {item.quantity}× {item.name}{item.variantName ? ` (${item.variantName})` : ''}
+                            </div>
+                          ))}
+                        </td>
+                        <td>
+                          <span className={`admin-tag admin-tag--${order.paymentStatus}`}>{order.paymentStatus.replaceAll('_', ' ')}</span>
+                          <small style={{ display: 'block', marginTop: 2 }}>{order.paymentMethod}</small>
+                        </td>
+                        <td><strong>{formatNaira(order.total)}</strong></td>
+                        <td className="is-right">
+                          {['contact_pending', 'paid'].includes(order.paymentStatus) ? (
+                            <select
+                              aria-label={`Update status for order ${order.orderNumber}`}
+                              className="admin-select-field"
+                              value={order.status}
+                              onChange={(e) => router.patch(`/sell/orders/${order.id}/status`, { status: e.target.value }, { preserveScroll: true })}
+                            >
+                              {!ORDER_STATUSES.some((s) => s.value === order.status) && <option value={order.status}>{order.status.replaceAll('_', ' ')}</option>}
+                              {ORDER_STATUSES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
+                            </select>
+                          ) : (
+                            <span className={`admin-tag admin-tag--${order.status}`}>{order.status.replaceAll('_', ' ')}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <PaginationControls pagination={orders} label="orders" />
+            </>
+          ) : (
+            <div className="admin-empty-state">
+              <span><Icon name="bag" size={22} /></span>
+              <h3>No direct orders match this filter</h3>
+              <p>Orders from buyers checking out your individual listings will appear here.</p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {section === 'payouts' && payoutSummary && (
+        <>
+          <section className="admin-stat-grid" aria-label="Direct Plus payout summary">
+            <article className="admin-stat-card">
+              <span className="admin-stat-icon admin-tone-green"><Icon name="chart" size={18} /></span>
+              <span className="admin-stat-label">Gross online sales</span>
+              <strong>{formatNaira(payoutSummary.summary.grossSales)}</strong>
+              <small>Paid Paystack direct orders</small>
+            </article>
+            <article className="admin-stat-card">
+              <span className="admin-stat-icon admin-tone-violet"><Icon name="wallet" size={18} /></span>
+              <span className="admin-stat-label">Buyer VAT ({formatPercent(splitHalf)}%)</span>
+              <strong>{formatNaira(payoutSummary.summary.buyerVatCollected)}</strong>
+              <small>Seller share ({formatPercent(splitHalf)}%): {formatNaira(payoutSummary.summary.sellerCommissionShare)}</small>
+            </article>
+            <article className="admin-stat-card">
+              <span className="admin-stat-icon admin-tone-amber"><Icon name="lock" size={18} /></span>
+              <span className="admin-stat-label">Paystack fees &amp; refunds</span>
+              <strong>{formatNaira(payoutSummary.summary.paystackFees + payoutSummary.summary.refundsTotal)}</strong>
+              <small>Fees {formatNaira(payoutSummary.summary.paystackFees)} · Refunds {formatNaira(payoutSummary.summary.refundsTotal)}</small>
+            </article>
+            <article className="admin-stat-card">
+              <span className="admin-stat-icon admin-tone-green"><Icon name="check" size={18} /></span>
+              <span className="admin-stat-label">Est. net seller payout</span>
+              <strong>{formatNaira(payoutSummary.summary.estimatedNetSellerPayout)}</strong>
+              <small>{payoutSummary.summary.subaccountConnected ? `${payoutSummary.summary.bankName ?? 'Bank'} ···${payoutSummary.summary.accountLastFour ?? ''}` : 'Connect bank in Settings'}</small>
+            </article>
+          </section>
+
+          {!payoutSummary.summary.subaccountConnected && (
+            <div className="seller-listing-notice is-full" style={{ marginBottom: 18 }}>
+              <span>
+                <strong>Connect your Paystack payout bank account</strong>
+                <small>Link your 10-digit Nigerian bank account in Settings to accept Paystack card &amp; bank transfer checkout on your listings.</small>
+              </span>
+              <Link className="admin-button admin-button--primary" href="/direct-admin/settings">Connect payout bank</Link>
+            </div>
+          )}
+
+          <section className="admin-panel">
+            <div className="admin-section-heading">
+              <div><span className="admin-eyebrow">PAYOUT LEDGER</span><h2>Direct Paystack transactions</h2><p>Direct Plus applies {formatPercent(payoutSummary.summary.commissionRate)}% total split commission on online Paystack orders.</p></div>
+            </div>
+            {payoutSummary.ledger.length > 0 ? (
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <caption className="sr-only">Direct Plus Paystack payout ledger</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Order</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Item total</th>
+                      <th scope="col">Buyer VAT</th>
+                      <th scope="col">Seller share</th>
+                      <th scope="col" className="is-right">Paid date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {payoutSummary.ledger.map((row) => (
+                      <tr key={row.id}>
+                        <td><strong>#{row.orderNumber}</strong></td>
+                        <td><span className={`admin-tag admin-tag--${row.status}`}>{row.status}</span></td>
+                        <td>{formatNaira(row.total)}</td>
+                        <td>{formatNaira(row.buyerVat)}</td>
+                        <td>{formatNaira(row.sellerCommissionShare)}</td>
+                        <td className="is-right">{shortDate(row.paidAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="admin-empty-state">
+                <span><Icon name="wallet" size={22} /></span>
+                <h3>No Paystack payouts yet</h3>
+                <p>Paid online direct orders and their commission breakdown will appear here.</p>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {section === 'verification' && verification && (
+        <section className="admin-panel admin-settings-section">
+          <div className="admin-settings-section-icon"><Icon name="shield-check" size={20} /></div>
+          <div className="admin-settings-section-body">
+            <span className="admin-eyebrow">CAMPUS TRUST BADGE</span>
+            <h2>Direct Plus seller verification</h2>
+            <p>
+              Current status: <strong style={{ textTransform: 'capitalize' }}>{verification.status}</strong>
+              {verification.verified && <span className="shopfront-product-verified"> · Verified badge active</span>}
+              {verification.note ? ` — ${verification.note}` : ''}
+            </p>
+
+            {verification.latestRequest && (
+              <p style={{ marginTop: 10, marginBottom: 12, fontSize: 13 }}>
+                Latest request ({verification.latestRequest.method.replace('_', ' ')}):{' '}
+                <strong style={{ textTransform: 'capitalize' }}>{verification.latestRequest.status}</strong>
+                {verification.latestRequest.reviewNote ? ` — ${verification.latestRequest.reviewNote}` : ''}
+              </p>
+            )}
+
+            {verification.verified ? (
+              <div className="seller-listing-notice" style={{ marginTop: 14 }}>
+                <span>
+                  <strong>Your Verified Direct Seller badge is live across Campus Store</strong>
+                  <small>Buyers see your Verified badge on all of your direct listings across Explore, All Products, item pages, and cart.</small>
+                </span>
+              </div>
+            ) : (
+              <div style={{ marginTop: 14 }}>
+                <div className="admin-filter-tabs" style={{ marginBottom: 14 }}>
+                  <button type="button" className={verifyMethod === 'student_email' ? 'is-active' : ''} onClick={() => setVerifyMethod('student_email')}>
+                    Student email link
+                  </button>
+                  <button type="button" className={verifyMethod === 'document' ? 'is-active' : ''} onClick={() => setVerifyMethod('document')}>
+                    Upload student document
+                  </button>
+                </div>
+
+                <form onSubmit={submitVerification} className="admin-form-grid">
+                  {verifyMethod === 'student_email' ? (
+                    <label className="admin-field admin-field--wide">
+                      Covenant University student email ({studentEmailDomains.map((d) => `@${d}`).join(', ')})
+                      <input
+                        type="email"
+                        value={verificationForm.data.student_email}
+                        onChange={(e) => verificationForm.setData('student_email', e.target.value)}
+                        placeholder={`yourname@${studentEmailDomains[0] ?? 'stu.cu.edu.ng'}`}
+                        required
+                      />
+                      {verificationForm.errors.student_email && <small className="admin-field-error">{verificationForm.errors.student_email}</small>}
+                    </label>
+                  ) : (
+                    <>
+                      <label className="admin-field">
+                        Document type
+                        <select value={verificationForm.data.document_type} onChange={(e) => verificationForm.setData('document_type', e.target.value)}>
+                          {Object.entries(documentTypes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                        </select>
+                      </label>
+                      <label className="admin-field">
+                        Matric/Reg No. (optional)
+                        <input value={verificationForm.data.matric_number} onChange={(e) => verificationForm.setData('matric_number', e.target.value)} placeholder="25XX00000/2X0XXXX" />
+                      </label>
+                      <label className="admin-field admin-field--wide">
+                        Student document (JPG, PNG, WebP, or PDF, max 5MB)
+                        <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => verificationForm.setData('document', e.target.files?.[0] ?? null)} required />
+                        {verificationForm.errors.document && <small className="admin-field-error">{verificationForm.errors.document}</small>}
+                      </label>
+                      <label className="admin-field admin-field--wide">
+                        Selfie holding document (optional)
+                        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => verificationForm.setData('selfie', e.target.files?.[0] ?? null)} />
+                      </label>
+                    </>
+                  )}
+                  {verificationForm.errors.verification && <small className="admin-field-error admin-field--wide">{verificationForm.errors.verification}</small>}
+                  <div className="admin-form-actions admin-field--wide">
+                    <button type="submit" className="admin-button admin-button--primary" disabled={verificationForm.processing}>
+                      {verificationForm.processing ? 'Submitting…' : verifyMethod === 'student_email' ? 'Send verification link' : 'Submit for admin verification'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {section === 'settings' && sellerSettings && (
+        <form onSubmit={submitSettings}>
+          <section className="admin-panel admin-settings-section">
+            <div className="admin-settings-section-icon"><Icon name="message" size={20} /></div>
+            <div className="admin-settings-section-body">
+              <span className="admin-eyebrow">BUYER CONTACT &amp; PICKUP</span>
+              <h2>How direct buyers reach you</h2>
+              <p>Keep your phone, WhatsApp, and campus pickup zone updated for smooth campus meetups.</p>
+              <div className="admin-form-grid" style={{ marginTop: 14 }}>
+                <label className="admin-field">
+                  Phone number
+                  <input value={settingsForm.data.phone} onChange={(e) => settingsForm.setData('phone', e.target.value)} placeholder="+234 800 000 0000" />
+                  {settingsForm.errors.phone && <small className="admin-field-error">{settingsForm.errors.phone}</small>}
+                </label>
+                <label className="admin-field">
+                  WhatsApp number
+                  <input value={settingsForm.data.whatsapp_number} onChange={(e) => settingsForm.setData('whatsapp_number', e.target.value)} placeholder="+234 800 000 0000" />
+                  {settingsForm.errors.whatsapp_number && <small className="admin-field-error">{settingsForm.errors.whatsapp_number}</small>}
+                </label>
+                <label className="admin-field">
+                  Campus zone / hall
+                  <select value={settingsForm.data.campus_zone} onChange={(e) => settingsForm.setData('campus_zone', e.target.value)}>
+                    <option value="">Select campus zone</option>
+                    {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                  </select>
+                </label>
+                <label className="admin-field">
+                  Pickup location
+                  <select value={settingsForm.data.pickup_location} onChange={(e) => settingsForm.setData('pickup_location', e.target.value)}>
+                    <option value="">Same as campus zone</option>
+                    {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                  </select>
+                </label>
+                <label className="admin-toggle-card admin-field--wide">
+                  <span><strong>Offer campus pickup</strong><small>Let buyers arrange campus pickup on your direct listings.</small></span>
+                  <input type="checkbox" checked={settingsForm.data.offers_pickup} onChange={(e) => settingsForm.setData('offers_pickup', e.target.checked)} />
+                </label>
+              </div>
+            </div>
+          </section>
+
+          {paystackConfigured && (
+            <section className="admin-panel admin-settings-section" style={{ marginTop: 18 }}>
+              <div className="admin-settings-section-icon"><Icon name="wallet" size={20} /></div>
+              <div className="admin-settings-section-body">
+                <span className="admin-eyebrow">PAYSTACK PAYOUT ACCOUNT</span>
+                <h2>Online checkout bank details</h2>
+                <p>Accept card, bank transfer, and USSD checkout at {formatPercent(directWorkspace.commissionPercentage)}% Direct Plus split commission.</p>
+                {sellerSettings.subaccountConnected && (
+                  <div className="seller-listing-notice" style={{ marginTop: 12, marginBottom: 14 }}>
+                    <span>
+                      <strong>Payout bank connected: {sellerSettings.bankName || 'Verified bank'} (···{sellerSettings.payoutAccountLastFour || '****'})</strong>
+                      <small>{sellerSettings.payoutAccountName || 'Paystack subaccount active'} — leave bank fields blank to keep your current account.</small>
+                    </span>
+                  </div>
+                )}
+                <div className="admin-form-grid" style={{ marginTop: 14 }}>
+                  <label className="admin-field">
+                    Payout bank
+                    <select value={settingsForm.data.bank_code} onChange={(e) => settingsForm.setData('bank_code', e.target.value)}>
+                      <option value="">Choose bank</option>
+                      {paystackBanks.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
+                    </select>
+                    {settingsForm.errors.bank_code && <small className="admin-field-error">{settingsForm.errors.bank_code}</small>}
+                  </label>
+                  <label className="admin-field">
+                    10-digit account number
+                    <input
+                      value={settingsForm.data.account_number}
+                      onChange={(e) => settingsForm.setData('account_number', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      placeholder="0123456789"
+                      maxLength={10}
+                    />
+                    {settingsForm.errors.account_number && <small className="admin-field-error">{settingsForm.errors.account_number}</small>}
+                  </label>
+                </div>
+              </div>
+            </section>
+          )}
+
+          <div className="admin-form-actions" style={{ marginTop: 16 }}>
+            <button type="submit" className="admin-button admin-button--primary" disabled={settingsForm.processing}>
+              {settingsForm.processing ? 'Saving…' : 'Save settings'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <AccessibleDialog open={modalOpen} onClose={() => setModalOpen(false)} ariaLabel={editing ? 'Edit direct listing' : 'Add direct listing'}>
+        <div className="admin-dialog-heading">
+          <div><span className="admin-eyebrow">DIRECT PLUS LISTING</span><h2>{editing ? 'Edit listing' : 'Add a new listing'}</h2></div>
+          <button type="button" className="admin-dialog-close" onClick={() => setModalOpen(false)} aria-label="Close">×</button>
+        </div>
+        <form onSubmit={submitProduct} className="admin-form-grid">
+          <label className="admin-field admin-field--wide">
+            Item name
+            <input value={productForm.data.name} onChange={(e) => productForm.setData('name', e.target.value)} placeholder="e.g. TI-84 Graphing Calculator" required />
+            {productForm.errors.name && <small className="admin-field-error">{productForm.errors.name}</small>}
+          </label>
+          <label className="admin-field">
+            Category
+            <select value={productForm.data.category} onChange={(e) => productForm.setData('category', e.target.value)}>
+              {categories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+            </select>
+          </label>
+          <label className="admin-field">
+            Price (₦)
+            <input type="number" step="0.01" min="0.01" value={productForm.data.price} onChange={(e) => productForm.setData('price', e.target.value)} required />
+            {productForm.errors.price && <small className="admin-field-error">{productForm.errors.price}</small>}
+          </label>
+          <label className="admin-field">
+            Stock quantity
+            <input type="number" min="0" value={productForm.data.stock} onChange={(e) => productForm.setData('stock', e.target.value)} required />
+          </label>
+          <label className="admin-field">
+            Low-stock alert threshold
+            <input type="number" min="0" value={productForm.data.low_stock_threshold} onChange={(e) => productForm.setData('low_stock_threshold', e.target.value)} />
+          </label>
+          <label className="admin-field admin-field--wide">
+            Description
+            <textarea rows={3} value={productForm.data.description} onChange={(e) => productForm.setData('description', e.target.value)} placeholder="Condition, details, what's included…" />
+          </label>
+          <label className="admin-field admin-field--wide">
+            Useful info (optional)
+            <textarea rows={2} value={productForm.data.useful_info} onChange={(e) => productForm.setData('useful_info', e.target.value)} placeholder="Meetup instructions, warranty, or care notes…" />
+          </label>
+          <label className="admin-field admin-field--wide">
+            Primary photo
+            <input type="file" accept="image/*" onChange={(e) => productForm.setData('image', e.target.files?.[0] ?? null)} />
+          </label>
+          <label className="admin-checkbox-field admin-field--wide">
+            <input type="checkbox" checked={productForm.data.is_active} onChange={(e) => productForm.setData('is_active', e.target.checked)} />
+            <span><strong>Active on marketplace</strong><small>Pause anytime without deleting the listing.</small></span>
+          </label>
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={productForm.processing}>
+              {productForm.processing ? 'Saving…' : editing ? 'Save changes' : 'Publish listing'}
+            </button>
+          </div>
+        </form>
+      </AccessibleDialog>
+    </DirectAdminLayout>
+  );
+}

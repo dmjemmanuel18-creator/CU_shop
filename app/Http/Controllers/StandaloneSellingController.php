@@ -319,7 +319,7 @@ class StandaloneSellingController extends Controller
             'pickup_location' => ($validated['pickup_location'] ?? null) ?: ($validated['campus_zone'] ?: null),
         ], $payoutUpdates));
 
-        return redirect()->route('sell.index')->with('status', 'Direct seller contact & payout settings updated.');
+        return $this->redirectAfterMutation($request, 'Direct seller contact & payout settings updated.');
     }
 
     public function submitVerification(
@@ -386,8 +386,7 @@ class StandaloneSellingController extends Controller
                 'direct_verification_note' => "Verification link sent to {$studentEmail}.",
             ])->save();
 
-            return redirect()->route('sell.index')
-                ->with('status', "Verification link sent to {$studentEmail}. Open the link in your inbox to activate your Verified Direct Seller badge.");
+            return $this->redirectAfterMutation($request, "Verification link sent to {$studentEmail}. Open the link in your inbox to activate your Verified Direct Seller badge.");
         }
 
         if (! $request->hasFile('document')) {
@@ -425,8 +424,7 @@ class StandaloneSellingController extends Controller
         $user->direct_verification_note = 'Student document submitted for platform admin verification.';
         $user->save();
 
-        return redirect()->route('sell.index')
-            ->with('status', 'Your student document has been sent to the platform admin for Direct Seller verification.');
+        return $this->redirectAfterMutation($request, 'Your student document has been sent to the platform admin for Direct Seller verification.');
     }
 
     public function storeProduct(Request $request): JsonResponse|RedirectResponse
@@ -475,8 +473,7 @@ class StandaloneSellingController extends Controller
         });
 
         if (! $request->expectsJson()) {
-            return redirect()->route('sell.index')
-                ->with('status', 'Your standalone item is live on Campus Store.');
+            return $this->redirectAfterMutation($request, 'Your standalone item is live on Campus Store.');
         }
 
         return response()->json(['product' => $product], 201);
@@ -523,7 +520,7 @@ class StandaloneSellingController extends Controller
         }
 
         if (! $request->expectsJson()) {
-            return redirect()->route('sell.index')->with('status', 'Item updated.');
+            return $this->redirectAfterMutation($request, 'Item updated.');
         }
 
         return response()->json(['product' => $product->load(['variants', 'images'])]);
@@ -535,8 +532,7 @@ class StandaloneSellingController extends Controller
         $product->update(['is_active' => ! $product->is_active]);
 
         if (! $request->expectsJson()) {
-            return redirect()->route('sell.index')
-                ->with('status', $product->is_active ? 'Item is now active.' : 'Item has been paused.');
+            return $this->redirectAfterMutation($request, $product->is_active ? 'Item is now active.' : 'Item has been paused.');
         }
 
         return response()->json(['active' => (bool) $product->is_active]);
@@ -550,8 +546,7 @@ class StandaloneSellingController extends Controller
             $product->update(['is_active' => false]);
 
             if (! $request->expectsJson()) {
-                return redirect()->route('sell.index')
-                    ->with('status', 'This item has order history, so it was archived instead of deleted.');
+                return $this->redirectAfterMutation($request, 'This item has order history, so it was archived instead of deleted.');
             }
 
             return response()->json(['archived' => true]);
@@ -570,7 +565,7 @@ class StandaloneSellingController extends Controller
         }
 
         if (! $request->expectsJson()) {
-            return redirect()->route('sell.index')->with('status', 'Item deleted.');
+            return $this->redirectAfterMutation($request, 'Item deleted.');
         }
 
         return response()->json(['message' => 'Item deleted.']);
@@ -597,7 +592,7 @@ class StandaloneSellingController extends Controller
         $notifications->notifyOrderStatusChanged($order);
 
         if (! $request->expectsJson()) {
-            return redirect()->route('sell.index')->with('status', "Order #{$order->order_number} updated.");
+            return $this->redirectAfterMutation($request, "Order #{$order->order_number} updated.");
         }
 
         return response()->json(['status' => $order->status]);
@@ -667,6 +662,16 @@ class StandaloneSellingController extends Controller
         }
 
         return $slug;
+    }
+
+    private function redirectAfterMutation(Request $request, string $status): RedirectResponse
+    {
+        $referer = (string) $request->headers->get('referer', '');
+        if ($referer !== '' && str_contains($referer, '/direct-admin')) {
+            return back()->with('status', $status);
+        }
+
+        return redirect()->route('sell.index')->with('status', $status);
     }
 }
 

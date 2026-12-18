@@ -9,6 +9,7 @@ type AdminUserRow = {
   name: string;
   email: string;
   role: string;
+  adminRole?: 'buyer' | 'seller' | 'shop_owner' | 'admin';
   studentId: string | null;
   phone: string | null;
   whatsappNumber: string | null;
@@ -20,6 +21,10 @@ type AdminUserRow = {
   sellerTier: string;
   subscriptionStatus: string | null;
   nextPaymentAt: string | null;
+  directTier?: string;
+  directSubscriptionStatus?: string | null;
+  directNextPaymentAt?: string | null;
+  directVerified?: boolean;
   emailVerified: boolean;
   isSuspended: boolean;
   suspensionReason: string | null;
@@ -27,6 +32,41 @@ type AdminUserRow = {
   linkedStoresCount: number;
   ordersCount: number;
 };
+
+const ROLE_LABELS: Record<string, string> = {
+  all: 'All',
+  buyer: 'Buyer',
+  customer: 'Buyer',
+  seller: 'Seller',
+  shop_owner: 'Shop owner',
+  vendor: 'Seller',
+  admin: 'Admin',
+};
+
+function effectiveAdminRole(user: AdminUserRow): 'buyer' | 'seller' | 'shop_owner' | 'admin' {
+  if (user.adminRole) return user.adminRole;
+  if (user.role === 'admin') return 'admin';
+  if (user.role === 'customer') return 'buyer';
+  if (['basic', 'paid'].includes(user.sellerTier) || user.storesCount > 0 || user.linkedStoresCount > 0) {
+    return 'shop_owner';
+  }
+  return 'seller';
+}
+
+function tierSummaryLabel(user: AdminUserRow): string {
+  const ar = effectiveAdminRole(user);
+  if (ar === 'buyer' || ar === 'admin') return '';
+  const directLabel = user.directTier === 'plus'
+    ? `Direct Plus${user.directVerified ? ' · Verified' : ''}`
+    : 'Direct Free';
+  if (ar === 'seller') return directLabel;
+  const shopLabel = user.sellerTier === 'paid'
+    ? 'Shop Pro'
+    : user.sellerTier === 'basic'
+      ? 'Shop Basic'
+      : 'No shop plan';
+  return user.directTier === 'plus' ? `${shopLabel} · ${directLabel}` : shopLabel;
+}
 
 type Props = {
   badges: AdminBadges;
@@ -47,7 +87,7 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
     name: '',
     email: '',
     password: '',
-    role: 'customer',
+    role: 'buyer',
     student_id: '',
     phone: '',
     whatsapp_number: '',
@@ -59,6 +99,9 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
     seller_tier: 'none',
     subscription_status: 'active',
     next_payment_at: '',
+    direct_tier: 'free',
+    direct_subscription_status: 'active',
+    direct_next_payment_at: '',
     subscription_days: '30',
     mark_verified: true,
     email_verified: true,
@@ -80,7 +123,7 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
       name: '',
       email: '',
       password: '',
-      role: 'vendor',
+      role: 'seller',
       student_id: '',
       phone: '',
       whatsapp_number: '',
@@ -89,9 +132,12 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
       pickup_location: '',
       billing_hostel: '',
       billing_room: '',
-      seller_tier: 'basic',
+      seller_tier: 'none',
       subscription_status: 'active',
       next_payment_at: '',
+      direct_tier: 'free',
+      direct_subscription_status: 'active',
+      direct_next_payment_at: '',
       subscription_days: '30',
       mark_verified: true,
       email_verified: true,
@@ -100,13 +146,14 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
   }
 
   function openEdit(user: AdminUserRow) {
+    const ar = effectiveAdminRole(user);
     setEditingUser(user);
     form.clearErrors();
     form.setData({
       name: user.name,
       email: user.email,
       password: '',
-      role: user.role,
+      role: ar,
       student_id: user.studentId ?? '',
       phone: user.phone ?? '',
       whatsapp_number: user.whatsappNumber ?? '',
@@ -115,9 +162,12 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
       pickup_location: user.pickupLocation ?? '',
       billing_hostel: user.billingHostel ?? '',
       billing_room: user.billingRoom ?? '',
-      seller_tier: user.sellerTier || 'none',
+      seller_tier: ar === 'seller' ? 'none' : (user.sellerTier || 'none'),
       subscription_status: user.subscriptionStatus || 'active',
       next_payment_at: user.nextPaymentAt ?? '',
+      direct_tier: user.directTier === 'plus' ? 'plus' : 'free',
+      direct_subscription_status: user.directSubscriptionStatus || 'active',
+      direct_next_payment_at: user.directNextPaymentAt ?? '',
       subscription_days: '30',
       mark_verified: user.emailVerified,
       email_verified: user.emailVerified,
@@ -151,8 +201,8 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
       <section className="admin-panel">
         <div className="admin-list-toolbar">
           <div className="admin-filter-tabs">
-            {['all', 'customer', 'vendor', 'admin'].map((r) => (
-              <button key={r} type="button" className={roleFilter === r ? 'is-active' : ''} onClick={() => filter(r, statusFilter)}>{r}</button>
+            {['all', 'buyer', 'seller', 'shop_owner', 'admin'].map((r) => (
+              <button key={r} type="button" className={roleFilter === r ? 'is-active' : ''} onClick={() => filter(r, statusFilter)}>{ROLE_LABELS[r] ?? r}</button>
             ))}
             <button type="button" className={statusFilter === 'unverified' ? 'is-active' : ''} onClick={() => filter(roleFilter, statusFilter === 'unverified' ? 'all' : 'unverified')}>Pending activation</button>
             <button type="button" className={statusFilter === 'suspended' ? 'is-active' : ''} onClick={() => filter(roleFilter, statusFilter === 'suspended' ? 'all' : 'suspended')}>Deactivated</button>
@@ -172,10 +222,13 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
               <tr><th scope="col">User</th><th scope="col">Role / Tier</th><th scope="col">Activity</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
             </thead>
             <tbody>
-              {users.data.map((user) => (
+              {users.data.map((user) => {
+                const ar = effectiveAdminRole(user);
+                const tierText = tierSummaryLabel(user);
+                return (
                 <tr key={user.id}>
                   <td><strong>{user.name}</strong><small>{user.email}{user.studentId ? ` · ${user.studentId}` : ''}</small></td>
-                  <td><span>{user.role}</span><small>{user.role === 'vendor' ? user.sellerTier : ''}</small></td>
+                  <td><span>{ROLE_LABELS[ar] ?? ar}</span>{tierText && <small>{tierText}</small>}</td>
                   <td>{user.storesCount} owned · {user.linkedStoresCount} linked · {user.ordersCount} orders</td>
                   <td>
                     <span className={`admin-tag ${user.isSuspended ? 'admin-tag--cancelled' : user.emailVerified ? 'admin-tag--live' : 'admin-tag--pending'}`}>
@@ -188,17 +241,18 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
                       <button type="button" className="admin-button admin-button--outline" aria-label={`Edit user ${user.name}`} onClick={() => openEdit(user)}>Edit</button>
                       <select
                         aria-label={`Change role for ${user.name}`}
-                        value={user.role}
+                        value={ar}
                         onChange={(e) => {
                           const nextRole = e.target.value;
-                          if (nextRole !== user.role) {
+                          if (nextRole !== ar) {
                             setPendingAction({ user, mode: 'role', nextRole });
                           }
                         }}
                       >
-                        <option value="customer">customer</option>
-                        <option value="vendor">vendor</option>
-                        <option value="admin">admin</option>
+                        <option value="buyer">Buyer</option>
+                        <option value="seller">Seller</option>
+                        <option value="shop_owner">Shop owner</option>
+                        <option value="admin">Admin</option>
                       </select>
                       {!user.isSuspended && !user.emailVerified && (
                         <button type="button" className="admin-button admin-button--outline" aria-label={`Activate ${user.name}`} onClick={() => setPendingAction({ user, mode: 'activate' })}>Activate</button>
@@ -225,7 +279,8 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -267,11 +322,26 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
               </label>
               <label className="admin-field">
                 Role
-                <select value={form.data.role} onChange={(e) => form.setData('role', e.target.value)}>
-                  <option value="customer">Buyer (customer)</option>
-                  <option value="vendor">Seller (vendor)</option>
+                <select
+                  value={form.data.role}
+                  onChange={(e) => {
+                    const nextRole = e.target.value;
+                    form.setData((current) => ({
+                      ...current,
+                      role: nextRole,
+                      seller_tier: nextRole === 'shop_owner'
+                        ? (['basic', 'paid'].includes(current.seller_tier) ? current.seller_tier : 'basic')
+                        : 'none',
+                      direct_tier: nextRole === 'buyer' || nextRole === 'admin' ? 'free' : current.direct_tier,
+                    }));
+                  }}
+                >
+                  <option value="buyer">Buyer</option>
+                  <option value="seller">Seller (Direct · No shop)</option>
+                  <option value="shop_owner">Shop owner</option>
                   <option value="admin">Platform Admin</option>
                 </select>
+                {form.errors.role && <small className="admin-field-error">{form.errors.role}</small>}
               </label>
               <label className="admin-field">
                 Matric/Reg No.
@@ -301,24 +371,77 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
                 Billing room
                 <input value={form.data.billing_room} onChange={(e) => form.setData('billing_room', e.target.value)} />
               </label>
-              {form.data.role === 'vendor' && (
+              {form.data.role === 'seller' && (
                 <>
                   <label className="admin-field">
-                    Seller tier
-                    <select value={form.data.seller_tier} onChange={(e) => form.setData('seller_tier', e.target.value)}>
-                      <option value="none">None (Standalone items only)</option>
-                      <option value="basic">Basic</option>
-                      <option value="paid">Pro (paid)</option>
+                    Direct seller tier
+                    <select value={form.data.direct_tier} onChange={(e) => form.setData('direct_tier', e.target.value)}>
+                      <option value="free">Direct Free (10 items, 20% split)</option>
+                      <option value="plus">Direct Plus (Unlimited, 15% split, verified)</option>
                     </select>
                   </label>
                   {editingUser ? (
-                    <label className="admin-field">
-                      Next payment / expiry
-                      <input type="date" value={form.data.next_payment_at} onChange={(e) => form.setData('next_payment_at', e.target.value)} />
-                    </label>
+                    <>
+                      <label className="admin-field">
+                        Direct subscription status
+                        <select value={form.data.direct_subscription_status} onChange={(e) => form.setData('direct_subscription_status', e.target.value)}>
+                          <option value="active">active</option>
+                          <option value="non_renewing">non_renewing</option>
+                          <option value="grace_period">grace_period</option>
+                          <option value="cancelled">cancelled</option>
+                          <option value="expired">expired</option>
+                        </select>
+                      </label>
+                      <label className="admin-field">
+                        Direct next payment / expiry
+                        <input type="date" value={form.data.direct_next_payment_at} onChange={(e) => form.setData('direct_next_payment_at', e.target.value)} />
+                      </label>
+                    </>
                   ) : (
                     <label className="admin-field">
-                      Active days (if Basic/Pro)
+                      Active days (if Direct Plus)
+                      <input type="number" min="1" max="3650" value={form.data.subscription_days} onChange={(e) => form.setData('subscription_days', e.target.value)} />
+                    </label>
+                  )}
+                </>
+              )}
+              {form.data.role === 'shop_owner' && (
+                <>
+                  <label className="admin-field">
+                    Shop tier
+                    <select value={form.data.seller_tier} onChange={(e) => form.setData('seller_tier', e.target.value)}>
+                      <option value="basic">Shop Basic (₦3,500/mo)</option>
+                      <option value="paid">Shop Pro (₦5,000/mo)</option>
+                      <option value="none">None (Locked / no shop plan)</option>
+                    </select>
+                  </label>
+                  <label className="admin-field">
+                    Direct seller tier
+                    <select value={form.data.direct_tier} onChange={(e) => form.setData('direct_tier', e.target.value)}>
+                      <option value="free">Direct Free (10 items, 20% split)</option>
+                      <option value="plus">Direct Plus (Unlimited, 15% split, verified)</option>
+                    </select>
+                  </label>
+                  {editingUser ? (
+                    <>
+                      <label className="admin-field">
+                        Shop subscription status
+                        <select value={form.data.subscription_status} onChange={(e) => form.setData('subscription_status', e.target.value)}>
+                          <option value="active">active</option>
+                          <option value="non_renewing">non_renewing</option>
+                          <option value="grace_period">grace_period</option>
+                          <option value="cancelled">cancelled</option>
+                          <option value="expired">expired</option>
+                        </select>
+                      </label>
+                      <label className="admin-field">
+                        Shop next payment / expiry
+                        <input type="date" value={form.data.next_payment_at} onChange={(e) => form.setData('next_payment_at', e.target.value)} />
+                      </label>
+                    </>
+                  ) : (
+                    <label className="admin-field">
+                      Active days (Basic / Pro / Plus)
                       <input type="number" min="1" max="3650" value={form.data.subscription_days} onChange={(e) => form.setData('subscription_days', e.target.value)} />
                     </label>
                   )}
@@ -346,7 +469,7 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
         open={Boolean(pendingAction)}
         title={
           pendingAction?.mode === 'role'
-            ? `Change ${pendingAction.user.name} role to ${pendingAction.nextRole}`
+            ? `Change ${pendingAction.user.name} role to ${ROLE_LABELS[pendingAction.nextRole ?? ''] ?? pendingAction.nextRole}`
             : pendingAction?.mode === 'deactivate'
               ? `Deactivate ${pendingAction.user.name}`
               : pendingAction?.mode === 'activate'

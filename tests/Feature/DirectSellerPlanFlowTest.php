@@ -161,7 +161,7 @@ class DirectSellerPlanFlowTest extends TestCase
 
         $this->actingAs($seller)
             ->get(route('seller-plan.callback', ['reference' => $reference]))
-            ->assertRedirect(route('sell.index'));
+            ->assertRedirect(route('direct-admin.home'));
 
         $seller->refresh();
         $this->assertSame('plus', $seller->direct_tier);
@@ -358,7 +358,7 @@ class DirectSellerPlanFlowTest extends TestCase
                 'verificationRequest' => $verificationReq->id,
                 'token' => $rawToken,
             ]))
-            ->assertRedirect(route('sell.index'));
+            ->assertRedirect(route('direct-admin.verification'));
 
         $plusSeller->refresh();
         $this->assertSame('verified', $plusSeller->direct_verification_status);
@@ -486,5 +486,192 @@ class DirectSellerPlanFlowTest extends TestCase
         $this->assertSame('free', $seller->direct_tier);
         $this->assertSame('pending', $seller->direct_verification_status);
         $this->assertFalse($seller->isDirectVerified());
+    }
+
+    public function test_direct_plus_has_dedicated_seller_admin_pages_and_blocks_free_direct_sellers(): void
+    {
+        $customer = $this->verifiedUser([
+            'name' => 'Buyer Account',
+            'email' => 'buyer-direct-admin@cushop.edu',
+            'role' => 'customer',
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($customer)->get('/direct-admin')->assertForbidden();
+
+        $freeSeller = $this->verifiedUser([
+            'name' => 'Direct Free Seller',
+            'email' => 'free-direct-admin@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'free',
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($freeSeller)
+            ->get('/direct-admin')
+            ->assertRedirect(route('seller-plan.show', ['mode' => 'direct', 'from' => 'sell']));
+
+        $this->actingAs($freeSeller)
+            ->getJson('/direct-admin')
+            ->assertForbidden();
+
+        $plusSeller = $this->verifiedUser([
+            'name' => 'Direct Plus Owner',
+            'email' => 'plus-direct-admin@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'plus',
+            'direct_paystack_subscription_status' => 'active',
+            'direct_paystack_subscription_next_payment_at' => now()->addMonth(),
+            'password' => 'password123',
+        ]);
+
+        foreach ([
+            '/direct-admin' => 'home',
+            '/direct-admin/products' => 'products',
+            '/direct-admin/orders' => 'orders',
+            '/direct-admin/payouts' => 'payouts',
+            '/direct-admin/verification' => 'verification',
+            '/direct-admin/settings' => 'settings',
+        ] as $url => $expectedSection) {
+            $this->actingAs($plusSeller)
+                ->get($url)
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->component('DirectAdmin/Workspace')
+                    ->where('section', $expectedSection)
+                    ->where('directWorkspace.sellerName', 'Direct Plus Owner'));
+        }
+
+        // Creating a product from /direct-admin/products redirects back to /direct-admin/products
+        $this->actingAs($plusSeller)
+            ->from('/direct-admin/products')
+            ->post('/sell/products', [
+                'name' => 'Direct Admin Listing',
+                'category' => Store::CATEGORIES[3],
+                'price' => 4500,
+                'stock' => 7,
+                'is_active' => true,
+            ])
+            ->assertRedirect('/direct-admin/products');
+    }
+
+    public function test_admin_users_splits_buyer_seller_shop_owner_admin_roles_and_operations_lists_direct_free_sellers(): void
+    {
+        $admin = $this->verifiedUser([
+            'name' => 'Platform Admin Roles',
+            'email' => 'admin-roles@cushop.edu',
+            'role' => 'admin',
+            'password' => 'password123',
+        ]);
+
+        $buyer = $this->verifiedUser([
+            'name' => 'Campus Buyer',
+            'email' => 'campus-buyer@cushop.edu',
+            'role' => 'customer',
+            'password' => 'password123',
+        ]);
+
+        $directFreeSeller = $this->verifiedUser([
+            'name' => 'Direct Free Seller',
+            'email' => 'direct-free-ops@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'free',
+            'password' => 'password123',
+        ]);
+
+        $directPlusSeller = $this->verifiedUser([
+            'name' => 'Direct Plus Seller',
+            'email' => 'direct-plus-ops@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'plus',
+            'direct_paystack_subscription_status' => 'active',
+            'direct_paystack_subscription_next_payment_at' => now()->addMonth(),
+            'password' => 'password123',
+        ]);
+
+        $shopOwner = $this->verifiedUser([
+            'name' => 'Shop Owner User',
+            'email' => 'shop-owner-roles@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'paid',
+            'paystack_subscription_status' => 'active',
+            'paystack_subscription_next_payment_at' => now()->addMonth(),
+            'password' => 'password123',
+        ]);
+
+        // Role filters split accurately across buyer, seller, shop_owner, and admin
+        $this->actingAs($admin)->get('/admin/users?role=buyer')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('users.data', 1)
+                ->where('users.data.0.email', $buyer->email)
+                ->where('users.data.0.adminRole', 'buyer'));
+
+        $this->actingAs($admin)->get('/admin/users?role=seller')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('users.data', 2)
+                ->where('users.data.0.adminRole', 'seller'));
+
+        $this->actingAs($admin)->get('/admin/users?role=shop_owner')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('users.data', 1)
+                ->where('users.data.0.email', $shopOwner->email)
+                ->where('users.data.0.adminRole', 'shop_owner'));
+
+        // Creating a Direct Plus seller through Admin Users works properly
+        $this->actingAs($admin)->post('/admin/users', [
+            'name' => 'Created Direct Plus',
+            'email' => 'created-dplus@cushop.edu',
+            'password' => 'password123',
+            'role' => 'seller',
+            'direct_tier' => 'plus',
+            'subscription_days' => 30,
+            'mark_verified' => true,
+        ])->assertRedirect();
+
+        $created = User::where('email', 'created-dplus@cushop.edu')->firstOrFail();
+        $this->assertSame('vendor', $created->role);
+        $this->assertSame('none', $created->seller_tier);
+        $this->assertSame('plus', $created->direct_tier);
+        $this->assertTrue($created->hasActiveDirectPlusPlan());
+
+        // Switching buyer -> shop_owner activates Basic shop plan; switching shop_owner -> seller clears shop plan
+        $this->actingAs($admin)->post("/admin/users/{$buyer->id}/role", [
+            'role' => 'shop_owner',
+            'reason' => 'Promoted to campus shop owner',
+        ])->assertRedirect();
+        $buyer->refresh();
+        $this->assertSame('vendor', $buyer->role);
+        $this->assertSame('basic', $buyer->seller_tier);
+        $this->assertTrue($buyer->hasActiveBasicPlan());
+
+        $this->actingAs($admin)->post("/admin/users/{$buyer->id}/role", [
+            'role' => 'seller',
+            'reason' => 'Switched to direct selling only',
+        ])->assertRedirect();
+        $buyer->refresh();
+        $this->assertSame('vendor', $buyer->role);
+        $this->assertSame('none', $buyer->seller_tier);
+
+        // Operations subscriptions MUST list Direct Free sellers and filter by tier=direct_free
+        $this->actingAs($admin)->get('/admin/operations?tier=direct_free')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Operations')
+                ->where('tierFilter', 'direct_free'));
+
+        $opsAll = $this->actingAs($admin)->get('/admin/operations')->assertOk();
+        $opsAll->assertInertia(function (Assert $page) use ($directFreeSeller, $directPlusSeller): void {
+            $page->component('Admin/Operations');
+            $emails = collect($page->toArray()['props']['subscriptions']['data'])->pluck('email')->all();
+            $this->assertContains($directFreeSeller->email, $emails);
+            $this->assertContains($directPlusSeller->email, $emails);
+        });
     }
 }

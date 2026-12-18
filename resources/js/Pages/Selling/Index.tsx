@@ -371,6 +371,11 @@ export default function SellingIndex({
               </p>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              {isPlusTier && (
+                <Link className="button button-dark" href="/direct-admin">
+                  <Icon name="sparkles" size={16} />Open Direct Plus Admin
+                </Link>
+              )}
               {hasShopAccess ? (
                 <Link className="button button-outline" href="/seller-admin">
                   <Icon name="store" size={16} />Open shop dashboard

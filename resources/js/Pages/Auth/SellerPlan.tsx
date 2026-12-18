@@ -162,9 +162,11 @@ export default function SellerPlan({
                   <span className="eyebrow">DIRECT SELLER PLANS</span>
                   <h2>{source === 'sell' ? 'Manage your direct seller tier' : 'Compare Direct Free and Direct Plus'}</h2>
                   <p className="auth-subtitle">Sell individual items without a storefront. Direct Free is ₦0/month up to {directFreeListingLimit} items; Direct Plus unlocks unlimited listings, lower split commission, and Campus Seller verification.</p>
-                  {(source === 'sell' || directPlusActive) && (
+                  {(source === 'sell' || directPlusActive || directInGracePeriod) && (
                     <p className="auth-subtitle">
-                      <Link className="text-link" href="/sell">&larr; Back to direct listings</Link>
+                      <Link className="text-link" href={directPlusActive || directInGracePeriod ? '/direct-admin' : '/sell'}>
+                        &larr; {directPlusActive || directInGracePeriod ? 'Back to Direct Plus Admin' : 'Back to direct listings'}
+                      </Link>
                     </p>
                   )}
                   {tierError && <div className="form-alert" role="alert">{tierError}</div>}

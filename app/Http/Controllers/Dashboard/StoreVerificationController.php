@@ -170,7 +170,7 @@ class StoreVerificationController extends Controller
             $notifications->notifyDirectVerificationStatus($seller, 'verified', "Verified via {$verificationRequest->student_email}");
 
             if ($request->user()?->is($seller)) {
-                return redirect()->route('sell.index')
+                return redirect()->route('direct-admin.verification')
                     ->with('status', 'Your Verified Direct Seller badge is now active!');
             }
 

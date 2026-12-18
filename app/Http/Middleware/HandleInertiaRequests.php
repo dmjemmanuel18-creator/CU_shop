@@ -50,6 +50,7 @@ class HandleInertiaRequests extends Middleware
                         ->where('is_active', true)
                         ->value('slug') ?? $user->accessibleStores()->whereNull('locked_at')->value('slug'),
                     'hasLockedStore' => $user->stores()->where('is_demo', false)->whereNotNull('locked_at')->exists(),
+                    'hasDirectPlus' => $user->hasActiveDirectPlusPlan(),
                     'inGracePeriod' => $user->isInSubscriptionGracePeriod(),
                     'emailVerified' => $user->hasVerifiedEmail(),
                     'twoFactorEnabled' => $user->hasTwoFactorEnabled(),

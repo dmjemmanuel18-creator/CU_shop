@@ -58,7 +58,7 @@ class SellingOptionsController extends Controller
         $request->session()->forget('shop_setup_available');
 
         return $user->hasActiveDirectPlusPlan()
-            ? redirect()->route('sell.index')->with('status', 'Your Direct Plus workspace is ready.')
+            ? redirect()->route('direct-admin.home')->with('status', 'Your Direct Plus Seller Admin workspace is ready.')
             : redirect()->route('seller-plan.show', ['mode' => 'direct', 'from' => 'signup']);
     }
 }

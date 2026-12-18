@@ -17,6 +17,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\BuyerOrderController;
 use App\Http\Controllers\CartApiController;
 use App\Http\Controllers\CartController;
+use App\Http\Controllers\DirectAdminController;
 use App\Http\Controllers\Dashboard\AnalyticsController;
 use App\Http\Controllers\Dashboard\BookingController;
 use App\Http\Controllers\Dashboard\CouponController;
@@ -151,6 +152,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/products/{product}/active', [StandaloneSellingController::class, 'toggleProduct'])->name('products.active');
         Route::delete('/products/{product}', [StandaloneSellingController::class, 'destroyProduct'])->name('products.destroy');
         Route::patch('/orders/{order}/status', [StandaloneSellingController::class, 'updateOrderStatus'])->name('orders.status');
+    });
+
+    Route::prefix('direct-admin')->name('direct-admin.')->group(function () {
+        Route::get('/', [DirectAdminController::class, 'home'])->name('home');
+        Route::get('/products', [DirectAdminController::class, 'products'])->name('products');
+        Route::get('/orders', [DirectAdminController::class, 'orders'])->name('orders');
+        Route::get('/payouts', [DirectAdminController::class, 'payouts'])->name('payouts');
+        Route::get('/verification', [DirectAdminController::class, 'verification'])->name('verification');
+        Route::get('/settings', [DirectAdminController::class, 'settings'])->name('settings');
     });
 
     Route::middleware('shop.plan')->group(function () {

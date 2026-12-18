@@ -6,8 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\SellerSubscriptionLifecycleService;
 use App\Support\AdminContext;
-use Carbon\Carbon;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,10 +26,32 @@ class AdminUserController extends Controller
         $role = trim((string) $request->query('role', 'all'));
         $status = trim((string) $request->query('status', 'all'));
 
-        $query = User::query()->withCount(['stores', 'managedStores', 'orders'])->latest();
+        $query = User::query()
+            ->withCount([
+                'stores' => fn ($s) => $s->where('is_demo', false),
+                'managedStores',
+                'orders',
+            ])
+            ->latest();
 
-        if (in_array($role, ['customer', 'vendor', 'admin'], true)) {
-            $query->where('role', $role);
+        if ($role === 'buyer' || $role === 'customer') {
+            $query->where('role', 'customer');
+            $role = 'buyer';
+        } elseif ($role === 'shop_owner') {
+            $query->where('role', 'vendor')->where(function ($sub): void {
+                $sub->whereIn('seller_tier', ['basic', 'paid'])
+                    ->orWhereHas('stores', fn ($s) => $s->where('is_demo', false))
+                    ->orWhereHas('managedStores');
+            });
+        } elseif ($role === 'seller') {
+            $query->where('role', 'vendor')
+                ->where(fn ($sub) => $sub->whereNull('seller_tier')->orWhereNotIn('seller_tier', ['basic', 'paid']))
+                ->whereDoesntHave('stores', fn ($s) => $s->where('is_demo', false))
+                ->whereDoesntHave('managedStores');
+        } elseif ($role === 'vendor') {
+            $query->where('role', 'vendor');
+        } elseif ($role === 'admin') {
+            $query->where('role', 'admin');
         } else {
             $role = 'all';
         }
@@ -52,32 +75,45 @@ class AdminUserController extends Controller
             });
         }
 
-        $users = $query->paginate(20)->withQueryString()->through(fn (User $user) => [
-            'id' => (int) $user->id,
-            'name' => $user->name,
-            'email' => $user->email,
-            'role' => $user->role,
-            'studentId' => $user->student_id,
-            'phone' => $user->phone,
-            'whatsappNumber' => $user->whatsapp_number,
-            'telegramChatId' => $user->telegram_chat_id,
-            'campusZone' => $user->campus_zone,
-            'pickupLocation' => $user->pickup_location,
-            'billingHostel' => $user->billing_hostel,
-            'billingRoom' => $user->billing_room,
-            'sellerTier' => $user->seller_tier,
-            'subscriptionStatus' => $user->paystack_subscription_status,
-            'nextPaymentAt' => $user->paystack_subscription_next_payment_at?->format('Y-m-d'),
-            'emailVerified' => $user->hasVerifiedEmail(),
-            'emailVerifiedAt' => $user->email_verified_at?->toIso8601String(),
-            'isSuspended' => (bool) $user->is_suspended,
-            'suspensionReason' => $user->suspension_reason,
-            'suspendedAt' => $user->suspended_at?->toIso8601String(),
-            'storesCount' => (int) $user->stores_count,
-            'linkedStoresCount' => (int) $user->managed_stores_count,
-            'ordersCount' => (int) $user->orders_count,
-            'createdAt' => $user->created_at?->toIso8601String(),
-        ]);
+        $users = $query->paginate(20)->withQueryString()->through(function (User $user) {
+            $adminRole = $this->resolveAdminRole(
+                $user,
+                (int) $user->stores_count,
+                (int) $user->managed_stores_count,
+            );
+
+            return [
+                'id' => (int) $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+                'adminRole' => $adminRole,
+                'studentId' => $user->student_id,
+                'phone' => $user->phone,
+                'whatsappNumber' => $user->whatsapp_number,
+                'telegramChatId' => $user->telegram_chat_id,
+                'campusZone' => $user->campus_zone,
+                'pickupLocation' => $user->pickup_location,
+                'billingHostel' => $user->billing_hostel,
+                'billingRoom' => $user->billing_room,
+                'sellerTier' => $user->seller_tier ?: 'none',
+                'subscriptionStatus' => $user->paystack_subscription_status,
+                'nextPaymentAt' => $user->paystack_subscription_next_payment_at?->format('Y-m-d'),
+                'directTier' => $user->effectiveDirectTier(),
+                'directSubscriptionStatus' => $user->direct_paystack_subscription_status,
+                'directNextPaymentAt' => $user->direct_paystack_subscription_next_payment_at?->format('Y-m-d'),
+                'directVerified' => $user->isDirectVerified(),
+                'emailVerified' => $user->hasVerifiedEmail(),
+                'emailVerifiedAt' => $user->email_verified_at?->toIso8601String(),
+                'isSuspended' => (bool) $user->is_suspended,
+                'suspensionReason' => $user->suspension_reason,
+                'suspendedAt' => $user->suspended_at?->toIso8601String(),
+                'storesCount' => (int) $user->stores_count,
+                'linkedStoresCount' => (int) $user->managed_stores_count,
+                'ordersCount' => (int) $user->orders_count,
+                'createdAt' => $user->created_at?->toIso8601String(),
+            ];
+        });
 
         return Inertia::render('Admin/Users', [
             'badges' => AdminContext::badges(),
@@ -98,7 +134,7 @@ class AdminUserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:8', 'max:120'],
-            'role' => ['required', Rule::in(['customer', 'vendor', 'admin'])],
+            'role' => ['required', Rule::in(['buyer', 'seller', 'shop_owner', 'customer', 'vendor', 'admin'])],
             'student_id' => ['nullable', 'string', 'max:50', 'unique:users,student_id'],
             'phone' => ['nullable', 'string', 'max:30'],
             'whatsapp_number' => ['nullable', 'string', 'max:30'],
@@ -106,7 +142,8 @@ class AdminUserController extends Controller
             'campus_zone' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
             'billing_hostel' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
             'billing_room' => ['nullable', 'string', 'max:40'],
-            'seller_tier' => ['nullable', Rule::in(['none', 'basic', 'paid'])],
+            'seller_tier' => ['nullable', Rule::in(['none', 'basic', 'paid', 'direct_free', 'direct_plus'])],
+            'direct_tier' => ['nullable', Rule::in(['free', 'plus'])],
             'subscription_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'mark_verified' => ['nullable', 'boolean'],
             'reason' => ['nullable', 'string', 'min:3', 'max:500'],
@@ -116,18 +153,43 @@ class AdminUserController extends Controller
             throw ValidationException::withMessages(['email' => 'This email address is already in use.']);
         }
 
-        $tier = $validated['role'] === 'vendor'
-            ? ($validated['seller_tier'] ?? 'none')
-            : 'none';
-        $hasPaidTier = in_array($tier, ['basic', 'paid'], true);
-        $markVerified = $request->boolean('mark_verified', true) || $validated['role'] === 'admin';
+        $inputRole = $validated['role'];
+        $dbRole = $this->toDatabaseRole($inputRole);
+        $rawSellerTier = $validated['seller_tier'] ?? null;
+        $rawDirectTier = $validated['direct_tier'] ?? null;
 
-        $user = DB::transaction(function () use ($validated, $normalizedEmail, $tier, $hasPaidTier, $markVerified): User {
+        // Support unified tier dropdown values (direct_free / direct_plus) as well as separate direct_tier.
+        if ($rawSellerTier === 'direct_plus') {
+            $tier = 'none';
+            $directTier = 'plus';
+        } elseif ($rawSellerTier === 'direct_free') {
+            $tier = 'none';
+            $directTier = 'free';
+        } elseif ($inputRole === 'shop_owner') {
+            $tier = in_array($rawSellerTier, ['basic', 'paid'], true) ? $rawSellerTier : 'basic';
+            $directTier = $rawDirectTier === 'plus' ? 'plus' : 'free';
+        } elseif ($inputRole === 'seller') {
+            $tier = 'none';
+            $directTier = $rawDirectTier === 'plus' ? 'plus' : 'free';
+        } elseif ($dbRole === 'vendor') {
+            $tier = in_array($rawSellerTier, ['basic', 'paid'], true) ? $rawSellerTier : 'none';
+            $directTier = $rawDirectTier === 'plus' ? 'plus' : 'free';
+        } else {
+            $tier = 'none';
+            $directTier = 'free';
+        }
+
+        $hasPaidTier = in_array($tier, ['basic', 'paid'], true);
+        $hasDirectPlus = $dbRole === 'vendor' && $directTier === 'plus';
+        $activeDays = max(1, (int) ($validated['subscription_days'] ?? 30));
+        $markVerified = $request->boolean('mark_verified', true) || $dbRole === 'admin';
+
+        $user = DB::transaction(function () use ($validated, $normalizedEmail, $dbRole, $tier, $directTier, $hasPaidTier, $hasDirectPlus, $activeDays, $markVerified): User {
             $user = User::create([
                 'name' => trim($validated['name']),
                 'email' => $normalizedEmail,
                 'password' => $validated['password'],
-                'role' => $validated['role'],
+                'role' => $dbRole,
                 'student_id' => filled($validated['student_id'] ?? null) ? trim((string) $validated['student_id']) : null,
                 'phone' => filled($validated['phone'] ?? null) ? trim((string) $validated['phone']) : null,
                 'whatsapp_number' => filled($validated['whatsapp_number'] ?? null) ? trim((string) $validated['whatsapp_number']) : null,
@@ -136,11 +198,12 @@ class AdminUserController extends Controller
                 'billing_hostel' => ($validated['billing_hostel'] ?? null) ?: null,
                 'billing_room' => filled($validated['billing_room'] ?? null) ? trim((string) $validated['billing_room']) : null,
                 'seller_tier' => $tier,
-                'seller_plan_selected' => $validated['role'] !== 'vendor' || $hasPaidTier,
+                'seller_plan_selected' => $dbRole !== 'vendor' || $hasPaidTier,
                 'paystack_subscription_status' => $hasPaidTier ? 'active' : null,
-                'paystack_subscription_next_payment_at' => $hasPaidTier
-                    ? now()->addDays((int) ($validated['subscription_days'] ?? 30))
-                    : null,
+                'paystack_subscription_next_payment_at' => $hasPaidTier ? now()->addDays($activeDays) : null,
+                'direct_tier' => $directTier,
+                'direct_paystack_subscription_status' => $hasDirectPlus ? 'active' : null,
+                'direct_paystack_subscription_next_payment_at' => $hasDirectPlus ? now()->addDays($activeDays) : null,
             ]);
 
             if ($markVerified) {
@@ -156,14 +219,20 @@ class AdminUserController extends Controller
             targetType: 'user',
             targetId: (int) $user->id,
             reason: $validated['reason'] ?? 'Created via platform admin console.',
-            after: ['email' => $user->email, 'role' => $user->role, 'seller_tier' => $user->seller_tier],
+            after: [
+                'email' => $user->email,
+                'role' => $user->role,
+                'admin_role' => $inputRole,
+                'seller_tier' => $user->seller_tier,
+                'direct_tier' => $user->direct_tier,
+            ],
             request: $request,
         );
 
         return back()->with('status', "User {$user->email} created.");
     }
 
-    public function update(Request $request, User $user, AuditLogger $audit): RedirectResponse
+    public function update(Request $request, User $user, AuditLogger $audit, SellerSubscriptionLifecycleService $lifecycle): RedirectResponse
     {
         $normalizedEmail = strtolower(trim((string) $request->input('email', $user->email)));
         $request->merge(['email' => $normalizedEmail]);
@@ -172,7 +241,7 @@ class AdminUserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['nullable', 'string', 'min:8', 'max:120'],
-            'role' => ['required', Rule::in(['customer', 'vendor', 'admin'])],
+            'role' => ['required', Rule::in(['buyer', 'seller', 'shop_owner', 'customer', 'vendor', 'admin'])],
             'student_id' => ['nullable', 'string', 'max:50', Rule::unique('users', 'student_id')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:30'],
             'whatsapp_number' => ['nullable', 'string', 'max:30'],
@@ -181,9 +250,12 @@ class AdminUserController extends Controller
             'pickup_location' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
             'billing_hostel' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
             'billing_room' => ['nullable', 'string', 'max:40'],
-            'seller_tier' => ['nullable', Rule::in(['none', 'basic', 'paid'])],
-            'subscription_status' => ['nullable', Rule::in(['active', 'non_renewing', 'cancelled', 'expired'])],
+            'seller_tier' => ['nullable', Rule::in(['none', 'basic', 'paid', 'direct_free', 'direct_plus'])],
+            'subscription_status' => ['nullable', Rule::in(['active', 'non_renewing', 'grace_period', 'cancelled', 'expired'])],
             'next_payment_at' => ['nullable', 'date'],
+            'direct_tier' => ['nullable', Rule::in(['free', 'plus'])],
+            'direct_subscription_status' => ['nullable', Rule::in(['active', 'non_renewing', 'grace_period', 'cancelled', 'expired'])],
+            'direct_next_payment_at' => ['nullable', 'date'],
             'email_verified' => ['nullable', 'boolean'],
             'reason' => ['nullable', 'string', 'min:3', 'max:500'],
         ]);
@@ -192,11 +264,14 @@ class AdminUserController extends Controller
             throw ValidationException::withMessages(['email' => 'This email address is already used by another account.']);
         }
 
-        if ($user->is($request->user()) && $validated['role'] !== $user->role) {
+        $inputRole = $validated['role'];
+        $dbRole = $this->toDatabaseRole($inputRole);
+
+        if ($user->is($request->user()) && $dbRole !== $user->role) {
             throw ValidationException::withMessages(['role' => 'You cannot change your own role.']);
         }
 
-        if ($user->role === 'admin' && $validated['role'] !== 'admin') {
+        if ($user->role === 'admin' && $dbRole !== 'admin') {
             $otherActiveAdmins = User::where('role', 'admin')
                 ->where('is_suspended', false)
                 ->whereKeyNot($user->id)
@@ -212,13 +287,38 @@ class AdminUserController extends Controller
             'email' => $user->email,
             'role' => $user->role,
             'seller_tier' => $user->seller_tier,
+            'direct_tier' => $user->direct_tier ?: 'free',
         ];
 
-        $tier = $validated['seller_tier'] ?? $user->seller_tier;
+        $rawSellerTier = $validated['seller_tier'] ?? null;
+        $rawDirectTier = $validated['direct_tier'] ?? null;
+
+        if ($rawSellerTier === 'direct_plus') {
+            $tier = 'none';
+            $directTier = 'plus';
+        } elseif ($rawSellerTier === 'direct_free') {
+            $tier = 'none';
+            $directTier = 'free';
+        } elseif ($dbRole !== 'vendor') {
+            $tier = 'none';
+            $directTier = 'free';
+        } elseif ($inputRole === 'shop_owner') {
+            $tier = in_array($rawSellerTier, ['basic', 'paid'], true)
+                ? $rawSellerTier
+                : (in_array($user->seller_tier, ['basic', 'paid'], true) ? $user->seller_tier : 'basic');
+            $directTier = $rawDirectTier ?? ($user->direct_tier ?: 'free');
+        } elseif ($inputRole === 'seller') {
+            $tier = 'none';
+            $directTier = $rawDirectTier ?? ($user->direct_tier ?: 'free');
+        } else {
+            $tier = $rawSellerTier ?? ($user->seller_tier ?: 'none');
+            $directTier = $rawDirectTier ?? ($user->direct_tier ?: 'free');
+        }
+
         $updates = [
             'name' => trim($validated['name']),
             'email' => $normalizedEmail,
-            'role' => $validated['role'],
+            'role' => $dbRole,
             'student_id' => filled($validated['student_id'] ?? null) ? trim((string) $validated['student_id']) : null,
             'phone' => filled($validated['phone'] ?? null) ? trim((string) $validated['phone']) : null,
             'whatsapp_number' => filled($validated['whatsapp_number'] ?? null) ? trim((string) $validated['whatsapp_number']) : null,
@@ -227,42 +327,112 @@ class AdminUserController extends Controller
             'pickup_location' => ($validated['pickup_location'] ?? null) ?: null,
             'billing_hostel' => ($validated['billing_hostel'] ?? null) ?: null,
             'billing_room' => filled($validated['billing_room'] ?? null) ? trim((string) $validated['billing_room']) : null,
-            'seller_tier' => $tier,
         ];
 
         if (filled($validated['password'] ?? null)) {
             $updates['password'] = $validated['password'];
         }
 
-        if (array_key_exists('subscription_status', $validated)) {
-            $updates['paystack_subscription_status'] = ($validated['subscription_status'] ?? null) ?: null;
-        } elseif (in_array($tier, ['basic', 'paid'], true) && blank($user->paystack_subscription_status)) {
-            $updates['paystack_subscription_status'] = 'active';
-        }
-
-        if (filled($validated['next_payment_at'] ?? null)) {
-            $updates['paystack_subscription_next_payment_at'] = Carbon::parse($validated['next_payment_at'])->endOfDay();
-        } elseif (in_array($tier, ['basic', 'paid'], true) && $user->paystack_subscription_next_payment_at === null) {
-            $updates['paystack_subscription_next_payment_at'] = now()->addDays(30);
-        }
-
-        if (in_array($tier, ['basic', 'paid'], true)) {
-            $updates['seller_plan_selected'] = true;
-        }
-
         if ($request->has('email_verified')) {
-            $updates['email_verified_at'] = $request->boolean('email_verified') || $validated['role'] === 'admin'
+            $updates['email_verified_at'] = $request->boolean('email_verified') || $dbRole === 'admin'
                 ? ($user->email_verified_at ?? now())
                 : null;
         }
 
-        DB::transaction(function () use ($user, $updates, $tier): void {
+        $shopStatus = $validated['subscription_status'] ?? null;
+        $shopNext = filled($validated['next_payment_at'] ?? null)
+            ? Carbon::parse($validated['next_payment_at'])->endOfDay()
+            : ($user->paystack_subscription_next_payment_at ?? now()->addDays(30));
+
+        $directStatus = $validated['direct_subscription_status'] ?? null;
+        $directNext = filled($validated['direct_next_payment_at'] ?? null)
+            ? Carbon::parse($validated['direct_next_payment_at'])->endOfDay()
+            : ($user->direct_paystack_subscription_next_payment_at ?? now()->addDays(30));
+
+        $shouldSyncShopTier = array_key_exists('seller_tier', $validated)
+            || in_array($inputRole, ['buyer', 'customer', 'seller', 'shop_owner'], true)
+            || array_key_exists('subscription_status', $validated)
+            || filled($validated['next_payment_at'] ?? null);
+
+        $shouldSyncDirectTier = array_key_exists('direct_tier', $validated)
+            || in_array($rawSellerTier, ['direct_free', 'direct_plus'], true)
+            || in_array($inputRole, ['buyer', 'customer', 'admin'], true)
+            || array_key_exists('direct_subscription_status', $validated)
+            || filled($validated['direct_next_payment_at'] ?? null);
+
+        DB::transaction(function () use (
+            $user,
+            $updates,
+            $dbRole,
+            $tier,
+            $shopStatus,
+            $shopNext,
+            $directTier,
+            $directStatus,
+            $directNext,
+            $shouldSyncShopTier,
+            $shouldSyncDirectTier,
+            $lifecycle,
+        ): void {
             $user->forceFill($updates)->save();
 
-            if (in_array($tier, ['basic', 'paid'], true)) {
-                $user->stores()->update(['billing_tier' => $tier]);
+            if ($shouldSyncShopTier) {
+                if ($dbRole !== 'vendor' || $tier === 'none') {
+                    if ($user->stores()->where('is_demo', false)->exists() || in_array($user->seller_tier, ['basic', 'paid'], true) || $shopStatus === 'expired' || $shopStatus === 'cancelled') {
+                        $lifecycle->lockSellerShops($user, in_array($shopStatus, ['expired', 'cancelled'], true) ? $shopStatus : 'expired');
+                    } else {
+                        $user->forceFill([
+                            'seller_tier' => 'none',
+                            'seller_plan_selected' => $dbRole !== 'vendor',
+                            'paystack_subscription_status' => null,
+                            'paystack_subscription_next_payment_at' => null,
+                            'subscription_grace_ends_at' => null,
+                        ])->save();
+                    }
+                } elseif (in_array($shopStatus, ['expired', 'cancelled'], true)) {
+                    $lifecycle->lockSellerShops($user, $shopStatus);
+                } elseif ($shopStatus === 'grace_period') {
+                    $lifecycle->enterGracePeriod($user);
+                    if (filled($shopNext)) {
+                        $user->forceFill(['subscription_grace_ends_at' => $shopNext])->save();
+                    }
+                } else {
+                    $lifecycle->activatePlan($user, $tier, $user->paystack_subscription_code, $shopNext);
+                    if ($shopStatus && $shopStatus !== 'active') {
+                        $user->forceFill(['paystack_subscription_status' => $shopStatus])->save();
+                    }
+                }
+            }
+
+            if ($shouldSyncDirectTier) {
+                if ($dbRole !== 'vendor' || $directTier === 'free') {
+                    if ($user->direct_tier === 'plus' || in_array($directStatus, ['expired', 'cancelled'], true) || $user->direct_verification_status === 'verified') {
+                        $lifecycle->expireDirectPlusToFree($user, in_array($directStatus, ['expired', 'cancelled'], true) ? $directStatus : 'expired');
+                    } else {
+                        $user->forceFill([
+                            'direct_tier' => 'free',
+                            'direct_paystack_subscription_status' => null,
+                            'direct_paystack_subscription_next_payment_at' => null,
+                            'direct_subscription_grace_ends_at' => null,
+                        ])->save();
+                    }
+                } elseif (in_array($directStatus, ['expired', 'cancelled'], true)) {
+                    $lifecycle->expireDirectPlusToFree($user, $directStatus);
+                } elseif ($directStatus === 'grace_period') {
+                    $lifecycle->enterDirectGracePeriod($user);
+                    if (filled($directNext)) {
+                        $user->forceFill(['direct_subscription_grace_ends_at' => $directNext])->save();
+                    }
+                } else {
+                    $lifecycle->activateDirectPlusPlan($user, $user->direct_paystack_subscription_code, $directNext);
+                    if ($directStatus && $directStatus !== 'active') {
+                        $user->forceFill(['direct_paystack_subscription_status' => $directStatus])->save();
+                    }
+                }
             }
         });
+
+        $user->refresh();
 
         $audit->log(
             actor: $request->user(),
@@ -271,7 +441,13 @@ class AdminUserController extends Controller
             targetId: (int) $user->id,
             reason: $validated['reason'] ?? 'Updated via platform admin console.',
             before: $before,
-            after: ['email' => $user->email, 'role' => $user->role, 'seller_tier' => $user->seller_tier],
+            after: [
+                'email' => $user->email,
+                'role' => $user->role,
+                'admin_role' => $inputRole,
+                'seller_tier' => $user->seller_tier,
+                'direct_tier' => $user->direct_tier,
+            ],
             request: $request,
         );
 
@@ -436,18 +612,21 @@ class AdminUserController extends Controller
         return back()->with('status', "Account {$user->email} has been activated.");
     }
 
-    public function updateRole(Request $request, User $user, AuditLogger $audit): RedirectResponse
+    public function updateRole(Request $request, User $user, AuditLogger $audit, SellerSubscriptionLifecycleService $lifecycle): RedirectResponse
     {
-        if ($user->is($request->user())) {
-            throw ValidationException::withMessages(['reason' => 'You cannot change your own role.']);
-        }
-
         $validated = $request->validate([
-            'role' => ['required', Rule::in(['customer', 'vendor', 'admin'])],
+            'role' => ['required', Rule::in(['buyer', 'seller', 'shop_owner', 'customer', 'vendor', 'admin'])],
             'reason' => ['required', 'string', 'min:3', 'max:500'],
         ]);
 
-        if ($user->role === 'admin' && $validated['role'] !== 'admin') {
+        $inputRole = $validated['role'];
+        $dbRole = $this->toDatabaseRole($inputRole);
+
+        if ($user->is($request->user()) && $dbRole !== $user->role) {
+            throw ValidationException::withMessages(['reason' => 'You cannot change your own role.']);
+        }
+
+        if ($user->role === 'admin' && $dbRole !== 'admin') {
             $otherActiveAdmins = User::where('role', 'admin')
                 ->where('is_suspended', false)
                 ->whereKeyNot($user->id)
@@ -458,15 +637,55 @@ class AdminUserController extends Controller
             }
         }
 
-        $before = ['role' => $user->role];
-        $updates = ['role' => $validated['role']];
-        if ($validated['role'] === 'admin') {
-            $updates['seller_plan_selected'] = true;
-            if ($user->email_verified_at === null) {
-                $updates['email_verified_at'] = now();
+        $before = [
+            'role' => $user->role,
+            'seller_tier' => $user->seller_tier,
+            'direct_tier' => $user->direct_tier ?: 'free',
+        ];
+
+        DB::transaction(function () use ($user, $inputRole, $dbRole, $lifecycle): void {
+            if ($inputRole === 'admin') {
+                $user->forceFill([
+                    'role' => 'admin',
+                    'seller_plan_selected' => true,
+                    'email_verified_at' => $user->email_verified_at ?? now(),
+                ])->save();
+            } elseif ($dbRole === 'customer') {
+                if ($user->stores()->where('is_demo', false)->exists() || in_array($user->seller_tier, ['basic', 'paid'], true)) {
+                    $lifecycle->lockSellerShops($user, 'expired');
+                }
+                if ($user->direct_tier === 'plus') {
+                    $lifecycle->expireDirectPlusToFree($user, 'expired');
+                }
+                $user->forceFill([
+                    'role' => 'customer',
+                    'seller_tier' => 'none',
+                    'seller_plan_selected' => true,
+                ])->save();
+            } elseif ($inputRole === 'shop_owner') {
+                $user->forceFill(['role' => 'vendor'])->save();
+                if (! $user->hasActiveShopPlan()) {
+                    $targetTier = in_array($user->previous_seller_tier, ['basic', 'paid'], true)
+                        ? $user->previous_seller_tier
+                        : (in_array($user->seller_tier, ['basic', 'paid'], true) ? $user->seller_tier : 'basic');
+                    $lifecycle->activatePlan($user, $targetTier, $user->paystack_subscription_code, now()->addDays(30));
+                }
+            } elseif ($inputRole === 'seller') {
+                $user->forceFill(['role' => 'vendor'])->save();
+                if ($user->stores()->where('is_demo', false)->exists() || in_array($user->seller_tier, ['basic', 'paid'], true)) {
+                    $lifecycle->lockSellerShops($user, 'expired');
+                } else {
+                    $user->forceFill([
+                        'seller_tier' => 'none',
+                        'seller_plan_selected' => false,
+                    ])->save();
+                }
+            } else {
+                $user->forceFill(['role' => 'vendor'])->save();
             }
-        }
-        $user->forceFill($updates)->save();
+        });
+
+        $user->refresh();
 
         $audit->log(
             actor: $request->user(),
@@ -475,10 +694,48 @@ class AdminUserController extends Controller
             targetId: (int) $user->id,
             reason: $validated['reason'],
             before: $before,
-            after: ['role' => $validated['role']],
+            after: [
+                'role' => $user->role,
+                'admin_role' => $inputRole,
+                'seller_tier' => $user->seller_tier,
+                'direct_tier' => $user->direct_tier,
+            ],
             request: $request,
         );
 
-        return back()->with('status', "{$user->email} role updated to {$validated['role']}.");
+        $roleLabel = match ($inputRole) {
+            'buyer', 'customer' => 'buyer',
+            'seller' => 'seller (direct)',
+            'shop_owner' => 'shop owner',
+            'admin' => 'admin',
+            default => $dbRole,
+        };
+
+        return back()->with('status', "{$user->email} role updated to {$roleLabel}.");
+    }
+
+    private function toDatabaseRole(string $inputRole): string
+    {
+        return match ($inputRole) {
+            'buyer', 'customer' => 'customer',
+            'seller', 'shop_owner', 'vendor' => 'vendor',
+            'admin' => 'admin',
+            default => 'customer',
+        };
+    }
+
+    private function resolveAdminRole(User $user, int $storesCount, int $linkedStoresCount): string
+    {
+        if ($user->role === 'admin') {
+            return 'admin';
+        }
+        if ($user->role === 'customer') {
+            return 'buyer';
+        }
+        if (in_array($user->seller_tier, ['basic', 'paid'], true) || $storesCount > 0 || $linkedStoresCount > 0) {
+            return 'shop_owner';
+        }
+
+        return 'seller';
     }
 }

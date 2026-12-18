@@ -147,14 +147,21 @@ export default function Operations({ badges, subscriptions, notifications, vendo
         </div>
         <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
           <div className="admin-filter-tabs">
-            {['all', 'basic', 'paid', 'none'].map((t) => (
-              <button key={t} type="button" className={tierFilter === t ? 'is-active' : ''} onClick={() => router.get('/admin/operations', { q: query || undefined, tier: t, sub_status: subStatusFilter, log_status: logStatusFilter, channel: channelFilter }, { preserveState: true, preserveScroll: true })}>
-                {t}
+            {[
+              { key: 'all', label: 'All' },
+              { key: 'direct_free', label: 'Direct Free' },
+              { key: 'direct_plus', label: 'Direct Plus' },
+              { key: 'basic', label: 'Basic' },
+              { key: 'paid', label: 'Pro' },
+              { key: 'none', label: 'No shop plan' },
+            ].map((t) => (
+              <button key={t.key} type="button" className={tierFilter === t.key ? 'is-active' : ''} onClick={() => router.get('/admin/operations', { q: query || undefined, tier: t.key, sub_status: subStatusFilter, log_status: logStatusFilter, channel: channelFilter }, { preserveState: true, preserveScroll: true })}>
+                {t.label}
               </button>
             ))}
-            {['all', 'active', 'non_renewing', 'cancelled', 'expired'].map((ss) => (
+            {['all', 'active', 'non_renewing', 'grace_period', 'cancelled', 'expired'].map((ss) => (
               <button key={ss} type="button" className={subStatusFilter === ss ? 'is-active' : ''} onClick={() => router.get('/admin/operations', { q: query || undefined, tier: tierFilter, sub_status: ss, log_status: logStatusFilter, channel: channelFilter }, { preserveState: true, preserveScroll: true })}>
-                {ss === 'all' ? 'All statuses' : ss.replace('_', ' ')}
+                {ss === 'all' ? 'All statuses' : ss.replaceAll('_', ' ')}
               </button>
             ))}
           </div>
@@ -173,10 +180,12 @@ export default function Operations({ badges, subscriptions, notifications, vendo
                   <td>{sub.subscriptionStatus || '—'}</td>
                   <td>
                     <span className={`admin-tag${sub.directTier === 'plus' ? ' admin-tag--live' : ''}`}>
-                      {sub.directTier || 'free'}
+                      {sub.directTier === 'plus' ? 'Direct Plus' : 'Direct Free'}
                       {sub.directVerified ? ' · verified' : ''}
                     </span>
-                    {sub.directSubscriptionStatus && <small style={{ display: 'block', marginTop: 2 }}>{sub.directSubscriptionStatus.replace('_', ' ')}</small>}
+                    <small style={{ display: 'block', marginTop: 2 }}>
+                      {sub.directSubscriptionStatus ? sub.directSubscriptionStatus.replaceAll('_', ' ') : (sub.directTier === 'plus' ? 'active' : 'free')}
+                    </small>
                   </td>
                   <td>{sub.nextPaymentAt ? new Date(sub.nextPaymentAt).toLocaleDateString('en-NG') : (sub.directNextPaymentAt ? new Date(sub.directNextPaymentAt).toLocaleDateString('en-NG') : '—')}</td>
                   <td className="is-right">

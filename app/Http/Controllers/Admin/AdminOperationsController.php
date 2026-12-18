@@ -29,22 +29,23 @@ class AdminOperationsController extends Controller
 
         $subQuery = User::query()
             ->where('role', 'vendor')
-            ->where(function ($query): void {
-                $query->whereIn('seller_tier', ['basic', 'paid'])
-                    ->orWhereNotNull('paystack_subscription_status')
-                    ->orWhere('direct_tier', 'plus')
-                    ->orWhereNotNull('direct_paystack_subscription_status');
-            })
             ->latest('updated_at');
 
-        if (in_array($tier, ['none', 'basic', 'paid'], true)) {
+        if ($tier === 'direct_free') {
+            $subQuery->where(fn ($q) => $q->whereNull('direct_tier')->orWhere('direct_tier', 'free'));
+        } elseif ($tier === 'direct_plus') {
+            $subQuery->where('direct_tier', 'plus');
+        } elseif (in_array($tier, ['none', 'basic', 'paid'], true)) {
             $subQuery->where('seller_tier', $tier);
         } else {
             $tier = 'all';
         }
 
-        if (in_array($subStatus, ['active', 'non_renewing', 'cancelled', 'expired'], true)) {
-            $subQuery->where('paystack_subscription_status', $subStatus);
+        if (in_array($subStatus, ['active', 'non_renewing', 'grace_period', 'cancelled', 'expired'], true)) {
+            $subQuery->where(function ($q) use ($subStatus): void {
+                $q->where('paystack_subscription_status', $subStatus)
+                    ->orWhere('direct_paystack_subscription_status', $subStatus);
+            });
         } else {
             $subStatus = 'all';
         }
