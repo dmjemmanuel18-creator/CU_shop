@@ -119,7 +119,7 @@ class PaystackService
     {
         if ($target instanceof User) {
             return filled($target->effectivePaystackSubaccountCode())
-                ? $this->noShopCommissionPercentage()
+                ? $this->noShopCommissionPercentage($target)
                 : 0;
         }
 
@@ -128,9 +128,29 @@ class PaystackService
             : 0;
     }
 
-    public function noShopCommissionPercentage(): float
+    /**
+     * Split commission for direct (no-shop) sellers. Passing a seller resolves their active Free/Plus tier;
+     * omitting it returns the Free tier rate.
+     */
+    public function noShopCommissionPercentage(?User $seller = null): float
     {
-        return $this->validatedCommissionPercentage((float) config('paystack.no_shop_commission_percentage', 20));
+        return $this->directCommissionPercentageForTier($seller?->effectiveDirectTier() ?? 'free');
+    }
+
+    public function directCommissionPercentageForTier(string $tier): float
+    {
+        $rate = $tier === 'plus'
+            ? (float) config('paystack.direct_plus_commission_percentage', 15)
+            : (float) config('paystack.direct_free_commission_percentage', 20);
+
+        return $this->validatedCommissionPercentage($rate);
+    }
+
+    public function isDirectPlusCheckoutAvailable(): bool
+    {
+        return $this->isConfigured()
+            && filled(config('paystack.direct_plus_plan_code'))
+            && (int) config('paystack.direct_plus_plan_price', 2000) > 0;
     }
 
     public function canCheckoutStandaloneSeller(User $seller): bool
@@ -284,25 +304,33 @@ class PaystackService
 
     public function initializeSubscription(User $user, string $plan, string $reference, string $source = 'signup', ?string $storeSlug = null): array
     {
-        $normalizedPlan = $plan === 'paid' ? 'pro' : $plan;
-        if (! in_array($normalizedPlan, ['basic', 'pro'], true)) {
+        $normalizedPlan = match ($plan) {
+            'paid' => 'pro',
+            'plus' => 'direct_plus',
+            default => $plan,
+        };
+        if (! in_array($normalizedPlan, ['basic', 'pro', 'direct_plus'], true)) {
             throw new RuntimeException('The selected seller subscription plan is not supported.');
         }
 
-        $planCode = $normalizedPlan === 'basic'
-            ? (string) config('paystack.basic_plan_code')
-            : (string) config('paystack.pro_plan_code');
-        $priceNaira = $normalizedPlan === 'basic'
-            ? (int) config('paystack.basic_plan_price', 3500)
-            : (int) config('paystack.pro_plan_price', 5000);
+        $planCode = match ($normalizedPlan) {
+            'basic' => (string) config('paystack.basic_plan_code'),
+            'pro' => (string) config('paystack.pro_plan_code'),
+            'direct_plus' => (string) config('paystack.direct_plus_plan_code'),
+        };
+        $priceNaira = match ($normalizedPlan) {
+            'basic' => (int) config('paystack.basic_plan_price', 3500),
+            'pro' => (int) config('paystack.pro_plan_price', 5000),
+            'direct_plus' => (int) config('paystack.direct_plus_plan_price', 2000),
+        };
         $amount = $priceNaira * 100;
 
         if ($planCode === '' || $amount <= 0) {
-            throw new RuntimeException(
-                $normalizedPlan === 'basic'
-                    ? 'The Campus Store Basic Paystack plan is not configured.'
-                    : 'The Campus Store Pro Paystack plan is not configured.'
-            );
+            throw new RuntimeException(match ($normalizedPlan) {
+                'basic' => 'The Campus Store Basic Paystack plan is not configured.',
+                'pro' => 'The Campus Store Pro Paystack plan is not configured.',
+                'direct_plus' => 'The Campus Store Direct Plus Paystack plan is not configured.',
+            });
         }
 
         $metadata = array_filter([

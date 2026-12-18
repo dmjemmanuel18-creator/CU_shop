@@ -1590,7 +1590,7 @@
     font-weight: 700
 }
 
-.shopfront-checkout-fields input,
+.shopfront-checkout-fields input:not([type=checkbox]):not([type=radio]),
 .shopfront-checkout-select select,
 .shopfront-checkout-notes textarea {
     width: 100%;
@@ -1605,7 +1605,7 @@
     font-size: 11px
 }
 
-.shopfront-checkout-fields input:focus,
+.shopfront-checkout-fields input:not([type=checkbox]):not([type=radio]):focus,
 .shopfront-checkout-select select:focus,
 .shopfront-checkout-notes textarea:focus {
     border-color: var(--shopfront-accent, #059669);

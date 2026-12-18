@@ -144,7 +144,7 @@ class PayoutReconciliationService
             : 0), 2);
         $paystackFees = round((float) $paidOrders->sum('payment_fee'), 2);
 
-        $commissionRate = $this->paystack->noShopCommissionPercentage();
+        $commissionRate = $this->paystack->noShopCommissionPercentage($seller);
         $fullPlatformCommission = 0.0;
         $sellerCommissionShare = 0.0;
 
@@ -176,7 +176,7 @@ class PayoutReconciliationService
                 'refundsTotal' => $refundsTotal,
                 'estimatedNetSellerPayout' => $estimatedNetSellerPayout,
                 'commissionRate' => $commissionRate,
-                'subaccountConnected' => filled($seller->paystack_subaccount_code),
+                'subaccountConnected' => filled($seller->effectivePaystackSubaccountCode()),
                 'bankName' => $seller->bank_name,
                 'accountLastFour' => $seller->account_number ? substr((string) $seller->account_number, -4) : null,
             ],
@@ -203,7 +203,10 @@ class PayoutReconciliationService
 
     public function forPlatform(): array
     {
-        $paidOrders = Order::with(['store:id,billing_tier,paystack_subaccount_code', 'seller:id,paystack_subaccount_code'])
+        $paidOrders = Order::with([
+            'store:id,billing_tier,paystack_subaccount_code',
+            'seller:id,paystack_subaccount_code,direct_tier,direct_paystack_subscription_status,direct_paystack_subscription_next_payment_at,direct_subscription_grace_ends_at',
+        ])
             ->where('payment_method', 'paystack')
             ->where('payment_status', 'paid')
             ->get(['id', 'store_id', 'seller_user_id', 'total', 'payment_total', 'payment_fee']);

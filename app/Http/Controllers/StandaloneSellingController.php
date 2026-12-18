@@ -151,7 +151,8 @@ class StandaloneSellingController extends Controller
                 ])->values(),
             ]);
 
-        $limit = max(1, (int) config('paystack.no_shop_product_limit', 5));
+        $limit = $user->directListingLimit();
+        $directTier = $user->effectiveDirectTier();
         $lockedStores = $user->stores()
             ->where('is_demo', false)
             ->whereNotNull('locked_at')
@@ -171,7 +172,17 @@ class StandaloneSellingController extends Controller
             'productStatusFilter' => $productStatus,
             'orderStatusFilter' => $orderStatus,
             'listingLimit' => $limit,
-            'commissionPercentage' => $paystack->noShopCommissionPercentage(),
+            'commissionPercentage' => $paystack->noShopCommissionPercentage($user),
+            'directPlan' => [
+                'tier' => $directTier,
+                'freeListingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
+                'freeCommissionPercentage' => $paystack->directCommissionPercentageForTier('free'),
+                'plusCommissionPercentage' => $paystack->directCommissionPercentageForTier('plus'),
+                'plusPrice' => (int) config('paystack.direct_plus_plan_price', 2000),
+                'plusAvailable' => $paystack->isDirectPlusCheckoutAvailable(),
+                'verificationStatus' => $user->direct_verification_status ?: 'unverified',
+                'verified' => $user->isDirectVerified(),
+            ],
             'categories' => Store::CATEGORIES,
             'campusZones' => Store::CAMPUS_ZONES,
             'hasShopAccess' => $user->hasActiveShopPlan() && $user->stores()->where('is_demo', false)->whereNull('locked_at')->exists(),
@@ -285,14 +296,14 @@ class StandaloneSellingController extends Controller
         abort_unless($user->role === 'vendor', 403);
 
         $validated = $this->validateStandaloneProduct($request);
-        $limit = max(1, (int) config('paystack.no_shop_product_limit', 5));
+        $limit = $user->directListingLimit();
 
         $product = DB::transaction(function () use ($request, $user, $validated, $limit): Product {
             User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-            if (Product::query()->availableAsStandaloneForSeller($user->id)->count() >= $limit) {
+            if ($limit !== null && Product::query()->availableAsStandaloneForSeller($user->id)->count() >= $limit) {
                 throw ValidationException::withMessages([
-                    'listing_limit' => "Direct sellers without a shop can list up to {$limit} items. Open a Basic or Pro shop to add more.",
+                    'listing_limit' => "Direct Free sellers can list up to {$limit} items. Upgrade to Direct Plus for unlimited listings, or open a Basic or Pro shop.",
                 ]);
             }
 

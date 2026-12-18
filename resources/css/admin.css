@@ -303,7 +303,7 @@
 .admin-toggle-card > span { display:flex;flex-direction:column;gap:4px; }
 .admin-toggle-card strong { color:#455267;font-size:10px; }
 .admin-toggle-card small { color:#8994a3;font-size:9px;line-height:1.45; }
-.admin-toggle-card input { flex:0 0 auto;width:35px;height:19px;accent-color:#059669;cursor:pointer; }
+.admin-toggle-card input { flex:0 0 auto;accent-color:#059669;cursor:pointer; }
 .admin-toggle-card.is-disabled { opacity:.7; }
 .admin-toggle-card input:disabled { cursor:not-allowed; }
 .admin-contact-count { display:block;margin-top:11px;color:#087451;font-size:9px;font-weight:650; }
@@ -701,7 +701,7 @@
 .shop-editor-property-fields { display:grid;gap:12px;min-height:0;padding:4px 2px 15px; }
 .shop-editor-field { display:grid;gap:6px;color:#35465a;font-size:10px;font-weight:700; }
 .shop-editor-field>span { color:#8190a0;font-size:9px;font-weight:600; }
-.shop-editor-field input:not([type=range]):not([type=color]),.shop-editor-field select,.shop-editor-field textarea,.shop-editor-hex-input { width:100%;min-height:35px;padding:8px 10px;border:1px solid #dfe5eb;border-radius:8px;outline:none;background:#fff;color:#243447;font:inherit;font-size:10px; }
+.shop-editor-field input:not([type=range]):not([type=color]):not([type=checkbox]),.shop-editor-field select,.shop-editor-field textarea,.shop-editor-hex-input { width:100%;min-height:35px;padding:8px 10px;border:1px solid #dfe5eb;border-radius:8px;outline:none;background:#fff;color:#243447;font:inherit;font-size:10px; }
 .shop-editor-field textarea { min-height:80px;resize:vertical;line-height:1.5; }
 .shop-editor-field input:focus,.shop-editor-field select:focus,.shop-editor-field textarea:focus { border-color:#8db5f5;box-shadow:0 0 0 3px #3b82f41b; }
 .shop-editor-field input[type=range] { width:100%;accent-color:var(--shopfront-accent,#059669); }
@@ -901,7 +901,7 @@
 .shop-editor-property-fields { gap:14px;padding:4px 2px 18px; }
 .shop-editor-field { gap:7px;color:#40566a;font-size:11px; }
 .shop-editor-field>span { color:#84958c;font-size:10px; }
-.shop-editor-field input:not([type=range]):not([type=color]),.shop-editor-field select,.shop-editor-field textarea,.shop-editor-hex-input {
+.shop-editor-field input:not([type=range]):not([type=color]):not([type=checkbox]),.shop-editor-field select,.shop-editor-field textarea,.shop-editor-hex-input {
   min-height:40px;
   padding:9px 11px;
   border-color:#dfe8e3;

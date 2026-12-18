@@ -20,7 +20,12 @@ class SellingOptionsController extends Controller
             return redirect()->route('storefront.show', ['store' => $shop->slug]);
         }
 
-        return Inertia::render('Auth/SellingOptions');
+        return Inertia::render('Auth/SellingOptions', [
+            'directFreeListingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
+            'directFreeCommissionPercentage' => (float) config('paystack.direct_free_commission_percentage', 20),
+            'directPlusCommissionPercentage' => (float) config('paystack.direct_plus_commission_percentage', 15),
+            'directPlusPrice' => (int) config('paystack.direct_plus_plan_price', 2000),
+        ]);
     }
 
     public function choose(Request $request): RedirectResponse
@@ -52,6 +57,6 @@ class SellingOptionsController extends Controller
 
         $request->session()->forget('shop_setup_available');
 
-        return redirect()->route('sell.index')->with('status', 'Your direct listings workspace is ready. List up to ' . max(1, (int) config('paystack.no_shop_product_limit', 5)) . ' items or open a shop anytime.');
+        return redirect()->route('sell.index')->with('status', 'Your direct listings workspace is ready. List up to ' . max(1, (int) config('paystack.direct_free_product_limit', 10)) . ' items on Direct Free, upgrade to Direct Plus for unlimited listings, or open a shop anytime.');
     }
 }

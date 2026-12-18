@@ -79,6 +79,17 @@ interface LockedStoreSummary {
   hasArchivedProDesign: boolean;
 }
 
+interface DirectPlanInfo {
+  tier: 'free' | 'plus';
+  freeListingLimit: number;
+  freeCommissionPercentage: number;
+  plusCommissionPercentage: number;
+  plusPrice: number;
+  plusAvailable: boolean;
+  verificationStatus: string;
+  verified: boolean;
+}
+
 interface SellingIndexProps {
   products: PaginatedData<StandaloneProduct>;
   orders: PaginatedData<StandaloneOrder>;
@@ -86,8 +97,9 @@ interface SellingIndexProps {
   search: string;
   productStatusFilter: string;
   orderStatusFilter: string;
-  listingLimit: number;
+  listingLimit: number | null;
   commissionPercentage: number;
+  directPlan?: DirectPlanInfo;
   categories: string[];
   campusZones: string[];
   hasShopAccess: boolean;
@@ -159,6 +171,7 @@ export default function SellingIndex({
   orderStatusFilter,
   listingLimit,
   commissionPercentage,
+  directPlan,
   categories,
   campusZones,
   hasShopAccess,
@@ -184,7 +197,8 @@ export default function SellingIndex({
     account_number: '',
   });
 
-  const limitReached = totalProductsCount >= listingLimit;
+  const isPlusTier = directPlan?.tier === 'plus' || listingLimit === null;
+  const limitReached = listingLimit !== null && totalProductsCount >= listingLimit;
   const splitHalf = commissionPercentage / 2;
 
   function applyFilters(next: { q?: string; product_status?: string; order_status?: string }) {
@@ -269,10 +283,15 @@ export default function SellingIndex({
         <div className="account-shell">
           <header className="account-heading">
             <div>
-              <span className="eyebrow">DIRECT SELLER WORKSPACE</span>
+              <span className="eyebrow">
+                DIRECT SELLER WORKSPACE · {isPlusTier ? 'PLUS TIER' : 'FREE TIER'}
+              </span>
               <h1>Sell individual items without a shop</h1>
               <p>
-                List up to {listingLimit} individual items on the Campus Marketplace. Online Paystack orders apply a{' '}
+                {listingLimit === null
+                  ? 'List unlimited individual items on the Campus Marketplace.'
+                  : `List up to ${listingLimit} individual items on the Campus Marketplace.`}{' '}
+                Online Paystack orders apply a{' '}
                 <b>{formatPercent(commissionPercentage)}% split commission</b> ({formatPercent(splitHalf)}% buyer VAT +{' '}
                 {formatPercent(splitHalf)}% from your payout).
               </p>
@@ -324,18 +343,22 @@ export default function SellingIndex({
           <div className={`seller-listing-notice${limitReached ? ' is-full' : ''}`}>
             <span>
               <strong>
-                {totalProductsCount} of {listingLimit} direct listings used
+                {listingLimit === null
+                  ? `Direct Plus active · ${totalProductsCount} listing${totalProductsCount === 1 ? '' : 's'} (unlimited)`
+                  : `Direct Free · ${totalProductsCount} of ${listingLimit} direct listings used`}
               </strong>
               <small>
-                {limitReached
-                  ? 'You have reached the direct listing limit. Open a shop plan for more products plus your own storefront link.'
-                  : `${listingLimit - totalProductsCount} slot${listingLimit - totalProductsCount === 1 ? '' : 's'} remaining without a shop. Contact orders stay commission-free.`}
+                {listingLimit === null
+                  ? `You enjoy unlimited direct listings, ${formatPercent(commissionPercentage)}% split commission on Paystack orders, and verification eligibility. Contact orders stay commission-free.`
+                  : limitReached
+                    ? `You have reached the Direct Free limit (${listingLimit} items). Upgrade to Direct Plus for unlimited listings and lower commission, or open a shop plan.`
+                    : `${listingLimit - totalProductsCount} slot${listingLimit - totalProductsCount === 1 ? '' : 's'} remaining on Direct Free. Contact orders stay commission-free.`}
               </small>
               {productForm.errors.listing_limit && <small className="admin-field-error">{productForm.errors.listing_limit}</small>}
             </span>
             {!hasShopAccess && (
               <Link className="admin-button admin-button--primary" href="/selling-options">
-                Compare shop plans
+                Compare plans
               </Link>
             )}
           </div>
@@ -344,7 +367,9 @@ export default function SellingIndex({
             <article>
               <span>Active listings</span>
               <strong>
-                {products.data.filter((p) => p.active).length} / {listingLimit}
+                {listingLimit === null
+                  ? `${products.data.filter((p) => p.active).length} (Unlimited)`
+                  : `${products.data.filter((p) => p.active).length} / ${listingLimit}`}
               </strong>
             </article>
             <article>
@@ -463,7 +488,11 @@ export default function SellingIndex({
                 <div className="admin-empty-state">
                   <span><Icon name="box" size={22} /></span>
                   <h3>No direct listings yet</h3>
-                  <p>Add up to {listingLimit} individual products without paying for a shop subscription.</p>
+                  <p>
+                    {listingLimit === null
+                      ? 'Add unlimited individual products on Direct Plus without needing a storefront.'
+                      : `Add up to ${listingLimit} individual products on Direct Free without paying for a shop subscription.`}
+                  </p>
                   <button type="button" className="admin-button admin-button--primary" onClick={openCreate}>
                     <Icon name="plus" size={16} />List your first item
                   </button>

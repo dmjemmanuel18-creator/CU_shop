@@ -44,8 +44,8 @@ class AuthController extends Controller
                     'available' => $paystack->isConfigured() && filled(config('paystack.pro_plan_code')),
                 ],
                 'noShop' => [
-                    'commissionPercentage' => $paystack->noShopCommissionPercentage(),
-                    'listingLimit' => max(1, (int) config('paystack.no_shop_product_limit', 5)),
+                    'commissionPercentage' => $paystack->directCommissionPercentageForTier('free'),
+                    'listingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
                 ],
             ],
         ]);

@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
 use App\Services\PayoutReconciliationService;
+use App\Services\PaystackService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -36,7 +37,11 @@ class StandaloneSellingTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Selling/Index')
                 ->where('commissionPercentage', 20)
-                ->where('listingLimit', 5));
+                ->where('listingLimit', 10)
+                ->where('directPlan.tier', 'free')
+                ->where('directPlan.freeListingLimit', 10)
+                ->where('directPlan.plusCommissionPercentage', 15)
+                ->where('directPlan.plusPrice', 2000));
 
         $this->get('/stores/create')
             ->assertRedirect(route('seller-plan.show', ['from' => 'signup']));
@@ -46,7 +51,7 @@ class StandaloneSellingTest extends TestCase
 
     public function test_standalone_seller_can_list_items_up_to_limit_and_publish_to_marketplace(): void
     {
-        config(['paystack.no_shop_product_limit' => 2]);
+        config(['paystack.direct_free_product_limit' => 2]);
 
         $seller = $this->verifiedUser([
             'name' => 'Solo Campus Seller',
@@ -117,7 +122,7 @@ class StandaloneSellingTest extends TestCase
         config([
             'paystack.secret_key' => 'paystack-test-secret',
             'paystack.base_url' => 'https://api.paystack.co',
-            'paystack.no_shop_commission_percentage' => 20,
+            'paystack.direct_free_commission_percentage' => 20,
         ]);
 
         $seller = $this->verifiedUser([
@@ -259,7 +264,7 @@ class StandaloneSellingTest extends TestCase
             'paystack.secret_key' => 'paystack-test-secret',
             'paystack.base_url' => 'https://api.paystack.co',
             'paystack.tier_commission_percentages.basic' => 18,
-            'paystack.no_shop_commission_percentage' => 20,
+            'paystack.direct_free_commission_percentage' => 20,
         ]);
 
         $shopOwner = $this->subscribedVendor([
@@ -366,5 +371,120 @@ class StandaloneSellingTest extends TestCase
                 && $payload['subaccount'] === 'ACCT_direct_multi'
                 && (int) $payload['transaction_charge'] === 200000;
         });
+    }
+
+    public function test_direct_plus_seller_has_unlimited_listings_15_percent_split_commission_and_verification_eligibility(): void
+    {
+        config([
+            'paystack.secret_key' => 'paystack-test-secret',
+            'paystack.base_url' => 'https://api.paystack.co',
+            'paystack.direct_free_product_limit' => 2,
+            'paystack.direct_free_commission_percentage' => 20,
+            'paystack.direct_plus_commission_percentage' => 15,
+            'paystack.direct_plus_plan_price' => 2000,
+        ]);
+
+        $seller = $this->verifiedUser([
+            'name' => 'Plus Direct Seller',
+            'email' => 'plus-direct@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'plus',
+            'direct_paystack_subscription_status' => 'active',
+            'direct_paystack_subscription_next_payment_at' => now()->addMonth(),
+            'direct_verification_status' => 'verified',
+            'direct_verified_at' => now(),
+            'paystack_subaccount_code' => 'ACCT_direct_plus',
+            'whatsapp_number' => '+2348099991111',
+            'password' => 'password123',
+        ]);
+
+        $this->assertTrue($seller->hasActiveDirectPlusPlan());
+        $this->assertSame('plus', $seller->effectiveDirectTier());
+        $this->assertNull($seller->directListingLimit());
+        $this->assertTrue($seller->isDirectVerified());
+
+        $this->actingAs($seller)
+            ->get('/sell')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Selling/Index')
+                ->where('listingLimit', null)
+                ->where('commissionPercentage', 15)
+                ->where('directPlan.tier', 'plus')
+                ->where('directPlan.verified', true));
+
+        // Plus seller can list past the Free cap (configured to 2 above)
+        foreach (['Item One', 'Item Two', 'Item Three'] as $itemName) {
+            $this->actingAs($seller)->post('/sell/products', [
+                'name' => $itemName,
+                'category' => Store::CATEGORIES[3],
+                'price' => 10000,
+                'stock' => 4,
+                'is_active' => true,
+            ])->assertRedirect(route('sell.index'));
+        }
+
+        $this->assertSame(3, Product::whereNull('store_id')->where('user_id', $seller->id)->count());
+
+        // Paystack checkout applies 15% split (7.5% buyer VAT = ₦10,750 customer total, ₦1,500 platform charge)
+        $paystack = app(PaystackService::class);
+        $this->assertEquals(15.0, $paystack->checkoutCommissionPercentage($seller));
+        $this->assertEquals(10750.0, $paystack->customerTotal(10000, $seller));
+        $this->assertSame(150000, $paystack->transactionCharge(10000, $seller));
+
+        // Direct 7-day grace window keeps Plus active until grace expires, then reverts to Free & pauses verification
+        $seller->forceFill([
+            'direct_paystack_subscription_status' => 'grace_period',
+            'direct_paystack_subscription_next_payment_at' => null,
+            'direct_subscription_grace_ends_at' => now()->addDays(7),
+        ])->save();
+        $this->assertTrue($seller->isInDirectGracePeriod());
+        $this->assertTrue($seller->hasActiveDirectPlusPlan());
+        $this->assertTrue($seller->isDirectVerified());
+
+        $seller->forceFill([
+            'direct_subscription_grace_ends_at' => now()->subMinute(),
+        ])->save();
+        $this->assertFalse($seller->hasActiveDirectPlusPlan());
+        $this->assertSame('free', $seller->effectiveDirectTier());
+        $this->assertSame(2, $seller->directListingLimit());
+        $this->assertFalse($seller->isDirectVerified());
+        $this->assertEquals(20.0, $paystack->checkoutCommissionPercentage($seller));
+    }
+
+    public function test_direct_plus_subscription_initialization_uses_configured_plan_code_and_2000_naira_price(): void
+    {
+        config([
+            'paystack.secret_key' => 'paystack-test-secret',
+            'paystack.base_url' => 'https://api.paystack.co',
+            'paystack.direct_plus_plan_code' => 'PLN_direct_plus_test',
+            'paystack.direct_plus_plan_price' => 2000,
+        ]);
+
+        Http::fake([
+            'api.paystack.co/transaction/initialize' => Http::response([
+                'status' => true,
+                'data' => ['authorization_url' => 'https://checkout.paystack.com/direct-plus-2000'],
+            ]),
+        ]);
+
+        $seller = $this->verifiedUser([
+            'name' => 'Direct Sub Seller',
+            'email' => 'direct-sub@cushop.edu',
+            'role' => 'vendor',
+            'password' => 'password123',
+        ]);
+
+        $paystack = app(PaystackService::class);
+        $this->assertTrue($paystack->isDirectPlusCheckoutAvailable());
+
+        $result = $paystack->initializeSubscription($seller, 'direct_plus', 'CS-DPLUS-TEST1234', 'sell');
+        $this->assertSame('https://checkout.paystack.com/direct-plus-2000', $result['authorization_url']);
+
+        Http::assertSent(fn (HttpClientRequest $req) => str_ends_with($req->url(), '/transaction/initialize')
+            && $req['plan'] === 'PLN_direct_plus_test'
+            && (int) $req['amount'] === 200000
+            && ($req['metadata']['seller_plan'] ?? null) === 'direct_plus');
     }
 }

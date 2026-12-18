@@ -5,7 +5,19 @@ import SiteLayout, { Brand } from '../../Components/SiteLayout';
 
 type SellingChoice = 'with_shop' | 'without_shop';
 
-export default function SellingOptions() {
+type Props = {
+  directFreeListingLimit?: number;
+  directFreeCommissionPercentage?: number;
+  directPlusCommissionPercentage?: number;
+  directPlusPrice?: number;
+};
+
+export default function SellingOptions({
+  directFreeListingLimit = 10,
+  directFreeCommissionPercentage = 20,
+  directPlusCommissionPercentage = 15,
+  directPlusPrice = 2000,
+}: Props) {
   const [processing, setProcessing] = useState<SellingChoice | null>(null);
 
   function choose(choice: SellingChoice) {
@@ -45,7 +57,7 @@ export default function SellingOptions() {
                 </button>
                 <button className="signup-choice-card" type="button" onClick={() => choose('without_shop')} disabled={processing !== null}>
                   <span className="signup-choice-icon"><Icon name="user" size={19} /></span>
-                  <span><b>{processing === 'without_shop' ? 'Opening direct listings…' : 'Without a shop'}</b><small>List up to 5 individual items with no shop access at a 20% split commission (10% buyer VAT + 10% seller deduction). Upgrade anytime.</small></span>
+                  <span><b>{processing === 'without_shop' ? 'Opening direct listings…' : 'Without a shop'}</b><small>Direct Free (up to {directFreeListingLimit} items, {directFreeCommissionPercentage}% split) or Direct Plus (₦{directPlusPrice.toLocaleString('en-NG')}/mo, unlimited items, {directPlusCommissionPercentage}% split &amp; verification).</small></span>
                   <Icon name="arrow-right" size={16} />
                 </button>
               </div>

@@ -1005,7 +1005,7 @@ body {
     }
 
     .auth-field-pair input:not([type=checkbox]),
-    .auth-form input,
+    .auth-form input:not([type=checkbox]),
     .buyer-inline-form input,
     .buyer-inline-form select,
     .buyer-inline-form textarea,

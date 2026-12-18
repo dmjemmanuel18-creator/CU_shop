@@ -337,7 +337,7 @@
     box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
 }
 
-.admin-field input,
+.admin-field input:not([type=checkbox]):not([type=file]),
 .admin-field select,
 .admin-field textarea {
     font-size: 13.5px;
@@ -345,7 +345,7 @@
     transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.admin-field input:focus,
+.admin-field input:not([type=checkbox]):not([type=file]):focus,
 .admin-field select:focus,
 .admin-field textarea:focus {
     outline: none;
@@ -2249,9 +2249,9 @@ h1.platform-topbar-title {
 .admin-preview-label > span:last-child,
 .auth-note-card b,
 .register-perks b,
-.account-form-grid input,
+.account-form-grid input:not([type=checkbox]):not([type=radio]),
 .account-form-grid select,
-.shop-editor-field input:not([type=range]):not([type=color]),
+.shop-editor-field input:not([type=range]):not([type=color]):not([type=checkbox]),
 .shop-editor-field select,
 .shop-editor-field textarea,
 .shop-editor-hex-input {
@@ -2270,11 +2270,11 @@ h1.platform-topbar-title {
 .admin-field textarea:focus-visible,
 .admin-field select:focus-visible,
 .admin-zone-row input:focus-visible,
-.shop-editor-field input:not([type=range]):not([type=color]):focus-visible,
+.shop-editor-field input:not([type=range]):not([type=color]):not([type=checkbox]):focus-visible,
 .shop-editor-field select:focus-visible,
 .shop-editor-field textarea:focus-visible,
 .shop-editor-hex-input:focus-visible,
-.account-form-grid input:focus-visible,
+.account-form-grid input:not([type=checkbox]):not([type=radio]):focus-visible,
 .account-form-grid select:focus-visible,
 .auth-form input:not([type=checkbox]):focus-visible,
 .auth-form select:focus-visible,
@@ -2566,6 +2566,100 @@ h1.platform-topbar-title {
 .seller-plan-alert-banner p {
     margin: 0;
 }
+
+/* 19. Consistent Sitewide Checkboxes & Toggle Switches */
+input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    min-height: 16px;
+    padding: 0;
+    margin: 0;
+    border-radius: 4px;
+    accent-color: #087451;
+    cursor: pointer;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+
+input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--a11y-green-aa, #087451);
+    outline-offset: 2px;
+}
+
+.site-layout--themed input[type="checkbox"] {
+    accent-color: var(--shopfront-accent, #087451);
+}
+
+.remember-row input[type="checkbox"],
+.market-filter-check input[type="checkbox"],
+.shop-toggle-row input[type="checkbox"],
+.shop-order-channel-card input[type="checkbox"],
+.shop-agreement input[type="checkbox"],
+.shop-hours-row input[type="checkbox"],
+.admin-hours-row input[type="checkbox"],
+.shop-editor-toggle input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    min-height: 16px;
+    padding: 0;
+}
+
+.admin-checkbox-field {
+    align-items: flex-start;
+    cursor: pointer;
+}
+
+.admin-checkbox-field > input[type="checkbox"] {
+    margin-top: 2px;
+}
+
+/* Pill toggle switch for admin-toggle-card */
+.admin-toggle-card {
+    cursor: pointer;
+}
+
+.admin-toggle-card input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 40px;
+    height: 22px;
+    min-width: 40px;
+    min-height: 22px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #e2e8f0;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.admin-toggle-card input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+    transition: transform 0.18s ease;
+}
+
+.admin-toggle-card input[type="checkbox"]:checked {
+    background: #087451;
+    border-color: #087451;
+}
+
+.admin-toggle-card input[type="checkbox"]:checked::before {
+    transform: translateX(18px);
+}
+
 
 
 

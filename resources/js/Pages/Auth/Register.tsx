@@ -91,7 +91,7 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
     available: true,
   };
 
-  const noShopPlan = sellerPlans?.noShop ?? { commissionPercentage: 20, listingLimit: 5 };
+  const noShopPlan = sellerPlans?.noShop ?? { commissionPercentage: 20, listingLimit: 10 };
   const noShopSummary = `Sell up to ${noShopPlan.listingLimit} individual items directly (${formatPercent(noShopPlan.commissionPercentage)}% split commission: ${formatPercent(noShopPlan.commissionPercentage / 2)}% buyer VAT + ${formatPercent(noShopPlan.commissionPercentage / 2)}% from payout) — no shop access.`;
 
   const proPlan: PlanSummary = sellerPlans?.pro ?? {

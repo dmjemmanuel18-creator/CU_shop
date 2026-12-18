@@ -18,6 +18,8 @@ class User extends Authenticatable implements MustVerifyEmail
 
     protected $attributes = [
         'seller_tier' => 'none',
+        'direct_tier' => 'free',
+        'direct_verification_status' => 'unverified',
     ];
 
     protected $fillable = [
@@ -55,6 +57,15 @@ class User extends Authenticatable implements MustVerifyEmail
         'paystack_subscription_next_payment_at',
         'subscription_grace_ends_at',
         'paystack_pending_plan_reference',
+        'direct_tier',
+        'direct_paystack_subscription_code',
+        'direct_paystack_subscription_status',
+        'direct_paystack_subscription_next_payment_at',
+        'direct_paystack_pending_plan_reference',
+        'direct_subscription_grace_ends_at',
+        'direct_verification_status',
+        'direct_verification_note',
+        'direct_verified_at',
         'password',
     ];
 
@@ -85,6 +96,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'seller_plan_selected' => 'boolean',
             'paystack_subscription_next_payment_at' => 'datetime',
             'subscription_grace_ends_at' => 'datetime',
+            'direct_paystack_subscription_next_payment_at' => 'datetime',
+            'direct_subscription_grace_ends_at' => 'datetime',
+            'direct_verified_at' => 'datetime',
             'is_suspended' => 'boolean',
             'suspended_at' => 'datetime',
             'notify_order_updates' => 'boolean',
@@ -122,6 +136,51 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->paystack_subscription_status === 'grace_period'
             && (bool) $this->subscription_grace_ends_at?->isFuture();
+    }
+
+    /**
+     * Direct (no-shop) Plus sellers who missed a renewal keep Plus benefits for a 7-day grace window.
+     */
+    public function isInDirectGracePeriod(): bool
+    {
+        return $this->direct_paystack_subscription_status === 'grace_period'
+            && (bool) $this->direct_subscription_grace_ends_at?->isFuture();
+    }
+
+    public function hasActiveDirectPlusPlan(): bool
+    {
+        if ($this->isInDirectGracePeriod()) {
+            return true;
+        }
+
+        return $this->direct_tier === 'plus'
+            && in_array($this->direct_paystack_subscription_status, ['active', 'non_renewing'], true)
+            && (bool) $this->direct_paystack_subscription_next_payment_at?->isFuture();
+    }
+
+    /**
+     * @return 'free'|'plus'
+     */
+    public function effectiveDirectTier(): string
+    {
+        return $this->hasActiveDirectPlusPlan() ? 'plus' : 'free';
+    }
+
+    /**
+     * Maximum direct (no-shop) listings for this seller; null means unlimited (Plus).
+     */
+    public function directListingLimit(): ?int
+    {
+        if ($this->hasActiveDirectPlusPlan()) {
+            return null;
+        }
+
+        return max(1, (int) config('paystack.direct_free_product_limit', 10));
+    }
+
+    public function isDirectVerified(): bool
+    {
+        return $this->direct_verification_status === 'verified' && $this->hasActiveDirectPlusPlan();
     }
 
     public function hasActiveProPlan(): bool

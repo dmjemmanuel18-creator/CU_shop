@@ -225,7 +225,7 @@ export default function SellerPlan({
                 <div className="seller-plan-decline">
                   <div>
                     <strong>Prefer not to subscribe right now?</strong>
-                    <small>You will not have shop access, and you can list up to 5 individual items directly on Campus Store at a 20% split commission.</small>
+                    <small>You will not have shop access, and you can list up to 10 individual items on Direct Free (20% split commission) or upgrade to Direct Plus for unlimited items.</small>
                   </div>
                   <button
                     type="button"
