@@ -2464,6 +2464,110 @@ h1.platform-topbar-title {
     flex-shrink: 0;
 }
 
+/* 18. Subscription Grace Warning & Locked-Shop Banners */
+.admin-grace-banner,
+.locked-shop-selling-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 20px;
+    margin-bottom: 18px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: #fffbeb;
+    border: 1px solid #f59e0b;
+    color: #78350f;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.locked-shop-selling-banner {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #7f1d1d;
+}
+
+.admin-grace-banner-copy,
+.locked-shop-selling-copy {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    flex: 1 1 320px;
+}
+
+.admin-grace-banner-copy .site-icon {
+    color: #d97706;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.locked-shop-selling-copy .site-icon {
+    color: #dc2626;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.admin-grace-banner-copy strong,
+.locked-shop-selling-copy strong {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 700;
+    margin-bottom: 3px;
+}
+
+.admin-grace-banner-copy p,
+.locked-shop-selling-copy p {
+    margin: 0;
+}
+
+.seller-plan-alert-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 14px 0 18px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.seller-plan-alert-banner.is-warning {
+    background: #fffbeb;
+    border: 1px solid #f59e0b;
+    color: #78350f;
+}
+
+.seller-plan-alert-banner.is-warning .site-icon {
+    color: #d97706;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.seller-plan-alert-banner.is-locked {
+    background: #fef2f2;
+    border: 1px solid #fca5a5;
+    color: #7f1d1d;
+}
+
+.seller-plan-alert-banner.is-locked .site-icon {
+    color: #dc2626;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.seller-plan-alert-banner strong {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 700;
+    margin-bottom: 3px;
+}
+
+.seller-plan-alert-banner p {
+    margin: 0;
+}
+
+
 
 
 

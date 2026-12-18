@@ -6,6 +6,8 @@ export interface UserSummary {
   email: string;
   role: string;
   storeSlug?: string | null;
+  hasLockedStore?: boolean;
+  inGracePeriod?: boolean;
   emailVerified?: boolean;
   twoFactorEnabled?: boolean;
 }

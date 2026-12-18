@@ -45,9 +45,12 @@ class HandleInertiaRequests extends Middleware
                 'user' => fn () => $user ? [
                     ...$user->only('id', 'name', 'email', 'role'),
                     'storeSlug' => $user->accessibleStores()
+                        ->whereNull('locked_at')
                         ->where('status', 'active')
                         ->where('is_active', true)
-                        ->value('slug') ?? $user->accessibleStores()->value('slug'),
+                        ->value('slug') ?? $user->accessibleStores()->whereNull('locked_at')->value('slug'),
+                    'hasLockedStore' => $user->stores()->where('is_demo', false)->whereNotNull('locked_at')->exists(),
+                    'inGracePeriod' => $user->isInSubscriptionGracePeriod(),
                     'emailVerified' => $user->hasVerifiedEmail(),
                     'twoFactorEnabled' => $user->hasTwoFactorEnabled(),
                 ] : null,

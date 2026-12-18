@@ -29,14 +29,19 @@ class StandaloneItemController extends Controller
     public function show(Request $request, string $productSlug, PaystackService $paystack): JsonResponse|InertiaResponse
     {
         $product = $this->findActiveProduct($productSlug);
-        $seller = $product->user;
+        $seller = $product->resolveSeller();
+        abort_unless($seller !== null, 404);
+
         $moreLikeThis = Product::query()
-            ->with(['store', 'user'])
+            ->with(['store.user', 'user'])
             ->where('id', '!=', $product->id)
             ->where('is_active', true)
             ->where('moderation_status', '!=', 'hidden')
-            ->whereNull('store_id')
-            ->whereHas('user', fn ($q) => $q->where('is_suspended', false))
+            ->availableAsStandalone()
+            ->where(function ($q): void {
+                $q->whereHas('user', fn ($u) => $u->where('is_suspended', false))
+                    ->orWhereHas('store.user', fn ($u) => $u->where('is_suspended', false));
+            })
             ->latest()
             ->take(4)
             ->get();
@@ -49,7 +54,7 @@ class StandaloneItemController extends Controller
             'description' => $product->description,
             'specifications' => $product->specifications ?? [],
             'usefulInfo' => $product->useful_info,
-            'subcategory' => $product->category,
+            'subcategory' => $product->category ?: ($product->subcategory ?: ($product->store?->category ?? Store::CATEGORIES[0])),
             'promoTag' => null,
             'price' => (float) $product->price,
             'stock' => (int) $product->stock,
@@ -69,7 +74,6 @@ class StandaloneItemController extends Controller
         ];
 
         $productReviews = Review::with('user:id,name')
-            ->whereNull('store_id')
             ->where('product_id', $product->id)
             ->published()
             ->latest()
@@ -86,16 +90,14 @@ class StandaloneItemController extends Controller
                 'createdAt' => $review->created_at?->toIso8601String(),
             ])->values();
 
-        $ratingStats = Review::whereNull('store_id')
-            ->where('product_id', $product->id)
+        $ratingStats = Review::where('product_id', $product->id)
             ->published()
             ->selectRaw('COUNT(*) as review_count, COALESCE(AVG(rating), 0) as avg_rating')
             ->first();
 
         $currentUser = $request->user();
         $hasReviewedProduct = $currentUser
-            ? Review::whereNull('store_id')
-                ->where('product_id', $product->id)
+            ? Review::where('product_id', $product->id)
                 ->where('user_id', $currentUser->id)
                 ->exists()
             : false;
@@ -105,25 +107,30 @@ class StandaloneItemController extends Controller
             && $currentUser->id !== $seller->id
             && ! $hasReviewedProduct;
 
-        $related = $moreLikeThis->map(fn (Product $rel) => [
-            'id' => (int) $rel->id,
-            'name' => $rel->name,
-            'slug' => $rel->slug,
-            'description' => $rel->description,
-            'subcategory' => $rel->category,
-            'price' => (float) $rel->price,
-            'stock' => (int) $rel->stock,
-            'imageUrl' => $rel->imageUrl(),
-            'promoTag' => null,
-            'store' => [
-                'name' => $rel->user?->name ?? 'Direct seller',
-                'slug' => 'seller-' . $rel->user_id,
-                'category' => $rel->category ?: Store::CATEGORIES[0],
-                'verified' => false,
-                'billingTier' => 'basic',
-                'isStandalone' => true,
-            ],
-        ])->values();
+        $related = $moreLikeThis->map(function (Product $rel) {
+            $relSeller = $rel->resolveSeller();
+            $relCategory = $rel->category ?: ($rel->store?->category ?? Store::CATEGORIES[0]);
+
+            return [
+                'id' => (int) $rel->id,
+                'name' => $rel->name,
+                'slug' => $rel->slug,
+                'description' => $rel->description,
+                'subcategory' => $relCategory,
+                'price' => (float) $rel->price,
+                'stock' => (int) $rel->stock,
+                'imageUrl' => $rel->imageUrl(),
+                'promoTag' => null,
+                'store' => [
+                    'name' => $relSeller?->name ?? 'Direct seller',
+                    'slug' => 'seller-' . ($relSeller?->id ?? $rel->user_id),
+                    'category' => $relCategory,
+                    'verified' => false,
+                    'billingTier' => 'basic',
+                    'isStandalone' => true,
+                ],
+            ];
+        })->values();
 
         if ($request->expectsJson()) {
             return response()->json(['store' => $sellerData, 'product' => $productData]);
@@ -146,7 +153,8 @@ class StandaloneItemController extends Controller
     public function checkout(Request $request, string $productSlug, PaystackService $paystack): JsonResponse|InertiaResponse
     {
         $product = $this->findActiveProduct($productSlug);
-        $seller = $product->user;
+        $seller = $product->resolveSeller();
+        abort_unless($seller !== null, 404);
         $sellerData = $this->sellerStorePayload($seller, $paystack, $product);
 
         if ($request->expectsJson()) {
@@ -165,7 +173,8 @@ class StandaloneItemController extends Controller
         NotificationDispatcher $notifications,
     ): JsonResponse {
         $primaryProduct = $this->findActiveProduct($productSlug);
-        $seller = $primaryProduct->user;
+        $seller = $primaryProduct->resolveSeller();
+        abort_unless($seller !== null, 404);
 
         $contacts = $seller->contactMethods();
         $validated = $request->validate([
@@ -219,8 +228,7 @@ class StandaloneItemController extends Controller
 
             if ($requestedQuantities->isNotEmpty()) {
                 $products = Product::query()
-                    ->whereNull('store_id')
-                    ->where('user_id', $seller->id)
+                    ->availableAsStandaloneForSeller($seller->id)
                     ->where('is_active', true)
                     ->where('moderation_status', '!=', 'hidden')
                     ->whereIn('id', $requestedQuantities->keys())
@@ -267,8 +275,7 @@ class StandaloneItemController extends Controller
                     ->with('product')
                     ->where('is_active', true)
                     ->whereHas('product', fn ($q) => $q
-                        ->whereNull('store_id')
-                        ->where('user_id', $seller->id)
+                        ->availableAsStandaloneForSeller($seller->id)
                         ->where('is_active', true)
                         ->where('moderation_status', '!=', 'hidden'))
                     ->whereIn('id', $requestedVariantQuantities->keys())
@@ -312,7 +319,7 @@ class StandaloneItemController extends Controller
             }
 
             $subtotal = round($subtotal, 2);
-            $pickupLocation = $seller->pickup_location ?: $seller->campus_zone ?: 'Campus pickup';
+            $pickupLocation = $seller->effectivePickupLocation();
 
             $order = Order::create([
                 'store_id' => null,
@@ -423,13 +430,13 @@ class StandaloneItemController extends Controller
 
     public function confirmation(Request $request, string $productSlug, string $orderNumber, PaystackService $paystack): JsonResponse|InertiaResponse
     {
-        $product = Product::with('user')->whereNull('store_id')->where('slug', $productSlug)->firstOrFail();
+        $product = Product::with(['user', 'store.user'])->where('slug', $productSlug)->firstOrFail();
         $order = Order::with(['items', 'seller'])
             ->whereNull('store_id')
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
-        $seller = $order->seller ?? $product->user;
+        $seller = $order->seller ?? $product->resolveSeller();
         abort_unless($seller !== null, 404);
 
         $vatAmount = $order->payment_total !== null
@@ -480,13 +487,13 @@ class StandaloneItemController extends Controller
 
     public function receipt(string $productSlug, string $orderNumber): Response
     {
-        $product = Product::with('user')->whereNull('store_id')->where('slug', $productSlug)->firstOrFail();
+        $product = Product::with(['user', 'store.user'])->where('slug', $productSlug)->firstOrFail();
         $order = Order::with(['items', 'seller'])
             ->whereNull('store_id')
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
-        $sellerName = ($order->seller ?? $product->user)?->name ?? 'Direct seller';
+        $sellerName = ($order->seller ?? $product->resolveSeller())?->name ?? 'Direct seller';
 
         return ReceiptRenderer::renderHtml($order, $sellerName);
     }
@@ -494,13 +501,14 @@ class StandaloneItemController extends Controller
     public function storeReview(Request $request, string $productSlug): RedirectResponse
     {
         $product = $this->findActiveProduct($productSlug);
+        $seller = $product->resolveSeller();
         $user = $request->user();
 
-        if ($user->id === $product->user_id) {
+        if ($seller && $user->id === $seller->id) {
             return back()->withErrors(['rating' => 'You cannot review your own listing.']);
         }
 
-        if (Review::whereNull('store_id')->where('product_id', $product->id)->where('user_id', $user->id)->exists()) {
+        if (Review::where('product_id', $product->id)->where('user_id', $user->id)->exists()) {
             return back()->withErrors(['rating' => 'You have already reviewed this product.']);
         }
 
@@ -511,7 +519,6 @@ class StandaloneItemController extends Controller
         ]);
 
         $verifiedOrderId = Order::query()
-            ->whereNull('store_id')
             ->where('user_id', $user->id)
             ->where(fn ($q) => $q->where('status', 'completed')->orWhere('payment_status', 'paid'))
             ->whereHas('items', fn ($q) => $q->where('product_id', $product->id))
@@ -520,7 +527,7 @@ class StandaloneItemController extends Controller
 
         Review::create([
             'order_id' => $verifiedOrderId,
-            'store_id' => null,
+            'store_id' => $product->store_id,
             'product_id' => $product->id,
             'user_id' => $user->id,
             'rating' => $validated['rating'],
@@ -534,14 +541,20 @@ class StandaloneItemController extends Controller
 
     private function findActiveProduct(string $slug): Product
     {
-        $product = Product::with(['user', 'variants' => fn ($q) => $q->where('is_active', true)->orderBy('id'), 'images'])
-            ->whereNull('store_id')
+        $product = Product::with([
+            'user',
+            'store.user',
+            'variants' => fn ($q) => $q->where('is_active', true)->orderBy('id'),
+            'images',
+        ])
+            ->availableAsStandalone()
             ->where('is_active', true)
             ->where('moderation_status', '!=', 'hidden')
             ->where('slug', $slug)
             ->firstOrFail();
 
-        abort_unless($product->user && ! $product->user->is_suspended, 404);
+        $seller = $product->resolveSeller();
+        abort_unless($seller && ! $seller->is_suspended, 404);
 
         return $product;
     }
@@ -564,7 +577,7 @@ class StandaloneItemController extends Controller
             ],
             'name' => $seller->name . ' · Direct seller',
             'slug' => 'seller-' . $seller->id,
-            'category' => $checkoutProduct?->category ?: Store::CATEGORIES[0],
+            'category' => $checkoutProduct?->category ?: ($checkoutProduct?->store?->category ?? Store::CATEGORIES[0]),
             'verified' => false,
             'billingTier' => 'basic',
             'accentColor' => '#059669',
@@ -579,7 +592,7 @@ class StandaloneItemController extends Controller
             'paystackCommissionPercentage' => $paystack->checkoutCommissionPercentage($seller),
             'offersPickup' => (bool) ($seller->offers_pickup ?? true),
             'offersDelivery' => false,
-            'pickupLocation' => $seller->pickup_location ?: $seller->campus_zone ?: 'Campus pickup',
+            'pickupLocation' => $seller->effectivePickupLocation(),
             'deliveryZones' => [],
             'freeDeliveryThreshold' => null,
             'contacts' => collect($seller->contactMethods())

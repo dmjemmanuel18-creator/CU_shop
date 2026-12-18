@@ -145,6 +145,7 @@ class ProductController extends Controller
             $specifications = $this->normalizeSpecifications($validated['specifications'] ?? null);
 
             $product = $lockedStore->products()->create([
+                'user_id' => $lockedStore->user_id,
                 'name' => $validated['name'],
                 'slug' => $this->uniqueSlugForStore($lockedStore, $validated['name']),
                 'description' => $validated['description'] ?? null,

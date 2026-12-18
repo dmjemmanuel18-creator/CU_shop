@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -65,6 +66,53 @@ class Product extends Model
     public function isStandalone(): bool
     {
         return $this->store_id === null;
+    }
+
+    public function isSoldAsStandalone(): bool
+    {
+        if ($this->store_id === null) {
+            return true;
+        }
+
+        $store = $this->relationLoaded('store') ? $this->store : $this->store()->first();
+
+        return $store !== null && $store->locked_at !== null;
+    }
+
+    public function resolveSeller(): ?User
+    {
+        if ($this->user_id !== null) {
+            return $this->relationLoaded('user') ? $this->user : $this->user()->first();
+        }
+
+        $store = $this->relationLoaded('store') ? $this->store : $this->store()->first();
+
+        return $store ? ($store->relationLoaded('user') ? $store->user : $store->user()->first()) : null;
+    }
+
+    public function scopeAvailableAsStandalone(Builder $query): Builder
+    {
+        return $query->where(function (Builder $sub): void {
+            $sub->whereNull('products.store_id')
+                ->orWhereHas('store', fn (Builder $store) => $store
+                    ->whereNotNull('stores.locked_at')
+                    ->where('stores.is_demo', false)
+                    ->whereNull('stores.suspended_at'));
+        });
+    }
+
+    public function scopeAvailableAsStandaloneForSeller(Builder $query, int $sellerId): Builder
+    {
+        return $query->where(function (Builder $sub) use ($sellerId): void {
+            $sub->where(function (Builder $direct) use ($sellerId): void {
+                $direct->whereNull('products.store_id')
+                    ->where('products.user_id', $sellerId);
+            })->orWhereHas('store', fn (Builder $store) => $store
+                ->where('stores.user_id', $sellerId)
+                ->whereNotNull('stores.locked_at')
+                ->where('stores.is_demo', false)
+                ->whereNull('stores.suspended_at'));
+        });
     }
 
     public function orderItems(): HasMany

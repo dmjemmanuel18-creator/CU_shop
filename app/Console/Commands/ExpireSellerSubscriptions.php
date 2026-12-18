@@ -2,19 +2,19 @@
 
 namespace App\Console\Commands;
 
-use App\Http\Controllers\SellerPlanController;
+use App\Services\SellerSubscriptionLifecycleService;
 use Illuminate\Console\Command;
 
 class ExpireSellerSubscriptions extends Command
 {
     protected $signature = 'seller-plans:expire';
 
-    protected $description = 'Deactivate seller subscriptions whose paid period has ended';
+    protected $description = 'Transition overdue seller plans into a 7-day Basic grace period and lock shops after grace ends';
 
-    public function handle(SellerPlanController $sellerPlans): int
+    public function handle(SellerSubscriptionLifecycleService $lifecycle): int
     {
-        $count = $sellerPlans->expireSubscriptions();
-        $this->info("Deactivated {$count} expired seller subscription(s).");
+        $summary = $lifecycle->processExpirations();
+        $this->info("Started {$summary['grace_started']} grace period(s) and locked {$summary['shops_locked']} expired shop(s).");
 
         return self::SUCCESS;
     }

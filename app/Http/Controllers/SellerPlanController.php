@@ -6,6 +6,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\PaystackService;
 use App\Services\PlanBenefitService;
+use App\Services\SellerSubscriptionLifecycleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -39,14 +40,29 @@ class SellerPlanController extends Controller
         $paystack = app(PaystackService::class);
         $benefits = app(PlanBenefitService::class);
 
+        $inGracePeriod = $user->isInSubscriptionGracePeriod();
+        $hasPaidPlan = $user->hasActiveShopPlan() && ! $inGracePeriod;
         $currentTier = $user->hasActiveProPlan()
             ? 'pro'
             : ($user->hasActiveBasicPlan() ? 'basic' : 'none');
 
+        $graceDaysRemaining = $inGracePeriod && $user->subscription_grace_ends_at
+            ? max(1, (int) ceil(now()->diffInSeconds($user->subscription_grace_ends_at, false) / 86400))
+            : 0;
+
+        $lockedStoresCount = $user->stores()->where('is_demo', false)->whereNotNull('locked_at')->count();
+        $hasArchivedProDesign = $user->stores()->where('is_demo', false)->whereNotNull('archived_pro_design')->exists();
+
         return Inertia::render('Auth/SellerPlan', [
             'currentTier' => $currentTier,
-            'planSelected' => $user->hasActiveShopPlan(),
+            'planSelected' => $hasPaidPlan,
             'preselectedTier' => $preselectedTier,
+            'inGracePeriod' => $inGracePeriod,
+            'graceEndsAt' => $inGracePeriod ? $user->subscription_grace_ends_at?->toIso8601String() : null,
+            'graceDaysRemaining' => $graceDaysRemaining,
+            'previousTier' => $user->previous_seller_tier === 'paid' ? 'pro' : ($user->previous_seller_tier ?: null),
+            'hasLockedShop' => $lockedStoresCount > 0,
+            'hasArchivedProDesign' => $hasArchivedProDesign,
             'basicPrice' => (int) config('paystack.basic_plan_price', 3500),
             'proPrice' => (int) config('paystack.pro_plan_price', 5000),
             'basicListingLimit' => $benefits->basicListingLimit(),
@@ -113,7 +129,7 @@ class SellerPlanController extends Controller
                 return back()->with('status', 'Your Pro subscription remains active until its paid-through date.');
             }
 
-            if ($user->hasActiveBasicPlan()) {
+            if ($user->hasActiveBasicPlan() && ! $user->isInSubscriptionGracePeriod()) {
                 return $this->afterPlanActivation($request, $user, 'basic', null, $source, $storeSlug);
             }
 
@@ -331,27 +347,17 @@ class SellerPlanController extends Controller
                 return;
             }
 
-            $this->deactivateSubscription($user, $event === 'invoice.payment_failed' ? 'past_due' : 'disabled');
+            if (! $user->isInSubscriptionGracePeriod() && in_array($user->seller_tier, ['basic', 'paid'], true)) {
+                app(SellerSubscriptionLifecycleService::class)->enterGracePeriod($user);
+            }
         }
     }
 
     public function expireSubscriptions(): int
     {
-        $count = 0;
-        User::query()
-            ->whereIn('seller_tier', ['basic', 'paid'])
-            ->whereIn('paystack_subscription_status', ['active', 'non_renewing'])
-            ->whereNotNull('paystack_subscription_next_payment_at')
-            ->where('paystack_subscription_next_payment_at', '<=', now())
-            ->orderBy('id')
-            ->chunkById(100, function ($users) use (&$count): void {
-                foreach ($users as $user) {
-                    $this->deactivateSubscription($user, 'expired');
-                    $count++;
-                }
-            });
+        $summary = app(SellerSubscriptionLifecycleService::class)->processExpirations();
 
-        return $count;
+        return $summary['grace_started'] + $summary['shops_locked'];
     }
 
     private function resolvePlanFromTransaction(array $transaction, string $reference): string
@@ -589,19 +595,12 @@ class SellerPlanController extends Controller
 
     private function activatePlan(User $user, string $tier, mixed $subscriptionCode, mixed $nextPaymentDate): void
     {
-        if (is_string($subscriptionCode) && $subscriptionCode !== '') {
-            $user->paystack_subscription_code = $subscriptionCode;
-        }
-        $user->paystack_subscription_status = 'active';
-        $user->paystack_subscription_next_payment_at = $this->dateValue($nextPaymentDate) ?? now()->addMonth();
-        $user->paystack_pending_plan_reference = null;
-        $user->seller_plan_selected = true;
-        $this->applyTier($user, $tier);
-        $user->save();
-
-        if (Auth::user()?->is($user)) {
-            Auth::setUser($user->fresh());
-        }
+        app(SellerSubscriptionLifecycleService::class)->activatePlan(
+            $user,
+            $tier,
+            is_string($subscriptionCode) && $subscriptionCode !== '' ? $subscriptionCode : null,
+            $this->dateValue($nextPaymentDate) ?? now()->addMonth(),
+        );
     }
 
     private function failPendingPlan(User $user): void
@@ -617,57 +616,6 @@ class SellerPlanController extends Controller
 
     private function deactivateSubscription(User $user, string $status): void
     {
-        $user->paystack_subscription_status = $status;
-        $user->paystack_subscription_next_payment_at = null;
-        $user->paystack_pending_plan_reference = null;
-        $user->seller_plan_selected = false;
-        $this->applyTier($user, 'none');
-        $user->save();
-
-        if (Auth::user()?->is($user)) {
-            Auth::setUser($user->fresh());
-        }
-    }
-
-    private function applyTier(User $user, string $tier): void
-    {
-        $user->seller_tier = $tier;
-
-        $storeChanges = [
-            'billing_tier' => $tier === 'paid' ? 'paid' : 'basic',
-        ];
-
-        if ($tier === 'none') {
-            $storeChanges['is_active'] = false;
-        }
-
-        if ($tier !== 'paid') {
-            $storeChanges += [
-                'background_color' => '#F8FAFC',
-                'surface_color' => '#FFFFFF',
-                'text_color' => '#0F172A',
-                'muted_text_color' => '#64748B',
-                'border_color' => '#E2E8F0',
-                'banner_style' => 'emerald',
-                'layout_style' => 'grid',
-                'layout_config' => null,
-                'announcement_banner' => null,
-                'cover_image_path' => null,
-                'landing_card_image_path' => null,
-            ];
-        }
-
-        $user->stores()->update($storeChanges);
-
-        if ($tier !== 'none') {
-            $user->stores()
-                ->where('status', 'active')
-                ->whereNull('suspended_at')
-                ->update(['is_active' => true]);
-        }
-
-        if ($tier !== 'paid') {
-            $user->stores()->each(fn (Store $store) => $store->products()->update(['promo_tag' => null]));
-        }
+        app(SellerSubscriptionLifecycleService::class)->lockSellerShops($user, $status);
     }
 }

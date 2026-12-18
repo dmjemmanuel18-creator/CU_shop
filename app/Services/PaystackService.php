@@ -118,7 +118,7 @@ class PaystackService
     public function checkoutCommissionPercentage(Store|User $target): float
     {
         if ($target instanceof User) {
-            return filled($target->paystack_subaccount_code)
+            return filled($target->effectivePaystackSubaccountCode())
                 ? $this->noShopCommissionPercentage()
                 : 0;
         }
@@ -139,7 +139,7 @@ class PaystackService
             return false;
         }
 
-        if (filled($seller->paystack_subaccount_code)) {
+        if (filled($seller->effectivePaystackSubaccountCode())) {
             return true;
         }
 
@@ -263,8 +263,12 @@ class PaystackService
             $payload['last_name'] = $nameParts[1];
         }
 
-        if (filled($target->paystack_subaccount_code)) {
-            $payload['subaccount'] = $target->paystack_subaccount_code;
+        $subaccountCode = $isStandalone
+            ? $target->effectivePaystackSubaccountCode()
+            : $target->paystack_subaccount_code;
+
+        if (filled($subaccountCode)) {
+            $payload['subaccount'] = $subaccountCode;
             $payload['bearer'] = 'subaccount';
             $payload['transaction_charge'] = $this->transactionCharge((float) $order->total, $target);
         }

@@ -51,10 +51,13 @@ class StandaloneSellingController extends Controller
         $productStatus = trim((string) $request->query('product_status', 'all'));
         $orderStatus = trim((string) $request->query('order_status', 'all'));
 
-        $totalProductsCount = $user->standaloneProducts()->count();
+        $totalProductsCount = Product::query()
+            ->availableAsStandaloneForSeller($user->id)
+            ->count();
 
-        $productQuery = $user->standaloneProducts()
-            ->with(['variants', 'images'])
+        $productQuery = Product::query()
+            ->availableAsStandaloneForSeller($user->id)
+            ->with(['store', 'variants', 'images'])
             ->latest();
 
         if ($productStatus === 'active') {
@@ -83,7 +86,7 @@ class StandaloneSellingController extends Controller
                 'description' => $product->description,
                 'specifications' => $product->specifications ?? [],
                 'usefulInfo' => $product->useful_info,
-                'category' => $product->category ?: Store::CATEGORIES[0],
+                'category' => $product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]),
                 'price' => (float) $product->price,
                 'stock' => (int) $product->stock,
                 'lowStockThreshold' => (int) $product->low_stock_threshold,
@@ -149,6 +152,16 @@ class StandaloneSellingController extends Controller
             ]);
 
         $limit = max(1, (int) config('paystack.no_shop_product_limit', 5));
+        $lockedStores = $user->stores()
+            ->where('is_demo', false)
+            ->whereNotNull('locked_at')
+            ->get(['id', 'name', 'slug', 'archived_pro_design'])
+            ->map(fn (Store $store) => [
+                'id' => (int) $store->id,
+                'name' => $store->name,
+                'slug' => $store->slug,
+                'hasArchivedProDesign' => is_array($store->archived_pro_design) && $store->archived_pro_design !== [],
+            ])->values();
 
         return Inertia::render('Selling/Index', [
             'products' => $products,
@@ -161,7 +174,8 @@ class StandaloneSellingController extends Controller
             'commissionPercentage' => $paystack->noShopCommissionPercentage(),
             'categories' => Store::CATEGORIES,
             'campusZones' => Store::CAMPUS_ZONES,
-            'hasShopAccess' => $user->hasActiveShopPlan() && $user->stores()->exists(),
+            'hasShopAccess' => $user->hasActiveShopPlan() && $user->stores()->where('is_demo', false)->whereNull('locked_at')->exists(),
+            'lockedStores' => $lockedStores,
             'paystackConfigured' => $paystack->isConfigured(),
             'paystackBanks' => $paystackBanks,
             'payoutSummary' => $reconciliation->forStandaloneSeller($user),
@@ -171,7 +185,7 @@ class StandaloneSellingController extends Controller
                 'campusZone' => $user->campus_zone,
                 'offersPickup' => (bool) ($user->offers_pickup ?? true),
                 'pickupLocation' => $user->pickup_location,
-                'subaccountConnected' => filled($user->paystack_subaccount_code),
+                'subaccountConnected' => filled($user->effectivePaystackSubaccountCode()),
                 'bankName' => $user->bank_name,
                 'payoutAccountName' => $user->account_name,
                 'payoutAccountLastFour' => $user->account_number ? substr((string) $user->account_number, -4) : null,
@@ -276,7 +290,7 @@ class StandaloneSellingController extends Controller
         $product = DB::transaction(function () use ($request, $user, $validated, $limit): Product {
             User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-            if ($user->standaloneProducts()->count() >= $limit) {
+            if (Product::query()->availableAsStandaloneForSeller($user->id)->count() >= $limit) {
                 throw ValidationException::withMessages([
                     'listing_limit' => "Direct sellers without a shop can list up to {$limit} items. Open a Basic or Pro shop to add more.",
                 ]);
@@ -441,10 +455,16 @@ class StandaloneSellingController extends Controller
 
     private function authorizeStandaloneProduct(Request $request, Product $product): void
     {
+        $user = $request->user();
+        $isDirectOwner = $product->store_id === null && (int) $product->user_id === (int) $user?->id;
+        $store = $product->store_id !== null ? ($product->relationLoaded('store') ? $product->store : $product->store()->first()) : null;
+        $isLockedStoreOwner = $store !== null
+            && $store->locked_at !== null
+            && ! $store->is_demo
+            && (int) $store->user_id === (int) $user?->id;
+
         abort_unless(
-            $request->user()?->role === 'vendor'
-            && $product->store_id === null
-            && $product->user_id === $request->user()->id,
+            $user?->role === 'vendor' && ($isDirectOwner || $isLockedStoreOwner),
             403
         );
     }
@@ -491,7 +511,7 @@ class StandaloneSellingController extends Controller
         $slug = $base;
         $counter = 2;
 
-        while (Product::whereNull('store_id')->where('slug', $slug)->exists()) {
+        while (Product::where('slug', $slug)->exists()) {
             $slug = "{$base}-{$counter}";
             $counter++;
         }

@@ -312,9 +312,9 @@ export default function SiteLayout({ title, headerVariant, children, description
                             <Icon name="box" size={15} />
                             <span>Direct listings</span>
                           </Link>
-                          <Link className="nav-account-item" href="/seller-plan?from=register" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
-                            <Icon name="store" size={15} />
-                            <span>Open a shop</span>
+                          <Link className="nav-account-item" href={auth.user.hasLockedStore ? '/seller-plan?from=seller-admin' : '/seller-plan?from=register'} role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                            <Icon name={auth.user.hasLockedStore ? 'lock' : 'store'} size={15} />
+                            <span>{auth.user.hasLockedStore ? 'Unlock shop' : 'Open a shop'}</span>
                           </Link>
                         </>
                       )
@@ -437,7 +437,9 @@ export default function SiteLayout({ title, headerVariant, children, description
                     ) : (
                       <>
                         <Link href="/sell" onClick={() => setMobileNavOpen(false)}>Direct listings</Link>
-                        <Link href="/seller-plan?from=register" onClick={() => setMobileNavOpen(false)}>Open a shop</Link>
+                        <Link href={auth.user.hasLockedStore ? '/seller-plan?from=seller-admin' : '/seller-plan?from=register'} onClick={() => setMobileNavOpen(false)}>
+                          {auth.user.hasLockedStore ? 'Unlock shop' : 'Open a shop'}
+                        </Link>
                       </>
                     )
                   )}
@@ -603,7 +605,12 @@ export default function SiteLayout({ title, headerVariant, children, description
                         auth.user.storeSlug ? (
                           <li><Link href="/seller-admin">Seller dashboard</Link></li>
                         ) : (
-                          <li><Link className={isActivePath('/sell') ? 'is-current' : undefined} aria-current={isActivePath('/sell') ? 'page' : undefined} href="/sell">Direct listings</Link></li>
+                          <>
+                            <li><Link className={isActivePath('/sell') ? 'is-current' : undefined} aria-current={isActivePath('/sell') ? 'page' : undefined} href="/sell">Direct listings</Link></li>
+                            {auth.user.hasLockedStore && (
+                              <li><Link href="/seller-plan?from=seller-admin">Unlock shop</Link></li>
+                            )}
+                          </>
                         )
                       )}
                     </>

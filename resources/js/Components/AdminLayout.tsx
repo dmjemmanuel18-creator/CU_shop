@@ -29,11 +29,19 @@ export type ActiveAdminStore = Pick<AdminStore, 'id' | 'name' | 'slug' | 'status
   ordersCount: number;
 };
 
+export type SubscriptionGraceInfo = {
+  endsAt: string;
+  daysRemaining: number;
+  previousTier: 'pro' | 'basic';
+  hasArchivedProDesign: boolean;
+};
+
 type Props = PropsWithChildren<{
   title: string;
   active: string;
   stores: AdminStore[];
   activeStore: ActiveAdminStore;
+  subscriptionGrace?: SubscriptionGraceInfo | null;
   actions?: ReactNode;
 }>;
 
@@ -60,8 +68,9 @@ const navGroups = [
 
 const shortcuts = navGroups.flatMap((group) => group.links);
 
-export default function AdminLayout({ title, active, stores, activeStore, actions, children }: Props) {
-  const { auth, flash, errors } = usePage<SharedProps>().props;
+export default function AdminLayout({ title, active, stores, activeStore, subscriptionGrace: subscriptionGraceProp, actions, children }: Props) {
+  const { auth, flash, errors, subscriptionGrace: sharedGrace } = usePage<SharedProps & { subscriptionGrace?: SubscriptionGraceInfo | null }>().props;
+  const subscriptionGrace = subscriptionGraceProp ?? sharedGrace ?? null;
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -135,6 +144,13 @@ export default function AdminLayout({ title, active, stores, activeStore, action
   };
   const isDemo = Boolean(activeStore.isDemo);
   const isPlatformAdmin = auth.user?.role === 'admin';
+  const showGraceBanner = Boolean(subscriptionGrace && !isDemo);
+  const formattedGraceDate = useMemo(() => {
+    if (!subscriptionGrace?.endsAt) return null;
+    const parsed = new Date(subscriptionGrace.endsAt);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return parsed.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
+  }, [subscriptionGrace?.endsAt]);
   const isLive = !isDemo && activeStore.isActive && activeStore.status === 'active';
   const statusLabel = isDemo
     ? 'Demo · Hidden'
@@ -177,7 +193,7 @@ export default function AdminLayout({ title, active, stores, activeStore, action
               .map((item) => item.key === 'design' && activeStore.billingTier === 'paid' ? <a key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} aria-current={active === item.key ? 'page' : undefined} href={storeHref(item.href)} onClick={openShopEditor}>
                 <Icon name={item.icon as never} size={18} /><span>{activeStore.billingTier === 'paid' ? item.label : 'Store appearance'}</span>
               </a> : <Link key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} aria-current={active === item.key ? 'page' : undefined} href={item.key === 'plan' ? planHref : storeHref(item.href)} onClick={() => setMobileOpen(false)}>
-                <Icon name={item.icon as never} size={18} /><span>{item.key === 'design' && activeStore.billingTier !== 'paid' ? 'Store appearance' : item.key === 'plan' && activeStore.billingTier !== 'paid' ? 'Upgrade to Pro' : item.label}</span>
+                <Icon name={item.icon as never} size={18} /><span>{item.key === 'design' && activeStore.billingTier !== 'paid' ? 'Store appearance' : item.key === 'plan' && showGraceBanner ? 'Renew subscription' : item.key === 'plan' && activeStore.billingTier !== 'paid' ? 'Upgrade to Pro' : item.label}</span>
                 {item.key === 'orders' && stores.length > 0 && activeStore.ordersCount > 0 && <small>{activeStore.ordersCount}</small>}
               </Link>)}
           </section>)}
@@ -203,7 +219,7 @@ export default function AdminLayout({ title, active, stores, activeStore, action
         <header className="admin-topbar">
           <button ref={mobileMenuBtnRef} className="admin-mobile-menu" type="button" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Icon name="menu" size={21} /></button>
           <button ref={searchTriggerRef} className="admin-command-trigger" type="button" onClick={() => setSearchOpen(true)}><Icon name="search" size={17} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
-          <div className="admin-topbar-actions"><NotificationBell /><span className="admin-status-pill is-live"><Icon name={activeStore.billingTier === 'paid' ? 'sparkles' : 'store'} size={13} />{activeStore.billingTier === 'paid' ? 'Pro' : 'Basic'}</span><span className={`admin-status-pill ${isDemo ? 'is-demo' : isLive ? 'is-live' : 'is-draft'}`}><i />{isDemo ? 'Demo · Hidden' : isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">{isDemo ? 'Preview demo' : 'View store'} <Icon name="external" size={15} /></a></div>
+          <div className="admin-topbar-actions"><NotificationBell /><span className={`admin-status-pill ${showGraceBanner ? 'is-demo' : 'is-live'}`}><Icon name={showGraceBanner ? 'lock' : activeStore.billingTier === 'paid' ? 'sparkles' : 'store'} size={13} />{showGraceBanner && subscriptionGrace ? `Basic · Grace (${subscriptionGrace.daysRemaining}d left)` : activeStore.billingTier === 'paid' ? 'Pro' : 'Basic'}</span><span className={`admin-status-pill ${isDemo ? 'is-demo' : isLive ? 'is-live' : 'is-draft'}`}><i />{isDemo ? 'Demo · Hidden' : isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">{isDemo ? 'Preview demo' : 'View store'} <Icon name="external" size={15} /></a></div>
         </header>
 
         <div className="admin-page-wrap">
@@ -216,6 +232,26 @@ export default function AdminLayout({ title, active, stores, activeStore, action
               {isPlatformAdmin && (
                 <Link className="admin-button admin-button--outline" href="/admin">Back to Platform Admin</Link>
               )}
+            </div>
+          )}
+          {showGraceBanner && subscriptionGrace && (
+            <div className="admin-grace-banner" role="alert">
+              <div className="admin-grace-banner-copy">
+                <Icon name="lock" size={17} />
+                <div>
+                  <strong>
+                    Missed payment — {subscriptionGrace.daysRemaining} {subscriptionGrace.daysRemaining === 1 ? 'day' : 'days'} remaining before your shop is locked
+                  </strong>
+                  <p>
+                    Your shop has been reverted to the <b>Basic tier</b>{formattedGraceDate ? ` until ${formattedGraceDate}` : ' for 7 days'}.
+                    {subscriptionGrace.hasArchivedProDesign
+                      ? ' Custom Store Editor designs have been safely archived (your logos, banners, images, and Basic accent color remain active) and will be restored when you renew Pro.'
+                      : ' Your logos, banners, images, and Basic accent color remain active.'}{' '}
+                    Renew or select a plan before the grace week ends, or your shop will be locked and hidden from buyers while your products remain purchasable as individual items.
+                  </p>
+                </div>
+              </div>
+              <Link className="admin-button admin-button--primary" href={planHref}>Renew or choose plan</Link>
             </div>
           )}
           <div className="admin-page-heading">

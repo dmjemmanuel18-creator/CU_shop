@@ -19,7 +19,9 @@ class SellerAdminContext
             $demoStore = app(AdminDemoStoreService::class)->ensureFor($user);
         }
 
-        $stores = $user->accessibleStores();
+        $stores = $user->isAdmin()
+            ? $user->accessibleStores()
+            : $user->accessibleStores()->whereNull('stores.locked_at');
         $slug = trim((string) $request->query('store', ''));
 
         if ($slug !== '') {
@@ -52,10 +54,26 @@ class SellerAdminContext
 
     public static function pageProps(Request $request, Store $activeStore): array
     {
-        $stores = $request->user()->accessibleStores()->withCount(['products', 'orders'])->latest()->get();
+        $stores = ($request->user()->isAdmin()
+            ? $request->user()->accessibleStores()
+            : $request->user()->accessibleStores()->whereNull('stores.locked_at'))
+            ->withCount(['products', 'orders'])
+            ->latest()
+            ->get();
         $matched = $stores->firstWhere('id', $activeStore->id);
+        $owner = $activeStore->relationLoaded('user') ? $activeStore->user : $activeStore->user()->first();
+        $subscriptionGrace = null;
+        if ($owner && $owner->isInSubscriptionGracePeriod() && $owner->subscription_grace_ends_at) {
+            $subscriptionGrace = [
+                'endsAt' => $owner->subscription_grace_ends_at->toIso8601String(),
+                'daysRemaining' => max(1, (int) ceil(now()->diffInSeconds($owner->subscription_grace_ends_at, false) / 86400)),
+                'previousTier' => $owner->previous_seller_tier === 'paid' ? 'pro' : 'basic',
+                'hasArchivedProDesign' => is_array($activeStore->archived_pro_design),
+            ];
+        }
 
         return [
+            'subscriptionGrace' => $subscriptionGrace,
             'stores' => $stores->map(fn (Store $store) => [
                 'id' => (int) $store->id,
                 'name' => $store->name,

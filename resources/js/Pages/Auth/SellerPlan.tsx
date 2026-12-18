@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
 import { formatPercent } from '../../lib/format';
@@ -7,6 +7,12 @@ type Props = {
   currentTier: 'none' | 'basic' | 'pro';
   planSelected: boolean;
   preselectedTier?: 'basic' | 'pro' | null;
+  inGracePeriod?: boolean;
+  graceEndsAt?: string | null;
+  graceDaysRemaining?: number;
+  previousTier?: 'pro' | 'basic' | null;
+  hasLockedShop?: boolean;
+  hasArchivedProDesign?: boolean;
   basicPrice: number;
   proPrice: number;
   basicListingLimit: number;
@@ -24,6 +30,12 @@ export default function SellerPlan({
   currentTier,
   planSelected,
   preselectedTier = null,
+  inGracePeriod = false,
+  graceEndsAt = null,
+  graceDaysRemaining = 0,
+  previousTier = null,
+  hasLockedShop = false,
+  hasArchivedProDesign = false,
   basicPrice,
   proPrice,
   basicListingLimit,
@@ -48,6 +60,14 @@ export default function SellerPlan({
   };
 
   const backToAdminHref = storeSlug ? `/seller-admin?store=${encodeURIComponent(storeSlug)}` : '/seller-admin';
+  const formattedGraceEnd = graceEndsAt
+    ? (() => {
+        const parsed = new Date(graceEndsAt);
+        return Number.isNaN(parsed.getTime())
+          ? null
+          : parsed.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
+      })()
+    : null;
 
   return (
     <SiteLayout title="Choose your seller plan" headerVariant="auth">
@@ -77,13 +97,54 @@ export default function SellerPlan({
               )}
               {tierError && <div className="form-alert" role="alert">{tierError}</div>}
 
+              {inGracePeriod && (
+                <div className="seller-plan-alert-banner is-warning" role="alert">
+                  <Icon name="lock" size={17} />
+                  <div>
+                    <strong>
+                      Missed payment — {graceDaysRemaining || 7} {(graceDaysRemaining || 7) === 1 ? 'day' : 'days'} left before shop access is locked
+                    </strong>
+                    <p>
+                      Your {previousTier === 'pro' ? 'Pro' : 'Basic'} payment window passed, so your shop is temporarily running on the <b>Basic tier</b>
+                      {formattedGraceEnd ? ` until ${formattedGraceEnd}` : ' for 7 days'}.
+                      {hasArchivedProDesign
+                        ? ' Custom Store Editor styling has been archived (your logos, banners, images, and Basic accent color remain intact) and returns automatically when you renew Pro.'
+                        : ' Your logos, banners, images, and Basic accent color remain intact.'}{' '}
+                      Renew below before the grace period ends to prevent your shop from being locked.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {!inGracePeriod && hasLockedShop && (
+                <div className="seller-plan-alert-banner is-locked" role="status">
+                  <Icon name="lock" size={17} />
+                  <div>
+                    <strong>Your shop is currently locked and hidden from buyers</strong>
+                    <p>
+                      Your 7-day subscription grace period ended. Your storefront is hidden on the marketplace, while all of your active products remain purchasable as individual items (manageable under{' '}
+                      <Link className="text-link" href="/sell">Direct listings</Link>). Renew a Basic or Pro plan below to immediately unlock your shop
+                      {hasArchivedProDesign ? ' — renewing Pro also restores all of your saved custom Store Editor designs and promo tags.' : '.'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <div className="seller-plan-cards">
                 <article className={`seller-plan-card${currentTier === 'basic' || (currentTier === 'none' && preselectedTier === 'basic') ? ' is-current' : ''}`}>
                   <div className="seller-plan-card-title">
                     <span><Icon name="store" size={18} /></span>
                     <div>
                       <h3>Basic</h3>
-                      <small>{currentTier === 'basic' && planSelected ? 'Current plan' : preselectedTier === 'basic' ? 'Selected during signup' : 'Essential storefront'}</small>
+                      <small>
+                        {currentTier === 'basic' && planSelected
+                          ? 'Current plan'
+                          : inGracePeriod
+                            ? 'Temporary 7-day grace tier'
+                            : preselectedTier === 'basic'
+                              ? 'Selected during signup'
+                              : 'Essential storefront'}
+                      </small>
                     </div>
                   </div>
                   <p className="seller-plan-price">₦{basicPrice.toLocaleString('en-NG')} <small>/ month</small></p>
@@ -110,9 +171,9 @@ export default function SellerPlan({
                         : currentTier === 'pro'
                           ? 'Pro subscription active'
                           : basicAvailable
-                            ? 'Continue with Basic'
+                            ? (inGracePeriod || hasLockedShop ? 'Renew on Basic' : 'Continue with Basic')
                             : 'Basic checkout unavailable'}
-                    {currentTier === 'none' && basicAvailable && <Icon name="arrow-right" size={15} />}
+                    {(currentTier === 'none' || inGracePeriod) && basicAvailable && <Icon name="arrow-right" size={15} />}
                   </button>
                   {!basicAvailable && <small className="seller-plan-unavailable">Basic Paystack checkout is currently unavailable.</small>}
                 </article>
@@ -148,7 +209,11 @@ export default function SellerPlan({
                       : currentTier === 'pro'
                         ? 'Pro active'
                         : proAvailable
-                          ? (currentTier === 'basic' ? 'Upgrade to Pro' : 'Continue with Pro')
+                          ? (inGracePeriod || hasLockedShop
+                              ? (hasArchivedProDesign ? 'Renew Pro & restore design' : 'Renew on Pro')
+                              : currentTier === 'basic'
+                                ? 'Upgrade to Pro'
+                                : 'Continue with Pro')
                           : 'Pro checkout unavailable'}
                     {currentTier !== 'pro' && proAvailable && <Icon name="arrow-right" size={15} />}
                   </button>
@@ -156,7 +221,7 @@ export default function SellerPlan({
                 </article>
               </div>
 
-              {currentTier === 'none' && (
+              {currentTier === 'none' && !hasLockedShop && (
                 <div className="seller-plan-decline">
                   <div>
                     <strong>Prefer not to subscribe right now?</strong>

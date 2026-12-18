@@ -288,7 +288,7 @@ class MarketplaceController extends Controller
             ->leftJoin('stores', 'stores.id', '=', 'products.store_id')
             ->leftJoin('users as store_owners', 'store_owners.id', '=', 'stores.user_id')
             ->leftJoin('users as direct_sellers', 'direct_sellers.id', '=', 'products.user_id')
-            ->with(['store', 'user'])
+            ->with(['store.user', 'user'])
             ->where('products.is_active', true)
             ->where('products.moderation_status', '!=', 'hidden')
             ->where(function ($query) {
@@ -297,12 +297,19 @@ class MarketplaceController extends Controller
                         ->where('stores.is_active', true)
                         ->where('stores.status', 'active')
                         ->where('stores.is_demo', false)
+                        ->whereNull('stores.locked_at')
                         ->whereNull('stores.suspended_at')
                         ->where('store_owners.is_suspended', false);
                 })->orWhere(function ($standaloneProduct) {
                     $standaloneProduct->whereNull('products.store_id')
                         ->whereNotNull('products.user_id')
                         ->where('direct_sellers.is_suspended', false);
+                })->orWhere(function ($lockedStoreProduct) {
+                    $lockedStoreProduct->whereNotNull('products.store_id')
+                        ->whereNotNull('stores.locked_at')
+                        ->where('stores.is_demo', false)
+                        ->whereNull('stores.suspended_at')
+                        ->where('store_owners.is_suspended', false);
                 });
             })
             ->when($category !== '', function ($q) use ($category) {
@@ -330,7 +337,7 @@ class MarketplaceController extends Controller
             'price_asc' => $query->orderBy('products.price'),
             'price_desc' => $query->orderByDesc('products.price'),
             'newest' => $query->latest('products.created_at'),
-            default => $query->orderByRaw("CASE WHEN stores.billing_tier = 'paid' THEN 0 ELSE 1 END")
+            default => $query->orderByRaw("CASE WHEN stores.billing_tier = 'paid' AND stores.locked_at IS NULL THEN 0 ELSE 1 END")
                 ->latest('products.created_at'),
         };
     }
@@ -358,22 +365,23 @@ class MarketplaceController extends Controller
     /** @return array<string, mixed> */
     private function formatProductPreview(Product $product): array
     {
-        $isStandalone = $product->store === null;
+        $isStandalone = $product->isSoldAsStandalone();
+        $seller = $isStandalone ? $product->resolveSeller() : null;
 
         return [
             'id' => (int) $product->id,
             'name' => $product->name,
             'slug' => $product->slug,
             'description' => $product->description,
-            'promoTag' => $product->promo_tag,
+            'promoTag' => $isStandalone ? null : $product->promo_tag,
             'price' => (float) $product->price,
             'stock' => (int) $product->stock,
             'imageUrl' => $product->imageUrl(),
-            'isService' => (bool) $product->is_service,
+            'isService' => $isStandalone ? false : (bool) $product->is_service,
             'store' => $isStandalone ? [
-                'name' => $product->user?->name ?? 'Direct seller',
-                'slug' => 'seller-' . $product->user_id,
-                'category' => $product->category ?: Store::CATEGORIES[0],
+                'name' => $seller?->name ?? 'Direct seller',
+                'slug' => 'seller-' . ($seller?->id ?? $product->user_id),
+                'category' => $product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]),
                 'verified' => false,
                 'billingTier' => 'basic',
                 'isStandalone' => true,
@@ -414,7 +422,7 @@ class MarketplaceController extends Controller
     private function findSimilarProducts(string $search, string $category, int $limit)
     {
         return Product::query()
-            ->with(['store', 'user'])
+            ->with(['store.user', 'user'])
             ->where('is_active', true)
             ->where('moderation_status', '!=', 'hidden')
             ->where(function ($query) use ($category) {
@@ -431,6 +439,15 @@ class MarketplaceController extends Controller
 
                     if ($category !== '') {
                         $standaloneQuery->where('category', $category);
+                    }
+                })->orWhereHas('store', function ($lockedStoreQuery) use ($category) {
+                    $lockedStoreQuery->whereNotNull('locked_at')
+                        ->where('is_demo', false)
+                        ->whereNull('suspended_at')
+                        ->whereHas('user', fn ($u) => $u->where('is_suspended', false));
+
+                    if ($category !== '') {
+                        $lockedStoreQuery->where('category', $category);
                     }
                 });
             })
@@ -450,7 +467,7 @@ class MarketplaceController extends Controller
                 return $score === null ? null : [
                     'product' => $product,
                     'score' => $score,
-                    'pro' => $product->store?->billing_tier === 'paid' ? 1 : 0,
+                    'pro' => (! $product->isSoldAsStandalone() && $product->store?->billing_tier === 'paid') ? 1 : 0,
                 ];
             })
             ->filter()

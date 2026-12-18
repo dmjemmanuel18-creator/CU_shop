@@ -35,7 +35,14 @@ class CartController extends Controller
 
         $standaloneSellers = User::query()
             ->where('is_suspended', false)
-            ->whereHas('standaloneProducts', fn ($q) => $q->where('is_active', true)->where('moderation_status', '!=', 'hidden'))
+            ->where(function ($query): void {
+                $query->whereHas('standaloneProducts', fn ($q) => $q->where('is_active', true)->where('moderation_status', '!=', 'hidden'))
+                    ->orWhereHas('stores', fn ($s) => $s
+                        ->whereNotNull('locked_at')
+                        ->where('is_demo', false)
+                        ->whereNull('suspended_at')
+                        ->whereHas('products', fn ($q) => $q->where('is_active', true)->where('moderation_status', '!=', 'hidden')));
+            })
             ->get();
 
         foreach ($standaloneSellers as $seller) {
@@ -51,7 +58,7 @@ class CartController extends Controller
                 'paystackCommissionPercentage' => $paystack->checkoutCommissionPercentage($seller),
                 'offersPickup' => (bool) ($seller->offers_pickup ?? true),
                 'offersDelivery' => false,
-                'pickupLocation' => $seller->pickup_location ?: $seller->campus_zone ?: 'Campus pickup',
+                'pickupLocation' => $seller->effectivePickupLocation(),
                 'deliveryZones' => [],
                 'freeDeliveryThreshold' => null,
                 'contacts' => collect($seller->contactMethods())

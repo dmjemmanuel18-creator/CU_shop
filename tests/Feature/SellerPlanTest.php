@@ -279,16 +279,29 @@ class SellerPlanTest extends TestCase
             'HTTP_X_PAYSTACK_SIGNATURE' => $signature,
         ], $rawPayload)->assertOk()->assertJson(['received' => true]);
 
-        $this->assertSame('none', $seller->fresh()->seller_tier);
+        // Enters 7-day Basic grace period first, archiving Pro editor designs while preserving Basic shop access.
+        $this->assertSame('basic', $seller->fresh()->seller_tier);
         $this->assertFalse($seller->fresh()->seller_plan_selected);
-        $this->assertSame('past_due', $seller->fresh()->paystack_subscription_status);
+        $this->assertSame('grace_period', $seller->fresh()->paystack_subscription_status);
+        $this->assertNotNull($seller->fresh()->subscription_grace_ends_at);
         $this->assertSame('basic', $store->fresh()->billing_tier);
-        $this->assertFalse($store->fresh()->is_active);
+        $this->assertNull($store->fresh()->locked_at);
         $this->assertSame('#F8FAFC', $store->fresh()->background_color);
         $this->assertNull($store->fresh()->layout_config);
+        $this->assertIsArray($store->fresh()->archived_pro_design);
         $this->assertNull($product->fresh()->promo_tag);
 
-        // Seller loses shop admin access until re-subscribing.
+        $this->actingAs($seller->fresh())->get("/seller-admin?store={$store->slug}")
+            ->assertOk();
+
+        // After 7 days without renewal, the shop is locked and seller loses shop admin access until re-subscribing.
+        $this->travel(8)->days();
+        $this->artisan('seller-plans:expire')->assertExitCode(0);
+
+        $this->assertSame('none', $seller->fresh()->seller_tier);
+        $this->assertSame('expired', $seller->fresh()->paystack_subscription_status);
+        $this->assertNotNull($store->fresh()->locked_at);
+
         $this->actingAs($seller->fresh())->get("/seller-admin?store={$store->slug}")
             ->assertRedirect(route('seller-plan.show', ['from' => 'seller-admin', 'store' => $store->slug]));
     }
@@ -314,14 +327,27 @@ class SellerPlanTest extends TestCase
         ])->save();
 
         $this->artisan('seller-plans:expire')
-            ->expectsOutput('Deactivated 2 expired seller subscription(s).')
+            ->expectsOutput('Started 2 grace period(s) and locked 0 expired shop(s).')
+            ->assertExitCode(0);
+
+        $this->assertSame('basic', $maya->fresh()->seller_tier);
+        $this->assertSame('grace_period', $maya->fresh()->paystack_subscription_status);
+        $this->assertSame('basic', $cuTees->fresh()->billing_tier);
+        $this->assertNull($cuTees->fresh()->locked_at);
+        $this->assertSame('basic', $daniel->fresh()->seller_tier);
+        $this->assertSame('grace_period', $daniel->fresh()->paystack_subscription_status);
+        $this->assertNull($byteHub->fresh()->locked_at);
+
+        $this->travel(8)->days();
+
+        $this->artisan('seller-plans:expire')
+            ->expectsOutput('Started 0 grace period(s) and locked 2 expired shop(s).')
             ->assertExitCode(0);
 
         $this->assertSame('none', $maya->fresh()->seller_tier);
-        $this->assertSame('basic', $cuTees->fresh()->billing_tier);
-        $this->assertFalse($cuTees->fresh()->is_active);
+        $this->assertNotNull($cuTees->fresh()->locked_at);
         $this->assertSame('none', $daniel->fresh()->seller_tier);
-        $this->assertFalse($byteHub->fresh()->is_active);
+        $this->assertNotNull($byteHub->fresh()->locked_at);
     }
 
     public function test_basic_shops_cannot_exceed_listing_limit_but_pro_shops_can_set_promo_tags(): void

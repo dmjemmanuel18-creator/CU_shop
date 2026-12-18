@@ -130,11 +130,16 @@ class AdminOperationsController extends Controller
         ]);
     }
 
-    public function updateSubscription(Request $request, User $user, AuditLogger $audit): RedirectResponse
+    public function updateSubscription(
+        Request $request,
+        User $user,
+        AuditLogger $audit,
+        \App\Services\SellerSubscriptionLifecycleService $lifecycle,
+    ): RedirectResponse
     {
         $validated = $request->validate([
             'seller_tier' => ['required', Rule::in(['none', 'basic', 'paid'])],
-            'subscription_status' => ['nullable', Rule::in(['active', 'non_renewing', 'cancelled', 'expired'])],
+            'subscription_status' => ['nullable', Rule::in(['active', 'non_renewing', 'grace_period', 'cancelled', 'expired'])],
             'next_payment_at' => ['nullable', 'date'],
             'reason' => ['nullable', 'string', 'min:3', 'max:500'],
         ]);
@@ -147,24 +152,27 @@ class AdminOperationsController extends Controller
 
         $tier = $validated['seller_tier'];
         $status = $tier === 'none'
-            ? null
+            ? (($validated['subscription_status'] ?? null) ?: 'expired')
             : (($validated['subscription_status'] ?? null) ?: 'active');
         $nextPayment = $tier === 'none'
             ? null
             : (filled($validated['next_payment_at'] ?? null) ? Carbon::parse($validated['next_payment_at'])->endOfDay() : now()->addDays(30));
 
-        DB::transaction(function () use ($user, $tier, $status, $nextPayment): void {
-            $user->forceFill([
-                'seller_tier' => $tier,
-                'seller_plan_selected' => true,
-                'paystack_subscription_status' => $status,
-                'paystack_subscription_next_payment_at' => $nextPayment,
-            ])->save();
-
-            if (in_array($tier, ['basic', 'paid'], true)) {
-                $user->stores()->update(['billing_tier' => $tier]);
+        if ($tier === 'none' || in_array($status, ['expired', 'cancelled'], true)) {
+            $lifecycle->lockSellerShops($user, in_array($status, ['expired', 'cancelled'], true) ? $status : 'expired');
+        } elseif ($status === 'grace_period') {
+            $lifecycle->enterGracePeriod($user);
+            if ($nextPayment !== null) {
+                $user->forceFill(['subscription_grace_ends_at' => $nextPayment])->save();
             }
-        });
+        } else {
+            $lifecycle->activatePlan($user, $tier, $user->paystack_subscription_code, $nextPayment);
+            if ($status !== 'active') {
+                $user->forceFill(['paystack_subscription_status' => $status])->save();
+            }
+        }
+
+        $user->refresh();
 
         $audit->log(
             actor: $request->user(),

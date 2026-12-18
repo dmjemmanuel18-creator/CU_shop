@@ -1,0 +1,320 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Product;
+use App\Models\Store;
+use App\Models\User;
+use App\Models\UserNotification;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class SellerSubscriptionLifecycleService
+{
+    public const GRACE_DAYS = 7;
+
+    public const BASIC_DESIGN_DEFAULTS = [
+        'background_color' => '#F8FAFC',
+        'surface_color' => '#FFFFFF',
+        'text_color' => '#0F172A',
+        'muted_text_color' => '#64748B',
+        'border_color' => '#E2E8F0',
+        'banner_style' => 'emerald',
+        'layout_style' => 'grid',
+        'layout_config' => null,
+        'announcement_banner' => null,
+    ];
+
+    /**
+     * Transition an overdue Pro or Basic subscription into the 7-day Basic grace period,
+     * archiving any custom Store Editor designs while preserving logos, banners, images, and accent color.
+     */
+    public function enterGracePeriod(User $user): void
+    {
+        DB::transaction(function () use ($user): void {
+            $previousTier = $user->seller_tier === 'paid'
+                ? 'paid'
+                : ($user->previous_seller_tier === 'paid' ? 'paid' : 'basic');
+
+            $graceEndsAt = now()->addDays(self::GRACE_DAYS);
+
+            foreach ($user->stores()->where('is_demo', false)->get() as $store) {
+                $this->archiveAndRevertStoreToBasic($store);
+                $store->update([
+                    'billing_tier' => 'basic',
+                    'locked_at' => null,
+                    'is_active' => $store->status === 'active' && $store->suspended_at === null ? true : $store->is_active,
+                ]);
+            }
+
+            $user->previous_seller_tier = $previousTier;
+            $user->seller_tier = 'basic';
+            $user->paystack_subscription_status = 'grace_period';
+            $user->paystack_subscription_next_payment_at = null;
+            $user->paystack_pending_plan_reference = null;
+            $user->subscription_grace_ends_at = $graceEndsAt;
+            $user->seller_plan_selected = false;
+            $user->save();
+
+            UserNotification::create([
+                'user_id' => $user->id,
+                'type' => 'subscription_grace_warning',
+                'title' => 'Missed payment — 7-day Basic grace period active',
+                'body' => sprintf(
+                    'Your %s subscription payment window passed. Custom Store Editor styling has been archived and your shop is temporarily on Basic until %s. Renew within 7 days to avoid losing shop access.',
+                    $previousTier === 'paid' ? 'Pro' : 'Basic',
+                    $graceEndsAt->format('M j, Y'),
+                ),
+                'action_url' => '/seller-plan?from=seller-admin',
+            ]);
+        });
+
+        $this->refreshAuthenticatedUser($user);
+    }
+
+    /**
+     * Lock all shops for a seller whose 7-day grace window has ended (or who explicitly declined renewal),
+     * hiding the storefront from buyers while keeping all active products purchasable as individual items.
+     */
+    public function lockSellerShops(User $user, string $status = 'expired'): void
+    {
+        DB::transaction(function () use ($user, $status): void {
+            foreach ($user->stores()->where('is_demo', false)->get() as $store) {
+                $this->archiveAndRevertStoreToBasic($store);
+
+                foreach ($store->products()->get() as $product) {
+                    $updates = [];
+                    if ($product->user_id === null) {
+                        $updates['user_id'] = $user->id;
+                    }
+                    if (Product::whereKeyNot($product->id)->where('slug', $product->slug)->exists()) {
+                        $updates['slug'] = $product->slug . '-' . $product->id;
+                    }
+                    if ($updates !== []) {
+                        $product->update($updates);
+                    }
+                }
+
+                $store->update([
+                    'billing_tier' => 'basic',
+                    'locked_at' => $store->locked_at ?? now(),
+                ]);
+            }
+
+            $user->seller_tier = 'none';
+            $user->paystack_subscription_status = $status;
+            $user->paystack_subscription_next_payment_at = null;
+            $user->paystack_pending_plan_reference = null;
+            $user->subscription_grace_ends_at = null;
+            $user->seller_plan_selected = false;
+            $user->save();
+
+            if ($status === 'expired' && $user->stores()->where('is_demo', false)->exists()) {
+                UserNotification::create([
+                    'user_id' => $user->id,
+                    'type' => 'shop_locked',
+                    'title' => 'Your shop is now locked — items remain live individually',
+                    'body' => 'Your 7-day subscription grace period ended. Your storefront is hidden from buyers, while your active products remain purchasable as individual listings. Renew anytime to unlock your shop and restore saved styling.',
+                    'action_url' => '/seller-plan?from=seller-admin',
+                ]);
+            }
+        });
+
+        $this->refreshAuthenticatedUser($user);
+    }
+
+    /**
+     * Activate or renew a Basic or Pro subscription, unlocking any locked stores
+     * and restoring archived Pro Store Editor customizations when activating Pro.
+     */
+    public function activatePlan(
+        User $user,
+        string $tier,
+        ?string $subscriptionCode = null,
+        ?Carbon $nextPaymentAt = null,
+    ): void {
+        $normalizedTier = $tier === 'paid' || $tier === 'pro' ? 'paid' : 'basic';
+
+        DB::transaction(function () use ($user, $normalizedTier, $subscriptionCode, $nextPaymentAt): void {
+            if ($subscriptionCode !== null && $subscriptionCode !== '') {
+                $user->paystack_subscription_code = $subscriptionCode;
+            }
+
+            $user->paystack_subscription_status = 'active';
+            $user->paystack_subscription_next_payment_at = $nextPaymentAt ?? now()->addMonth();
+            $user->paystack_pending_plan_reference = null;
+            $user->subscription_grace_ends_at = null;
+            $user->previous_seller_tier = null;
+            $user->seller_plan_selected = true;
+            $user->seller_tier = $normalizedTier;
+            $user->save();
+
+            foreach ($user->stores()->where('is_demo', false)->get() as $store) {
+                if ($normalizedTier === 'paid') {
+                    $this->restoreStoreProDesign($store);
+                } else {
+                    $this->archiveAndRevertStoreToBasic($store);
+                    $store->update([
+                        'billing_tier' => 'basic',
+                        'locked_at' => null,
+                        'is_active' => $store->status === 'active' && $store->suspended_at === null ? true : $store->is_active,
+                    ]);
+                }
+            }
+        });
+
+        $this->refreshAuthenticatedUser($user);
+    }
+
+    /**
+     * Process scheduled expirations:
+     * 1) Move newly overdue active/non_renewing plans into their 7-day Basic grace period.
+     * 2) Lock shops whose 7-day grace period has elapsed.
+     *
+     * @return array{grace_started: int, shops_locked: int}
+     */
+    public function processExpirations(): array
+    {
+        $graceStarted = 0;
+        $shopsLocked = 0;
+
+        User::query()
+            ->whereIn('seller_tier', ['basic', 'paid'])
+            ->whereIn('paystack_subscription_status', ['active', 'non_renewing'])
+            ->whereNotNull('paystack_subscription_next_payment_at')
+            ->where('paystack_subscription_next_payment_at', '<=', now())
+            ->orderBy('id')
+            ->chunkById(100, function ($users) use (&$graceStarted): void {
+                foreach ($users as $user) {
+                    $this->enterGracePeriod($user);
+                    $graceStarted++;
+                }
+            });
+
+        User::query()
+            ->where('paystack_subscription_status', 'grace_period')
+            ->whereNotNull('subscription_grace_ends_at')
+            ->where('subscription_grace_ends_at', '<=', now())
+            ->orderBy('id')
+            ->chunkById(100, function ($users) use (&$shopsLocked): void {
+                foreach ($users as $user) {
+                    $this->lockSellerShops($user, 'expired');
+                    $shopsLocked++;
+                }
+            });
+
+        return [
+            'grace_started' => $graceStarted,
+            'shops_locked' => $shopsLocked,
+        ];
+    }
+
+    /**
+     * Snapshot any custom Pro Store Editor design fields (without overwriting an existing Pro snapshot)
+     * and revert the store's live editor fields to Basic defaults while keeping logos, banners, images, and accent_color intact.
+     */
+    public function archiveAndRevertStoreToBasic(Store $store): void
+    {
+        $promoTags = $store->products()
+            ->whereNotNull('promo_tag')
+            ->where('promo_tag', '!=', '')
+            ->pluck('promo_tag', 'id')
+            ->all();
+
+        $hasProCustomizations = $store->billing_tier === 'paid'
+            || $store->layout_config !== null
+            || filled($store->announcement_banner)
+            || $promoTags !== []
+            || strtoupper((string) $store->background_color) !== '#F8FAFC'
+            || strtoupper((string) $store->surface_color) !== '#FFFFFF'
+            || strtoupper((string) $store->text_color) !== '#0F172A'
+            || strtoupper((string) $store->muted_text_color) !== '#64748B'
+            || strtoupper((string) $store->border_color) !== '#E2E8F0'
+            || ($store->banner_style && $store->banner_style !== 'emerald')
+            || ($store->layout_style && $store->layout_style !== 'grid')
+            || $store->verification_status === 'verified';
+
+        $archived = $store->archived_pro_design;
+        if (! is_array($archived) && $hasProCustomizations) {
+            $archived = [
+                'background_color' => $store->background_color,
+                'surface_color' => $store->surface_color,
+                'text_color' => $store->text_color,
+                'muted_text_color' => $store->muted_text_color,
+                'border_color' => $store->border_color,
+                'banner_style' => $store->banner_style,
+                'layout_style' => $store->layout_style,
+                'layout_config' => $store->layout_config,
+                'announcement_banner' => $store->announcement_banner,
+                'verification_status' => $store->verification_status,
+                'promo_tags' => $promoTags,
+            ];
+        }
+
+        $store->update(array_merge(self::BASIC_DESIGN_DEFAULTS, [
+            'billing_tier' => 'basic',
+            'verification_status' => $store->verification_status === 'verified' ? 'pending' : $store->verification_status,
+            'archived_pro_design' => $archived,
+        ]));
+
+        if ($promoTags !== []) {
+            $store->products()->update(['promo_tag' => null]);
+        }
+    }
+
+    private function restoreStoreProDesign(Store $store): void
+    {
+        $archived = $store->archived_pro_design;
+        $restoredFields = [
+            'billing_tier' => 'paid',
+            'locked_at' => null,
+            'is_active' => $store->status === 'active' && $store->suspended_at === null ? true : $store->is_active,
+        ];
+
+        if (is_array($archived)) {
+            foreach ([
+                'background_color',
+                'surface_color',
+                'text_color',
+                'muted_text_color',
+                'border_color',
+                'banner_style',
+                'layout_style',
+                'layout_config',
+                'announcement_banner',
+            ] as $field) {
+                if (array_key_exists($field, $archived)) {
+                    $restoredFields[$field] = $archived[$field];
+                }
+            }
+
+            if (($archived['verification_status'] ?? null) === 'verified' && $store->verification_status !== 'rejected') {
+                $restoredFields['verification_status'] = 'verified';
+            }
+
+            $promoTags = $archived['promo_tags'] ?? [];
+            if (is_array($promoTags)) {
+                foreach ($promoTags as $productId => $tag) {
+                    if (is_string($tag) && $tag !== '') {
+                        $store->products()
+                            ->whereKey((int) $productId)
+                            ->whereNull('promo_tag')
+                            ->update(['promo_tag' => $tag]);
+                    }
+                }
+            }
+
+            $restoredFields['archived_pro_design'] = null;
+        }
+
+        $store->update($restoredFields);
+    }
+
+    private function refreshAuthenticatedUser(User $user): void
+    {
+        if (Auth::user()?->is($user)) {
+            Auth::setUser($user->fresh());
+        }
+    }
+}

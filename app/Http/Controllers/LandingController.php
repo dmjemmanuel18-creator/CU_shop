@@ -26,7 +26,7 @@ class LandingController extends Controller
             ->leftJoin('stores', 'stores.id', '=', 'products.store_id')
             ->leftJoin('users as store_owners', 'store_owners.id', '=', 'stores.user_id')
             ->leftJoin('users as direct_sellers', 'direct_sellers.id', '=', 'products.user_id')
-            ->with(['store', 'user'])
+            ->with(['store.user', 'user'])
             ->where('products.is_active', true)
             ->where('products.moderation_status', '!=', 'hidden')
             ->where(function ($query) {
@@ -35,15 +35,22 @@ class LandingController extends Controller
                         ->where('stores.is_active', true)
                         ->where('stores.status', 'active')
                         ->where('stores.is_demo', false)
+                        ->whereNull('stores.locked_at')
                         ->whereNull('stores.suspended_at')
                         ->where('store_owners.is_suspended', false);
                 })->orWhere(function ($standaloneProduct) {
                     $standaloneProduct->whereNull('products.store_id')
                         ->whereNotNull('products.user_id')
                         ->where('direct_sellers.is_suspended', false);
+                })->orWhere(function ($lockedStoreProduct) {
+                    $lockedStoreProduct->whereNotNull('products.store_id')
+                        ->whereNotNull('stores.locked_at')
+                        ->where('stores.is_demo', false)
+                        ->whereNull('stores.suspended_at')
+                        ->where('store_owners.is_suspended', false);
                 });
             })
-            ->orderByRaw("CASE WHEN stores.billing_tier = 'paid' THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE WHEN stores.billing_tier = 'paid' AND stores.locked_at IS NULL THEN 0 ELSE 1 END")
             ->inRandomOrder()
             ->take(4)
             ->get();
@@ -73,8 +80,9 @@ class LandingController extends Controller
                 'logoUrl' => $store->logo_url,
             ])->values(),
             'featuredProducts' => $featuredProducts->map(function (Product $product) use ($paystack) {
-                $isStandalone = $product->store === null;
-                $target = $isStandalone ? $product->user : $product->store;
+                $isStandalone = $product->isSoldAsStandalone();
+                $seller = $product->resolveSeller();
+                $target = $isStandalone ? $seller : $product->store;
 
                 return [
                     'id' => (int) $product->id,
@@ -85,11 +93,11 @@ class LandingController extends Controller
                     'buyerPrice' => $target ? $paystack->customerTotal((float) $product->price, $target) : (float) $product->price,
                     'stock' => (int) $product->stock,
                     'imageUrl' => $product->imageUrl(),
-                    'promoTag' => $product->promo_tag,
+                    'promoTag' => $isStandalone ? null : $product->promo_tag,
                     'store' => $isStandalone ? [
-                        'name' => $product->user?->name ?? 'Direct seller',
-                        'slug' => 'seller-' . $product->user_id,
-                        'category' => $product->category ?: Store::CATEGORIES[0],
+                        'name' => ($seller?->name ?? 'Direct seller') . ($product->store !== null ? ' · Direct seller' : ''),
+                        'slug' => 'seller-' . ($seller?->id ?? $product->user_id),
+                        'category' => $product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]),
                         'verified' => false,
                         'billingTier' => 'basic',
                         'isStandalone' => true,

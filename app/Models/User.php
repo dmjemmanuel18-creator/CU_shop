@@ -48,10 +48,12 @@ class User extends Authenticatable implements MustVerifyEmail
         'billing_hostel',
         'billing_room',
         'seller_tier',
+        'previous_seller_tier',
         'seller_plan_selected',
         'paystack_subscription_code',
         'paystack_subscription_status',
         'paystack_subscription_next_payment_at',
+        'subscription_grace_ends_at',
         'paystack_pending_plan_reference',
         'password',
     ];
@@ -82,6 +84,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_confirmed_at' => 'datetime',
             'seller_plan_selected' => 'boolean',
             'paystack_subscription_next_payment_at' => 'datetime',
+            'subscription_grace_ends_at' => 'datetime',
             'is_suspended' => 'boolean',
             'suspended_at' => 'datetime',
             'notify_order_updates' => 'boolean',
@@ -115,6 +118,12 @@ class User extends Authenticatable implements MustVerifyEmail
         return (bool) $this->is_suspended;
     }
 
+    public function isInSubscriptionGracePeriod(): bool
+    {
+        return $this->paystack_subscription_status === 'grace_period'
+            && (bool) $this->subscription_grace_ends_at?->isFuture();
+    }
+
     public function hasActiveProPlan(): bool
     {
         return $this->seller_tier === 'paid'
@@ -124,6 +133,10 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function hasActiveBasicPlan(): bool
     {
+        if ($this->isInSubscriptionGracePeriod()) {
+            return true;
+        }
+
         return $this->seller_tier === 'basic'
             && in_array($this->paystack_subscription_status, ['active', 'non_renewing'], true)
             && (bool) $this->paystack_subscription_next_payment_at?->isFuture();
@@ -142,9 +155,16 @@ class User extends Authenticatable implements MustVerifyEmail
 
         return $this->managedStores()
             ->whereHas('user', function (Builder $owner): void {
-                $owner->whereIn('seller_tier', ['basic', 'paid'])
-                    ->whereIn('paystack_subscription_status', ['active', 'non_renewing'])
-                    ->where('paystack_subscription_next_payment_at', '>', now());
+                $owner->where(function (Builder $active): void {
+                    $active->where(function (Builder $paid): void {
+                        $paid->whereIn('seller_tier', ['basic', 'paid'])
+                            ->whereIn('paystack_subscription_status', ['active', 'non_renewing'])
+                            ->where('paystack_subscription_next_payment_at', '>', now());
+                    })->orWhere(function (Builder $grace): void {
+                        $grace->where('paystack_subscription_status', 'grace_period')
+                            ->where('subscription_grace_ends_at', '>', now());
+                    });
+                });
             })
             ->exists();
     }
@@ -234,9 +254,43 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Order::class, 'seller_user_id')->whereNull('store_id');
     }
 
+    public function effectivePaystackSubaccountCode(): ?string
+    {
+        if (filled($this->paystack_subaccount_code)) {
+            return (string) $this->paystack_subaccount_code;
+        }
+
+        $fallbackStoreCode = $this->stores()
+            ->where('is_demo', false)
+            ->where('accepts_online_payment', true)
+            ->whereNotNull('paystack_subaccount_code')
+            ->latest()
+            ->value('paystack_subaccount_code');
+
+        return filled($fallbackStoreCode) ? (string) $fallbackStoreCode : null;
+    }
+
+    public function effectivePickupLocation(): string
+    {
+        if (filled($this->pickup_location ?: $this->campus_zone)) {
+            return (string) ($this->pickup_location ?: $this->campus_zone);
+        }
+
+        $fallbackStore = $this->stores()->where('is_demo', false)->latest()->first(['pickup_location', 'campus_zone']);
+        if ($fallbackStore && filled($fallbackStore->pickup_location ?: $fallbackStore->campus_zone)) {
+            return (string) ($fallbackStore->pickup_location ?: $fallbackStore->campus_zone);
+        }
+
+        return 'Campus pickup';
+    }
+
     public function whatsappUrl(?string $message = null): string
     {
-        $digits = preg_replace('/\D+/', '', (string) ($this->whatsapp_number ?: $this->phone)) ?? '';
+        $rawPhone = $this->whatsapp_number ?: $this->phone;
+        if (blank($rawPhone)) {
+            $rawPhone = $this->stores()->where('is_demo', false)->whereNotNull('whatsapp_number')->latest()->value('whatsapp_number');
+        }
+        $digits = preg_replace('/\D+/', '', (string) $rawPhone) ?? '';
         $base = 'https://wa.me/' . $digits;
 
         if ($message !== null && $message !== '') {
@@ -257,17 +311,28 @@ class User extends Authenticatable implements MustVerifyEmail
             $methods['whatsapp'] = ['label' => 'WhatsApp'];
         }
 
+        if ($methods === []) {
+            $fallbackStore = $this->stores()->where('is_demo', false)->latest()->first();
+            if ($fallbackStore) {
+                return $fallbackStore->contactMethods();
+            }
+        }
+
         return $methods;
     }
 
     public function contactUrl(string $method, ?string $message = null): ?string
     {
-        return match ($method) {
-            'whatsapp' => filled($this->whatsapp_number ?: $this->phone)
-                ? $this->whatsappUrl($message)
-                : null,
-            default => null,
-        };
+        if ($method === 'whatsapp' && filled($this->whatsapp_number ?: $this->phone)) {
+            return $this->whatsappUrl($message);
+        }
+
+        $fallbackStore = $this->stores()->where('is_demo', false)->latest()->first();
+        if ($fallbackStore) {
+            return $fallbackStore->contactUrl($method, $message);
+        }
+
+        return null;
     }
 
     public function primaryContactUrl(?string $message = null): ?string

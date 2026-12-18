@@ -854,6 +854,6 @@ class StorefrontController extends Controller
             return $editorPreview || (bool) $viewer?->isAdmin();
         }
 
-        return ($store->is_active && $store->status === 'active' && $store->suspended_at === null) || $editorPreview;
+        return ($store->is_active && $store->status === 'active' && $store->locked_at === null && $store->suspended_at === null) || $editorPreview;
     }
 }

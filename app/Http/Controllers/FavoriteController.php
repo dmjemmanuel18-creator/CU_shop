@@ -57,41 +57,64 @@ class FavoriteController extends Controller
             ]);
 
         $productQuery = Product::query()
-            ->with('store')
+            ->with(['store.user', 'user'])
             ->whereIn('id', $productIds === [] ? [-1] : $productIds)
             ->where('is_active', true)
             ->where('moderation_status', '!=', 'hidden')
-            ->whereHas('store', fn ($query) => $query->active());
+            ->where(function ($query): void {
+                $query->whereHas('store', fn ($s) => $s->active())
+                    ->orWhere(fn ($sub) => $sub->availableAsStandalone()
+                        ->where(function ($owner): void {
+                            $owner->whereHas('user', fn ($u) => $u->where('is_suspended', false))
+                                ->orWhereHas('store.user', fn ($u) => $u->where('is_suspended', false));
+                        }));
+            });
 
         if ($search !== '') {
             $productQuery->where(function ($q) use ($search): void {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhereHas('store', fn ($s) => $s->where('name', 'like', "%{$search}%"));
+                    ->orWhereHas('store', fn ($s) => $s->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
             });
         }
 
         $products = $productQuery
             ->paginate(12, ['*'], 'products_page')
             ->withQueryString()
-            ->through(fn (Product $product) => [
-                'id' => (int) $product->id,
-                'name' => $product->name,
-                'slug' => $product->slug,
-                'description' => $product->description,
-                'subcategory' => $product->subcategory,
-                'promoTag' => $product->promo_tag,
-                'price' => (float) $product->price,
-                'stock' => (int) $product->stock,
-                'imageUrl' => $product->imageUrl(),
-                'store' => [
-                    'name' => $product->store->name,
-                    'slug' => $product->store->slug,
-                    'category' => $product->store->category,
-                    'verified' => $product->store->isVerified(),
-                    'billingTier' => $product->store->billing_tier,
-                ],
-            ]);
+            ->through(function (Product $product) {
+                $isStandalone = $product->isSoldAsStandalone();
+                $seller = $isStandalone ? $product->resolveSeller() : null;
+
+                return [
+                    'id' => (int) $product->id,
+                    'name' => $product->name,
+                    'slug' => $product->slug,
+                    'description' => $product->description,
+                    'subcategory' => $isStandalone
+                        ? ($product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]))
+                        : $product->subcategory,
+                    'promoTag' => $isStandalone ? null : $product->promo_tag,
+                    'price' => (float) $product->price,
+                    'stock' => (int) $product->stock,
+                    'imageUrl' => $product->imageUrl(),
+                    'store' => $isStandalone ? [
+                        'name' => ($seller?->name ?? 'Direct seller') . ' · Direct seller',
+                        'slug' => 'seller-' . ($seller?->id ?? $product->user_id),
+                        'category' => $product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]),
+                        'verified' => false,
+                        'billingTier' => 'basic',
+                        'isStandalone' => true,
+                    ] : [
+                        'name' => $product->store->name,
+                        'slug' => $product->store->slug,
+                        'category' => $product->store->category,
+                        'verified' => $product->store->isVerified(),
+                        'billingTier' => $product->store->billing_tier,
+                        'isStandalone' => false,
+                    ],
+                ];
+            });
 
         return Inertia::render('Favorites/Index', [
             'stores' => $stores,
@@ -103,7 +126,7 @@ class FavoriteController extends Controller
 
     public function toggleStore(Request $request, Store $store): RedirectResponse|JsonResponse
     {
-        abort_unless($store->is_active && $store->status === 'active', 404);
+        abort_unless($store->is_active && $store->status === 'active' && $store->locked_at === null, 404);
 
         $favorited = $this->toggle($request->user()->id, 'store', $store->id);
 

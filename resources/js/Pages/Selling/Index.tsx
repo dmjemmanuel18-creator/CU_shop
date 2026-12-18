@@ -72,6 +72,13 @@ interface PayoutSummary {
   }[];
 }
 
+interface LockedStoreSummary {
+  id: number;
+  name: string;
+  slug: string;
+  hasArchivedProDesign: boolean;
+}
+
 interface SellingIndexProps {
   products: PaginatedData<StandaloneProduct>;
   orders: PaginatedData<StandaloneOrder>;
@@ -84,6 +91,7 @@ interface SellingIndexProps {
   categories: string[];
   campusZones: string[];
   hasShopAccess: boolean;
+  lockedStores?: LockedStoreSummary[];
   paystackConfigured: boolean;
   paystackBanks: { name: string; code: string }[];
   payoutSummary: PayoutSummary;
@@ -154,6 +162,7 @@ export default function SellingIndex({
   categories,
   campusZones,
   hasShopAccess,
+  lockedStores = [],
   paystackConfigured,
   paystackBanks,
   payoutSummary,
@@ -273,6 +282,10 @@ export default function SellingIndex({
                 <Link className="button button-outline" href="/seller-admin">
                   <Icon name="store" size={16} />Open shop dashboard
                 </Link>
+              ) : lockedStores.length > 0 ? (
+                <Link className="button button-outline" href={`/seller-plan?from=seller-admin&store=${encodeURIComponent(lockedStores[0].slug)}`}>
+                  <Icon name="lock" size={16} />Renew plan to unlock shop
+                </Link>
               ) : (
                 <Link className="button button-outline" href="/seller-plan?from=register">
                   <Icon name="store" size={16} />Upgrade to a shop plan
@@ -283,6 +296,30 @@ export default function SellingIndex({
               </button>
             </div>
           </header>
+
+          {lockedStores.length > 0 && (
+            <div className="locked-shop-selling-banner" role="status">
+              <div className="locked-shop-selling-copy">
+                <Icon name="lock" size={18} />
+                <div>
+                  <strong>
+                    {lockedStores.length === 1
+                      ? `${lockedStores[0].name} is locked — your products remain purchasable individually`
+                      : 'Your shops are locked — your products remain purchasable individually'}
+                  </strong>
+                  <p>
+                    Because the 7-day subscription grace period ended, your storefront is hidden from buyers, while all active products from your shop continue selling below as individual listings ({formatPercent(commissionPercentage)}% split commission on online Paystack orders). Renew your plan anytime to unlock your shop
+                    {lockedStores.some((s) => s.hasArchivedProDesign)
+                      ? ' — renewing Pro also restores all of your custom Store Editor designs.'
+                      : '.'}
+                  </p>
+                </div>
+              </div>
+              <Link className="admin-button admin-button--primary" href={`/seller-plan?from=seller-admin&store=${encodeURIComponent(lockedStores[0].slug)}`}>
+                Unlock shop
+              </Link>
+            </div>
+          )}
 
           <div className={`seller-listing-notice${limitReached ? ' is-full' : ''}`}>
             <span>

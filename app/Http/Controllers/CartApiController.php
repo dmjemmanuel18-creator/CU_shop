@@ -181,9 +181,15 @@ class CartApiController extends Controller
 
         if ($storeSlug !== '') {
             if (preg_match('/^seller-(\d+)$/', $storeSlug, $matches)) {
+                $sellerId = (int) $matches[1];
+                $lockedStoreIds = Store::where('user_id', $sellerId)->whereNotNull('locked_at')->pluck('id');
                 CartItem::where('user_id', $userId)
-                    ->whereNull('store_id')
-                    ->where('seller_user_id', (int) $matches[1])
+                    ->where(function ($q) use ($sellerId, $lockedStoreIds): void {
+                        $q->where(fn ($d) => $d->whereNull('store_id')->where('seller_user_id', $sellerId));
+                        if ($lockedStoreIds->isNotEmpty()) {
+                            $q->orWhereIn('store_id', $lockedStoreIds);
+                        }
+                    })
                     ->delete();
             } else {
                 $store = Store::where('slug', $storeSlug)->first();
@@ -278,7 +284,7 @@ class CartApiController extends Controller
                         if (! empty($entry['variant_id'])) {
                             $variant = ProductVariant::with('product')
                                 ->where('is_active', true)
-                                ->whereHas('product', fn ($q) => $q->whereNull('store_id')->where('user_id', $seller->id)->where('is_active', true)->where('moderation_status', '!=', 'hidden'))
+                                ->whereHas('product', fn ($q) => $q->availableAsStandaloneForSeller($seller->id)->where('is_active', true)->where('moderation_status', '!=', 'hidden'))
                                 ->lockForUpdate()
                                 ->findOrFail($entry['variant_id']);
                             if ($variant->stock < $qty) {
@@ -301,8 +307,8 @@ class CartApiController extends Controller
                                 'line_total' => $lineTotal,
                             ];
                         } else {
-                            $product = Product::whereNull('store_id')
-                                ->where('user_id', $seller->id)
+                            $product = Product::query()
+                                ->availableAsStandaloneForSeller($seller->id)
                                 ->where('is_active', true)
                                 ->where('moderation_status', '!=', 'hidden')
                                 ->lockForUpdate()
@@ -346,7 +352,7 @@ class CartApiController extends Controller
                         'checkout_expires_at' => $isPaystack ? now()->addMinutes(max(5, (int) config('paystack.checkout_expiry_minutes', 60))) : null,
                         'stock_reserved' => $isPaystack,
                         'fulfillment_type' => 'campus_pickup',
-                        'pickup_location' => $seller->pickup_location ?: $seller->campus_zone ?: 'Campus pickup',
+                        'pickup_location' => $seller->effectivePickupLocation(),
                         'delivery_zone' => null,
                         'subtotal' => $subtotal,
                         'delivery_fee' => 0,
@@ -362,9 +368,14 @@ class CartApiController extends Controller
                     }
 
                     if ($request->user()) {
+                        $checkedOutProductIds = array_values(array_unique(array_column($preparedItems, 'product_id')));
                         CartItem::where('user_id', $request->user()->id)
-                            ->whereNull('store_id')
-                            ->where('seller_user_id', $seller->id)
+                            ->where(function ($q) use ($seller, $checkedOutProductIds): void {
+                                $q->where(fn ($d) => $d->whereNull('store_id')->where('seller_user_id', $seller->id));
+                                if ($checkedOutProductIds !== []) {
+                                    $q->orWhereIn('product_id', $checkedOutProductIds);
+                                }
+                            })
                             ->delete();
                     }
 
@@ -624,7 +635,7 @@ class CartApiController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function serializeCart(int $userId): array
     {
-        $rows = CartItem::with(['product.store', 'product.user', 'variant'])
+        $rows = CartItem::with(['product.store.user', 'product.user', 'variant'])
             ->where('user_id', $userId)
             ->orderBy('id')
             ->get();
@@ -633,11 +644,15 @@ class CartApiController extends Controller
         foreach ($rows as $row) {
             $product = $row->product;
             $store = $product?->store;
-            $seller = $product?->user;
+            $resolvedSeller = $product?->resolveSeller();
+            $isLockedStore = $store && $store->locked_at !== null && ! $store->is_demo && $store->suspended_at === null;
+            $isStandaloneListing = $product && ($product->store_id === null || $isLockedStore);
+
             $validStoreProduct = $product && $product->is_active && $product->moderation_status !== 'hidden'
-                && $store && $store->is_active && $store->suspended_at === null;
+                && $store && $store->is_active && $store->status === 'active'
+                && $store->locked_at === null && $store->suspended_at === null;
             $validStandaloneProduct = $product && $product->is_active && $product->moderation_status !== 'hidden'
-                && $product->store_id === null && $seller && ! $seller->is_suspended;
+                && $isStandaloneListing && $resolvedSeller && ! $resolvedSeller->is_suspended;
 
             if (! $validStoreProduct && ! $validStandaloneProduct) {
                 $row->delete();
@@ -659,7 +674,7 @@ class CartApiController extends Controller
                 'quantity' => min($stock, max(1, (int) $row->quantity)),
                 'variantId' => $variant?->id ? (int) $variant->id : null,
                 'variantName' => $variant?->name,
-                'store' => $store ? [
+                'store' => (! $isStandaloneListing && $store) ? [
                     'name' => $store->name,
                     'slug' => $store->slug,
                     'category' => $store->category,
@@ -667,9 +682,9 @@ class CartApiController extends Controller
                     'billingTier' => $store->billing_tier,
                     'isStandalone' => false,
                 ] : [
-                    'name' => $seller->name . ' · Direct seller',
-                    'slug' => 'seller-' . $seller->id,
-                    'category' => $product->category ?: Store::CATEGORIES[0],
+                    'name' => ($resolvedSeller?->name ?? 'Direct seller') . ' · Direct seller',
+                    'slug' => 'seller-' . ($resolvedSeller?->id ?? $product->user_id),
+                    'category' => $product->category ?: ($store?->category ?? Store::CATEGORIES[0]),
                     'verified' => false,
                     'billingTier' => 'basic',
                     'isStandalone' => true,

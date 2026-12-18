@@ -132,6 +132,7 @@ class Store extends Model
         'border_color',
         'layout_style',
         'layout_config',
+        'archived_pro_design',
         'announcement_banner',
         'instagram_handle',
         'campus_zone',
@@ -162,6 +163,7 @@ class Store extends Model
         'landing_card_image_path',
         'is_active',
         'is_demo',
+        'locked_at',
         'suspended_at',
         'suspension_reason',
     ];
@@ -189,11 +191,13 @@ class Store extends Model
         return [
             'is_active' => 'boolean',
             'is_demo' => 'boolean',
+            'locked_at' => 'datetime',
             'subcategories' => 'array',
             'delivery_zones' => 'array',
             'free_delivery_threshold' => 'decimal:2',
             'operating_hours' => 'array',
             'layout_config' => 'array',
+            'archived_pro_design' => 'array',
             'offers_pickup' => 'boolean',
             'offers_delivery' => 'boolean',
             'accepts_whatsapp_orders' => 'boolean',
@@ -287,11 +291,17 @@ class Store extends Model
         return $this->members()->where('users.id', $user->id)->exists();
     }
 
+    public function isPlanLocked(): bool
+    {
+        return $this->locked_at !== null;
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('stores.is_active', true)
             ->where('stores.status', 'active')
             ->where('stores.is_demo', false)
+            ->whereNull('stores.locked_at')
             ->whereNull('stores.suspended_at')
             ->whereHas('user', fn (Builder $user) => $user->where('is_suspended', false));
     }
