@@ -593,7 +593,7 @@ export default function Workspace({
                               </button>
                               <button
                                 type="button"
-                                className="admin-button admin-button--outline"
+                                className="admin-button admin-button--outline admin-button--danger"
                                 onClick={() => { if (window.confirm(`Delete "${product.name}"?`)) router.delete(`/sell/products/${product.id}`, { preserveScroll: true }); }}
                               >
                                 Delete

@@ -237,9 +237,9 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
                     {user.suspensionReason && <small>{user.suspensionReason}</small>}
                   </td>
                   <td className="is-right">
-                    <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit user ${user.name}`} onClick={() => openEdit(user)}>Edit</button>
+                    <div className="platform-inline-actions admin-table-actions">
                       <select
+                        className="admin-table-select"
                         aria-label={`Change role for ${user.name}`}
                         value={ar}
                         onChange={(e) => {
@@ -254,18 +254,20 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
                         <option value="shop_owner">Shop owner</option>
                         <option value="admin">Admin</option>
                       </select>
+                      <span className="admin-table-actions-divider" aria-hidden="true" />
+                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit user ${user.name}`} onClick={() => openEdit(user)}>Edit</button>
                       {!user.isSuspended && !user.emailVerified && (
                         <button type="button" className="admin-button admin-button--outline" aria-label={`Activate ${user.name}`} onClick={() => setPendingAction({ user, mode: 'activate' })}>Activate</button>
                       )}
                       {user.isSuspended ? (
                         <button type="button" className="admin-button admin-button--outline" aria-label={`Reactivate ${user.name}`} onClick={() => setPendingAction({ user, mode: 'reactivate' })}>Reactivate</button>
                       ) : user.role !== 'admin' ? (
-                        <button type="button" className="admin-button admin-button--outline" aria-label={`Deactivate ${user.name}`} onClick={() => setPendingAction({ user, mode: 'deactivate' })}>Deactivate</button>
+                        <button type="button" className="admin-button admin-button--outline admin-button--danger" aria-label={`Deactivate ${user.name}`} onClick={() => setPendingAction({ user, mode: 'deactivate' })}>Deactivate</button>
                       ) : null}
                       {user.role !== 'admin' && (
                         <button
                           type="button"
-                          className="admin-button admin-button--outline"
+                          className="admin-button admin-button--outline admin-button--danger"
                           aria-label={`Delete user ${user.name}`}
                           onClick={() => {
                             if (window.confirm(`Delete user "${user.email}" permanently?`)) {

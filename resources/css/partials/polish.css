@@ -3111,6 +3111,180 @@ details[open] > :not(summary) {
     }
 }
 
+/* 23. Admin Table Closed Selects & Furnished Row Actions */
+:where(select:not([data-native-select="true"]):not([multiple])) {
+    min-height: 36px;
+    padding: 0 34px 0 12px;
+    border: 1px solid #d5dde5;
+    border-radius: 9px;
+    background-color: #fff;
+    color: #243242;
+    font: 600 12.5px/1.2 var(--sans, 'DM Sans', sans-serif);
+}
+
+.admin-table select:not([data-native-select="true"]):not([multiple]),
+.platform-inline-actions select:not([data-native-select="true"]):not([multiple]),
+.admin-table-select {
+    height: 32px;
+    min-height: 32px;
+    min-width: 112px;
+    padding: 0 30px 0 11px;
+    border: 1px solid #d5dde5;
+    border-radius: 8px;
+    background-color: #fff;
+    color: #243242;
+    font: 600 12px/1 var(--sans, 'DM Sans', sans-serif);
+    letter-spacing: 0.01em;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    background-position: right 9px center;
+    background-size: 13px 13px;
+}
+
+.admin-table select:not([data-native-select="true"]):not([multiple]):focus-visible,
+.platform-inline-actions select:not([data-native-select="true"]):not([multiple]):focus-visible,
+.admin-table-select:focus-visible {
+    outline: 2px solid var(--a11y-green-aa);
+    outline-offset: 1px;
+    border-color: var(--a11y-green-aa);
+    box-shadow: 0 0 0 3px rgba(8, 116, 81, 0.14);
+}
+
+/* Gentle row hover for easier horizontal scanning to row actions */
+.admin-table tbody tr {
+    transition: background-color 0.14s ease;
+}
+
+.admin-table tbody tr:hover td {
+    background-color: #f9fbfa;
+}
+
+.admin-table th.is-right,
+.admin-table td.is-right {
+    vertical-align: middle;
+    text-align: right;
+}
+
+/* Organized single-line action bar at the end of every admin table */
+.admin-table td.is-right .platform-inline-actions,
+.admin-table td.is-right .admin-table-actions,
+.admin-table td.is-right .direct-admin-actions-end {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    max-width: none;
+    white-space: nowrap;
+}
+
+.admin-table-actions-divider {
+    display: inline-block;
+    width: 1px;
+    height: 18px;
+    margin: 0 2px;
+    background: #e2e8f0;
+    flex-shrink: 0;
+}
+
+.admin-table td.is-right > strong + .platform-inline-actions {
+    margin-top: 8px;
+}
+
+/* Crisp, uniform compact button sizing inside admin table action cells */
+.admin-table td.is-right .admin-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.admin-table td.is-right .admin-button + .admin-button {
+    margin-left: 6px;
+}
+
+.admin-table td.is-right .platform-inline-actions .admin-button + .admin-button,
+.admin-table td.is-right .admin-table-actions .admin-button + .admin-button {
+    margin-left: 0;
+}
+
+.admin-table td.is-right .admin-button--outline {
+    border-color: #d5dde5;
+    background: #fff;
+    color: #334155;
+}
+
+.admin-table td.is-right .admin-button--outline:hover:not(:disabled) {
+    border-color: #b7d7c6;
+    background: #f6fbf8;
+    color: var(--ink, #173b32);
+    box-shadow: 0 3px 10px rgba(23, 59, 50, 0.07);
+}
+
+.admin-table td.is-right .admin-button--primary {
+    padding: 0 12px;
+    box-shadow: 0 1px 2px rgba(8, 116, 81, 0.16);
+}
+
+/* Subtle positive hover hierarchy for approve / activate / reactivate */
+.admin-table td.is-right .admin-button--outline[aria-label^="Activate"]:hover:not(:disabled),
+.admin-table td.is-right .admin-button--outline[aria-label^="Reactivate"]:hover:not(:disabled),
+.admin-table td.is-right .admin-button--outline[aria-label^="Approve"]:hover:not(:disabled),
+.admin-table td.is-right .admin-button--outline[aria-label^="Restore"]:hover:not(:disabled),
+.admin-table td.is-right .admin-button--outline[aria-label^="Show"]:hover:not(:disabled) {
+    border-color: #86cfa8;
+    background: #eefaf3;
+    color: #087451;
+}
+
+/* Clear destructive visual hierarchy across all admin table rows */
+.admin-button--danger,
+.admin-table td.is-right .admin-button--outline[aria-label^="Delete"],
+.admin-table td.is-right .admin-button--outline[aria-label^="Deactivate"],
+.admin-table td.is-right .admin-button--outline[aria-label^="Suspend"],
+.admin-table td.is-right .admin-button--outline[aria-label^="Reject"],
+.admin-table td.is-right .admin-button--outline[aria-label^="Remove"],
+.admin-table td.is-right .admin-button--outline[aria-label^="Hide"] {
+    border-color: #f0d0ce;
+    background: #fff;
+    color: #b42318;
+}
+
+.admin-button--danger:hover:not(:disabled),
+.admin-table td.is-right .admin-button--outline[aria-label^="Delete"]:hover:not(:disabled),
+.admin-table td.is-right .admin-button--outline[aria-label^="Deactivate"]:hover:not(:disabled),
+.admin-table td.is-right .admin-button--outline[aria-label^="Suspend"]:hover:not(:disabled),
+.admin-table td.is-right .admin-button--outline[aria-label^="Reject"]:hover:not(:disabled),
+.admin-table td.is-right .admin-button--outline[aria-label^="Remove"]:hover:not(:disabled),
+.admin-table td.is-right .admin-button--outline[aria-label^="Hide"]:hover:not(:disabled) {
+    border-color: #e5a39e;
+    background: #fef2f2;
+    color: #991b1b;
+    box-shadow: 0 3px 10px rgba(180, 35, 24, 0.08);
+}
+
+/* Ensure subtle visual separation on stacked cell amounts above actions */
+.admin-table td.is-right > strong {
+    display: inline-block;
+    color: #162235;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.admin-table-wrap {
+    padding-bottom: 2px;
+}
+
+
 
 
 

@@ -253,11 +253,11 @@ export default function SellingIndex({
   const directGrace = directPlan?.grace ?? null;
   const formattedDirectGraceEnd = directGrace?.endsAt
     ? (() => {
-        const parsed = new Date(directGrace.endsAt);
-        return Number.isNaN(parsed.getTime())
-          ? null
-          : parsed.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
-      })()
+      const parsed = new Date(directGrace.endsAt);
+      return Number.isNaN(parsed.getTime())
+        ? null
+        : parsed.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
+    })()
     : null;
   const limitReached = listingLimit !== null && totalProductsCount >= listingLimit;
   const splitHalf = commissionPercentage / 2;
@@ -361,14 +361,6 @@ export default function SellingIndex({
                 DIRECT SELLER WORKSPACE · {isPlusTier ? 'PLUS TIER' : 'FREE TIER'}
               </span>
               <h1>Sell individual items without a shop</h1>
-              <p>
-                {listingLimit === null
-                  ? 'List unlimited individual items on the Campus Marketplace.'
-                  : `List up to ${listingLimit} individual items on the Campus Marketplace.`}{' '}
-                Online Paystack orders apply a{' '}
-                <b>{formatPercent(commissionPercentage)}% split commission</b> ({formatPercent(splitHalf)}% buyer VAT +{' '}
-                {formatPercent(splitHalf)}% from your payout).
-              </p>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               {isPlusTier && (
@@ -404,9 +396,9 @@ export default function SellingIndex({
                     Missed Direct Plus payment — {directGrace.daysRemaining} {directGrace.daysRemaining === 1 ? 'day' : 'days'} remaining before reverting to Free
                   </strong>
                   <p>
-                    Your Direct Plus benefits (unlimited listings, {formatPercent(commissionPercentage)}% split commission, and Campus Seller verification) stay active
+                    Your Direct Plus benefits stay active
                     {formattedDirectGraceEnd ? ` until ${formattedDirectGraceEnd}` : ' for 7 days'}.
-                    Renew before the grace window ends to avoid reverting to Direct Free (capped at {directPlan?.freeListingLimit ?? 10} new listings and {formatPercent(directPlan?.freeCommissionPercentage ?? 20)}% split commission).
+                    Renew before the grace window ends to avoid reverting to Direct Free (capped at {directPlan?.freeListingLimit ?? 10} new listings).
                   </p>
                 </div>
               </div>
@@ -427,7 +419,7 @@ export default function SellingIndex({
                       : 'Your shops are locked — your products remain purchasable individually'}
                   </strong>
                   <p>
-                    Because the 7-day subscription grace period ended, your storefront is hidden from buyers, while all active products from your shop continue selling below as individual listings ({formatPercent(commissionPercentage)}% split commission on online Paystack orders). Renew your plan anytime to unlock your shop
+                    Because the 7-day subscription grace period ended, your storefront is hidden from buyers, while all active products from your shop continue selling below as individual listings . Renew your plan anytime to unlock your shop
                     {lockedStores.some((s) => s.hasArchivedProDesign)
                       ? ' — renewing Pro also restores all of your custom Store Editor designs.'
                       : '.'}
@@ -449,7 +441,7 @@ export default function SellingIndex({
               </strong>
               <small>
                 {listingLimit === null
-                  ? `You enjoy unlimited direct listings, ${formatPercent(commissionPercentage)}% split commission on Paystack orders, and verification eligibility. Contact orders stay commission-free.`
+                  ? `You enjoy unlimited direct listings, ${formatPercent(commissionPercentage)}% split commission on Paystack orders, and verification eligibility.`
                   : limitReached
                     ? `You have reached the Direct Free limit (${listingLimit} items). Upgrade to Direct Plus for unlimited listings and lower commission, or open a shop plan.`
                     : `${listingLimit - totalProductsCount} slot${listingLimit - totalProductsCount === 1 ? '' : 's'} remaining on Direct Free. Contact orders stay commission-free.`}
@@ -513,81 +505,81 @@ export default function SellingIndex({
 
               {products.data.length > 0 ? (
                 <>
-                <div className="admin-table-wrap">
-                  <table className="admin-table admin-product-table">
-                    <caption className="sr-only">Direct item listings</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Item</th>
-                        <th scope="col">Category</th>
-                        <th scope="col">Price</th>
-                        <th scope="col">Stock</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" aria-label="Actions" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {products.data.map((product) => (
-                        <tr key={product.id}>
-                          <td>
-                            <div className="admin-product-name">
-                              <span className="admin-product-thumb">
-                                {product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}
-                              </span>
-                              <span>
-                                <strong>{product.name}</strong>
-                                <small>{product.description || 'No description'}</small>
-                              </span>
-                            </div>
-                          </td>
-                          <td>{product.category}</td>
-                          <td><strong>{formatNaira(product.price)}</strong></td>
-                          <td>
-                            <span className={product.stock <= 0 ? 'admin-stock-empty' : ''}>
-                              {product.stock} left
-                            </span>
-                          </td>
-                          <td>
-                            <span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--draft'}`}>
-                              {product.active ? 'Live' : 'Paused'}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="admin-row-actions">
-                              <Link title="View public listing" aria-label={`View ${product.name}`} href={`/items/${encodeURIComponent(product.slug)}`}>
-                                <span>↗</span>
-                              </Link>
-                              <button type="button" aria-label={`Edit ${product.name}`} title="Edit" onClick={() => openEdit(product)}>
-                                <span>✎</span>
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={product.active ? `Pause ${product.name}` : `Activate ${product.name}`}
-                                title={product.active ? 'Pause item' : 'Resume item'}
-                                onClick={() => router.patch(`/sell/products/${product.id}/active`, {}, { preserveScroll: true })}
-                              >
-                                <span>{product.active ? 'Ⅱ' : '▶'}</span>
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Delete ${product.name}`}
-                                title="Delete item"
-                                onClick={() => {
-                                  if (window.confirm(`Delete “${product.name}”?`)) {
-                                    router.delete(`/sell/products/${product.id}`, { preserveScroll: true });
-                                  }
-                                }}
-                              >
-                                <span>×</span>
-                              </button>
-                            </div>
-                          </td>
+                  <div className="admin-table-wrap">
+                    <table className="admin-table admin-product-table">
+                      <caption className="sr-only">Direct item listings</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Item</th>
+                          <th scope="col">Category</th>
+                          <th scope="col">Price</th>
+                          <th scope="col">Stock</th>
+                          <th scope="col">Status</th>
+                          <th scope="col" aria-label="Actions" />
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <PaginationControls pagination={products} label="listings" />
+                      </thead>
+                      <tbody>
+                        {products.data.map((product) => (
+                          <tr key={product.id}>
+                            <td>
+                              <div className="admin-product-name">
+                                <span className="admin-product-thumb">
+                                  {product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}
+                                </span>
+                                <span>
+                                  <strong>{product.name}</strong>
+                                  <small>{product.description || 'No description'}</small>
+                                </span>
+                              </div>
+                            </td>
+                            <td>{product.category}</td>
+                            <td><strong>{formatNaira(product.price)}</strong></td>
+                            <td>
+                              <span className={product.stock <= 0 ? 'admin-stock-empty' : ''}>
+                                {product.stock} left
+                              </span>
+                            </td>
+                            <td>
+                              <span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--draft'}`}>
+                                {product.active ? 'Live' : 'Paused'}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="admin-row-actions">
+                                <Link title="View public listing" aria-label={`View ${product.name}`} href={`/items/${encodeURIComponent(product.slug)}`}>
+                                  <span>↗</span>
+                                </Link>
+                                <button type="button" aria-label={`Edit ${product.name}`} title="Edit" onClick={() => openEdit(product)}>
+                                  <span>✎</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={product.active ? `Pause ${product.name}` : `Activate ${product.name}`}
+                                  title={product.active ? 'Pause item' : 'Resume item'}
+                                  onClick={() => router.patch(`/sell/products/${product.id}/active`, {}, { preserveScroll: true })}
+                                >
+                                  <span>{product.active ? 'Ⅱ' : '▶'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Delete ${product.name}`}
+                                  title="Delete item"
+                                  onClick={() => {
+                                    if (window.confirm(`Delete “${product.name}”?`)) {
+                                      router.delete(`/sell/products/${product.id}`, { preserveScroll: true });
+                                    }
+                                  }}
+                                >
+                                  <span>×</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <PaginationControls pagination={products} label="listings" />
                 </>
               ) : (
                 <div className="admin-empty-state">
@@ -863,66 +855,66 @@ export default function SellingIndex({
 
               {orders.data.length > 0 ? (
                 <>
-                <div className="admin-table-wrap">
-                  <table className="admin-table">
-                    <caption className="sr-only">Direct item orders</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Order</th>
-                        <th scope="col">Buyer</th>
-                        <th scope="col">Items</th>
-                        <th scope="col">Payment</th>
-                        <th scope="col">Item total</th>
-                        <th scope="col">Fulfillment</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {orders.data.map((order) => (
-                        <tr key={order.id}>
-                          <td>
-                            <strong>#{order.orderNumber}</strong>
-                          </td>
-                          <td>
-                            <div>{order.buyerName}</div>
-                            <small>{order.buyerPhone}</small>
-                          </td>
-                          <td>
-                            {order.items.map((item, idx) => (
-                              <div key={idx}>
-                                {item.quantity} × {item.name}{item.variantName ? ` (${item.variantName})` : ''}
-                              </div>
-                            ))}
-                          </td>
-                          <td>
-                            <span className={`admin-tag ${order.paymentStatus === 'paid' ? 'admin-tag--live' : 'admin-tag--draft'}`}>
-                              {order.paymentStatus.replaceAll('_', ' ')}
-                            </span>
-                            {order.amountPaid > order.total && (
-                              <div><small>Paid {formatNaira(order.amountPaid)}</small></div>
-                            )}
-                          </td>
-                          <td><strong>{formatNaira(order.total)}</strong></td>
-                          <td>
-                            {['paid', 'contact_pending'].includes(order.paymentStatus) ? (
-                              <select
-                                aria-label={`Update status for order ${order.orderNumber}`}
-                                value={ORDER_STATUSES.some((s) => s.value === order.status) ? order.status : 'preparing'}
-                                onChange={(e) => {
-                                  router.patch(`/sell/orders/${order.id}/status`, { status: e.target.value }, { preserveScroll: true });
-                                }}
-                              >
-                                {ORDER_STATUSES.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-                              </select>
-                            ) : (
-                              <span>{order.status.replaceAll('_', ' ')}</span>
-                            )}
-                          </td>
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <caption className="sr-only">Direct item orders</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Order</th>
+                          <th scope="col">Buyer</th>
+                          <th scope="col">Items</th>
+                          <th scope="col">Payment</th>
+                          <th scope="col">Item total</th>
+                          <th scope="col">Fulfillment</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <PaginationControls pagination={orders} label="orders" />
+                      </thead>
+                      <tbody>
+                        {orders.data.map((order) => (
+                          <tr key={order.id}>
+                            <td>
+                              <strong>#{order.orderNumber}</strong>
+                            </td>
+                            <td>
+                              <div>{order.buyerName}</div>
+                              <small>{order.buyerPhone}</small>
+                            </td>
+                            <td>
+                              {order.items.map((item, idx) => (
+                                <div key={idx}>
+                                  {item.quantity} × {item.name}{item.variantName ? ` (${item.variantName})` : ''}
+                                </div>
+                              ))}
+                            </td>
+                            <td>
+                              <span className={`admin-tag ${order.paymentStatus === 'paid' ? 'admin-tag--live' : 'admin-tag--draft'}`}>
+                                {order.paymentStatus.replaceAll('_', ' ')}
+                              </span>
+                              {order.amountPaid > order.total && (
+                                <div><small>Paid {formatNaira(order.amountPaid)}</small></div>
+                              )}
+                            </td>
+                            <td><strong>{formatNaira(order.total)}</strong></td>
+                            <td>
+                              {['paid', 'contact_pending'].includes(order.paymentStatus) ? (
+                                <select
+                                  aria-label={`Update status for order ${order.orderNumber}`}
+                                  value={ORDER_STATUSES.some((s) => s.value === order.status) ? order.status : 'preparing'}
+                                  onChange={(e) => {
+                                    router.patch(`/sell/orders/${order.id}/status`, { status: e.target.value }, { preserveScroll: true });
+                                  }}
+                                >
+                                  {ORDER_STATUSES.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                                </select>
+                              ) : (
+                                <span>{order.status.replaceAll('_', ' ')}</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <PaginationControls pagination={orders} label="orders" />
                 </>
               ) : (
                 <p className="shopfront-muted-note">{orderStatusFilter !== 'all' || search ? 'No orders match the current filter.' : 'No direct orders placed yet.'}</p>
@@ -937,286 +929,286 @@ export default function SellingIndex({
         onClose={() => setModalOpen(false)}
         ariaLabel={editing ? 'Edit item' : 'Add item'}
       >
-            <div className="admin-dialog-heading">
-              <div>
-                <span className="admin-eyebrow">DIRECT ITEM LISTING</span>
-                <h2>{editing ? 'Edit item' : 'Add an item'}</h2>
-              </div>
-              <button type="button" className="admin-dialog-close" onClick={() => setModalOpen(false)} aria-label="Close">×</button>
+        <div className="admin-dialog-heading">
+          <div>
+            <span className="admin-eyebrow">DIRECT ITEM LISTING</span>
+            <h2>{editing ? 'Edit item' : 'Add an item'}</h2>
+          </div>
+          <button type="button" className="admin-dialog-close" onClick={() => setModalOpen(false)} aria-label="Close">×</button>
+        </div>
+
+        <form onSubmit={submitProduct} className="admin-form-grid">
+          <label className="admin-field admin-field--wide">
+            Item name
+            <input
+              value={productForm.data.name}
+              onChange={(e) => productForm.setData('name', e.target.value)}
+              required
+              maxLength={160}
+              placeholder="e.g. TI-84 Graphing Calculator"
+            />
+            {productForm.errors.name && <small className="admin-field-error">{productForm.errors.name}</small>}
+          </label>
+
+          <label className="admin-field">
+            Category
+            <select value={productForm.data.category} onChange={(e) => productForm.setData('category', e.target.value)} required>
+              {categories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+            </select>
+            {productForm.errors.category && <small className="admin-field-error">{productForm.errors.category}</small>}
+          </label>
+
+          <label className="admin-field">
+            Price (₦)
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={productForm.data.price}
+              onChange={(e) => productForm.setData('price', e.target.value)}
+              required
+              placeholder="0.00"
+            />
+            {productForm.errors.price && <small className="admin-field-error">{productForm.errors.price}</small>}
+          </label>
+
+          <label className="admin-field">
+            Quantity in stock
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={productForm.data.stock}
+              onChange={(e) => productForm.setData('stock', e.target.value)}
+              required
+            />
+            {productForm.errors.stock && <small className="admin-field-error">{productForm.errors.stock}</small>}
+          </label>
+
+          <label className="admin-field">
+            Low-stock alert threshold
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={productForm.data.low_stock_threshold}
+              onChange={(e) => productForm.setData('low_stock_threshold', e.target.value)}
+            />
+          </label>
+
+          <label className="admin-field admin-field--wide">
+            Description
+            <textarea
+              rows={3}
+              maxLength={1000}
+              value={productForm.data.description}
+              onChange={(e) => productForm.setData('description', e.target.value)}
+              placeholder="Condition, pickup notes, or what is included"
+            />
+            {productForm.errors.description && <small className="admin-field-error">{productForm.errors.description}</small>}
+          </label>
+
+          <div className="admin-field admin-field--wide">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span>Item specifications (optional)</span>
+              <button
+                type="button"
+                className="admin-text-link"
+                onClick={() => productForm.setData('specifications', [...productForm.data.specifications, { label: '', value: '' }])}
+              >
+                + Add specification
+              </button>
             </div>
-
-            <form onSubmit={submitProduct} className="admin-form-grid">
-              <label className="admin-field admin-field--wide">
-                Item name
+            {productForm.data.specifications.map((spec, idx) => (
+              <div key={idx} className="admin-spec-row">
                 <input
-                  value={productForm.data.name}
-                  onChange={(e) => productForm.setData('name', e.target.value)}
-                  required
-                  maxLength={160}
-                  placeholder="e.g. TI-84 Graphing Calculator"
+                  placeholder="Spec (e.g. Condition, Brand)"
+                  maxLength={60}
+                  value={spec.label}
+                  onChange={(e) => {
+                    const next = [...productForm.data.specifications];
+                    next[idx] = { ...spec, label: e.target.value };
+                    productForm.setData('specifications', next);
+                  }}
                 />
-                {productForm.errors.name && <small className="admin-field-error">{productForm.errors.name}</small>}
-              </label>
+                <input
+                  placeholder="Detail (e.g. Gently used)"
+                  maxLength={180}
+                  value={spec.value}
+                  onChange={(e) => {
+                    const next = [...productForm.data.specifications];
+                    next[idx] = { ...spec, value: e.target.value };
+                    productForm.setData('specifications', next);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="admin-icon-button"
+                  aria-label="Remove specification"
+                  onClick={() => productForm.setData('specifications', productForm.data.specifications.filter((_, i) => i !== idx))}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
 
-              <label className="admin-field">
-                Category
-                <select value={productForm.data.category} onChange={(e) => productForm.setData('category', e.target.value)} required>
-                  {categories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
-                </select>
-                {productForm.errors.category && <small className="admin-field-error">{productForm.errors.category}</small>}
-              </label>
+          <label className="admin-field admin-field--wide">
+            Useful product info (optional)
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={productForm.data.useful_info}
+              onChange={(e) => productForm.setData('useful_info', e.target.value)}
+              placeholder="Pickup timing, care tips, warranty, or extra buyer details"
+            />
+          </label>
 
-              <label className="admin-field">
-                Price (₦)
+          <div className="admin-field admin-field--wide">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span>Variants (optional — sizes / colours)</span>
+              <button
+                type="button"
+                className="admin-text-link"
+                onClick={() => productForm.setData('variants', [...productForm.data.variants, { name: '', size: '', color: '', price: '', stock: '5', low_stock_threshold: '3' }])}
+              >
+                + Add variant
+              </button>
+            </div>
+            {productForm.data.variants.map((variant, idx) => (
+              <div key={idx} className="admin-variant-row">
+                <input
+                  placeholder="Option name"
+                  value={variant.name}
+                  onChange={(e) => {
+                    const next = [...productForm.data.variants];
+                    next[idx] = { ...variant, name: e.target.value };
+                    productForm.setData('variants', next);
+                  }}
+                  required
+                />
+                <input
+                  placeholder="Size"
+                  value={variant.size}
+                  onChange={(e) => {
+                    const next = [...productForm.data.variants];
+                    next[idx] = { ...variant, size: e.target.value };
+                    productForm.setData('variants', next);
+                  }}
+                />
+                <input
+                  placeholder="Color"
+                  value={variant.color}
+                  onChange={(e) => {
+                    const next = [...productForm.data.variants];
+                    next[idx] = { ...variant, color: e.target.value };
+                    productForm.setData('variants', next);
+                  }}
+                />
                 <input
                   type="number"
                   min="0.01"
                   step="0.01"
-                  value={productForm.data.price}
-                  onChange={(e) => productForm.setData('price', e.target.value)}
-                  required
-                  placeholder="0.00"
+                  placeholder="Price"
+                  value={variant.price}
+                  onChange={(e) => {
+                    const next = [...productForm.data.variants];
+                    next[idx] = { ...variant, price: e.target.value };
+                    productForm.setData('variants', next);
+                  }}
                 />
-                {productForm.errors.price && <small className="admin-field-error">{productForm.errors.price}</small>}
-              </label>
-
-              <label className="admin-field">
-                Quantity in stock
                 <input
                   type="number"
                   min="0"
-                  step="1"
-                  value={productForm.data.stock}
-                  onChange={(e) => productForm.setData('stock', e.target.value)}
+                  placeholder="Stock"
+                  value={variant.stock}
+                  onChange={(e) => {
+                    const next = [...productForm.data.variants];
+                    next[idx] = { ...variant, stock: e.target.value };
+                    productForm.setData('variants', next);
+                  }}
                   required
                 />
-                {productForm.errors.stock && <small className="admin-field-error">{productForm.errors.stock}</small>}
-              </label>
-
-              <label className="admin-field">
-                Low-stock alert threshold
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={productForm.data.low_stock_threshold}
-                  onChange={(e) => productForm.setData('low_stock_threshold', e.target.value)}
-                />
-              </label>
-
-              <label className="admin-field admin-field--wide">
-                Description
-                <textarea
-                  rows={3}
-                  maxLength={1000}
-                  value={productForm.data.description}
-                  onChange={(e) => productForm.setData('description', e.target.value)}
-                  placeholder="Condition, pickup notes, or what is included"
-                />
-                {productForm.errors.description && <small className="admin-field-error">{productForm.errors.description}</small>}
-              </label>
-
-              <div className="admin-field admin-field--wide">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span>Item specifications (optional)</span>
-                  <button
-                    type="button"
-                    className="admin-text-link"
-                    onClick={() => productForm.setData('specifications', [...productForm.data.specifications, { label: '', value: '' }])}
-                  >
-                    + Add specification
-                  </button>
-                </div>
-                {productForm.data.specifications.map((spec, idx) => (
-                  <div key={idx} className="admin-spec-row">
-                    <input
-                      placeholder="Spec (e.g. Condition, Brand)"
-                      maxLength={60}
-                      value={spec.label}
-                      onChange={(e) => {
-                        const next = [...productForm.data.specifications];
-                        next[idx] = { ...spec, label: e.target.value };
-                        productForm.setData('specifications', next);
-                      }}
-                    />
-                    <input
-                      placeholder="Detail (e.g. Gently used)"
-                      maxLength={180}
-                      value={spec.value}
-                      onChange={(e) => {
-                        const next = [...productForm.data.specifications];
-                        next[idx] = { ...spec, value: e.target.value };
-                        productForm.setData('specifications', next);
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="admin-icon-button"
-                      aria-label="Remove specification"
-                      onClick={() => productForm.setData('specifications', productForm.data.specifications.filter((_, i) => i !== idx))}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <label className="admin-field admin-field--wide">
-                Useful product info (optional)
-                <textarea
-                  rows={2}
-                  maxLength={2000}
-                  value={productForm.data.useful_info}
-                  onChange={(e) => productForm.setData('useful_info', e.target.value)}
-                  placeholder="Pickup timing, care tips, warranty, or extra buyer details"
-                />
-              </label>
-
-              <div className="admin-field admin-field--wide">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span>Variants (optional — sizes / colours)</span>
-                  <button
-                    type="button"
-                    className="admin-text-link"
-                    onClick={() => productForm.setData('variants', [...productForm.data.variants, { name: '', size: '', color: '', price: '', stock: '5', low_stock_threshold: '3' }])}
-                  >
-                    + Add variant
-                  </button>
-                </div>
-                {productForm.data.variants.map((variant, idx) => (
-                  <div key={idx} className="admin-variant-row">
-                    <input
-                      placeholder="Option name"
-                      value={variant.name}
-                      onChange={(e) => {
-                        const next = [...productForm.data.variants];
-                        next[idx] = { ...variant, name: e.target.value };
-                        productForm.setData('variants', next);
-                      }}
-                      required
-                    />
-                    <input
-                      placeholder="Size"
-                      value={variant.size}
-                      onChange={(e) => {
-                        const next = [...productForm.data.variants];
-                        next[idx] = { ...variant, size: e.target.value };
-                        productForm.setData('variants', next);
-                      }}
-                    />
-                    <input
-                      placeholder="Color"
-                      value={variant.color}
-                      onChange={(e) => {
-                        const next = [...productForm.data.variants];
-                        next[idx] = { ...variant, color: e.target.value };
-                        productForm.setData('variants', next);
-                      }}
-                    />
-                    <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      placeholder="Price"
-                      value={variant.price}
-                      onChange={(e) => {
-                        const next = [...productForm.data.variants];
-                        next[idx] = { ...variant, price: e.target.value };
-                        productForm.setData('variants', next);
-                      }}
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="Stock"
-                      value={variant.stock}
-                      onChange={(e) => {
-                        const next = [...productForm.data.variants];
-                        next[idx] = { ...variant, stock: e.target.value };
-                        productForm.setData('variants', next);
-                      }}
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="admin-icon-button"
-                      aria-label="Remove variant"
-                      onClick={() => productForm.setData('variants', productForm.data.variants.filter((_, i) => i !== idx))}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <label className="admin-field admin-field--wide">
-                Primary image
-                <span className="admin-file-upload">
-                  <Icon name="plus" size={17} />
-                  <span>{productForm.data.image?.name || 'Choose cover image (optional)'}</span>
-                  <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => productForm.setData('image', e.target.files?.[0] ?? null)} />
-                </span>
-                {productForm.errors.image && <small className="admin-field-error">{productForm.errors.image}</small>}
-              </label>
-
-              <label className="admin-field admin-field--wide">
-                Additional gallery images (up to 6)
-                <span className="admin-file-upload">
-                  <Icon name="image" size={17} />
-                  <span>{productForm.data.images.length > 0 ? `${productForm.data.images.length} gallery photo(s) queued` : 'Select multiple photos (optional)'}</span>
-                  <input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={(e) => productForm.setData('images', Array.from(e.target.files ?? []).slice(0, 6))} />
-                </span>
-              </label>
-
-              {editing?.images && editing.images.length > 0 && (
-                <div className="admin-field admin-field--wide">
-                  <span>Current gallery ({editing.images.length})</span>
-                  <div className="admin-gallery-grid">
-                    {editing.images.map((img) => {
-                      const markedRemoved = productForm.data.remove_image_ids.includes(img.id);
-                      const isPrimary = productForm.data.primary_image_id === img.id;
-                      return (
-                        <div key={img.id} className={`admin-gallery-card${markedRemoved ? ' is-removed' : ''}`}>
-                          <img src={img.url} alt="" />
-                          <div className="admin-gallery-actions">
-                            <button type="button" onClick={() => productForm.setData('primary_image_id', img.id)}>
-                              {isPrimary ? 'Primary' : 'Make primary'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => productForm.setData('remove_image_ids', markedRemoved
-                                ? productForm.data.remove_image_ids.filter((id) => id !== img.id)
-                                : [...productForm.data.remove_image_ids, img.id])}
-                            >
-                              {markedRemoved ? 'Undo' : 'Remove'}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <label className="admin-checkbox-field admin-field--wide">
-                <input
-                  type="checkbox"
-                  checked={productForm.data.is_active}
-                  onChange={(e) => productForm.setData('is_active', e.target.checked)}
-                />
-                <span>
-                  <strong>List this item as live immediately</strong>
-                  <small>You can pause it later without losing your slot.</small>
-                </span>
-              </label>
-
-              <div className="admin-form-actions admin-field--wide">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button>
-                <button type="submit" className="admin-button admin-button--primary" disabled={productForm.processing}>
-                  {productForm.processing ? 'Saving…' : editing ? 'Save changes' : 'Publish item'}
+                <button
+                  type="button"
+                  className="admin-icon-button"
+                  aria-label="Remove variant"
+                  onClick={() => productForm.setData('variants', productForm.data.variants.filter((_, i) => i !== idx))}
+                >
+                  ×
                 </button>
               </div>
-            </form>
+            ))}
+          </div>
+
+          <label className="admin-field admin-field--wide">
+            Primary image
+            <span className="admin-file-upload">
+              <Icon name="plus" size={17} />
+              <span>{productForm.data.image?.name || 'Choose cover image (optional)'}</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => productForm.setData('image', e.target.files?.[0] ?? null)} />
+            </span>
+            {productForm.errors.image && <small className="admin-field-error">{productForm.errors.image}</small>}
+          </label>
+
+          <label className="admin-field admin-field--wide">
+            Additional gallery images (up to 6)
+            <span className="admin-file-upload">
+              <Icon name="image" size={17} />
+              <span>{productForm.data.images.length > 0 ? `${productForm.data.images.length} gallery photo(s) queued` : 'Select multiple photos (optional)'}</span>
+              <input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={(e) => productForm.setData('images', Array.from(e.target.files ?? []).slice(0, 6))} />
+            </span>
+          </label>
+
+          {editing?.images && editing.images.length > 0 && (
+            <div className="admin-field admin-field--wide">
+              <span>Current gallery ({editing.images.length})</span>
+              <div className="admin-gallery-grid">
+                {editing.images.map((img) => {
+                  const markedRemoved = productForm.data.remove_image_ids.includes(img.id);
+                  const isPrimary = productForm.data.primary_image_id === img.id;
+                  return (
+                    <div key={img.id} className={`admin-gallery-card${markedRemoved ? ' is-removed' : ''}`}>
+                      <img src={img.url} alt="" />
+                      <div className="admin-gallery-actions">
+                        <button type="button" onClick={() => productForm.setData('primary_image_id', img.id)}>
+                          {isPrimary ? 'Primary' : 'Make primary'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => productForm.setData('remove_image_ids', markedRemoved
+                            ? productForm.data.remove_image_ids.filter((id) => id !== img.id)
+                            : [...productForm.data.remove_image_ids, img.id])}
+                        >
+                          {markedRemoved ? 'Undo' : 'Remove'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <label className="admin-checkbox-field admin-field--wide">
+            <input
+              type="checkbox"
+              checked={productForm.data.is_active}
+              onChange={(e) => productForm.setData('is_active', e.target.checked)}
+            />
+            <span>
+              <strong>List this item as live immediately</strong>
+              <small>You can pause it later without losing your slot.</small>
+            </span>
+          </label>
+
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={productForm.processing}>
+              {productForm.processing ? 'Saving…' : editing ? 'Save changes' : 'Publish item'}
+            </button>
+          </div>
+        </form>
       </AccessibleDialog>
     </SiteLayout>
   );
