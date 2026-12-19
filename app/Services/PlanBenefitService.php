@@ -95,6 +95,16 @@ class PlanBenefitService
                 'sort_order' => 6,
                 'is_active' => true,
             ],
+            [
+                'key' => 'preorder_listings',
+                'name' => 'Pre-order listings with release dates',
+                'description' => 'Accept pre-orders with an expected availability or fulfillment date on product listings.',
+                'value_type' => 'boolean',
+                'free_value' => 'false',
+                'paid_value' => 'true',
+                'sort_order' => 7,
+                'is_active' => true,
+            ],
         ];
 
         $createdAny = false;
@@ -200,6 +210,16 @@ class PlanBenefitService
         return $store->billing_tier === 'paid';
     }
 
+    public function hasPreorder(Store $store): bool
+    {
+        $raw = $this->rawValueForStore($store, 'preorder_listings');
+        if ($raw !== null) {
+            return $this->toBool($raw);
+        }
+
+        return $store->billing_tier === 'paid';
+    }
+
     /**
      * @return array<int, string>
      */
@@ -234,6 +254,7 @@ class PlanBenefitService
                             'promo_tags' => 'Standard product cards (no promo tags)',
                             'shop_verification' => 'Standard seller profile (verified badge on Pro)',
                             'featured_boost' => 'Standard search & category placement',
+                            'preorder_listings' => 'Standard in-stock listings (pre-orders on Pro)',
                             default => null,
                         };
                     }
@@ -278,6 +299,7 @@ class PlanBenefitService
                 'Unlimited individual item listings',
                 "{$plusPct}% lower commission, split between buyer and seller",
                 'Verified Campus Seller badge (@stu.cu.edu.ng or CU ID)',
+                'Pre-order listings with release dates',
                 'Commission-free contact checkout (WhatsApp / phone)',
                 'Direct Paystack card & bank transfer payouts',
             ];
@@ -287,6 +309,7 @@ class PlanBenefitService
             "Up to {$limit} individual item listings",
             "{$freePct}% commission, split between buyer and seller",
             'Standard seller profile (verified badge on Plus)',
+            'Standard in-stock listings (pre-orders on Plus)',
             'Commission-free contact checkout (WhatsApp / phone)',
             'No monthly fee — upgrade to Direct Plus or a shop anytime',
         ];

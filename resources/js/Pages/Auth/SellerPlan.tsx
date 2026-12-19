@@ -68,7 +68,7 @@ export default function SellerPlan({
   directFreeListingLimit = 10,
   directFreeCommissionPercentage = 20,
   directPlusCommissionPercentage = 15,
-  directPlusPrice = 2000,
+  directPlusPrice = 3000,
   directPlusAvailable = false,
   directFreeBenefits = [],
   directPlusBenefits = [],

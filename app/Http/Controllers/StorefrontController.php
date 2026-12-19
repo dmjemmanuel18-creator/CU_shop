@@ -189,6 +189,8 @@ class StorefrontController extends Controller
                 'isService' => (bool) $product->is_service,
                 'serviceDurationMinutes' => $product->service_duration_minutes,
                 'requiresBookingSlot' => (bool) $product->requires_booking_slot,
+                'isPreorder' => (bool) $product->is_preorder,
+                'preorderDate' => $product->preorder_date?->toDateString(),
                 'variants' => $product->variants->map(fn (ProductVariant $variant) => [
                     'id' => (int) $variant->id,
                     'name' => $variant->name,
@@ -321,6 +323,8 @@ class StorefrontController extends Controller
             'isService' => (bool) $product->is_service,
             'serviceDurationMinutes' => $product->service_duration_minutes,
             'requiresBookingSlot' => (bool) $product->requires_booking_slot,
+            'isPreorder' => (bool) $product->is_preorder,
+            'preorderDate' => $product->preorder_date?->toDateString(),
             'variants' => $product->variants->map(fn (ProductVariant $variant) => [
                 'id' => (int) $variant->id,
                 'name' => $variant->name,
@@ -370,6 +374,8 @@ class StorefrontController extends Controller
             'stock' => (int) $related->stock,
             'imageUrl' => $related->imageUrl(),
             'promoTag' => $related->promo_tag,
+            'isPreorder' => (bool) $related->is_preorder,
+            'preorderDate' => $related->preorder_date?->toDateString(),
             'store' => [
                 'name' => $related->store->name,
                 'slug' => $related->store->slug,

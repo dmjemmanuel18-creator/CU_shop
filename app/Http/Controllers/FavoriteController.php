@@ -95,6 +95,8 @@ class FavoriteController extends Controller
                         ? ($product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]))
                         : $product->subcategory,
                     'promoTag' => $isStandalone ? null : $product->promo_tag,
+                    'isPreorder' => (bool) $product->is_preorder,
+                    'preorderDate' => $product->preorder_date?->toDateString(),
                     'price' => (float) $product->price,
                     'stock' => (int) $product->stock,
                     'imageUrl' => $product->imageUrl(),

@@ -16,7 +16,7 @@ export default function SellingOptions({
   directFreeListingLimit = 10,
   directFreeCommissionPercentage = 20,
   directPlusCommissionPercentage = 15,
-  directPlusPrice = 2000,
+  directPlusPrice = 3000,
 }: Props) {
   const [processing, setProcessing] = useState<SellingChoice | null>(null);
 
@@ -52,7 +52,7 @@ export default function SellingOptions({
               <div className="signup-choice-list" aria-label="Choose how to start selling">
                 <button className="signup-choice-card" type="button" onClick={() => choose('with_shop')} disabled={processing !== null}>
                   <span className="signup-choice-icon"><Icon name="store" size={19} /></span>
-                  <span><b>{processing === 'with_shop' ? 'Opening shop setup…' : 'With a shop'}</b><small>Choose Basic (₦3,500/mo) or Pro (₦5,000/mo) to open your storefront.</small></span>
+                  <span><b>{processing === 'with_shop' ? 'Opening shop setup…' : 'With a shop'}</b><small>Choose Basic (₦2,500/mo) or Pro (₦5,000/mo) to open your storefront.</small></span>
                   <Icon name="arrow-right" size={16} />
                 </button>
                 <button className="signup-choice-card" type="button" onClick={() => choose('without_shop')} disabled={processing !== null}>

@@ -103,6 +103,8 @@ class StandaloneSellingController extends Controller
                 'isService' => (bool) $product->is_service,
                 'serviceDurationMinutes' => $product->service_duration_minutes !== null ? (int) $product->service_duration_minutes : null,
                 'requiresBookingSlot' => (bool) $product->requires_booking_slot,
+                'isPreorder' => (bool) $product->is_preorder,
+                'preorderDate' => $product->preorder_date?->toDateString(),
                 'variants' => $product->variants->map(fn (ProductVariant $variant) => [
                     'id' => (int) $variant->id,
                     'name' => $variant->name,
@@ -211,13 +213,14 @@ class StandaloneSellingController extends Controller
             'productStatusFilter' => $productStatus,
             'orderStatusFilter' => $orderStatus,
             'listingLimit' => $limit,
+            'canUsePreorder' => $user->hasActiveDirectPlusPlan() || $user->isAdmin(),
             'commissionPercentage' => $paystack->noShopCommissionPercentage($user),
             'directPlan' => [
                 'tier' => $directTier,
                 'freeListingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
                 'freeCommissionPercentage' => $paystack->directCommissionPercentageForTier('free'),
                 'plusCommissionPercentage' => $paystack->directCommissionPercentageForTier('plus'),
-                'plusPrice' => (int) config('paystack.direct_plus_plan_price', 2000),
+                'plusPrice' => (int) config('paystack.direct_plus_plan_price', 3000),
                 'plusAvailable' => $paystack->isDirectPlusCheckoutAvailable(),
                 'verificationStatus' => $user->direct_verification_status ?: 'unverified',
                 'verified' => $user->isDirectVerified(),
@@ -497,6 +500,10 @@ class StandaloneSellingController extends Controller
                 'is_service' => $request->boolean('is_service', false),
                 'service_duration_minutes' => $request->boolean('is_service') ? ($validated['service_duration_minutes'] ?? 60) : null,
                 'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
+                'is_preorder' => ($user->hasActiveDirectPlusPlan() || $user->isAdmin()) && $request->boolean('is_preorder', false),
+                'preorder_date' => ($user->hasActiveDirectPlusPlan() || $user->isAdmin()) && $request->boolean('is_preorder', false)
+                    ? ($validated['preorder_date'] ?? null)
+                    : null,
             ]);
 
             $this->syncImages($request, $product);
@@ -543,6 +550,10 @@ class StandaloneSellingController extends Controller
             'is_service' => $request->boolean('is_service', false),
             'service_duration_minutes' => $request->boolean('is_service') ? ($validated['service_duration_minutes'] ?? $product->service_duration_minutes ?? 60) : null,
             'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
+            'is_preorder' => ($request->user()->hasActiveDirectPlusPlan() || $request->user()->isAdmin()) ? $request->boolean('is_preorder', false) : $product->is_preorder,
+            'preorder_date' => ($request->user()->hasActiveDirectPlusPlan() || $request->user()->isAdmin())
+                ? ($request->boolean('is_preorder', false) ? ($validated['preorder_date'] ?? null) : null)
+                : $product->preorder_date,
         ]);
 
         $this->syncImages($request, $product, $validated['remove_image_ids'] ?? [], $validated['primary_image_id'] ?? null);
@@ -681,6 +692,13 @@ class StandaloneSellingController extends Controller
      */
     private function validateStandaloneProduct(Request $request): array
     {
+        $canPreorder = $request->user()->hasActiveDirectPlusPlan() || $request->user()->isAdmin();
+        if (! $canPreorder && $request->boolean('is_preorder')) {
+            throw ValidationException::withMessages([
+                'is_preorder' => 'Upgrade to Direct Plus to list items for pre-order with release dates.',
+            ]);
+        }
+
         return $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'category' => ['required', 'string', Rule::in(Store::CATEGORIES)],
@@ -702,6 +720,8 @@ class StandaloneSellingController extends Controller
             'is_service' => ['nullable', 'boolean'],
             'service_duration_minutes' => ['nullable', 'integer', 'min:5', 'max:1440'],
             'requires_booking_slot' => ['nullable', 'boolean'],
+            'is_preorder' => ['nullable', 'boolean'],
+            'preorder_date' => ['nullable', 'date'],
             'variants' => ['nullable', 'array', 'max:40'],
             'variants.*.id' => ['nullable', 'integer'],
             'variants.*.name' => ['required', 'string', 'max:120'],

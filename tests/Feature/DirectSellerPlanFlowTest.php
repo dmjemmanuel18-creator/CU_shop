@@ -29,7 +29,7 @@ class DirectSellerPlanFlowTest extends TestCase
             'paystack.direct_free_commission_percentage' => 20,
             'paystack.direct_plus_commission_percentage' => 15,
             'paystack.direct_plus_plan_code' => 'PLN_direct_plus_live',
-            'paystack.direct_plus_plan_price' => 2000,
+            'paystack.direct_plus_plan_price' => 3000,
         ]);
 
         $this->get('/register')
@@ -39,11 +39,11 @@ class DirectSellerPlanFlowTest extends TestCase
                 ->where('sellerPlans.direct.free.price', 0)
                 ->where('sellerPlans.direct.free.listingLimit', 10)
                 ->where('sellerPlans.direct.free.commissionPercentage', 20)
-                ->has('sellerPlans.direct.free.benefits', 5)
-                ->where('sellerPlans.direct.plus.price', 2000)
+                ->has('sellerPlans.direct.free.benefits', 6)
+                ->where('sellerPlans.direct.plus.price', 3000)
                 ->where('sellerPlans.direct.plus.commissionPercentage', 15)
                 ->where('sellerPlans.direct.plus.available', true)
-                ->has('sellerPlans.direct.plus.benefits', 5));
+                ->has('sellerPlans.direct.plus.benefits', 6));
 
         // 1) Selecting Direct Free on signup lands on /sell after email activation
         $this->post('/register', [
@@ -95,7 +95,7 @@ class DirectSellerPlanFlowTest extends TestCase
             'paystack.secret_key' => 'paystack-test-secret',
             'paystack.base_url' => 'https://api.paystack.co',
             'paystack.direct_plus_plan_code' => 'PLN_direct_plus_2000',
-            'paystack.direct_plus_plan_price' => 2000,
+            'paystack.direct_plus_plan_price' => 3000,
         ]);
 
         $seller = $this->verifiedUser([
@@ -114,7 +114,7 @@ class DirectSellerPlanFlowTest extends TestCase
                 ->component('Auth/SellerPlan')
                 ->where('mode', 'direct')
                 ->where('directCurrentTier', 'free')
-                ->where('directPlusPrice', 2000)
+                ->where('directPlusPrice', 3000)
                 ->where('directPlusAvailable', true));
 
         Http::fake([
@@ -130,7 +130,7 @@ class DirectSellerPlanFlowTest extends TestCase
 
         Http::assertSent(fn (HttpClientRequest $req) => str_ends_with($req->url(), '/transaction/initialize')
             && $req['plan'] === 'PLN_direct_plus_2000'
-            && (int) $req['amount'] === 200000
+            && (int) $req['amount'] === 300000
             && ($req['metadata']['seller_plan'] ?? null) === 'direct_plus');
 
         $reference = (string) $seller->fresh()->direct_paystack_pending_plan_reference;
@@ -143,7 +143,7 @@ class DirectSellerPlanFlowTest extends TestCase
                     'status' => 'success',
                     'reference' => $reference,
                     'currency' => 'NGN',
-                    'amount' => 200000,
+                    'amount' => 300000,
                     'plan_object' => ['plan_code' => 'PLN_direct_plus_2000'],
                     'customer' => ['email' => $seller->email],
                     'metadata' => [

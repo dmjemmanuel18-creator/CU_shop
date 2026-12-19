@@ -82,7 +82,7 @@ class SellerPlanController extends Controller
             'previousTier' => $user->previous_seller_tier === 'paid' ? 'pro' : ($user->previous_seller_tier ?: null),
             'hasLockedShop' => $lockedStoresCount > 0,
             'hasArchivedProDesign' => $hasArchivedProDesign,
-            'basicPrice' => (int) config('paystack.basic_plan_price', 3500),
+            'basicPrice' => (int) config('paystack.basic_plan_price', 2500),
             'proPrice' => (int) config('paystack.pro_plan_price', 5000),
             'basicListingLimit' => $benefits->basicListingLimit(),
             'basicCommissionPercentage' => $paystack->commissionPercentageForTier('basic'),
@@ -99,7 +99,7 @@ class SellerPlanController extends Controller
             'directFreeListingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
             'directFreeCommissionPercentage' => $paystack->directCommissionPercentageForTier('free'),
             'directPlusCommissionPercentage' => $paystack->directCommissionPercentageForTier('plus'),
-            'directPlusPrice' => (int) config('paystack.direct_plus_plan_price', 2000),
+            'directPlusPrice' => (int) config('paystack.direct_plus_plan_price', 3000),
             'directPlusAvailable' => $paystack->isDirectPlusCheckoutAvailable(),
             'directFreeBenefits' => $benefits->summaryBulletsForDirectTier('free'),
             'directPlusBenefits' => $benefits->summaryBulletsForDirectTier('plus'),
@@ -591,8 +591,8 @@ class SellerPlanController extends Controller
     private function validSubscriptionTransaction(array $transaction, User $user, string $reference, string $tier): bool
     {
         $expectedAmount = match ($tier) {
-            'direct_plus' => (int) config('paystack.direct_plus_plan_price', 2000) * 100,
-            'basic' => (int) config('paystack.basic_plan_price', 3500) * 100,
+            'direct_plus' => (int) config('paystack.direct_plus_plan_price', 3000) * 100,
+            'basic' => (int) config('paystack.basic_plan_price', 2500) * 100,
             default => (int) config('paystack.pro_plan_price', 5000) * 100,
         };
         $configuredPlanCode = match ($tier) {

@@ -24,6 +24,8 @@ type ProductRow = {
   isService: boolean;
   serviceDurationMinutes: number | null;
   requiresBookingSlot: boolean;
+  isPreorder?: boolean;
+  preorderDate?: string | null;
   moderationStatus: string;
   moderationReason: string | null;
   variantsCount: number;
@@ -69,6 +71,8 @@ export default function Catalog({ badges, products, search, moderationFilter, ca
     is_service: false,
     service_duration_minutes: '60',
     requires_booking_slot: true,
+    is_preorder: false,
+    preorder_date: '',
     moderation_status: 'approved' as 'approved' | 'flagged' | 'hidden',
     moderation_reason: '',
     image: null as File | null,
@@ -105,6 +109,8 @@ export default function Catalog({ badges, products, search, moderationFilter, ca
       is_service: false,
       service_duration_minutes: '60',
       requires_booking_slot: true,
+      is_preorder: false,
+      preorder_date: '',
       moderation_status: 'approved',
       moderation_reason: '',
       image: null,
@@ -134,6 +140,8 @@ export default function Catalog({ badges, products, search, moderationFilter, ca
       is_service: product.isService,
       service_duration_minutes: String(product.serviceDurationMinutes ?? 60),
       requires_booking_slot: product.requiresBookingSlot,
+      is_preorder: Boolean(product.isPreorder),
+      preorder_date: product.preorderDate ?? '',
       moderation_status: (product.moderationStatus as 'approved' | 'flagged' | 'hidden') || 'approved',
       moderation_reason: product.moderationReason ?? '',
       image: null,
@@ -321,6 +329,10 @@ export default function Catalog({ badges, products, search, moderationFilter, ca
               <label className="admin-field admin-field--wide">Image upload<input type="file" accept="image/*" onChange={(e) => form.setData('image', e.target.files?.[0] ?? null)} /></label>
               <label className="admin-checkbox-field"><input type="checkbox" checked={form.data.is_active} onChange={(e) => form.setData('is_active', e.target.checked)} /><span><strong>Active</strong></span></label>
               <label className="admin-checkbox-field"><input type="checkbox" checked={form.data.is_service} onChange={(e) => form.setData('is_service', e.target.checked)} /><span><strong>Bookable service</strong></span></label>
+              <label className="admin-checkbox-field"><input type="checkbox" checked={form.data.is_preorder} onChange={(e) => form.setData('is_preorder', e.target.checked)} /><span><strong>Pre-order listing</strong></span></label>
+              {form.data.is_preorder && (
+                <label className="admin-field admin-field--wide">Pre-order release date<input type="date" value={form.data.preorder_date} onChange={(e) => form.setData('preorder_date', e.target.value)} /></label>
+              )}
 
               <div className="admin-form-actions admin-field--wide">
                 <button type="button" className="admin-button admin-button--outline" onClick={() => setFormOpen(false)}>Cancel</button>

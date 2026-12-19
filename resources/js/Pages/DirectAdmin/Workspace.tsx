@@ -36,6 +36,8 @@ interface DirectProduct {
   isService?: boolean;
   serviceDurationMinutes?: number | null;
   requiresBookingSlot?: boolean;
+  isPreorder?: boolean;
+  preorderDate?: string | null;
   variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[];
 }
 
@@ -169,6 +171,7 @@ interface Props {
   }[];
   products?: PaginatedData<DirectProduct>;
   productStats?: { total: number; active: number; outOfStock: number };
+  canUsePreorder?: boolean;
   orders?: PaginatedData<DirectOrder>;
   bookings?: DirectBooking[];
   orderStats?: { total: number; pending: number; completed: number };
@@ -197,6 +200,8 @@ type ProductFormData = {
   is_service: boolean;
   service_duration_minutes: string;
   requires_booking_slot: boolean;
+  is_preorder: boolean;
+  preorder_date: string;
   image: File | null;
   images: File[];
   remove_image_ids: number[];
@@ -218,6 +223,8 @@ const emptyProductForm = (defaultCategory: string): ProductFormData => ({
   is_service: false,
   service_duration_minutes: '60',
   requires_booking_slot: true,
+  is_preorder: false,
+  preorder_date: '',
   image: null,
   images: [],
   remove_image_ids: [],
@@ -254,6 +261,7 @@ export default function Workspace({
   lowStockProducts = [],
   products,
   productStats,
+  canUsePreorder = true,
   orders,
   bookings = [],
   orderStats,
@@ -333,6 +341,8 @@ export default function Workspace({
       is_service: Boolean(product.isService),
       service_duration_minutes: String(product.serviceDurationMinutes ?? 60),
       requires_booking_slot: product.requiresBookingSlot ?? true,
+      is_preorder: Boolean(product.isPreorder),
+      preorder_date: product.preorderDate ?? '',
       image: null,
       images: [],
       remove_image_ids: [],
@@ -670,6 +680,7 @@ export default function Workspace({
                           <td>
                             {product.category}
                             {product.isService && <small className="direct-admin-submeta">Bookable service{product.serviceDurationMinutes ? ` · ${product.serviceDurationMinutes}m` : ''}</small>}
+                            {product.isPreorder && <small className="direct-admin-submeta">Pre-order{product.preorderDate ? ` · ${product.preorderDate}` : ''}</small>}
                           </td>
                           <td><strong>{formatNaira(product.price)}</strong></td>
                           <td>{product.stock}</td>
@@ -1203,6 +1214,21 @@ export default function Workspace({
               <input type="number" min="5" max="1440" value={productForm.data.service_duration_minutes} onChange={(e) => productForm.setData('service_duration_minutes', e.target.value)} />
               {productForm.errors.service_duration_minutes && <small className="admin-field-error">{productForm.errors.service_duration_minutes}</small>}
             </label>
+          )}
+          {canUsePreorder && (
+            <>
+              <label className="admin-checkbox-field admin-field--wide">
+                <input type="checkbox" checked={productForm.data.is_preorder} onChange={(e) => productForm.setData('is_preorder', e.target.checked)} />
+                <span><strong>Pre-order listing</strong><small>Let buyers pre-order before stock arrives and show an expected release date.</small></span>
+              </label>
+              {productForm.data.is_preorder && (
+                <label className="admin-field admin-field--wide">
+                  Expected release / fulfillment date
+                  <input type="date" value={productForm.data.preorder_date} onChange={(e) => productForm.setData('preorder_date', e.target.value)} />
+                  {productForm.errors.preorder_date && <small className="admin-field-error">{productForm.errors.preorder_date}</small>}
+                </label>
+              )}
+            </>
           )}
           <label className="admin-checkbox-field admin-field--wide">
             <input type="checkbox" checked={productForm.data.is_active} onChange={(e) => productForm.setData('is_active', e.target.checked)} />

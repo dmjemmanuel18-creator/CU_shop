@@ -412,7 +412,7 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
                   <label className="admin-field">
                     Shop tier
                     <select value={form.data.seller_tier} onChange={(e) => form.setData('seller_tier', e.target.value)}>
-                      <option value="basic">Shop Basic (₦3,500/mo)</option>
+                      <option value="basic">Shop Basic (₦2,500/mo)</option>
                       <option value="paid">Shop Pro (₦5,000/mo)</option>
                       <option value="none">None (Locked / no shop plan)</option>
                     </select>

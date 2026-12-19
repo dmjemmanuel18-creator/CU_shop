@@ -150,7 +150,7 @@ class PaystackService
     {
         return $this->isConfigured()
             && filled(config('paystack.direct_plus_plan_code'))
-            && (int) config('paystack.direct_plus_plan_price', 2000) > 0;
+            && (int) config('paystack.direct_plus_plan_price', 3000) > 0;
     }
 
     public function canCheckoutStandaloneSeller(User $seller): bool
@@ -319,9 +319,9 @@ class PaystackService
             'direct_plus' => (string) config('paystack.direct_plus_plan_code'),
         };
         $priceNaira = match ($normalizedPlan) {
-            'basic' => (int) config('paystack.basic_plan_price', 3500),
+            'basic' => (int) config('paystack.basic_plan_price', 2500),
             'pro' => (int) config('paystack.pro_plan_price', 5000),
-            'direct_plus' => (int) config('paystack.direct_plus_plan_price', 2000),
+            'direct_plus' => (int) config('paystack.direct_plus_plan_price', 3000),
         };
         $amount = $priceNaira * 100;
 

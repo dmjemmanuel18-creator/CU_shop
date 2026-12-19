@@ -11,8 +11,8 @@ import type { PaginatedData } from '../../types';
 type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
 type SpecificationDraft = { label: string; value: string };
 type GalleryImage = { id: number; url: string; isPrimary: boolean };
-type Product = { id: number; name: string; slug: string; description: string | null; specifications?: SpecificationDraft[]; usefulInfo?: string | null; subcategory: string | null; promoTag: string | null; price: number; stock: number; lowStockThreshold?: number; moderationStatus?: string; imageUrl: string | null; images?: GalleryImage[]; isService?: boolean; serviceDurationMinutes?: number | null; requiresBookingSlot?: boolean; active: boolean; variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[] };
-type ProductData = { name: string; description: string; specifications: SpecificationDraft[]; useful_info: string; subcategory: string; promo_tag: string; price: string; stock: string; low_stock_threshold: string; is_active: boolean; is_service: boolean; service_duration_minutes: string; requires_booking_slot: boolean; image: File | null; images: File[]; remove_image_ids: number[]; primary_image_id: number | null; variants: VariantDraft[]; listing_limit?: string };
+type Product = { id: number; name: string; slug: string; description: string | null; specifications?: SpecificationDraft[]; usefulInfo?: string | null; subcategory: string | null; promoTag: string | null; price: number; stock: number; lowStockThreshold?: number; moderationStatus?: string; imageUrl: string | null; images?: GalleryImage[]; isService?: boolean; serviceDurationMinutes?: number | null; requiresBookingSlot?: boolean; isPreorder?: boolean; preorderDate?: string | null; active: boolean; variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[] };
+type ProductData = { name: string; description: string; specifications: SpecificationDraft[]; useful_info: string; subcategory: string; promo_tag: string; price: string; stock: string; low_stock_threshold: string; is_active: boolean; is_service: boolean; service_duration_minutes: string; requires_booking_slot: boolean; is_preorder: boolean; preorder_date: string; image: File | null; images: File[]; remove_image_ids: number[]; primary_image_id: number | null; variants: VariantDraft[]; listing_limit?: string };
 type Props = {
   activeStore: ActiveAdminStore;
   stores: AdminStore[];
@@ -25,11 +25,12 @@ type Props = {
   billingTier: 'basic' | 'paid' | 'free';
   listingLimit: number | null;
   canUsePromoTags?: boolean;
+  canUsePreorder?: boolean;
 };
 
-const initialData = (): ProductData => ({ name: '', description: '', specifications: [], useful_info: '', subcategory: '', promo_tag: '', price: '', stock: '1', low_stock_threshold: '5', is_active: true, is_service: false, service_duration_minutes: '60', requires_booking_slot: true, image: null, images: [], remove_image_ids: [], primary_image_id: null, variants: [] });
+const initialData = (): ProductData => ({ name: '', description: '', specifications: [], useful_info: '', subcategory: '', promo_tag: '', price: '', stock: '1', low_stock_threshold: '5', is_active: true, is_service: false, service_duration_minutes: '60', requires_booking_slot: true, is_preorder: false, preorder_date: '', image: null, images: [], remove_image_ids: [], primary_image_id: null, variants: [] });
 
-export default function Products({ activeStore, stores, products, search, statusFilter, subcategoryFilter, stats, subcategories, billingTier, listingLimit, canUsePromoTags }: Props) {
+export default function Products({ activeStore, stores, products, search, statusFilter, subcategoryFilter, stats, subcategories, billingTier, listingLimit, canUsePromoTags, canUsePreorder }: Props) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [query, setQuery] = useState(search);
@@ -65,6 +66,8 @@ export default function Products({ activeStore, stores, products, search, status
       is_service: Boolean(product.isService),
       service_duration_minutes: String(product.serviceDurationMinutes ?? 60),
       requires_booking_slot: product.requiresBookingSlot ?? true,
+      is_preorder: Boolean(product.isPreorder),
+      preorder_date: product.preorderDate ?? '',
       image: null,
       images: [],
       remove_image_ids: [],
@@ -214,6 +217,16 @@ export default function Products({ activeStore, stores, products, search, status
         <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={form.data.is_service} onChange={(event) => form.setData('is_service', event.target.checked)} /><span><strong>Bookable campus service</strong><small>Allows buyers to request a date and time slot (e.g. tutoring, hair, laundry, repairs).</small></span></label>
         {form.data.is_service && (
           <label className="admin-field">Service duration (minutes)<input type="number" min="5" max="1440" value={form.data.service_duration_minutes} onChange={(e) => form.setData('service_duration_minutes', e.target.value)} /></label>
+        )}
+        {(canUsePreorder ?? billingTier === 'paid') ? (
+          <>
+            <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={form.data.is_preorder} onChange={(event) => form.setData('is_preorder', event.target.checked)} /><span><strong>Pre-order listing</strong><small>Let buyers pre-order before stock arrives and show an expected release date.</small></span></label>
+            {form.data.is_preorder && (
+              <label className="admin-field admin-field--wide">Expected release / fulfillment date<input type="date" value={form.data.preorder_date} onChange={(e) => form.setData('preorder_date', e.target.value)} />{form.errors.preorder_date && <small className="admin-field-error">{form.errors.preorder_date}</small>}</label>
+            )}
+          </>
+        ) : (
+          <div className="seller-listing-notice admin-field--wide"><span><strong>Pre-order listings (Pro feature)</strong><small>Upgrade to Shop Pro to accept pre-orders with release dates.</small></span><button type="button" className="admin-button admin-button--outline" onClick={() => router.get(`/seller-plan?from=seller-admin&store=${encodeURIComponent(activeStore.slug)}`)}>Upgrade</button></div>
         )}
         <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={form.data.is_active} onChange={(event) => form.setData('is_active', event.target.checked)} /><span><strong>Show this product in my store</strong><small>You can pause it later without deleting the listing.</small></span></label>
         <div className="admin-form-actions admin-field--wide"><button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button><button type="submit" className="admin-button admin-button--primary" disabled={form.processing}>{form.processing ? 'Saving…' : editing ? 'Save changes' : 'Add product'}</button></div>

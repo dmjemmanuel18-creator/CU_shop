@@ -89,6 +89,8 @@ class ProductController extends Controller
                 'isService' => (bool) $product->is_service,
                 'serviceDurationMinutes' => $product->service_duration_minutes,
                 'requiresBookingSlot' => (bool) $product->requires_booking_slot,
+                'isPreorder' => (bool) $product->is_preorder,
+                'preorderDate' => $product->preorder_date?->toDateString(),
                 'active' => (bool) $product->is_active,
                 'variants' => $product->variants->map(fn (ProductVariant $variant) => [
                     'id' => (int) $variant->id,
@@ -119,6 +121,7 @@ class ProductController extends Controller
                 'billingTier' => $store->billing_tier,
                 'listingLimit' => app(PlanBenefitService::class)->listingLimit($store),
                 'canUsePromoTags' => app(PlanBenefitService::class)->hasPromoTags($store),
+                'canUsePreorder' => app(PlanBenefitService::class)->hasPreorder($store),
             ],
         ));
     }
@@ -161,6 +164,10 @@ class ProductController extends Controller
                 'is_service' => $request->boolean('is_service', false),
                 'service_duration_minutes' => $request->boolean('is_service') ? ($validated['service_duration_minutes'] ?? 60) : null,
                 'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
+                'is_preorder' => app(PlanBenefitService::class)->hasPreorder($lockedStore) && $request->boolean('is_preorder', false),
+                'preorder_date' => app(PlanBenefitService::class)->hasPreorder($lockedStore) && $request->boolean('is_preorder', false)
+                    ? ($validated['preorder_date'] ?? null)
+                    : null,
             ]);
 
             $this->syncImages($request, $product);
@@ -213,6 +220,10 @@ class ProductController extends Controller
             'is_service' => $request->boolean('is_service', false),
             'service_duration_minutes' => $request->boolean('is_service') ? ($validated['service_duration_minutes'] ?? $product->service_duration_minutes ?? 60) : null,
             'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
+            'is_preorder' => app(PlanBenefitService::class)->hasPreorder($store) ? $request->boolean('is_preorder', false) : $product->is_preorder,
+            'preorder_date' => app(PlanBenefitService::class)->hasPreorder($store)
+                ? ($request->boolean('is_preorder', false) ? ($validated['preorder_date'] ?? null) : null)
+                : $product->preorder_date,
         ]);
 
         $this->syncImages($request, $product, $validated['remove_image_ids'] ?? [], $validated['primary_image_id'] ?? null);
@@ -323,6 +334,8 @@ class ProductController extends Controller
             'is_service' => ['nullable', 'boolean'],
             'service_duration_minutes' => ['nullable', 'integer', 'min:5', 'max:1440'],
             'requires_booking_slot' => ['nullable', 'boolean'],
+            'is_preorder' => ['nullable', app(PlanBenefitService::class)->hasPreorder($store) ? 'boolean' : 'prohibited'],
+            'preorder_date' => ['nullable', app(PlanBenefitService::class)->hasPreorder($store) ? 'date' : 'prohibited'],
             'variants' => ['nullable', 'array', 'max:40'],
             'variants.*.id' => ['nullable', 'integer'],
             'variants.*.name' => ['required', 'string', 'max:120'],

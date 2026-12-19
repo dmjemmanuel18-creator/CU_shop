@@ -36,6 +36,8 @@ interface StandaloneProduct {
   isService?: boolean;
   serviceDurationMinutes?: number | null;
   requiresBookingSlot?: boolean;
+  isPreorder?: boolean;
+  preorderDate?: string | null;
   variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[];
 }
 
@@ -150,6 +152,7 @@ interface SellingIndexProps {
   productStatusFilter: string;
   orderStatusFilter: string;
   listingLimit: number | null;
+  canUsePreorder?: boolean;
   commissionPercentage: number;
   directPlan?: DirectPlanInfo;
   verification?: DirectVerificationInfo;
@@ -186,6 +189,8 @@ type ProductFormData = {
   is_service: boolean;
   service_duration_minutes: string;
   requires_booking_slot: boolean;
+  is_preorder: boolean;
+  preorder_date: string;
   image: File | null;
   images: File[];
   remove_image_ids: number[];
@@ -207,6 +212,8 @@ const emptyProductForm = (defaultCategory: string): ProductFormData => ({
   is_service: false,
   service_duration_minutes: '60',
   requires_booking_slot: true,
+  is_preorder: false,
+  preorder_date: '',
   image: null,
   images: [],
   remove_image_ids: [],
@@ -230,6 +237,7 @@ export default function SellingIndex({
   productStatusFilter,
   orderStatusFilter,
   listingLimit,
+  canUsePreorder,
   commissionPercentage,
   directPlan,
   verification,
@@ -328,6 +336,8 @@ export default function SellingIndex({
       is_service: Boolean(product.isService),
       service_duration_minutes: String(product.serviceDurationMinutes ?? 60),
       requires_booking_slot: product.requiresBookingSlot ?? true,
+      is_preorder: Boolean(product.isPreorder),
+      preorder_date: product.preorderDate ?? '',
       image: null,
       images: [],
       remove_image_ids: [],
@@ -536,7 +546,7 @@ export default function SellingIndex({
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <Link className="admin-button admin-button--primary" href="/seller-plan?mode=direct&from=sell">
-                {isPlusTier ? 'Manage Direct Plus' : `Upgrade to Plus (₦${(directPlan?.plusPrice ?? 2000).toLocaleString('en-NG')}/mo)`}
+                {isPlusTier ? 'Manage Direct Plus' : `Upgrade to Plus (₦${(directPlan?.plusPrice ?? 3000).toLocaleString('en-NG')}/mo)`}
               </Link>
               {!hasShopAccess && (
                 <Link className="admin-button admin-button--outline" href="/seller-plan?mode=shop&from=sell">
@@ -621,6 +631,7 @@ export default function SellingIndex({
                             <td>
                               {product.category}
                               {product.isService && <small className="direct-admin-submeta">Bookable service{product.serviceDurationMinutes ? ` · ${product.serviceDurationMinutes}m` : ''}</small>}
+                              {product.isPreorder && <small className="direct-admin-submeta">Pre-order{product.preorderDate ? ` · ${product.preorderDate}` : ''}</small>}
                             </td>
                             <td><strong>{formatNaira(product.price)}</strong></td>
                             <td>
@@ -808,7 +819,7 @@ export default function SellingIndex({
                   <span>
                     <strong>Direct Plus required for Campus Seller verification</strong>
                     <small>
-                      Upgrade to Direct Plus (₦{(directPlan?.plusPrice ?? 2000).toLocaleString('en-NG')}/mo) to unlock unlimited listings, {formatPercent(directPlan?.plusCommissionPercentage ?? 15)}% split commission, and verify via your @{studentEmailDomains[0] ?? 'stu.cu.edu.ng'} student email or CU student ID for a Verified badge across the marketplace.
+                      Upgrade to Direct Plus (₦{(directPlan?.plusPrice ?? 3000).toLocaleString('en-NG')}/mo) to unlock unlimited listings, {formatPercent(directPlan?.plusCommissionPercentage ?? 15)}% split commission, and verify via your @{studentEmailDomains[0] ?? 'stu.cu.edu.ng'} student email or CU student ID for a Verified badge across the marketplace.
                     </small>
                   </span>
                   <Link className="admin-button admin-button--primary" href="/seller-plan?mode=direct&from=sell">
@@ -1386,6 +1397,41 @@ export default function SellingIndex({
               />
               {productForm.errors.service_duration_minutes && <small className="admin-field-error">{productForm.errors.service_duration_minutes}</small>}
             </label>
+          )}
+
+          {(canUsePreorder ?? isPlusTier) ? (
+            <>
+              <label className="admin-checkbox-field admin-field--wide">
+                <input
+                  type="checkbox"
+                  checked={productForm.data.is_preorder}
+                  onChange={(e) => productForm.setData('is_preorder', e.target.checked)}
+                />
+                <span>
+                  <strong>Pre-order listing</strong>
+                  <small>Let buyers pre-order before stock arrives and show an expected release date.</small>
+                </span>
+              </label>
+              {productForm.data.is_preorder && (
+                <label className="admin-field admin-field--wide">
+                  Expected release / fulfillment date
+                  <input
+                    type="date"
+                    value={productForm.data.preorder_date}
+                    onChange={(e) => productForm.setData('preorder_date', e.target.value)}
+                  />
+                  {productForm.errors.preorder_date && <small className="admin-field-error">{productForm.errors.preorder_date}</small>}
+                </label>
+              )}
+            </>
+          ) : (
+            <div className="seller-listing-notice admin-field--wide">
+              <span>
+                <strong>Pre-order listings (Direct Plus feature)</strong>
+                <small>Upgrade to Direct Plus to accept pre-orders with release dates.</small>
+              </span>
+              <Link className="admin-button admin-button--outline" href="/seller-plan?mode=direct&from=sell">Upgrade</Link>
+            </div>
           )}
 
           <label className="admin-checkbox-field admin-field--wide">

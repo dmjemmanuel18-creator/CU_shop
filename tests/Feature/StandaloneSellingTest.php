@@ -45,7 +45,7 @@ class StandaloneSellingTest extends TestCase
                 ->where('directPlan.tier', 'free')
                 ->where('directPlan.freeListingLimit', 10)
                 ->where('directPlan.plusCommissionPercentage', 15)
-                ->where('directPlan.plusPrice', 2000));
+                ->where('directPlan.plusPrice', 3000));
 
         $this->get('/stores/create')
             ->assertRedirect(route('seller-plan.show', ['from' => 'signup']));
@@ -385,7 +385,7 @@ class StandaloneSellingTest extends TestCase
             'paystack.direct_free_product_limit' => 2,
             'paystack.direct_free_commission_percentage' => 20,
             'paystack.direct_plus_commission_percentage' => 15,
-            'paystack.direct_plus_plan_price' => 2000,
+            'paystack.direct_plus_plan_price' => 3000,
         ]);
 
         $seller = $this->verifiedUser([
@@ -463,7 +463,7 @@ class StandaloneSellingTest extends TestCase
             'paystack.secret_key' => 'paystack-test-secret',
             'paystack.base_url' => 'https://api.paystack.co',
             'paystack.direct_plus_plan_code' => 'PLN_direct_plus_test',
-            'paystack.direct_plus_plan_price' => 2000,
+            'paystack.direct_plus_plan_price' => 3000,
         ]);
 
         Http::fake([
@@ -488,7 +488,7 @@ class StandaloneSellingTest extends TestCase
 
         Http::assertSent(fn (HttpClientRequest $req) => str_ends_with($req->url(), '/transaction/initialize')
             && $req['plan'] === 'PLN_direct_plus_test'
-            && (int) $req['amount'] === 200000
+            && (int) $req['amount'] === 300000
             && ($req['metadata']['seller_plan'] ?? null) === 'direct_plus');
     }
 
@@ -554,5 +554,69 @@ class StandaloneSellingTest extends TestCase
             ->assertOk();
 
         $this->assertSame('confirmed', $booking->refresh()->status);
+    }
+
+    public function test_preorder_listings_are_gated_to_direct_plus_and_shop_pro_and_appear_in_benefits(): void
+    {
+        $benefits = app(\App\Services\PlanBenefitService::class);
+        $this->assertContains('Pre-order listings with release dates', $benefits->summaryBulletsForTier('paid'));
+        $this->assertContains('Standard in-stock listings (pre-orders on Pro)', $benefits->summaryBulletsForTier('basic'));
+        $this->assertContains('Pre-order listings with release dates', $benefits->summaryBulletsForDirectTier('plus'));
+        $this->assertContains('Standard in-stock listings (pre-orders on Plus)', $benefits->summaryBulletsForDirectTier('free'));
+
+        $freeDirect = $this->verifiedUser([
+            'name' => 'Free Direct',
+            'email' => 'free-preorder@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'free',
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($freeDirect)
+            ->post('/sell/products', [
+                'name' => 'Blocked Preorder',
+                'category' => Store::CATEGORIES[0],
+                'price' => 5000,
+                'stock' => 3,
+                'is_active' => true,
+                'is_preorder' => true,
+                'preorder_date' => now()->addDays(10)->toDateString(),
+            ])
+            ->assertSessionHasErrors('is_preorder');
+
+        $plusDirect = $this->verifiedUser([
+            'name' => 'Plus Direct',
+            'email' => 'plus-preorder@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'direct_tier' => 'plus',
+            'direct_paystack_subscription_status' => 'active',
+            'direct_paystack_subscription_next_payment_at' => now()->addMonth(),
+            'password' => 'password123',
+        ]);
+        $releaseDate = now()->addDays(14)->toDateString();
+
+        $this->actingAs($plusDirect)
+            ->post('/sell/products', [
+                'name' => 'Limited Merch Drop',
+                'category' => Store::CATEGORIES[0],
+                'price' => 8500,
+                'stock' => 10,
+                'is_active' => true,
+                'is_preorder' => true,
+                'preorder_date' => $releaseDate,
+            ])
+            ->assertRedirect(route('sell.index'));
+
+        $product = Product::whereNull('store_id')->where('user_id', $plusDirect->id)->firstOrFail();
+        $this->assertTrue((bool) $product->is_preorder);
+        $this->assertSame($releaseDate, $product->preorder_date?->toDateString());
+
+        $this->get("/items/{$product->slug}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('product.isPreorder', true)
+                ->where('product.preorderDate', $releaseDate));
     }
 }

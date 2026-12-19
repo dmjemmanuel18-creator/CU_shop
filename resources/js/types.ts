@@ -111,6 +111,8 @@ export interface ProductPreview {
   isService?: boolean;
   serviceDurationMinutes?: number | null;
   requiresBookingSlot?: boolean;
+  isPreorder?: boolean;
+  preorderDate?: string | null;
   variants?: ProductVariantPreview[];
   store: Pick<StorePreview, 'name' | 'slug' | 'category' | 'verified' | 'billingTier' | 'isStandalone'>;
 }

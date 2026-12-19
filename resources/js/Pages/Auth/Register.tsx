@@ -81,7 +81,7 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
     || Object.values(errors).find(Boolean);
 
   const basicPlan: PlanSummary = sellerPlans?.basic ?? {
-    price: 3500,
+    price: 2500,
     commissionPercentage: 15,
     listingLimit: 10,
     benefits: [
@@ -91,6 +91,7 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
       'Standard product cards (no promo tags)',
       'Standard seller profile (verified badge on Pro)',
       'Standard search & category placement',
+      'Standard in-stock listings (pre-orders on Pro)',
     ],
     available: true,
   };
@@ -104,18 +105,20 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
       `Up to ${noShopPlan.listingLimit} individual item listings`,
       `${formatPercent(noShopPlan.commissionPercentage)}% commission, split between buyer and seller`,
       'Standard seller profile (verified badge on Plus)',
+      'Standard in-stock listings (pre-orders on Plus)',
       'Commission-free contact checkout (WhatsApp / phone)',
       'No monthly fee — upgrade to Direct Plus or a shop anytime',
     ],
     available: true,
   };
   const directPlusPlan: PlanSummary = sellerPlans?.direct?.plus ?? {
-    price: 2000,
+    price: 3000,
     commissionPercentage: 15,
     benefits: [
       'Unlimited individual item listings',
       '15% lower commission, split between buyer and seller',
       'Verified Campus Seller badge (@stu.cu.edu.ng or CU ID)',
+      'Pre-order listings with release dates',
       'Commission-free contact checkout (WhatsApp / phone)',
       'Direct Paystack card & bank transfer payouts',
     ],
@@ -132,6 +135,7 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
       'Featured / Top Vendor badges',
       'Homepage and category boost',
       'Product promo tags',
+      'Pre-order listings with release dates',
       '10% commission, split between buyer and seller',
     ],
     available: true,

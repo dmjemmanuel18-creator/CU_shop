@@ -378,6 +378,8 @@ class MarketplaceController extends Controller
             'stock' => (int) $product->stock,
             'imageUrl' => $product->imageUrl(),
             'isService' => (bool) $product->is_service,
+            'isPreorder' => (bool) $product->is_preorder,
+            'preorderDate' => $product->preorder_date?->toDateString(),
             'store' => $isStandalone ? [
                 'name' => $seller?->name ?? 'Direct seller',
                 'slug' => 'seller-' . ($seller?->id ?? $product->user_id),

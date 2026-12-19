@@ -31,7 +31,7 @@ class AuthController extends Controller
             'checkoutRedirect' => $this->isCheckoutIntended($request),
             'sellerPlans' => [
                 'basic' => [
-                    'price' => (int) config('paystack.basic_plan_price', 3500),
+                    'price' => (int) config('paystack.basic_plan_price', 2500),
                     'commissionPercentage' => $paystack->commissionPercentageForTier('basic'),
                     'listingLimit' => $benefits->basicListingLimit(),
                     'benefits' => $benefits->summaryBulletsForTier('basic'),
@@ -56,7 +56,7 @@ class AuthController extends Controller
                         'available' => true,
                     ],
                     'plus' => [
-                        'price' => (int) config('paystack.direct_plus_plan_price', 2000),
+                        'price' => (int) config('paystack.direct_plus_plan_price', 3000),
                         'commissionPercentage' => $paystack->directCommissionPercentageForTier('plus'),
                         'benefits' => $benefits->summaryBulletsForDirectTier('plus'),
                         'available' => $paystack->isDirectPlusCheckoutAvailable(),

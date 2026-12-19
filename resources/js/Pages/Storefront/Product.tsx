@@ -56,6 +56,8 @@ interface ProductDetailProps {
     isService?: boolean;
     serviceDurationMinutes?: number | null;
     requiresBookingSlot?: boolean;
+    isPreorder?: boolean;
+    preorderDate?: string | null;
     variants?: ProductVariantPreview[];
   };
   reviews?: StorefrontReviewItem[];
@@ -190,6 +192,11 @@ export default function ProductDetail({
 
             <section className="shopfront-product-detail-copy" aria-labelledby="product-detail-title">
               <span className="shopfront-section-kicker">{product.subcategory || store.category}</span>
+              {product.isPreorder && (
+                <span className="promo-tag">
+                  Pre-order{product.preorderDate ? ` · Available ${new Date(`${product.preorderDate}T00:00:00`).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                </span>
+              )}
               {product.promoTag && <span className="promo-tag">{product.promoTag}</span>}
               <h1 id="product-detail-title">{product.name}</h1>
               <p className="shopfront-product-detail-price">{formatNaira(activePrice)}</p>

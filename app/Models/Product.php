@@ -34,6 +34,8 @@ class Product extends Model
         'is_service',
         'service_duration_minutes',
         'requires_booking_slot',
+        'is_preorder',
+        'preorder_date',
         'moderation_status',
         'moderation_reason',
     ];
@@ -50,6 +52,8 @@ class Product extends Model
             'is_service' => 'boolean',
             'service_duration_minutes' => 'integer',
             'requires_booking_slot' => 'boolean',
+            'is_preorder' => 'boolean',
+            'preorder_date' => 'date',
         ];
     }
 

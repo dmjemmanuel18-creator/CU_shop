@@ -52,7 +52,7 @@ class SellerPlanTest extends TestCase
     public function test_signup_exposes_both_paid_tiers_with_configured_prices(): void
     {
         config([
-            'paystack.basic_plan_price' => 3500,
+            'paystack.basic_plan_price' => 2500,
             'paystack.basic_plan_code' => 'PLN_9tlnvxnpbcyd1o0',
             'paystack.pro_plan_price' => 5000,
             'paystack.pro_plan_code' => 'PLN_uitc3v2q8478xkg',
@@ -64,18 +64,18 @@ class SellerPlanTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Auth/Register')
-                ->where('sellerPlans.basic.price', 3500)
+                ->where('sellerPlans.basic.price', 2500)
                 ->where('sellerPlans.basic.commissionPercentage', 18)
-                ->has('sellerPlans.basic.benefits', 6)
+                ->has('sellerPlans.basic.benefits', 7)
                 ->where('sellerPlans.pro.price', 5000)
                 ->where('sellerPlans.pro.commissionPercentage', 12)
-                ->has('sellerPlans.pro.benefits', 6));
+                ->has('sellerPlans.pro.benefits', 7));
     }
 
     public function test_basic_plan_payment_uses_configured_paystack_plan_and_unlocks_shop_creation(): void
     {
         config([
-            'paystack.basic_plan_price' => 3500,
+            'paystack.basic_plan_price' => 2500,
             'paystack.basic_plan_code' => 'PLN_9tlnvxnpbcyd1o0',
             'paystack.pro_plan_price' => 5000,
             'paystack.pro_plan_code' => 'PLN_uitc3v2q8478xkg',
@@ -105,7 +105,7 @@ class SellerPlanTest extends TestCase
 
         Http::assertSent(fn (HttpClientRequest $request) => str_ends_with($request->url(), '/transaction/initialize')
             && $request['plan'] === 'PLN_9tlnvxnpbcyd1o0'
-            && $request['amount'] === 350000
+            && $request['amount'] === 250000
             && ($request['metadata']['seller_plan'] ?? null) === 'basic');
 
         $reference = (string) $seller->fresh()->paystack_pending_plan_reference;
@@ -118,7 +118,7 @@ class SellerPlanTest extends TestCase
                     'status' => 'success',
                     'reference' => $reference,
                     'currency' => 'NGN',
-                    'amount' => 350000,
+                    'amount' => 250000,
                     'plan_object' => ['plan_code' => 'PLN_9tlnvxnpbcyd1o0'],
                     'customer' => ['email' => $seller->email],
                     'metadata' => [
@@ -563,7 +563,7 @@ class SellerPlanTest extends TestCase
         config([
             'paystack.tier_commission_percentages.basic' => 20,
             'paystack.tier_commission_percentages.paid' => 15,
-            'paystack.basic_plan_price' => 3500,
+            'paystack.basic_plan_price' => 2500,
             'paystack.pro_plan_price' => 5000,
         ]);
 
@@ -580,7 +580,7 @@ class SellerPlanTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Auth/SellerPlan')
-                ->where('basicPrice', 3500)
+                ->where('basicPrice', 2500)
                 ->where('proPrice', 5000)
                 ->where('basicCommissionPercentage', 20)
                 ->where('proCommissionPercentage', 15));

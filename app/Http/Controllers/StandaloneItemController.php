@@ -107,6 +107,8 @@ class StandaloneItemController extends Controller
             'isService' => (bool) $product->is_service,
             'serviceDurationMinutes' => $product->service_duration_minutes !== null ? (int) $product->service_duration_minutes : null,
             'requiresBookingSlot' => (bool) $product->requires_booking_slot,
+            'isPreorder' => (bool) $product->is_preorder,
+            'preorderDate' => $product->preorder_date?->toDateString(),
             'variants' => $product->variants->map(fn (ProductVariant $variant) => [
                 'id' => (int) $variant->id,
                 'name' => $variant->name,

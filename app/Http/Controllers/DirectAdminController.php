@@ -153,6 +153,8 @@ class DirectAdminController extends Controller
                 'isService' => (bool) $product->is_service,
                 'serviceDurationMinutes' => $product->service_duration_minutes !== null ? (int) $product->service_duration_minutes : null,
                 'requiresBookingSlot' => (bool) $product->requires_booking_slot,
+                'isPreorder' => (bool) $product->is_preorder,
+                'preorderDate' => $product->preorder_date?->toDateString(),
                 'variants' => $product->variants->map(fn (ProductVariant $variant) => [
                     'id' => (int) $variant->id,
                     'name' => $variant->name,
@@ -177,6 +179,7 @@ class DirectAdminController extends Controller
             'directWorkspace' => $this->workspaceProps($user, $paystack),
             'products' => $products,
             'productStats' => $productStats,
+            'canUsePreorder' => $user->hasActiveDirectPlusPlan() || $user->isAdmin(),
             'search' => $search,
             'productStatusFilter' => $productStatus,
             'categories' => Store::CATEGORIES,
@@ -399,7 +402,7 @@ class DirectAdminController extends Controller
         }
 
         return redirect()->route('seller-plan.show', ['mode' => 'direct', 'from' => 'sell'])
-            ->with('status', 'Upgrade to Direct Plus (₦' . number_format((int) config('paystack.direct_plus_plan_price', 2000)) . '/mo) to unlock the dedicated Direct Plus Seller Admin workspace.');
+            ->with('status', 'Upgrade to Direct Plus (₦' . number_format((int) config('paystack.direct_plus_plan_price', 3000)) . '/mo) to unlock the dedicated Direct Plus Seller Admin workspace.');
     }
 
     /**
@@ -422,7 +425,7 @@ class DirectAdminController extends Controller
             'commissionPercentage' => $paystack->noShopCommissionPercentage($user),
             'freeCommissionPercentage' => $paystack->directCommissionPercentageForTier('free'),
             'freeListingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
-            'plusPrice' => (int) config('paystack.direct_plus_plan_price', 2000),
+            'plusPrice' => (int) config('paystack.direct_plus_plan_price', 3000),
             'productsCount' => $productsCount,
             'ordersCount' => $ordersCount,
             'verified' => $user->isDirectVerified(),

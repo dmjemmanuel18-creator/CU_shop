@@ -24,7 +24,7 @@ class SellingOptionsController extends Controller
             'directFreeListingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
             'directFreeCommissionPercentage' => (float) config('paystack.direct_free_commission_percentage', 20),
             'directPlusCommissionPercentage' => (float) config('paystack.direct_plus_commission_percentage', 15),
-            'directPlusPrice' => (int) config('paystack.direct_plus_plan_price', 2000),
+            'directPlusPrice' => (int) config('paystack.direct_plus_plan_price', 3000),
         ]);
     }
 

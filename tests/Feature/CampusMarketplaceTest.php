@@ -59,7 +59,7 @@ class CampusMarketplaceTest extends TestCase
         ])->assertForbidden();
 
         config([
-            'paystack.basic_plan_price' => 3500,
+            'paystack.basic_plan_price' => 2500,
             'paystack.basic_plan_code' => 'PLN_9tlnvxnpbcyd1o0',
             'paystack.secret_key' => 'paystack-test-secret',
             'paystack.base_url' => 'https://api.paystack.co',
@@ -82,7 +82,7 @@ class CampusMarketplaceTest extends TestCase
                     'status' => 'success',
                     'reference' => $reference,
                     'currency' => 'NGN',
-                    'amount' => 350000,
+                    'amount' => 250000,
                     'plan_object' => ['plan_code' => 'PLN_9tlnvxnpbcyd1o0'],
                     'customer' => ['email' => $jordan->email],
                     'metadata' => ['seller_plan' => 'basic', 'seller_user_id' => $jordan->id, 'source' => 'signup'],

@@ -94,6 +94,8 @@ class LandingController extends Controller
                     'stock' => (int) $product->stock,
                     'imageUrl' => $product->imageUrl(),
                     'promoTag' => $isStandalone ? null : $product->promo_tag,
+                    'isPreorder' => (bool) $product->is_preorder,
+                    'preorderDate' => $product->preorder_date?->toDateString(),
                     'store' => $isStandalone ? [
                         'name' => ($seller?->name ?? 'Direct seller') . ($product->store !== null ? ' · Direct seller' : ''),
                         'slug' => 'seller-' . ($seller?->id ?? $product->user_id),
