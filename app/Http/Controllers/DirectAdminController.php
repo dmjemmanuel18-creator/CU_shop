@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
+use App\Models\ServiceBooking;
 use App\Models\Store;
 use App\Models\StoreVerificationRequest;
 use App\Models\User;
@@ -149,6 +150,9 @@ class DirectAdminController extends Controller
                     'isPrimary' => (bool) $img->is_primary,
                 ])->values(),
                 'active' => (bool) $product->is_active,
+                'isService' => (bool) $product->is_service,
+                'serviceDurationMinutes' => $product->service_duration_minutes !== null ? (int) $product->service_duration_minutes : null,
+                'requiresBookingSlot' => (bool) $product->requires_booking_slot,
                 'variants' => $product->variants->map(fn (ProductVariant $variant) => [
                     'id' => (int) $variant->id,
                     'name' => $variant->name,
@@ -238,10 +242,32 @@ class DirectAdminController extends Controller
             'completed' => (clone $ordersBase)->where('status', 'completed')->count(),
         ];
 
+        $bookings = ServiceBooking::with('product:id,name,service_duration_minutes')
+            ->whereNull('store_id')
+            ->where('seller_user_id', $user->id)
+            ->latest()
+            ->take(30)
+            ->get()
+            ->map(fn (ServiceBooking $b) => [
+                'id' => (int) $b->id,
+                'productName' => $b->product?->name ?? 'Service',
+                'durationMinutes' => $b->product?->service_duration_minutes !== null ? (int) $b->product->service_duration_minutes : null,
+                'buyerName' => $b->buyer_name,
+                'buyerPhone' => $b->buyer_phone,
+                'buyerEmail' => $b->buyer_email,
+                'scheduledDate' => $b->scheduled_date?->toDateString(),
+                'timeSlot' => $b->time_slot,
+                'locationNote' => $b->location_note,
+                'customRequirements' => $b->custom_requirements,
+                'status' => $b->status,
+                'sellerNote' => $b->seller_note,
+            ])->values();
+
         return Inertia::render('DirectAdmin/Workspace', [
             'section' => 'orders',
             'directWorkspace' => $this->workspaceProps($user, $paystack),
             'orders' => $orders,
+            'bookings' => $bookings,
             'orderStats' => $orderStats,
             'search' => $search,
             'orderStatusFilter' => $orderStatus,

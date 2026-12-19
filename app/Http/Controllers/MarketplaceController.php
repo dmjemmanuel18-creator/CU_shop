@@ -377,7 +377,7 @@ class MarketplaceController extends Controller
             'price' => (float) $product->price,
             'stock' => (int) $product->stock,
             'imageUrl' => $product->imageUrl(),
-            'isService' => $isStandalone ? false : (bool) $product->is_service,
+            'isService' => (bool) $product->is_service,
             'store' => $isStandalone ? [
                 'name' => $seller?->name ?? 'Direct seller',
                 'slug' => 'seller-' . ($seller?->id ?? $product->user_id),

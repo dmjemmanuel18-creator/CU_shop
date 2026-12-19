@@ -13,6 +13,7 @@ class ServiceBooking extends Model
     protected $fillable = [
         'order_id',
         'store_id',
+        'seller_user_id',
         'product_id',
         'user_id',
         'buyer_name',
@@ -41,6 +42,11 @@ class ServiceBooking extends Model
     public function store(): BelongsTo
     {
         return $this->belongsTo(Store::class);
+    }
+
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'seller_user_id');
     }
 
     public function product(): BelongsTo

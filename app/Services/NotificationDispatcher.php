@@ -483,14 +483,16 @@ class NotificationDispatcher
 
     public function notifyBookingCreated(ServiceBooking $booking): void
     {
-        $booking->loadMissing(['store.user', 'product']);
-        $seller = $booking->store?->user;
+        $booking->loadMissing(['store.user', 'seller', 'product']);
+        $seller = $booking->store?->user ?? $booking->seller;
         if (! $seller) {
             return;
         }
 
         $dateStr = $booking->scheduled_date?->format('M j, Y') ?? '';
-        $actionUrl = route('seller-admin.bookings.index', ['store' => $booking->store->slug]);
+        $actionUrl = $booking->store
+            ? route('seller-admin.bookings.index', ['store' => $booking->store->slug])
+            : ($seller->hasActiveDirectPlusPlan() ? route('direct-admin.orders') : route('sell.index'));
         $this->createInAppNotification(
             user: $seller,
             type: 'booking.requested',
@@ -519,17 +521,18 @@ class NotificationDispatcher
 
     public function notifyBookingStatus(ServiceBooking $booking): void
     {
-        $booking->loadMissing(['store', 'product', 'user']);
+        $booking->loadMissing(['store', 'seller', 'product', 'user']);
         $dateStr = $booking->scheduled_date?->format('M j, Y') ?? '';
         $recipientEmail = $booking->buyer_email ?: $booking->user?->email;
         $statusLabel = ucfirst($booking->status);
+        $providerName = $booking->store?->name ?? $booking->seller?->name ?? 'Seller';
 
         if ($booking->user) {
             $this->createInAppNotification(
                 user: $booking->user,
                 type: 'booking.updated',
                 title: "Booking {$statusLabel}: {$booking->product?->name}",
-                body: "{$booking->store?->name} updated your slot ({$dateStr} · {$booking->time_slot}).",
+                body: "{$providerName} updated your slot ({$dateStr} · {$booking->time_slot}).",
                 actionUrl: route('orders.index'),
             );
         }
@@ -543,7 +546,7 @@ class NotificationDispatcher
                 subject: "Service booking {$statusLabel}: {$booking->product?->name}",
                 headline: "Your booking status is now {$statusLabel}",
                 lines: array_values(array_filter([
-                    "Shop: {$booking->store?->name}",
+                    "Seller: {$providerName}",
                     "Slot: {$dateStr} · {$booking->time_slot}",
                     $booking->seller_note ? "Note: {$booking->seller_note}" : null,
                 ])),

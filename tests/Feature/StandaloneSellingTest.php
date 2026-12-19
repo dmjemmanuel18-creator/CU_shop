@@ -491,4 +491,68 @@ class StandaloneSellingTest extends TestCase
             && (int) $req['amount'] === 200000
             && ($req['metadata']['seller_plan'] ?? null) === 'direct_plus');
     }
+
+    public function test_direct_seller_can_list_bookable_service_and_manage_bookings(): void
+    {
+        $seller = $this->verifiedUser([
+            'name' => 'Direct Tutor',
+            'email' => 'direct-tutor@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'whatsapp_number' => '+2348088881111',
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($seller)
+            ->post('/sell/products', [
+                'name' => 'Calculus Tutoring Session',
+                'category' => Store::CATEGORIES[0],
+                'price' => 3000,
+                'stock' => 5,
+                'is_active' => true,
+                'is_service' => true,
+                'service_duration_minutes' => 90,
+                'requires_booking_slot' => true,
+            ])
+            ->assertRedirect(route('sell.index'));
+
+        $product = Product::whereNull('store_id')->where('user_id', $seller->id)->firstOrFail();
+        $this->assertTrue((bool) $product->is_service);
+        $this->assertSame(90, (int) $product->service_duration_minutes);
+        $this->assertTrue((bool) $product->requires_booking_slot);
+
+        $this->get("/items/{$product->slug}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('product.isService', true)
+                ->where('product.serviceDurationMinutes', 90));
+
+        $buyer = $this->verifiedUser([
+            'name' => 'Service Buyer',
+            'email' => 'service-buyer@cushop.edu',
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($buyer)
+            ->postJson("/items/{$product->slug}/bookings", [
+                'buyer_name' => 'Service Buyer',
+                'buyer_phone' => '+2348077771111',
+                'scheduled_date' => now()->addDays(2)->toDateString(),
+                'time_slot' => '02:00 PM',
+                'location_note' => 'CLR Hall',
+                'custom_requirements' => 'Derivatives review',
+            ])
+            ->assertCreated();
+
+        $booking = \App\Models\ServiceBooking::where('product_id', $product->id)->firstOrFail();
+        $this->assertNull($booking->store_id);
+        $this->assertSame($seller->id, (int) $booking->seller_user_id);
+        $this->assertSame('requested', $booking->status);
+
+        $this->actingAs($seller)
+            ->patchJson("/sell/bookings/{$booking->id}/status", ['status' => 'confirmed'])
+            ->assertOk();
+
+        $this->assertSame('confirmed', $booking->refresh()->status);
+    }
 }

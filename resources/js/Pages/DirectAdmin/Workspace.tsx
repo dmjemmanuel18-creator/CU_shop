@@ -33,7 +33,25 @@ interface DirectProduct {
   imageUrl: string | null;
   images?: GalleryImage[];
   active: boolean;
+  isService?: boolean;
+  serviceDurationMinutes?: number | null;
+  requiresBookingSlot?: boolean;
   variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[];
+}
+
+interface DirectBooking {
+  id: number;
+  productName: string;
+  durationMinutes: number | null;
+  buyerName: string;
+  buyerPhone: string;
+  buyerEmail: string | null;
+  scheduledDate: string | null;
+  timeSlot: string;
+  locationNote: string | null;
+  customRequirements: string | null;
+  status: 'requested' | 'confirmed' | 'completed' | 'cancelled' | string;
+  sellerNote: string | null;
 }
 
 interface DirectOrder {
@@ -152,6 +170,7 @@ interface Props {
   products?: PaginatedData<DirectProduct>;
   productStats?: { total: number; active: number; outOfStock: number };
   orders?: PaginatedData<DirectOrder>;
+  bookings?: DirectBooking[];
   orderStats?: { total: number; pending: number; completed: number };
   search?: string;
   productStatusFilter?: string;
@@ -175,6 +194,9 @@ type ProductFormData = {
   stock: string;
   low_stock_threshold: string;
   is_active: boolean;
+  is_service: boolean;
+  service_duration_minutes: string;
+  requires_booking_slot: boolean;
   image: File | null;
   images: File[];
   remove_image_ids: number[];
@@ -193,6 +215,9 @@ const emptyProductForm = (defaultCategory: string): ProductFormData => ({
   stock: '1',
   low_stock_threshold: '5',
   is_active: true,
+  is_service: false,
+  service_duration_minutes: '60',
+  requires_booking_slot: true,
   image: null,
   images: [],
   remove_image_ids: [],
@@ -230,6 +255,7 @@ export default function Workspace({
   products,
   productStats,
   orders,
+  bookings = [],
   orderStats,
   search = '',
   productStatusFilter = 'all',
@@ -304,6 +330,9 @@ export default function Workspace({
       stock: String(product.stock),
       low_stock_threshold: String(product.lowStockThreshold ?? 5),
       is_active: product.active,
+      is_service: Boolean(product.isService),
+      service_duration_minutes: String(product.serviceDurationMinutes ?? 60),
+      requires_booking_slot: product.requiresBookingSlot ?? true,
       image: null,
       images: [],
       remove_image_ids: [],
@@ -638,7 +667,10 @@ export default function Workspace({
                               </span>
                             </div>
                           </td>
-                          <td>{product.category}</td>
+                          <td>
+                            {product.category}
+                            {product.isService && <small className="direct-admin-submeta">Bookable service{product.serviceDurationMinutes ? ` · ${product.serviceDurationMinutes}m` : ''}</small>}
+                          </td>
                           <td><strong>{formatNaira(product.price)}</strong></td>
                           <td>{product.stock}</td>
                           <td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--pending'}`}>{product.active ? 'Active' : 'Paused'}</span></td>
@@ -775,6 +807,66 @@ export default function Workspace({
               </div>
             )}
           </section>
+
+          {bookings.length > 0 && (
+            <section className="admin-panel" style={{ marginTop: 18 }}>
+              <div className="admin-section-heading">
+                <div>
+                  <span className="admin-eyebrow">BOOKABLE SERVICES</span>
+                  <h2>Service bookings ({bookings.length})</h2>
+                </div>
+              </div>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <caption className="sr-only">Direct service bookings</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Service</th>
+                      <th scope="col">Buyer</th>
+                      <th scope="col">Requested slot</th>
+                      <th scope="col">Location / Notes</th>
+                      <th scope="col" className="is-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bookings.map((booking) => (
+                      <tr key={booking.id}>
+                        <td>
+                          <strong>{booking.productName}</strong>
+                          {booking.durationMinutes && <small>{booking.durationMinutes} mins</small>}
+                        </td>
+                        <td>
+                          <strong>{booking.buyerName}</strong>
+                          <small>{booking.buyerPhone}</small>
+                        </td>
+                        <td>
+                          <strong>{booking.scheduledDate || 'TBD'}</strong>
+                          <small>{booking.timeSlot}</small>
+                        </td>
+                        <td>
+                          <span>{booking.locationNote || '—'}</span>
+                          {booking.customRequirements && <small>{booking.customRequirements}</small>}
+                        </td>
+                        <td className="is-right">
+                          <select
+                            className="admin-table-select"
+                            aria-label={`Update booking status for ${booking.buyerName}`}
+                            value={booking.status}
+                            onChange={(e) => router.patch(`/sell/bookings/${booking.id}/status`, { status: e.target.value }, { preserveScroll: true })}
+                          >
+                            <option value="requested">Requested</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </>
       )}
 
@@ -1101,6 +1193,17 @@ export default function Workspace({
             Primary photo
             <input type="file" accept="image/*" onChange={(e) => productForm.setData('image', e.target.files?.[0] ?? null)} />
           </label>
+          <label className="admin-checkbox-field admin-field--wide">
+            <input type="checkbox" checked={productForm.data.is_service} onChange={(e) => productForm.setData('is_service', e.target.checked)} />
+            <span><strong>Bookable campus service</strong><small>Allows buyers to request a date and time slot (e.g. tutoring, hair, laundry, repairs).</small></span>
+          </label>
+          {productForm.data.is_service && (
+            <label className="admin-field">
+              Service duration (minutes)
+              <input type="number" min="5" max="1440" value={productForm.data.service_duration_minutes} onChange={(e) => productForm.setData('service_duration_minutes', e.target.value)} />
+              {productForm.errors.service_duration_minutes && <small className="admin-field-error">{productForm.errors.service_duration_minutes}</small>}
+            </label>
+          )}
           <label className="admin-checkbox-field admin-field--wide">
             <input type="checkbox" checked={productForm.data.is_active} onChange={(e) => productForm.setData('is_active', e.target.checked)} />
             <span><strong>Active on marketplace</strong><small>Pause anytime without deleting the listing.</small></span>

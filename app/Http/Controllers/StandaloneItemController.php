@@ -7,6 +7,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Review;
+use App\Models\ServiceBooking;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
@@ -26,6 +27,49 @@ use Throwable;
 
 class StandaloneItemController extends Controller
 {
+    public function createBooking(
+        Request $request,
+        string $productSlug,
+        NotificationDispatcher $notifications,
+    ): JsonResponse|RedirectResponse {
+        $product = $this->findActiveProduct($productSlug);
+        $seller = $product->resolveSeller();
+        abort_unless($seller !== null && $product->is_service, 404);
+
+        $validated = $request->validate([
+            'buyer_name' => ['required', 'string', 'max:120'],
+            'buyer_phone' => ['required', 'string', 'max:30'],
+            'buyer_email' => ['nullable', 'email', 'max:255'],
+            'scheduled_date' => ['required', 'date', 'after_or_equal:today'],
+            'time_slot' => ['required', 'string', 'max:60'],
+            'location_note' => ['nullable', 'string', 'max:200'],
+            'custom_requirements' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $booking = ServiceBooking::create([
+            'store_id' => $product->store_id,
+            'seller_user_id' => $seller->id,
+            'product_id' => $product->id,
+            'user_id' => $request->user()?->id,
+            'buyer_name' => $validated['buyer_name'],
+            'buyer_phone' => $validated['buyer_phone'],
+            'buyer_email' => $validated['buyer_email'] ?? $request->user()?->email,
+            'scheduled_date' => $validated['scheduled_date'],
+            'time_slot' => $validated['time_slot'],
+            'location_note' => $validated['location_note'] ?? null,
+            'custom_requirements' => $validated['custom_requirements'] ?? null,
+            'status' => 'requested',
+        ]);
+
+        $notifications->notifyBookingCreated($booking);
+
+        if ($request->expectsJson()) {
+            return response()->json(['booking' => $booking], 201);
+        }
+
+        return back()->with('status', "Booking request submitted for {$validated['scheduled_date']} ({$validated['time_slot']}).");
+    }
+
     public function show(Request $request, string $productSlug, PaystackService $paystack): JsonResponse|InertiaResponse
     {
         $product = $this->findActiveProduct($productSlug);
@@ -60,9 +104,9 @@ class StandaloneItemController extends Controller
             'stock' => (int) $product->stock,
             'imageUrl' => $product->imageUrl(),
             'galleryUrls' => $product->galleryUrls(),
-            'isService' => false,
-            'serviceDurationMinutes' => null,
-            'requiresBookingSlot' => false,
+            'isService' => (bool) $product->is_service,
+            'serviceDurationMinutes' => $product->service_duration_minutes !== null ? (int) $product->service_duration_minutes : null,
+            'requiresBookingSlot' => (bool) $product->requires_booking_slot,
             'variants' => $product->variants->map(fn (ProductVariant $variant) => [
                 'id' => (int) $variant->id,
                 'name' => $variant->name,

@@ -139,7 +139,10 @@ export default function ProductDetail({
 
   function submitBooking(event: FormEvent) {
     event.preventDefault();
-    router.post(`/${encodeURIComponent(store.slug)}/products/${product.id}/bookings`, {
+    const bookingUrl = store.isStandalone
+      ? `/items/${encodeURIComponent(product.slug)}/bookings`
+      : `/${encodeURIComponent(store.slug)}/products/${product.id}/bookings`;
+    router.post(bookingUrl, {
       buyer_name: bookingName,
       buyer_phone: bookingPhone,
       scheduled_date: bookingDate,

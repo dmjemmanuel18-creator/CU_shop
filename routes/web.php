@@ -153,6 +153,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/products/{product}/active', [StandaloneSellingController::class, 'toggleProduct'])->name('products.active');
         Route::delete('/products/{product}', [StandaloneSellingController::class, 'destroyProduct'])->name('products.destroy');
         Route::patch('/orders/{order}/status', [StandaloneSellingController::class, 'updateOrderStatus'])->name('orders.status');
+        Route::patch('/bookings/{booking}/status', [StandaloneSellingController::class, 'updateBookingStatus'])->name('bookings.status');
     });
 
     Route::prefix('direct-admin')->name('direct-admin.')->group(function () {
@@ -352,6 +353,8 @@ Route::get('/items/{productSlug}/checkout', [StandaloneItemController::class, 'c
 Route::post('/items/{productSlug}/orders', [StandaloneItemController::class, 'placeOrder'])
     ->middleware(['auth', 'verified'])
     ->name('items.orders.store');
+Route::post('/items/{productSlug}/bookings', [StandaloneItemController::class, 'createBooking'])
+    ->name('items.bookings.store');
 Route::post('/items/{productSlug}/reviews', [StandaloneItemController::class, 'storeReview'])
     ->middleware(['auth', 'verified', 'throttle:10,1'])
     ->name('items.reviews.store');

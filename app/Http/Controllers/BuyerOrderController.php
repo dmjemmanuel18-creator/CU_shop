@@ -68,14 +68,14 @@ class BuyerOrderController extends Controller
             ])->values(),
         ]);
 
-        $bookings = ServiceBooking::with(['store:id,name,slug', 'product:id,name'])
+        $bookings = ServiceBooking::with(['store:id,name,slug', 'seller:id,name', 'product:id,name'])
             ->where('user_id', $user->id)
             ->latest()
             ->take(20)
             ->get()
             ->map(fn (ServiceBooking $b) => [
                 'id' => (int) $b->id,
-                'storeName' => $b->store?->name ?? 'Shop',
+                'storeName' => $b->store?->name ?? $b->seller?->name ?? 'Direct seller',
                 'storeSlug' => $b->store?->slug ?? '',
                 'productName' => $b->product?->name ?? 'Service',
                 'scheduledDate' => $b->scheduled_date?->toDateString(),

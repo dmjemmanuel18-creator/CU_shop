@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
+use App\Models\ServiceBooking;
 use App\Models\Store;
 use App\Models\StoreVerificationRequest;
 use App\Models\User;
@@ -99,6 +100,9 @@ class StandaloneSellingController extends Controller
                     'isPrimary' => (bool) $img->is_primary,
                 ])->values(),
                 'active' => (bool) $product->is_active,
+                'isService' => (bool) $product->is_service,
+                'serviceDurationMinutes' => $product->service_duration_minutes !== null ? (int) $product->service_duration_minutes : null,
+                'requiresBookingSlot' => (bool) $product->requires_booking_slot,
                 'variants' => $product->variants->map(fn (ProductVariant $variant) => [
                     'id' => (int) $variant->id,
                     'name' => $variant->name,
@@ -177,9 +181,31 @@ class StandaloneSellingController extends Controller
             ->latest()
             ->first();
 
+        $bookings = ServiceBooking::with('product:id,name,service_duration_minutes')
+            ->whereNull('store_id')
+            ->where('seller_user_id', $user->id)
+            ->latest()
+            ->take(30)
+            ->get()
+            ->map(fn (ServiceBooking $b) => [
+                'id' => (int) $b->id,
+                'productName' => $b->product?->name ?? 'Service',
+                'durationMinutes' => $b->product?->service_duration_minutes !== null ? (int) $b->product->service_duration_minutes : null,
+                'buyerName' => $b->buyer_name,
+                'buyerPhone' => $b->buyer_phone,
+                'buyerEmail' => $b->buyer_email,
+                'scheduledDate' => $b->scheduled_date?->toDateString(),
+                'timeSlot' => $b->time_slot,
+                'locationNote' => $b->location_note,
+                'customRequirements' => $b->custom_requirements,
+                'status' => $b->status,
+                'sellerNote' => $b->seller_note,
+            ])->values();
+
         return Inertia::render('Selling/Index', [
             'products' => $products,
             'orders' => $orders,
+            'bookings' => $bookings,
             'totalProductsCount' => $totalProductsCount,
             'search' => $search,
             'productStatusFilter' => $productStatus,
@@ -468,6 +494,9 @@ class StandaloneSellingController extends Controller
                 'low_stock_threshold' => (int) ($validated['low_stock_threshold'] ?? 5),
                 'image_path' => $imagePath,
                 'is_active' => $request->boolean('is_active', true),
+                'is_service' => $request->boolean('is_service', false),
+                'service_duration_minutes' => $request->boolean('is_service') ? ($validated['service_duration_minutes'] ?? 60) : null,
+                'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
             ]);
 
             $this->syncImages($request, $product);
@@ -511,6 +540,9 @@ class StandaloneSellingController extends Controller
             'low_stock_threshold' => (int) ($validated['low_stock_threshold'] ?? $product->low_stock_threshold ?? 5),
             'image_path' => $imagePath,
             'is_active' => $request->boolean('is_active'),
+            'is_service' => $request->boolean('is_service', false),
+            'service_duration_minutes' => $request->boolean('is_service') ? ($validated['service_duration_minutes'] ?? $product->service_duration_minutes ?? 60) : null,
+            'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
         ]);
 
         $this->syncImages($request, $product, $validated['remove_image_ids'] ?? [], $validated['primary_image_id'] ?? null);
@@ -602,6 +634,32 @@ class StandaloneSellingController extends Controller
         return response()->json(['status' => $order->status]);
     }
 
+    public function updateBookingStatus(
+        Request $request,
+        ServiceBooking $booking,
+        NotificationDispatcher $notifications,
+    ): RedirectResponse|JsonResponse {
+        abort_unless($booking->store_id === null && (int) $booking->seller_user_id === (int) $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(['requested', 'confirmed', 'completed', 'cancelled'])],
+            'seller_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $booking->update([
+            'status' => $validated['status'],
+            'seller_note' => array_key_exists('seller_note', $validated) ? $validated['seller_note'] : $booking->seller_note,
+        ]);
+
+        $notifications->notifyBookingStatus($booking);
+
+        if (! $request->expectsJson()) {
+            return $this->redirectAfterMutation($request, "Booking updated to {$booking->status}.");
+        }
+
+        return response()->json(['booking' => $booking]);
+    }
+
     private function authorizeStandaloneProduct(Request $request, Product $product): void
     {
         $user = $request->user();
@@ -641,6 +699,9 @@ class StandaloneSellingController extends Controller
             'remove_image_ids.*' => ['integer'],
             'primary_image_id' => ['nullable', 'integer'],
             'is_active' => ['nullable', 'boolean'],
+            'is_service' => ['nullable', 'boolean'],
+            'service_duration_minutes' => ['nullable', 'integer', 'min:5', 'max:1440'],
+            'requires_booking_slot' => ['nullable', 'boolean'],
             'variants' => ['nullable', 'array', 'max:40'],
             'variants.*.id' => ['nullable', 'integer'],
             'variants.*.name' => ['required', 'string', 'max:120'],
