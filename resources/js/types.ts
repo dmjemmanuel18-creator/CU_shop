@@ -41,6 +41,7 @@ export interface SharedProps extends InertiaPageProps {
     status: string | null;
     provisionedCredentials?: ProvisionedCredentialsFlash | null;
   };
+  siteReviewSummary?: { count: number; average: number };
   errors?: Record<string, string | string[]>;
 }
 

@@ -4,6 +4,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import type { SharedProps } from '../types';
 import Icon from './Icon';
 import NotificationBell from './NotificationBell';
+import FooterSiteReview from './FooterSiteReview';
 import { useCampusCart } from '../lib/cart';
 import { elementCss, type ElementAppearance } from '../lib/storefrontElements';
 
@@ -508,6 +509,9 @@ export default function SiteLayout({ title, headerVariant, children, description
               <span>Powered by <Link href="/">Campus Store</Link></span>
             </div>
           </div>
+          <div className="section-shell footer-storefront-review-wrap">
+            <FooterSiteReview variant="compact" pagePath={pathname} />
+          </div>
         </footer>
       ) : headerVariant === 'auth' ? (
         <footer className="site-footer site-footer--compact">
@@ -523,6 +527,9 @@ export default function SiteLayout({ title, headerVariant, children, description
               <Link className={isActivePath('/refund-policy') ? 'is-current' : undefined} aria-current={isActivePath('/refund-policy') ? 'page' : undefined} href="/refund-policy">Refund policy</Link>
             </nav>
             <span className="footer-pill">₦ NGN · Campus Marketplace</span>
+          </div>
+          <div className="footer-shell footer-compact-review-wrap">
+            <FooterSiteReview variant="compact" pagePath={pathname} />
           </div>
         </footer>
       ) : isUtilityFooter ? (
@@ -562,6 +569,7 @@ export default function SiteLayout({ title, headerVariant, children, description
                 <span>₦ NGN</span>
               </div>
             </div>
+            <FooterSiteReview variant="compact" pagePath={pathname} />
           </div>
         </footer>
       ) : (
@@ -665,6 +673,8 @@ export default function SiteLayout({ title, headerVariant, children, description
                 </div>
               </div>
             </div>
+
+            <FooterSiteReview variant="full" pagePath={pathname} />
 
             <div className="footer-bottom">
               <p>© {currentYear} Campus Store · Made for campus life at Covenant University, Ota, Ogun State.</p>

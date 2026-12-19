@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\SiteReview;
 use App\Models\UserNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -85,6 +87,19 @@ class HandleInertiaRequests extends Middleware
                         'createdAt' => $n->created_at?->toIso8601String(),
                     ])->values(),
             ] : ['unreadCount' => 0, 'recent' => []],
+            'siteReviewSummary' => fn () => Schema::hasTable('site_reviews')
+                ? (function () {
+                    $stats = SiteReview::query()
+                        ->where('status', 'published')
+                        ->selectRaw('COUNT(*) as review_count, COALESCE(AVG(rating), 0) as avg_rating')
+                        ->first();
+
+                    return [
+                        'count' => (int) ($stats->review_count ?? 0),
+                        'average' => round((float) ($stats->avg_rating ?? 0), 1),
+                    ];
+                })()
+                : ['count' => 0, 'average' => 0],
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
                 'provisionedCredentials' => fn () => $request->session()->get('provisionedCredentials'),

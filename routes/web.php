@@ -43,6 +43,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SellerPlanController;
 use App\Http\Controllers\SellingOptionsController;
+use App\Http\Controllers\SiteReviewController;
 use App\Http\Controllers\StandaloneItemController;
 use App\Http\Controllers\StandaloneSellingController;
 use App\Http\Controllers\StorefrontController;
@@ -60,6 +61,10 @@ Route::post('/cart/checkout-multi', [CartApiController::class, 'checkoutMulti'])
     ->name('cart.checkout-multi');
 Route::get('/checkout-groups/{groupId}', [CartApiController::class, 'showGroup'])->name('checkout-groups.show');
 Route::post('/checkout-groups/{groupId}/orders/{orderNumber}/pay', [CartApiController::class, 'startGroupOrderPayment'])->name('checkout-groups.pay');
+Route::post('/site-reviews', [SiteReviewController::class, 'store'])
+    ->middleware('throttle:6,1')
+    ->name('site-reviews.store');
+
 Route::get('/terms', [LegalController::class, 'terms'])->name('legal.terms');
 Route::get('/privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
 Route::get('/refund-policy', [LegalController::class, 'refundPolicy'])->name('legal.refund-policy');
