@@ -10,6 +10,7 @@ use App\Services\PaystackService;
 use App\Services\PlanBenefitService;
 use App\Support\SellerAdminContext;
 use App\Support\StorefrontLayout;
+use App\Support\UploadLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -277,7 +278,7 @@ class StoreSettingsController extends Controller
                 'prepTimes' => Store::PREP_TIMES,
                 'documentTypes' => StoreVerificationRequest::DOCUMENT_TYPES,
                 'studentEmailDomains' => config('campus.student_email_domains', ['stu.cu.edu.ng']),
-                'verification' => [
+                'verification' => array_merge([
                     'billingTier' => $store->billing_tier,
                     'eligible' => app(PlanBenefitService::class)->hasShopVerification($store),
                     'status' => $store->verification_status,
@@ -291,7 +292,7 @@ class StoreSettingsController extends Controller
                         'reviewNote' => $latestVerification->review_note,
                         'createdAt' => $latestVerification->created_at?->toIso8601String(),
                     ] : null,
-                ],
+                ], UploadLimits::verificationProps()),
                 'settings' => [
                     'name' => $store->name,
                     'whatsappNumber' => $store->whatsapp_number,

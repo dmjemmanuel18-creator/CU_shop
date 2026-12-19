@@ -62,40 +62,17 @@ type AdminStoreRow = {
   } | null;
 };
 
-type VerificationRow = {
-  id: number;
-  storeId: number;
-  storeName: string;
-  storeSlug: string;
-  userName: string;
-  userEmail: string;
-  method: string;
-  status: string;
-  studentEmail: string | null;
-  documentType: string | null;
-  matricNumber: string | null;
-  reviewNote: string | null;
-  hasDocument: boolean;
-  hasSelfie: boolean;
-};
-
 type UserOption = { id: number; name: string; email: string; role: string };
-type StoreOption = { id: number; name: string; slug: string };
 
 type Props = {
   badges: AdminBadges;
   search: string;
   verificationFilter: string;
   statusFilter: string;
-  vrSearch: string;
-  vrStatusFilter: string;
-  vrMethodFilter: string;
   categories: string[];
   campusZones: string[];
   businessTypes: Record<string, string>;
   userOptions: UserOption[];
-  storeOptions: StoreOption[];
-  verificationRequests: PaginatedData<VerificationRow>;
   stores: PaginatedData<AdminStoreRow>;
 };
 
@@ -110,24 +87,16 @@ export default function Stores({
   search,
   verificationFilter,
   statusFilter,
-  vrSearch,
-  vrStatusFilter,
-  vrMethodFilter,
   categories,
   campusZones,
   businessTypes,
   userOptions,
-  storeOptions,
-  verificationRequests,
 }: Props) {
   const [query, setQuery] = useState(search);
-  const [vrQuery, setVrQuery] = useState(vrSearch);
   const [modal, setModal] = useState<{ store: AdminStoreRow; action: 'verify' | 'reject' | 'suspend' | 'reactivate' } | null>(null);
   const [storeDialogOpen, setStoreDialogOpen] = useState(false);
   const [editingStore, setEditingStore] = useState<AdminStoreRow | null>(null);
   const [accessStore, setAccessStore] = useState<AdminStoreRow | null>(null);
-  const [vrDialogOpen, setVrDialogOpen] = useState(false);
-  const [editingVr, setEditingVr] = useState<VerificationRow | null>(null);
   const [resetTargetUser, setResetTargetUser] = useState<LinkedAccount | null>(null);
   const [resetPassword, setResetPassword] = useState('');
 
@@ -174,16 +143,6 @@ export default function Stores({
     new_password: '',
     access_role: 'manager' as 'owner' | 'manager',
     grant_shop_access: true,
-  });
-
-  const vrForm = useForm({
-    store_id: storeOptions[0]?.id ? String(storeOptions[0].id) : '',
-    method: 'student_email',
-    status: 'pending',
-    student_email: '',
-    document_type: 'student_id',
-    matric_number: '',
-    review_note: '',
   });
 
   function filter(verification = verificationFilter, status = statusFilter, q = query) {
@@ -321,54 +280,6 @@ export default function Stores({
     });
   }
 
-  function openCreateVr() {
-    setEditingVr(null);
-    vrForm.clearErrors();
-    vrForm.setData({
-      store_id: storeOptions[0]?.id ? String(storeOptions[0].id) : '',
-      method: 'student_email',
-      status: 'pending',
-      student_email: '',
-      document_type: 'student_id',
-      matric_number: '',
-      review_note: '',
-    });
-    setVrDialogOpen(true);
-  }
-
-  function openEditVr(vr: VerificationRow) {
-    setEditingVr(vr);
-    vrForm.clearErrors();
-    vrForm.setData({
-      store_id: String(vr.storeId),
-      method: vr.method,
-      status: vr.status,
-      student_email: vr.studentEmail ?? '',
-      document_type: vr.documentType ?? 'student_id',
-      matric_number: vr.matricNumber ?? '',
-      review_note: vr.reviewNote ?? '',
-    });
-    setVrDialogOpen(true);
-  }
-
-  function submitVr(e: FormEvent) {
-    e.preventDefault();
-    if (editingVr) {
-      vrForm.put(`/admin/verification-requests/${editingVr.id}`, {
-        preserveScroll: true,
-        onSuccess: () => {
-          setVrDialogOpen(false);
-          setEditingVr(null);
-        },
-      });
-    } else {
-      vrForm.post('/admin/verification-requests', {
-        preserveScroll: true,
-        onSuccess: () => setVrDialogOpen(false),
-      });
-    }
-  }
-
   return (
     <PlatformAdminLayout title="Stores & Gmail logins" active="stores" badges={badges}>
       <section className="admin-panel">
@@ -462,90 +373,6 @@ export default function Stores({
         </div>
 
         <PaginationControls pagination={stores} label="shops" />
-      </section>
-
-      <section className="admin-panel" style={{ marginTop: 18 }}>
-        <div className="admin-section-heading">
-          <div>
-            <span className="admin-eyebrow">VERIFICATION RECORDS</span>
-            <h2>Verification requests ({verificationRequests.total})</h2>
-          </div>
-          <button type="button" className="admin-button admin-button--outline" onClick={openCreateVr}>+ Add verification record</button>
-        </div>
-        <div className="admin-list-toolbar" style={{ marginBottom: 14 }}>
-          <div className="admin-filter-tabs">
-            {['all', 'pending', 'approved', 'rejected'].map((vs) => (
-              <button
-                key={vs}
-                type="button"
-                className={vrStatusFilter === vs ? 'is-active' : ''}
-                onClick={() => router.get('/admin/stores', { q: query || undefined, verification: verificationFilter, status: statusFilter, vr_q: vrQuery || undefined, vr_status: vs, vr_method: vrMethodFilter }, { preserveState: true, preserveScroll: true })}
-              >
-                {vs}
-              </button>
-            ))}
-            {['all', 'student_email', 'document'].map((vm) => (
-              <button
-                key={vm}
-                type="button"
-                className={vrMethodFilter === vm ? 'is-active' : ''}
-                onClick={() => router.get('/admin/stores', { q: query || undefined, verification: verificationFilter, status: statusFilter, vr_q: vrQuery || undefined, vr_status: vrStatusFilter, vr_method: vm }, { preserveState: true, preserveScroll: true })}
-              >
-                {vm === 'all' ? 'All methods' : vm.replace('_', ' ')}
-              </button>
-            ))}
-          </div>
-          <form
-            className="admin-search-field"
-            onSubmit={(e) => {
-              e.preventDefault();
-              router.get('/admin/stores', { q: query || undefined, verification: verificationFilter, status: statusFilter, vr_q: vrQuery || undefined, vr_status: vrStatusFilter, vr_method: vrMethodFilter }, { preserveState: true, preserveScroll: true });
-            }}
-          >
-            <input value={vrQuery} onChange={(e) => setVrQuery(e.target.value)} placeholder="Search shop, email, or matric" />
-          </form>
-        </div>
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <caption className="sr-only">Seller verification requests</caption>
-            <thead>
-              <tr><th scope="col">Shop</th><th scope="col">Method &amp; details</th><th scope="col">Status</th><th scope="col" className="is-right">Actions</th></tr>
-            </thead>
-            <tbody>
-              {verificationRequests.data.map((vr) => (
-                <tr key={vr.id}>
-                  <td><strong>{vr.storeName}</strong><small>{vr.userEmail}</small></td>
-                  <td>
-                    <span>{vr.method}</span>
-                    <small>{vr.studentEmail || vr.matricNumber || vr.documentType || '—'}</small>
-                  </td>
-                  <td><span className={`admin-tag ${vr.status === 'approved' ? 'admin-tag--live' : vr.status === 'rejected' ? 'admin-tag--cancelled' : 'admin-tag--pending'}`}>{vr.status}</span>{vr.reviewNote && <small>{vr.reviewNote}</small>}</td>
-                  <td className="is-right">
-                    <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="admin-button admin-button--outline" aria-label={`Edit verification request #${vr.id} for ${vr.storeName}`} onClick={() => openEditVr(vr)}>Edit</button>
-                      <button
-                        type="button"
-                        className="admin-button admin-button--outline"
-                        aria-label={`Delete verification request #${vr.id} for ${vr.storeName}`}
-                        onClick={() => {
-                          if (window.confirm(`Delete verification request #${vr.id}?`)) {
-                            router.delete(`/admin/verification-requests/${vr.id}`, { preserveScroll: true });
-                          }
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {verificationRequests.data.length === 0 && (
-                <tr><td colSpan={4} className="text-center py-6 text-slate-500">No verification requests match the current filter.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <PaginationControls pagination={verificationRequests} label="verification requests" />
       </section>
 
       <AccessibleDialog
@@ -734,30 +561,6 @@ export default function Stores({
           </form>
         </AccessibleDialog>
       )}
-
-      <AccessibleDialog open={vrDialogOpen} onClose={() => setVrDialogOpen(false)} ariaLabel="Verification record">
-        <div className="admin-dialog-heading">
-          <div><span className="admin-eyebrow">VERIFICATION CRUD</span><h2>{editingVr ? `Edit verification #${editingVr.id}` : 'Add verification record'}</h2></div>
-          <button type="button" className="admin-dialog-close" onClick={() => setVrDialogOpen(false)} aria-label="Close">×</button>
-        </div>
-        <form onSubmit={submitVr} className="admin-form-grid">
-          {!editingVr && (
-            <>
-              <label className="admin-field">Shop<select value={vrForm.data.store_id} onChange={(e) => vrForm.setData('store_id', e.target.value)} required>{storeOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-              <label className="admin-field">Method<select value={vrForm.data.method} onChange={(e) => vrForm.setData('method', e.target.value)}><option value="student_email">student_email</option><option value="document">document</option></select></label>
-            </>
-          )}
-          <label className="admin-field">Status<select value={vrForm.data.status} onChange={(e) => vrForm.setData('status', e.target.value)}><option value="pending">pending</option><option value="approved">approved</option><option value="rejected">rejected</option></select></label>
-          <label className="admin-field">Student email<input type="email" value={vrForm.data.student_email} onChange={(e) => vrForm.setData('student_email', e.target.value)} /></label>
-          <label className="admin-field">Document type<input value={vrForm.data.document_type} onChange={(e) => vrForm.setData('document_type', e.target.value)} /></label>
-          <label className="admin-field">Matric/Reg No.<input value={vrForm.data.matric_number} onChange={(e) => vrForm.setData('matric_number', e.target.value)} placeholder="25XX00000/2X0XXXX" /></label>
-          <label className="admin-field admin-field--wide">Review note<textarea rows={2} value={vrForm.data.review_note} onChange={(e) => vrForm.setData('review_note', e.target.value)} /></label>
-          <div className="admin-form-actions admin-field--wide">
-            <button type="button" className="admin-button admin-button--outline" onClick={() => setVrDialogOpen(false)}>Cancel</button>
-            <button type="submit" className="admin-button admin-button--primary" disabled={vrForm.processing}>Save record</button>
-          </div>
-        </form>
-      </AccessibleDialog>
 
       <AdminReasonModal
         open={Boolean(modal)}

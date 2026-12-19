@@ -140,70 +140,15 @@ class AdminStoreController extends Controller
             ];
         });
 
-        $vrSearch = trim((string) $request->query('vr_q', ''));
-        $vrStatus = trim((string) $request->query('vr_status', 'all'));
-        $vrMethod = trim((string) $request->query('vr_method', 'all'));
-
-        $vrQuery = StoreVerificationRequest::query()
-            ->with(['store:id,name,slug', 'user:id,name,email'])
-            ->latest();
-
-        if (in_array($vrStatus, ['pending', 'approved', 'rejected'], true)) {
-            $vrQuery->where('status', $vrStatus);
-        } else {
-            $vrStatus = 'all';
-        }
-
-        if (in_array($vrMethod, ['student_email', 'document'], true)) {
-            $vrQuery->where('method', $vrMethod);
-        } else {
-            $vrMethod = 'all';
-        }
-
-        if ($vrSearch !== '') {
-            $vrQuery->where(function ($q) use ($vrSearch): void {
-                $q->where('student_email', 'like', "%{$vrSearch}%")
-                    ->orWhere('matric_number', 'like', "%{$vrSearch}%")
-                    ->orWhereHas('store', fn ($s) => $s->where('name', 'like', "%{$vrSearch}%")->orWhere('slug', 'like', "%{$vrSearch}%"))
-                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$vrSearch}%")->orWhere('email', 'like', "%{$vrSearch}%"));
-            });
-        }
-
-        $verificationRequests = $vrQuery
-            ->paginate(15, ['*'], 'vr_page')
-            ->withQueryString()
-            ->through(fn (StoreVerificationRequest $vr) => [
-                'id' => (int) $vr->id,
-                'storeId' => $vr->store_id ? (int) $vr->store_id : null,
-                'isDirect' => $vr->store_id === null,
-                'storeName' => $vr->store?->name ?? ('Direct Seller · ' . ($vr->user?->name ?? 'Seller')),
-                'storeSlug' => $vr->store?->slug ?? '',
-                'userName' => $vr->user?->name ?? '',
-                'userEmail' => $vr->user?->email ?? '',
-                'method' => $vr->method,
-                'status' => $vr->status,
-                'studentEmail' => $vr->student_email,
-                'documentType' => $vr->document_type,
-                'matricNumber' => $vr->matric_number,
-                'reviewNote' => $vr->review_note,
-                'hasDocument' => filled($vr->document_path),
-                'hasSelfie' => filled($vr->selfie_path),
-                'createdAt' => $vr->created_at?->toIso8601String(),
-            ]);
-
         return Inertia::render('Admin/Stores', [
             'badges' => AdminContext::badges(),
             'stores' => $stores,
             'search' => $search,
             'verificationFilter' => $verification,
             'statusFilter' => $status,
-            'vrSearch' => $vrSearch,
-            'vrStatusFilter' => $vrStatus,
-            'vrMethodFilter' => $vrMethod,
             'categories' => Store::CATEGORIES,
             'campusZones' => Store::CAMPUS_ZONES,
             'businessTypes' => Store::BUSINESS_TYPES,
-            'verificationRequests' => $verificationRequests,
             'userOptions' => User::query()
                 ->where('is_suspended', false)
                 ->orderBy('name')
@@ -215,12 +160,6 @@ class AdminStoreController extends Controller
                     'email' => $u->email,
                     'role' => $u->role,
                 ])->values(),
-            'storeOptions' => Store::query()
-                ->orderBy('name')
-                ->limit(150)
-                ->get(['id', 'name', 'slug'])
-                ->map(fn (Store $s) => ['id' => (int) $s->id, 'name' => $s->name, 'slug' => $s->slug])
-                ->values(),
         ]);
     }
 

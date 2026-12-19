@@ -14,6 +14,7 @@ use App\Services\ImageUploadService;
 use App\Services\NotificationDispatcher;
 use App\Services\PayoutReconciliationService;
 use App\Services\PaystackService;
+use App\Support\UploadLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -196,7 +197,7 @@ class StandaloneSellingController extends Controller
                 'verified' => $user->isDirectVerified(),
                 'grace' => $directGrace,
             ],
-            'verification' => [
+            'verification' => array_merge([
                 'status' => $user->direct_verification_status ?: 'unverified',
                 'verified' => $user->isDirectVerified(),
                 'eligible' => $user->hasActiveDirectPlusPlan(),
@@ -214,7 +215,7 @@ class StandaloneSellingController extends Controller
                     'reviewNote' => $latestVerification->review_note,
                     'createdAt' => $latestVerification->created_at?->toIso8601String(),
                 ] : null,
-            ],
+            ], UploadLimits::verificationProps()),
             'categories' => Store::CATEGORIES,
             'campusZones' => Store::CAMPUS_ZONES,
             'hasShopAccess' => $user->hasActiveShopPlan() && $user->stores()->where('is_demo', false)->whereNull('locked_at')->exists(),
@@ -335,14 +336,17 @@ class StandaloneSellingController extends Controller
             ]);
         }
 
+        UploadLimits::guardIncomingVerificationUpload($request);
+
+        $maxKb = UploadLimits::effectiveMaxKilobytes();
         $validated = $request->validate([
             'method' => ['required', Rule::in(['student_email', 'document'])],
             'student_email' => ['nullable', 'email', 'max:255'],
             'document_type' => ['nullable', Rule::in(array_keys(StoreVerificationRequest::DOCUMENT_TYPES))],
             'matric_number' => ['nullable', 'string', 'max:60'],
-            'document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
-            'selfie' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-        ]);
+            'document' => ['nullable', 'file', 'mimes:jpg,jpeg,jfif,png,webp,pdf', "max:{$maxKb}"],
+            'selfie' => ['nullable', 'file', 'mimes:jpg,jpeg,jfif,png,webp', "max:{$maxKb}"],
+        ], UploadLimits::verificationMessages());
 
         if ($validated['method'] === 'student_email') {
             $studentEmail = strtolower(trim((string) ($validated['student_email'] ?? '')));

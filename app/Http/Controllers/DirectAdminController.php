@@ -11,6 +11,7 @@ use App\Models\StoreVerificationRequest;
 use App\Models\User;
 use App\Services\PayoutReconciliationService;
 use App\Services\PaystackService;
+use App\Support\UploadLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -281,7 +282,7 @@ class DirectAdminController extends Controller
         return Inertia::render('DirectAdmin/Workspace', [
             'section' => 'verification',
             'directWorkspace' => $this->workspaceProps($user, $paystack),
-            'verification' => [
+            'verification' => array_merge([
                 'status' => $user->direct_verification_status ?: 'unverified',
                 'verified' => $user->isDirectVerified(),
                 'eligible' => $user->hasActiveDirectPlusPlan() || $user->isAdmin(),
@@ -299,7 +300,7 @@ class DirectAdminController extends Controller
                     'reviewNote' => $latestVerification->review_note,
                     'createdAt' => $latestVerification->created_at?->toIso8601String(),
                 ] : null,
-            ],
+            ], UploadLimits::verificationProps()),
         ]);
     }
 

@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\AdminPlanBenefitController;
 use App\Http\Controllers\Admin\AdminSecurityController;
 use App\Http\Controllers\Admin\AdminStoreController;
 use App\Http\Controllers\Admin\AdminUserController;
+use App\Http\Controllers\Admin\AdminVerificationController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -259,10 +260,11 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::post('/stores/{store:slug}/verify', [AdminStoreController::class, 'verify'])->name('stores.verify');
         Route::post('/stores/{store:slug}/suspend', [AdminStoreController::class, 'suspend'])->name('stores.suspend');
         Route::post('/stores/{store:slug}/reactivate', [AdminStoreController::class, 'reactivate'])->name('stores.reactivate');
-        Route::post('/verification-requests', [AdminStoreController::class, 'storeVerificationRequest'])->name('verification-requests.store');
-        Route::put('/verification-requests/{verificationRequest}', [AdminStoreController::class, 'updateVerificationRequest'])->name('verification-requests.update');
-        Route::delete('/verification-requests/{verificationRequest}', [AdminStoreController::class, 'destroyVerificationRequest'])->name('verification-requests.destroy');
-        Route::get('/verification-requests/{verificationRequest}/document/{fileType}', [AdminStoreController::class, 'viewVerificationDocument'])
+        Route::get('/verifications', [AdminVerificationController::class, 'index'])->name('verifications');
+        Route::post('/verification-requests', [AdminVerificationController::class, 'store'])->name('verification-requests.store');
+        Route::put('/verification-requests/{verificationRequest}', [AdminVerificationController::class, 'update'])->name('verification-requests.update');
+        Route::delete('/verification-requests/{verificationRequest}', [AdminVerificationController::class, 'destroy'])->name('verification-requests.destroy');
+        Route::get('/verification-requests/{verificationRequest}/document/{fileType}', [AdminVerificationController::class, 'viewDocument'])
             ->name('verification-requests.document');
 
         Route::get('/catalog', [AdminCatalogController::class, 'index'])->name('catalog');

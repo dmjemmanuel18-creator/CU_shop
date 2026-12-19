@@ -315,7 +315,7 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
               <label className="admin-field admin-field--wide">Product (optional)<select value={reviewForm.data.product_id} onChange={(e) => reviewForm.setData('product_id', e.target.value)}><option value="">Whole shop review</option>{productOptions.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.storeName})</option>)}</select></label>
             </>
           )}
-          <label className="admin-field">Rating (1–5)<input type="number" min="1" max="5" value={reviewForm.data.rating} onChange={(e) => reviewForm.setData('rating', e.target.value)} required /></label>
+          <label className="admin-field">Rating (1-5)<input type="number" min="1" max="5" value={reviewForm.data.rating} onChange={(e) => reviewForm.setData('rating', e.target.value)} required /></label>
           <label className="admin-field">Status<select value={reviewForm.data.status} onChange={(e) => reviewForm.setData('status', e.target.value)}><option value="published">published</option><option value="hidden">hidden</option></select></label>
           <label className="admin-field admin-field--wide">Title<input value={reviewForm.data.title} onChange={(e) => reviewForm.setData('title', e.target.value)} /></label>
           <label className="admin-field admin-field--wide">Body<textarea rows={2} value={reviewForm.data.body} onChange={(e) => reviewForm.setData('body', e.target.value)} /></label>

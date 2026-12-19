@@ -62,9 +62,9 @@ export default function Overview({ badges, kpis, recentAuditLogs }: Props) {
         </div>
         <div className="admin-setup-grid">
           <article className="admin-setup-card">
-            <h3>Store verifications</h3>
+            <h3>Seller verifications</h3>
             <p>{badges.pendingVerifications} pending review</p>
-            <Link href="/admin/stores?verification=pending" className="admin-text-link">Review stores <Icon name="arrow-right" size={14} /></Link>
+            <Link href="/admin/verifications?status=pending" className="admin-text-link">Review verifications <Icon name="arrow-right" size={14} /></Link>
           </article>
           <article className="admin-setup-card">
             <h3>Refunds &amp; disputes</h3>

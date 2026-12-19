@@ -294,7 +294,7 @@ export default function ReviewsSection({
               {totalPages > 1 && (
                 <div className="campus-pagination">
                   <div className="campus-pagination__summary">
-                    <span>Showing <strong>{(safePage - 1) * perPage + 1}</strong>–<strong>{Math.min(safePage * perPage, filteredReviews.length)}</strong> of <strong>{filteredReviews.length}</strong> reviews</span>
+                    <span>Showing <strong>{(safePage - 1) * perPage + 1}</strong>-<strong>{Math.min(safePage * perPage, filteredReviews.length)}</strong> of <strong>{filteredReviews.length}</strong> reviews</span>
                   </div>
                   <div className="campus-pagination__controls">
                     <button type="button" className="campus-pagination__btn" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</button>

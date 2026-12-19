@@ -16,7 +16,7 @@ export type AdminBadges = {
 
 type Props = PropsWithChildren<{
   title: string;
-  active: 'overview' | 'users' | 'stores' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'coupons' | 'bookings' | 'categories' | 'engagement' | 'operations' | 'benefits' | 'audit' | 'security';
+  active: 'overview' | 'users' | 'stores' | 'verifications' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'coupons' | 'bookings' | 'categories' | 'engagement' | 'operations' | 'benefits' | 'audit' | 'security';
   badges: AdminBadges;
 }>;
 
@@ -111,11 +111,12 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
   const navItems = [
     { key: 'overview', label: 'Overview', href: '/admin', icon: 'home' as const, badge: 0 },
     { key: 'users', label: 'Users', href: '/admin/users', icon: 'users' as const, badge: 0 },
-    { key: 'stores', label: 'Stores & logins', href: '/admin/stores', icon: 'store' as const, badge: badges.pendingVerifications },
+    { key: 'stores', label: 'Stores & logins', href: '/admin/stores', icon: 'store' as const, badge: 0 },
+    { key: 'verifications', label: 'Verifications', href: '/admin/verifications', icon: 'shield-check' as const, badge: badges.pendingVerifications },
     { key: 'catalog', label: 'Catalog & products', href: '/admin/catalog', icon: 'box' as const, badge: 0 },
     { key: 'orders', label: 'Orders & payouts', href: '/admin/orders', icon: 'wallet' as const, badge: 0 },
     { key: 'disputes', label: 'Refunds & disputes', href: '/admin/disputes', icon: 'bag' as const, badge: badges.openRefunds + badges.openDisputes },
-    { key: 'moderation', label: 'Reports & reviews', href: '/admin/moderation', icon: 'shield-check' as const, badge: badges.openReports },
+    { key: 'moderation', label: 'Reports & reviews', href: '/admin/moderation', icon: 'message' as const, badge: badges.openReports },
   ];
 
   const toolItems = [

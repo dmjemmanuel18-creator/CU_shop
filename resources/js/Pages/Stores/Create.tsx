@@ -374,40 +374,40 @@ export default function Create({
 
               {stage === 1 && <div className="shop-wizard-fields">
                 {proPlan ? <>
-                <div className="shop-upload-grid">
-                  <label className="shop-upload-card" htmlFor="shop-logo-file">
-                    <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
-                    <b>Shop logo / avatar</b><small>Square image, JPG/PNG/WebP, up to 2 MB</small>
-                    <input id="shop-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('logo', event.currentTarget.files?.[0] ?? null)} />
-                  </label>
-                  <label className="shop-upload-card shop-upload-card-banner" htmlFor="shop-cover-file">
-                    <span className={`shop-upload-preview shop-upload-banner shop-banner-${form.data.banner_style}`} style={{ backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .12), rgba(15, 23, 42, .35)), url("${coverPreview || '/images/shop-placeholder.svg'}")` }} />
-                    <b>Cover banner</b><small>Wide image, 16:5 feel, JPG/PNG/WebP up to 5 MB</small>
-                    <input id="shop-cover-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('cover_image', event.currentTarget.files?.[0] ?? null)} />
-                  </label>
-                  <label className="shop-upload-card shop-upload-card-deck" htmlFor="shop-landing-card-file">
-                    <span className="shop-upload-preview shop-upload-deck-preview" style={landingCardPreview ? { backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .48), rgba(15, 23, 42, .62)), url("${landingCardPreview}")` } : undefined}>
-                      <img src={logoPreview || '/images/campus-store-logo.png'} alt="" />
-                    </span>
-                    <b>Landing page card image</b><small>Optional portrait image for the “Meet your campus shops” card. JPG/PNG/WebP up to 5 MB.</small>
-                    <input id="shop-landing-card-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('landing_card_image', event.currentTarget.files?.[0] ?? null)} />
-                    {form.errors.landing_card_image && <small className="field-error">{form.errors.landing_card_image}</small>}
-                  </label>
-                </div>
-                <p className="shop-form-hint">No image yet? Your shop will use Campus Store artwork and the selected banner style.</p>
+                  <div className="shop-upload-grid">
+                    <label className="shop-upload-card" htmlFor="shop-logo-file">
+                      <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
+                      <b>Shop logo / avatar</b><small>Square image, JPG/PNG/WebP, up to 2 MB</small>
+                      <input id="shop-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('logo', event.currentTarget.files?.[0] ?? null)} />
+                    </label>
+                    <label className="shop-upload-card shop-upload-card-banner" htmlFor="shop-cover-file">
+                      <span className={`shop-upload-preview shop-upload-banner shop-banner-${form.data.banner_style}`} style={{ backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .12), rgba(15, 23, 42, .35)), url("${coverPreview || '/images/shop-placeholder.svg'}")` }} />
+                      <b>Cover banner</b><small>Wide image, 16:5 feel, JPG/PNG/WebP up to 5 MB</small>
+                      <input id="shop-cover-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('cover_image', event.currentTarget.files?.[0] ?? null)} />
+                    </label>
+                    <label className="shop-upload-card shop-upload-card-deck" htmlFor="shop-landing-card-file">
+                      <span className="shop-upload-preview shop-upload-deck-preview" style={landingCardPreview ? { backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .48), rgba(15, 23, 42, .62)), url("${landingCardPreview}")` } : undefined}>
+                        <img src={logoPreview || '/images/campus-store-logo.png'} alt="" />
+                      </span>
+                      <b>Landing page card image</b><small>Optional portrait image for the “Meet your campus shops” card. JPG/PNG/WebP up to 5 MB.</small>
+                      <input id="shop-landing-card-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('landing_card_image', event.currentTarget.files?.[0] ?? null)} />
+                      {form.errors.landing_card_image && <small className="field-error">{form.errors.landing_card_image}</small>}
+                    </label>
+                  </div>
+                  <p className="shop-form-hint">No image yet? Your shop will use Campus Store artwork and the selected banner style.</p>
 
-                <label>Banner fallback style</label>
-                <div className="shop-banner-style-grid">{Object.entries(bannerStyles).map(([value, label]) => <button type="button" key={value} className={`shop-banner-style-card shop-banner-${value}${form.data.banner_style === value ? ' is-selected' : ''}`} onClick={() => form.setData('banner_style', value)}><span />{label}</button>)}</div>
+                  <label>Banner fallback style</label>
+                  <div className="shop-banner-style-grid">{Object.entries(bannerStyles).map(([value, label]) => <button type="button" key={value} className={`shop-banner-style-card shop-banner-${value}${form.data.banner_style === value ? ' is-selected' : ''}`} onClick={() => form.setData('banner_style', value)}><span />{label}</button>)}</div>
 
-                <label htmlFor="accent-color">Brand accent color</label>
-                <div className="shop-color-picker"><input id="accent-color" type="color" value={/^#[0-9A-Fa-f]{6}$/.test(form.data.accent_color) ? form.data.accent_color : '#059669'} onChange={(event) => form.setData('accent_color', event.target.value)} /><input aria-label="Accent color hex" value={form.data.accent_color} maxLength={7} onChange={(event) => form.setData('accent_color', event.target.value)} /></div>
-                {form.errors.accent_color && <small className="field-error">{form.errors.accent_color}</small>}
+                  <label htmlFor="accent-color">Brand accent color</label>
+                  <div className="shop-color-picker"><input id="accent-color" type="color" value={/^#[0-9A-Fa-f]{6}$/.test(form.data.accent_color) ? form.data.accent_color : '#059669'} onChange={(event) => form.setData('accent_color', event.target.value)} /><input aria-label="Accent color hex" value={form.data.accent_color} maxLength={7} onChange={(event) => form.setData('accent_color', event.target.value)} /></div>
+                  {form.errors.accent_color && <small className="field-error">{form.errors.accent_color}</small>}
 
-                <label>Catalog layout</label>
-                <div className="shop-layout-style-grid">{Object.entries(layoutStyles).map(([value, label]) => <button type="button" key={value} className={`shop-layout-card${form.data.layout_style === value ? ' is-selected' : ''}`} onClick={() => form.setData('layout_style', value)}><span className={`shop-layout-icon shop-layout-icon-${value}`} /><b>{label}</b><small>{value === 'grid' ? 'Large product photos for fashion, thrift, and gadgets.' : value === 'menu' ? 'Compact rows suited to food and drinks.' : 'Wide cards suited to services and bookings.'}</small></button>)}</div>
+                  <label>Catalog layout</label>
+                  <div className="shop-layout-style-grid">{Object.entries(layoutStyles).map(([value, label]) => <button type="button" key={value} className={`shop-layout-card${form.data.layout_style === value ? ' is-selected' : ''}`} onClick={() => form.setData('layout_style', value)}><span className={`shop-layout-icon shop-layout-icon-${value}`} /><b>{label}</b><small>{value === 'grid' ? 'Large product photos for fashion, thrift, and gadgets.' : value === 'menu' ? 'Compact rows suited to food and drinks.' : 'Wide cards suited to services and bookings.'}</small></button>)}</div>
 
-                <label htmlFor="shop-announcement">Storefront announcement <small>(optional, 140 characters)</small></label>
-                <input id="shop-announcement" maxLength={140} value={form.data.announcement_banner} onChange={(event) => form.setData('announcement_banner', event.target.value)} placeholder="Free delivery to Peter Hall today!" />
+                  <label htmlFor="shop-announcement">Storefront announcement <small>(optional, 140 characters)</small></label>
+                  <input id="shop-announcement" maxLength={140} value={form.data.announcement_banner} onChange={(event) => form.setData('announcement_banner', event.target.value)} placeholder="Free delivery to Peter Hall today!" />
                 </> : <>
                   <div className="shop-upload-grid">
                     <label className="shop-upload-card" htmlFor="shop-logo-file">
@@ -450,7 +450,7 @@ export default function Create({
                 <label>Typical prep / delivery time</label>
                 <div className="shop-pill-group">{prepTimes.map((time) => <button type="button" key={time} className={form.data.prep_or_delivery_time === time ? 'is-selected' : ''} onClick={() => form.setData('prep_or_delivery_time', form.data.prep_or_delivery_time === time ? '' : time)}>{time}</button>)}</div>
 
-                <div className="shop-hours-heading"><div><label>Weekly operating hours</label><small>Optional. Closed days are left off.</small></div><button type="button" onClick={applyMondayHours}>Apply Monday to Mon–Fri</button></div>
+                <div className="shop-hours-heading"><div><label>Weekly operating hours</label><small>Optional. Closed days are left off.</small></div><button type="button" onClick={applyMondayHours}>Apply Monday to Mon-Fri</button></div>
                 <div className="shop-hours-table">{weekdays.map((day) => <div className="shop-hours-row" key={day}><b>{day}</b><input type="checkbox" checked={form.data.operating_hours[day].open} onChange={(event) => updateHours(day, 'open', event.target.checked)} aria-label={`${day} open`} /><span>{form.data.operating_hours[day].open ? 'Open' : 'Closed'}</span><input type="time" disabled={!form.data.operating_hours[day].open} value={form.data.operating_hours[day].start} onChange={(event) => updateHours(day, 'start', event.target.value)} aria-label={`${day} opening time`} /><span>to</span><input type="time" disabled={!form.data.operating_hours[day].open} value={form.data.operating_hours[day].end} onChange={(event) => updateHours(day, 'end', event.target.value)} aria-label={`${day} closing time`} /></div>)}</div>
               </div>}
 

@@ -10,7 +10,7 @@ class AdminContext
     {
         $row = DB::selectOne("
             SELECT
-                (SELECT COUNT(*) FROM stores WHERE verification_status = 'pending') AS pending_verifications,
+                (SELECT COUNT(*) FROM store_verification_requests WHERE status = 'pending') AS pending_verifications,
                 (SELECT COUNT(*) FROM moderation_reports WHERE status = 'open') AS open_reports,
                 (SELECT COUNT(*) FROM refund_requests WHERE status IN ('requested', 'failed')) AS open_refunds,
                 (SELECT COUNT(*) FROM order_disputes WHERE status IN ('open', 'seller_responded')) AS open_disputes,

@@ -109,7 +109,7 @@ class StoreOnboardingController extends Controller
             'valid' => $isValid,
             'available' => $available,
             'message' => ! $isValid
-                ? 'Use 3–60 letters, numbers, and hyphens.'
+                ? 'Use 3 - 60 letters, numbers, and hyphens.'
                 : ($available ? 'This shop URL is available.' : 'That shop URL is already taken.'),
         ]);
     }

@@ -3,6 +3,13 @@ import { router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
+import {
+  DEFAULT_MAX_UPLOAD_BYTES,
+  DEFAULT_MAX_UPLOAD_LABEL,
+  firstVerificationError,
+  formatFileSize,
+  validateVerificationFile,
+} from '../../lib/verificationUpload';
 
 type Zone = { name: string; fee: number | string };
 type Hours = { open: boolean; start: string; end: string };
@@ -16,6 +23,8 @@ type VerificationInfo = {
   eligible?: boolean;
   status: string;
   note: string | null;
+  maxUploadBytes?: number;
+  maxUploadLabel?: string;
   latestRequest: {
     id: number;
     method: string;
@@ -64,13 +73,63 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
     bank_code: '', account_number: '',
     return_policy: settings.returnPolicy ?? '', order_instructions: settings.orderInstructions ?? '',
   });
+  const maxUploadBytes = verification.maxUploadBytes ?? DEFAULT_MAX_UPLOAD_BYTES;
+  const maxUploadLabel = verification.maxUploadLabel ?? DEFAULT_MAX_UPLOAD_LABEL;
+  const [clientVerifyError, setClientVerifyError] = useState<string | null>(null);
   const submit = (event: FormEvent) => { event.preventDefault(); form.put(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/settings`); };
+  const handleVerifyFile = (field: 'document' | 'selfie', file: File | null) => {
+    setClientVerifyError(null);
+    verificationForm.clearErrors(field);
+    if (!file) {
+      verificationForm.setData(field, null);
+      return;
+    }
+    const err = validateVerificationFile(file, field, maxUploadBytes, maxUploadLabel);
+    if (err) {
+      verificationForm.setData(field, null);
+      verificationForm.setError(field, err);
+      setClientVerifyError(err);
+      return;
+    }
+    verificationForm.setData(field, file);
+  };
   const submitVerification = (event: FormEvent) => {
     event.preventDefault();
+    setClientVerifyError(null);
+    if (verifyMethod === 'document') {
+      if (!verificationForm.data.document) {
+        const msg = 'Upload a valid student ID, course form, admission letter, or school fees receipt.';
+        verificationForm.setError('document', msg);
+        setClientVerifyError(msg);
+        return;
+      }
+      const docErr = validateVerificationFile(verificationForm.data.document, 'document', maxUploadBytes, maxUploadLabel);
+      if (docErr) {
+        verificationForm.setError('document', docErr);
+        setClientVerifyError(docErr);
+        return;
+      }
+      if (verificationForm.data.selfie) {
+        const selfieErr = validateVerificationFile(verificationForm.data.selfie, 'selfie', maxUploadBytes, maxUploadLabel);
+        if (selfieErr) {
+          verificationForm.setError('selfie', selfieErr);
+          setClientVerifyError(selfieErr);
+          return;
+        }
+      }
+    }
     verificationForm.transform((data) => ({ ...data, method: verifyMethod }));
     verificationForm.post(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/verification-request`, {
       forceFormData: true,
       preserveScroll: true,
+      onSuccess: () => {
+        setClientVerifyError(null);
+        verificationForm.setData((prev) => ({ ...prev, document: null, selfie: null }));
+      },
+      onError: (errs) => {
+        setClientVerifyError(firstVerificationError(errs));
+      },
+      onFinish: () => verificationForm.transform((data) => data),
     });
   };
   const setHour = (day: string, key: keyof Hours, value: string | boolean) => form.setData('operating_hours', { ...form.data.operating_hours, [day]: { ...form.data.operating_hours[day], [key]: value } });
@@ -185,26 +244,49 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
                     />
                   </label>
                   <label className="admin-field admin-field--wide">
-                    Student document (JPG, PNG, WebP, or PDF, max 5MB)
+                    Student document (JPG, JPEG, JFIF, PNG, WebP, or PDF, max {maxUploadLabel})
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,application/pdf"
-                      onChange={(e) => verificationForm.setData('document', e.target.files?.[0] ?? null)}
+                      accept=".jpg,.jpeg,.jfif,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        handleVerifyFile('document', file);
+                        if (file && validateVerificationFile(file, 'document', maxUploadBytes, maxUploadLabel)) {
+                          e.target.value = '';
+                        }
+                      }}
                       required
                     />
-                    {verificationForm.errors.document && <small className="admin-field-error">{verificationForm.errors.document}</small>}
+                    {verificationForm.data.document && (
+                      <small className="direct-admin-submeta">Selected: {verificationForm.data.document.name} ({formatFileSize(verificationForm.data.document.size)})</small>
+                    )}
+                    {verificationForm.errors.document && <small className="admin-field-error" role="alert">{verificationForm.errors.document}</small>}
                   </label>
                   <label className="admin-field admin-field--wide">
-                    Selfie holding document (optional)
+                    Selfie holding document (optional, JPG, PNG, or WebP, max {maxUploadLabel})
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={(e) => verificationForm.setData('selfie', e.target.files?.[0] ?? null)}
+                      accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        handleVerifyFile('selfie', file);
+                        if (file && validateVerificationFile(file, 'selfie', maxUploadBytes, maxUploadLabel)) {
+                          e.target.value = '';
+                        }
+                      }}
                     />
+                    {verificationForm.data.selfie && (
+                      <small className="direct-admin-submeta">Selected: {verificationForm.data.selfie.name} ({formatFileSize(verificationForm.data.selfie.size)})</small>
+                    )}
+                    {verificationForm.errors.selfie && <small className="admin-field-error" role="alert">{verificationForm.errors.selfie}</small>}
                   </label>
                 </>
               )}
-              {verificationForm.errors.verification && <small className="admin-field-error admin-field--wide">{verificationForm.errors.verification}</small>}
+              {(clientVerifyError || firstVerificationError(verificationForm.errors)) && (
+                <div className="admin-flash is-error admin-field--wide" role="alert">
+                  {clientVerifyError || firstVerificationError(verificationForm.errors)}
+                </div>
+              )}
               <div className="admin-form-actions admin-field--wide">
                 <button type="submit" className="admin-button admin-button--primary" disabled={verificationForm.processing}>
                   {verificationForm.processing

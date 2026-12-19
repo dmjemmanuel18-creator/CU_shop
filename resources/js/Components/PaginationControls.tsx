@@ -49,7 +49,7 @@ export default function PaginationControls({
       <div className="campus-pagination__summary">
         {from != null && to != null ? (
           <span>
-            Showing <strong>{from}</strong>–<strong>{to}</strong> of <strong>{total}</strong> {label}
+            Showing <strong>{from}</strong>-<strong>{to}</strong> of <strong>{total}</strong> {label}
           </span>
         ) : (
           <span>

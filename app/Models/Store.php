@@ -56,10 +56,10 @@ class Store extends Model
     ];
 
     public const PREP_TIMES = [
-        '15–30 mins',
-        '1–2 hours',
+        '15-30 mins',
+        '1-2 hours',
         'Same day',
-        'Pre-order (1–3 days)',
+        'Pre-order (1-3 days)',
     ];
 
     public const BANNER_STYLES = [

@@ -75,7 +75,7 @@ export default function RefundPolicy() {
       <article className="legal-article" id="timelines-payouts">
         <span className="legal-article-num">Section 06</span>
         <h2>Processing Timelines &amp; Payouts</h2>
-        <p>Once a Paystack refund is approved by a platform administrator, Paystack processes the reversal to your bank or card according to standard Nigerian banking settlement windows (typically 3–10 business days depending on your bank). Approved refunds are reflected automatically in seller payout reconciliation records.</p>
+        <p>Once a Paystack refund is approved by a platform administrator, Paystack processes the reversal to your bank or card according to standard Nigerian banking settlement windows (typically 3-10 business days depending on your bank). Approved refunds are reflected automatically in seller payout reconciliation records.</p>
       </article>
     </LegalLayout>
   );
