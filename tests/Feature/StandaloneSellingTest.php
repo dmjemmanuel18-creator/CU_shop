@@ -619,4 +619,43 @@ class StandaloneSellingTest extends TestCase
                 ->where('product.isPreorder', true)
                 ->where('product.preorderDate', $releaseDate));
     }
+
+    public function test_direct_seller_supports_all_social_contact_channels_and_payment_toggles(): void
+    {
+        config(['paystack.secret_key' => 'sk_test_direct_social']);
+
+        $seller = $this->verifiedUser([
+            'name' => 'Social Direct Seller',
+            'email' => 'social-direct@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'none',
+            'paystack_subaccount_code' => 'ACCT_social_direct',
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($seller)
+            ->put('/sell/settings', [
+                'phone' => '+2348011112222',
+                'whatsapp_number' => '+2348011112222',
+                'accepts_whatsapp_orders' => false,
+                'telegram_handle' => '@soc_tg',
+                'instagram_handle' => '@soc_ig',
+                'snapchat_handle' => 'soc_snap',
+                'accepts_online_payment' => false,
+                'offers_pickup' => true,
+            ])
+            ->assertRedirect(route('sell.index'));
+
+        $seller->refresh();
+        $methods = array_keys($seller->contactMethods());
+        $this->assertSame(['telegram', 'snapchat', 'instagram'], $methods);
+        $this->assertSame('https://t.me/soc_tg', $seller->contactUrl('telegram'));
+        $this->assertSame('https://www.instagram.com/soc_ig', $seller->contactUrl('instagram'));
+        $this->assertSame('https://www.snapchat.com/add/soc_snap', $seller->contactUrl('snapchat'));
+        $this->assertFalse(app(PaystackService::class)->canCheckoutStandaloneSeller($seller));
+
+        $seller->forceFill(['accepts_whatsapp_orders' => true, 'accepts_online_payment' => true])->save();
+        $this->assertContains('whatsapp', array_keys($seller->contactMethods()));
+        $this->assertTrue(app(PaystackService::class)->canCheckoutStandaloneSeller($seller));
+    }
 }

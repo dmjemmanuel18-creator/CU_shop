@@ -38,6 +38,11 @@ class User extends Authenticatable implements MustVerifyEmail
         'notify_telegram',
         'phone',
         'whatsapp_number',
+        'telegram_handle',
+        'instagram_handle',
+        'snapchat_handle',
+        'accepts_whatsapp_orders',
+        'accepts_online_payment',
         'telegram_chat_id',
         'campus_zone',
         'offers_pickup',
@@ -107,6 +112,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'notify_sms' => 'boolean',
             'notify_whatsapp' => 'boolean',
             'notify_telegram' => 'boolean',
+            'accepts_whatsapp_orders' => 'boolean',
+            'accepts_online_payment' => 'boolean',
             'offers_pickup' => 'boolean',
             'account_number' => 'encrypted',
         ];
@@ -366,8 +373,17 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         $methods = [];
 
-        if (filled($this->whatsapp_number ?: $this->phone)) {
+        if (($this->accepts_whatsapp_orders ?? true) && filled($this->whatsapp_number ?: $this->phone)) {
             $methods['whatsapp'] = ['label' => 'WhatsApp'];
+        }
+        if (filled($this->telegram_handle)) {
+            $methods['telegram'] = ['label' => 'Telegram'];
+        }
+        if (filled($this->snapchat_handle)) {
+            $methods['snapchat'] = ['label' => 'Snapchat'];
+        }
+        if (filled($this->instagram_handle)) {
+            $methods['instagram'] = ['label' => 'Instagram'];
         }
 
         if ($methods === []) {
@@ -382,8 +398,17 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function contactUrl(string $method, ?string $message = null): ?string
     {
-        if ($method === 'whatsapp' && filled($this->whatsapp_number ?: $this->phone)) {
+        if ($method === 'whatsapp' && ($this->accepts_whatsapp_orders ?? true) && filled($this->whatsapp_number ?: $this->phone)) {
             return $this->whatsappUrl($message);
+        }
+        if ($method === 'telegram' && filled($this->telegram_handle)) {
+            return 'https://t.me/' . rawurlencode(ltrim((string) $this->telegram_handle, '@'));
+        }
+        if ($method === 'snapchat' && filled($this->snapchat_handle)) {
+            return 'https://www.snapchat.com/add/' . rawurlencode(ltrim((string) $this->snapchat_handle, '@'));
+        }
+        if ($method === 'instagram' && filled($this->instagram_handle)) {
+            return 'https://www.instagram.com/' . rawurlencode(ltrim((string) $this->instagram_handle, '@'));
         }
 
         $fallbackStore = $this->stores()->where('is_demo', false)->latest()->first();

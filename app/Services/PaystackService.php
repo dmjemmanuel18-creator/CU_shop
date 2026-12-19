@@ -155,6 +155,10 @@ class PaystackService
 
     public function canCheckoutStandaloneSeller(User $seller): bool
     {
+        if (! ($seller->accepts_online_payment ?? true)) {
+            return false;
+        }
+
         if (! $this->isConfigured()) {
             return false;
         }
@@ -174,6 +178,10 @@ class PaystackService
     {
         if ($this->canCheckoutStandaloneSeller($seller)) {
             return null;
+        }
+
+        if (! ($seller->accepts_online_payment ?? true)) {
+            return 'This seller has turned off online payments. Choose a contact method instead.';
         }
 
         if (! $this->isConfigured()) {

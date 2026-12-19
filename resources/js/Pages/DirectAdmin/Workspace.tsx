@@ -124,6 +124,11 @@ interface VerificationInfo {
 interface SellerSettings {
   phone: string | null;
   whatsappNumber: string | null;
+  acceptsWhatsappOrders?: boolean;
+  telegramHandle?: string | null;
+  instagramHandle?: string | null;
+  snapchatHandle?: string | null;
+  acceptsOnlinePayment?: boolean;
   campusZone: string | null;
   offersPickup: boolean;
   pickupLocation: string | null;
@@ -285,6 +290,11 @@ export default function Workspace({
   const settingsForm = useForm({
     phone: sellerSettings?.phone ?? '',
     whatsapp_number: sellerSettings?.whatsappNumber ?? '',
+    accepts_whatsapp_orders: sellerSettings?.acceptsWhatsappOrders ?? true,
+    telegram_handle: sellerSettings?.telegramHandle ?? '',
+    instagram_handle: sellerSettings?.instagramHandle ?? '',
+    snapchat_handle: sellerSettings?.snapchatHandle ?? '',
+    accepts_online_payment: sellerSettings?.acceptsOnlinePayment ?? true,
     campus_zone: sellerSettings?.campusZone ?? '',
     offers_pickup: sellerSettings?.offersPickup ?? true,
     pickup_location: sellerSettings?.pickupLocation ?? '',
@@ -1081,7 +1091,7 @@ export default function Workspace({
             <div className="admin-settings-section-body">
               <span className="admin-eyebrow">BUYER CONTACT</span>
               <h2>How buyers reach you</h2>
-              <p>Keep your phone, WhatsApp, and campus pickup spot up to date.</p>
+              <p>Add your WhatsApp, Telegram, Instagram, Snapchat, and campus pickup spot.</p>
               <div className="admin-form-grid direct-admin-form-spaced">
                 <label className="admin-field">
                   Phone number
@@ -1092,6 +1102,25 @@ export default function Workspace({
                   WhatsApp number
                   <input value={settingsForm.data.whatsapp_number} onChange={(e) => settingsForm.setData('whatsapp_number', e.target.value)} placeholder="+234 800 000 0000" />
                   {settingsForm.errors.whatsapp_number && <small className="admin-field-error">{settingsForm.errors.whatsapp_number}</small>}
+                </label>
+                <label className="admin-toggle-card admin-field--wide">
+                  <span><strong>Accept WhatsApp orders</strong><small>Show WhatsApp as a contact option on your listings.</small></span>
+                  <input type="checkbox" checked={settingsForm.data.accepts_whatsapp_orders} onChange={(e) => settingsForm.setData('accepts_whatsapp_orders', e.target.checked)} />
+                </label>
+                <label className="admin-field">
+                  Telegram username
+                  <input value={settingsForm.data.telegram_handle} onChange={(e) => settingsForm.setData('telegram_handle', e.target.value)} placeholder="@username" maxLength={60} />
+                  {settingsForm.errors.telegram_handle && <small className="admin-field-error">{settingsForm.errors.telegram_handle}</small>}
+                </label>
+                <label className="admin-field">
+                  Instagram username
+                  <input value={settingsForm.data.instagram_handle} onChange={(e) => settingsForm.setData('instagram_handle', e.target.value)} placeholder="@username" maxLength={60} />
+                  {settingsForm.errors.instagram_handle && <small className="admin-field-error">{settingsForm.errors.instagram_handle}</small>}
+                </label>
+                <label className="admin-field">
+                  Snapchat username
+                  <input value={settingsForm.data.snapchat_handle} onChange={(e) => settingsForm.setData('snapchat_handle', e.target.value)} placeholder="username" maxLength={60} />
+                  {settingsForm.errors.snapchat_handle && <small className="admin-field-error">{settingsForm.errors.snapchat_handle}</small>}
                 </label>
                 <label className="admin-field">
                   Campus zone / hall
@@ -1148,6 +1177,10 @@ export default function Workspace({
                       maxLength={10}
                     />
                     {settingsForm.errors.account_number && <small className="admin-field-error">{settingsForm.errors.account_number}</small>}
+                  </label>
+                  <label className="admin-toggle-card admin-field--wide">
+                    <span><strong>Accept online payments (Paystack)</strong><small>Allow card, bank transfer, and USSD checkout when your payout bank is connected.</small></span>
+                    <input type="checkbox" checked={settingsForm.data.accepts_online_payment} onChange={(e) => settingsForm.setData('accepts_online_payment', e.target.checked)} />
                   </label>
                 </div>
               </div>

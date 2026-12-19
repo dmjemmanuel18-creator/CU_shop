@@ -255,6 +255,11 @@ class StandaloneSellingController extends Controller
             'sellerSettings' => [
                 'phone' => $user->phone,
                 'whatsappNumber' => $user->whatsapp_number,
+                'acceptsWhatsappOrders' => (bool) ($user->accepts_whatsapp_orders ?? true),
+                'telegramHandle' => $user->telegram_handle,
+                'instagramHandle' => $user->instagram_handle,
+                'snapchatHandle' => $user->snapchat_handle,
+                'acceptsOnlinePayment' => (bool) ($user->accepts_online_payment ?? true),
                 'campusZone' => $user->campus_zone,
                 'offersPickup' => (bool) ($user->offers_pickup ?? true),
                 'pickupLocation' => $user->pickup_location,
@@ -274,6 +279,11 @@ class StandaloneSellingController extends Controller
         $validated = $request->validate([
             'phone' => ['nullable', 'string', 'max:30'],
             'whatsapp_number' => ['nullable', 'string', 'max:30'],
+            'accepts_whatsapp_orders' => ['nullable', 'boolean'],
+            'telegram_handle' => ['nullable', 'string', 'max:60'],
+            'instagram_handle' => ['nullable', 'string', 'max:60'],
+            'snapchat_handle' => ['nullable', 'string', 'max:60'],
+            'accepts_online_payment' => ['nullable', 'boolean'],
             'campus_zone' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
             'offers_pickup' => ['nullable', 'boolean'],
             'pickup_location' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
@@ -344,9 +354,14 @@ class StandaloneSellingController extends Controller
         $user->update(array_merge([
             'phone' => filled($validated['phone'] ?? null) ? trim((string) $validated['phone']) : null,
             'whatsapp_number' => filled($validated['whatsapp_number'] ?? null) ? trim((string) $validated['whatsapp_number']) : null,
-            'campus_zone' => $validated['campus_zone'] ?: null,
+            'accepts_whatsapp_orders' => $request->boolean('accepts_whatsapp_orders', true),
+            'telegram_handle' => filled($validated['telegram_handle'] ?? null) ? ltrim(trim((string) $validated['telegram_handle']), '@') : null,
+            'instagram_handle' => filled($validated['instagram_handle'] ?? null) ? ltrim(trim((string) $validated['instagram_handle']), '@') : null,
+            'snapchat_handle' => filled($validated['snapchat_handle'] ?? null) ? ltrim(trim((string) $validated['snapchat_handle']), '@') : null,
+            'accepts_online_payment' => $request->boolean('accepts_online_payment', true),
+            'campus_zone' => ($validated['campus_zone'] ?? null) ?: null,
             'offers_pickup' => $request->boolean('offers_pickup', true),
-            'pickup_location' => ($validated['pickup_location'] ?? null) ?: ($validated['campus_zone'] ?: null),
+            'pickup_location' => ($validated['pickup_location'] ?? null) ?: (($validated['campus_zone'] ?? null) ?: null),
         ], $payoutUpdates));
 
         return $this->redirectAfterMutation($request, 'Direct seller contact & payout settings updated.');

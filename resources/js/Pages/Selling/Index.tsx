@@ -166,6 +166,11 @@ interface SellingIndexProps {
   sellerSettings: {
     phone: string | null;
     whatsappNumber: string | null;
+    acceptsWhatsappOrders?: boolean;
+    telegramHandle?: string | null;
+    instagramHandle?: string | null;
+    snapchatHandle?: string | null;
+    acceptsOnlinePayment?: boolean;
     campusZone: string | null;
     offersPickup: boolean;
     pickupLocation: string | null;
@@ -259,6 +264,11 @@ export default function SellingIndex({
   const settingsForm = useForm({
     phone: sellerSettings.phone ?? '',
     whatsapp_number: sellerSettings.whatsappNumber ?? '',
+    accepts_whatsapp_orders: sellerSettings.acceptsWhatsappOrders ?? true,
+    telegram_handle: sellerSettings.telegramHandle ?? '',
+    instagram_handle: sellerSettings.instagramHandle ?? '',
+    snapchat_handle: sellerSettings.snapchatHandle ?? '',
+    accepts_online_payment: sellerSettings.acceptsOnlinePayment ?? true,
     campus_zone: sellerSettings.campusZone ?? '',
     offers_pickup: sellerSettings.offersPickup,
     pickup_location: sellerSettings.pickupLocation ?? '',
@@ -703,7 +713,7 @@ export default function SellingIndex({
                 <div>
                   <h2>Contact &amp; Paystack payout details</h2>
                   <p>
-                    Set your WhatsApp/phone contact for direct buyers and link your bank account to accept Paystack card or transfer checkout (with the {formatPercent(commissionPercentage)}% split commission).
+                    Choose how buyers can reach you (WhatsApp, Telegram, Instagram, or Snapchat) and link your bank account to accept online Paystack payments (with the {formatPercent(commissionPercentage)}% split commission).
                   </p>
                 </div>
               </div>
@@ -742,6 +752,66 @@ export default function SellingIndex({
                     maxLength={30}
                   />
                   {settingsForm.errors.whatsapp_number && <small className="account-field-error">{settingsForm.errors.whatsapp_number}</small>}
+                </label>
+
+                <label className="admin-toggle-card">
+                  <span>
+                    <strong>Accept WhatsApp orders</strong>
+                    <small>Show WhatsApp as a contact option on your listings.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settingsForm.data.accepts_whatsapp_orders}
+                    onChange={(e) => settingsForm.setData('accepts_whatsapp_orders', e.target.checked)}
+                  />
+                </label>
+
+                <label>
+                  Telegram username
+                  <input
+                    type="text"
+                    value={settingsForm.data.telegram_handle}
+                    onChange={(e) => settingsForm.setData('telegram_handle', e.target.value)}
+                    placeholder="@username"
+                    maxLength={60}
+                  />
+                  {settingsForm.errors.telegram_handle && <small className="account-field-error">{settingsForm.errors.telegram_handle}</small>}
+                </label>
+
+                <label>
+                  Instagram username
+                  <input
+                    type="text"
+                    value={settingsForm.data.instagram_handle}
+                    onChange={(e) => settingsForm.setData('instagram_handle', e.target.value)}
+                    placeholder="@username"
+                    maxLength={60}
+                  />
+                  {settingsForm.errors.instagram_handle && <small className="account-field-error">{settingsForm.errors.instagram_handle}</small>}
+                </label>
+
+                <label>
+                  Snapchat username
+                  <input
+                    type="text"
+                    value={settingsForm.data.snapchat_handle}
+                    onChange={(e) => settingsForm.setData('snapchat_handle', e.target.value)}
+                    placeholder="username"
+                    maxLength={60}
+                  />
+                  {settingsForm.errors.snapchat_handle && <small className="account-field-error">{settingsForm.errors.snapchat_handle}</small>}
+                </label>
+
+                <label className="admin-toggle-card">
+                  <span>
+                    <strong>Accept online payments (Paystack)</strong>
+                    <small>Allow card, bank transfer, and USSD checkout when your payout bank is connected.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settingsForm.data.accepts_online_payment}
+                    onChange={(e) => settingsForm.setData('accepts_online_payment', e.target.checked)}
+                  />
                 </label>
 
                 <label>

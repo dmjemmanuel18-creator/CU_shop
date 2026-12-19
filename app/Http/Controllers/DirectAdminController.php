@@ -91,7 +91,11 @@ class DirectAdminController extends Controller
             'setup' => [
                 'hasProducts' => $totalProducts > 0,
                 'isVerified' => $user->isDirectVerified(),
-                'hasContactOrPayout' => filled($user->whatsapp_number ?: $user->phone) || filled($user->effectivePaystackSubaccountCode()),
+                'hasContactOrPayout' => filled($user->whatsapp_number ?: $user->phone)
+                    || filled($user->telegram_handle)
+                    || filled($user->instagram_handle)
+                    || filled($user->snapchat_handle)
+                    || filled($user->effectivePaystackSubaccountCode()),
             ],
             'recentOrders' => $recentOrders,
             'lowStockProducts' => $lowStockProducts,
@@ -358,6 +362,11 @@ class DirectAdminController extends Controller
             'sellerSettings' => [
                 'phone' => $user->phone,
                 'whatsappNumber' => $user->whatsapp_number,
+                'acceptsWhatsappOrders' => (bool) ($user->accepts_whatsapp_orders ?? true),
+                'telegramHandle' => $user->telegram_handle,
+                'instagramHandle' => $user->instagram_handle,
+                'snapchatHandle' => $user->snapchat_handle,
+                'acceptsOnlinePayment' => (bool) ($user->accepts_online_payment ?? true),
                 'campusZone' => $user->campus_zone,
                 'offersPickup' => (bool) ($user->offers_pickup ?? true),
                 'pickupLocation' => $user->pickup_location,
