@@ -596,7 +596,7 @@ export default function SiteLayout({ title, headerVariant, children, description
               <div className="footer-brand-col">
                 <Brand footer />
                 <p className="footer-brand-desc">
-                  The student marketplace for Covenant University — connecting campus shops, direct listings, and verified student sellers in Ota.
+                  The student marketplace - connecting campus shops, direct listings, and verified student sellers in Covenant University.
                 </p>
                 <div className="footer-meta-badges">
                   <span className="footer-pill"><Icon name="map-pin" size={12} /> Covenant University, Ota</span>

@@ -6,6 +6,7 @@ use App\Models\ModerationReport;
 use App\Models\Product;
 use App\Models\Review;
 use App\Models\Store;
+use App\Services\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Illuminate\Validation\Rule;
 
 class ReportController extends Controller
 {
-    public function store(Request $request): RedirectResponse|JsonResponse
+    public function store(Request $request, NotificationDispatcher $notifications): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'reportable_type' => ['required', Rule::in(['store', 'product', 'review'])],
@@ -36,6 +37,8 @@ class ReportController extends Controller
             'details' => $validated['details'] ?? null,
             'status' => 'open',
         ]);
+
+        $notifications->notifyReportSubmitted($report);
 
         if ($request->expectsJson()) {
             return response()->json(['report' => $report], 201);

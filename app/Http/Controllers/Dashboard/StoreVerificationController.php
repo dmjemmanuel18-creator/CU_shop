@@ -76,6 +76,7 @@ class StoreVerificationController extends Controller
             ]);
 
             $notifications->sendStoreVerificationEmail($store, $studentEmail, $confirmUrl);
+            $notifications->notifyVerificationSubmitted($request->user(), $store, 'student_email');
 
             $store->update([
                 'verification_status' => 'pending',
@@ -119,6 +120,8 @@ class StoreVerificationController extends Controller
         $store->verification_status = 'pending';
         $store->verification_note = 'Student document submitted for platform admin verification.';
         $store->save();
+
+        $notifications->notifyVerificationSubmitted($request->user(), $store, 'document');
 
         return redirect()->route('seller-admin.settings', ['store' => $store->slug])
             ->with('status', 'Your student document has been sent to the platform admin for verification.');

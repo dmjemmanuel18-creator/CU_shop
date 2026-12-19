@@ -10,6 +10,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\ImageUploadService;
+use App\Services\NotificationDispatcher;
 use App\Support\AdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -325,7 +326,7 @@ class AdminCatalogController extends Controller
         return back()->with('status', "Product \"{$deletedName}\" deleted.");
     }
 
-    public function moderate(Request $request, Product $product, AuditLogger $audit): RedirectResponse
+    public function moderate(Request $request, Product $product, AuditLogger $audit, NotificationDispatcher $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'moderation_status' => ['required', Rule::in(['approved', 'flagged', 'hidden'])],
@@ -355,6 +356,10 @@ class AdminCatalogController extends Controller
             ],
             request: $request,
         );
+
+        if ($before['moderation_status'] !== $product->moderation_status) {
+            $notifications->notifyProductModerationChanged($product->fresh() ?? $product);
+        }
 
         return back()->with('status', "Product \"{$product->name}\" marked as {$validated['moderation_status']}.");
     }

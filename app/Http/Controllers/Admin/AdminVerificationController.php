@@ -233,6 +233,7 @@ class AdminVerificationController extends Controller
                 'verification_status' => $mappedStatus,
                 'verification_note' => ($validated['review_note'] ?? null) ?: $verificationRequest->store->verification_note,
             ]);
+            $notifications->notifyStoreVerificationStatus($verificationRequest->store, $mappedStatus, ($validated['review_note'] ?? null) ?: null);
         } elseif ($verificationRequest->user) {
             $directUser = $verificationRequest->user;
             $directUser->forceFill([

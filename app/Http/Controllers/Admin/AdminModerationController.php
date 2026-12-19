@@ -9,6 +9,7 @@ use App\Models\Review;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\NotificationDispatcher;
 use App\Support\AdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -184,7 +185,7 @@ class AdminModerationController extends Controller
         return back()->with('status', "Report #{$report->id} created.");
     }
 
-    public function updateReport(Request $request, ModerationReport $report, AuditLogger $audit): RedirectResponse
+    public function updateReport(Request $request, ModerationReport $report, AuditLogger $audit, NotificationDispatcher $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:200'],
@@ -213,6 +214,10 @@ class AdminModerationController extends Controller
             after: ['status' => $report->status, 'reason' => $report->reason],
             request: $request,
         );
+
+        if ($before['status'] !== $report->status) {
+            $notifications->notifyReportStatusChanged($report->fresh() ?? $report);
+        }
 
         return back()->with('status', "Report #{$report->id} updated.");
     }
@@ -281,7 +286,7 @@ class AdminModerationController extends Controller
         return back()->with('status', "Review #{$review->id} created.");
     }
 
-    public function updateReview(Request $request, Review $review, AuditLogger $audit): RedirectResponse
+    public function updateReview(Request $request, Review $review, AuditLogger $audit, NotificationDispatcher $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
@@ -315,6 +320,10 @@ class AdminModerationController extends Controller
             request: $request,
         );
 
+        if ($before['status'] !== $review->status) {
+            $notifications->notifyReviewStatusChanged($review->fresh() ?? $review);
+        }
+
         return back()->with('status', "Review #{$review->id} updated.");
     }
 
@@ -337,7 +346,7 @@ class AdminModerationController extends Controller
         return back()->with('status', "Review #{$id} deleted.");
     }
 
-    public function resolveReport(Request $request, ModerationReport $report, AuditLogger $audit): RedirectResponse
+    public function resolveReport(Request $request, ModerationReport $report, AuditLogger $audit, NotificationDispatcher $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'status' => ['required', Rule::in(['resolved', 'dismissed'])],
@@ -363,10 +372,12 @@ class AdminModerationController extends Controller
             request: $request,
         );
 
+        $notifications->notifyReportStatusChanged($report->fresh() ?? $report);
+
         return back()->with('status', "Report #{$report->id} {$validated['status']}.");
     }
 
-    public function moderateReview(Request $request, Review $review, AuditLogger $audit): RedirectResponse
+    public function moderateReview(Request $request, Review $review, AuditLogger $audit, NotificationDispatcher $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'status' => ['required', Rule::in(['published', 'hidden'])],
@@ -390,6 +401,8 @@ class AdminModerationController extends Controller
             after: ['status' => $validated['status']],
             request: $request,
         );
+
+        $notifications->notifyReviewStatusChanged($review->fresh() ?? $review);
 
         return back()->with('status', "Review #{$review->id} marked {$validated['status']}.");
     }

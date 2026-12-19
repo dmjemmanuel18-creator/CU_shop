@@ -7,13 +7,14 @@ use App\Models\Product;
 use App\Models\Review;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class ReviewController extends Controller
 {
-    public function store(Request $request, string $orderNumber): RedirectResponse
+    public function store(Request $request, string $orderNumber, NotificationDispatcher $notifications): RedirectResponse
     {
         $user = $request->user();
         $order = Order::with('items')
@@ -47,7 +48,7 @@ class ReviewController extends Controller
             ]);
         }
 
-        Review::create([
+        $review = Review::create([
             'order_id' => $order->id,
             'store_id' => $order->store_id,
             'product_id' => $productId,
@@ -58,10 +59,12 @@ class ReviewController extends Controller
             'status' => 'published',
         ]);
 
+        $notifications->notifyReviewSubmitted($review);
+
         return back()->with('status', 'Thanks! Your verified purchase review has been published.');
     }
 
-    public function storeForStore(Request $request, Store $store): RedirectResponse
+    public function storeForStore(Request $request, Store $store, NotificationDispatcher $notifications): RedirectResponse
     {
         $user = $request->user();
         abort_unless($this->isStoreAccessible($store), 404);
@@ -87,7 +90,7 @@ class ReviewController extends Controller
 
         $verifiedOrderId = $this->matchingVerifiedOrderId($user, $store, null);
 
-        Review::create([
+        $review = Review::create([
             'order_id' => $verifiedOrderId,
             'store_id' => $store->id,
             'product_id' => null,
@@ -98,10 +101,12 @@ class ReviewController extends Controller
             'status' => 'published',
         ]);
 
+        $notifications->notifyReviewSubmitted($review);
+
         return back()->with('status', 'Thanks! Your shop review has been published.');
     }
 
-    public function storeForProduct(Request $request, Store $store, string $productSlug): RedirectResponse
+    public function storeForProduct(Request $request, Store $store, string $productSlug, NotificationDispatcher $notifications): RedirectResponse
     {
         $user = $request->user();
         abort_unless($this->isStoreAccessible($store), 404);
@@ -133,7 +138,7 @@ class ReviewController extends Controller
 
         $verifiedOrderId = $this->matchingVerifiedOrderId($user, $store, $product);
 
-        Review::create([
+        $review = Review::create([
             'order_id' => $verifiedOrderId,
             'store_id' => $store->id,
             'product_id' => $product->id,
@@ -143,6 +148,8 @@ class ReviewController extends Controller
             'body' => filled($validated['body'] ?? null) ? trim((string) $validated['body']) : null,
             'status' => 'published',
         ]);
+
+        $notifications->notifyReviewSubmitted($review);
 
         return back()->with('status', 'Thanks! Your product review has been published.');
     }

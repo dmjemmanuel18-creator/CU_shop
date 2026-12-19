@@ -852,7 +852,7 @@ class AdminStoreController extends Controller
         return response()->file(Storage::disk('local')->path((string) $path));
     }
 
-    public function suspend(Request $request, Store $store, AuditLogger $audit): RedirectResponse
+    public function suspend(Request $request, Store $store, AuditLogger $audit, NotificationDispatcher $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:500'],
@@ -876,10 +876,12 @@ class AdminStoreController extends Controller
             request: $request,
         );
 
+        $notifications->notifyStoreModerationChanged($store->fresh() ?? $store, 'suspended', $validated['reason']);
+
         return back()->with('status', "{$store->name} has been suspended.");
     }
 
-    public function reactivate(Request $request, Store $store, AuditLogger $audit): RedirectResponse
+    public function reactivate(Request $request, Store $store, AuditLogger $audit, NotificationDispatcher $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:500'],
@@ -902,6 +904,8 @@ class AdminStoreController extends Controller
             after: ['is_active' => true, 'suspended' => false],
             request: $request,
         );
+
+        $notifications->notifyStoreModerationChanged($store->fresh() ?? $store, 'reactivated', $validated['reason']);
 
         return back()->with('status', "{$store->name} has been reactivated.");
     }

@@ -428,6 +428,7 @@ class StandaloneSellingController extends Controller
             ]);
 
             $notifications->sendDirectSellerVerificationEmail($user, $studentEmail, $confirmUrl);
+            $notifications->notifyVerificationSubmitted($user, null, 'student_email');
 
             $user->forceFill([
                 'direct_verification_status' => 'pending',
@@ -471,6 +472,8 @@ class StandaloneSellingController extends Controller
         $user->direct_verification_status = 'pending';
         $user->direct_verification_note = 'Student document submitted for platform admin verification.';
         $user->save();
+
+        $notifications->notifyVerificationSubmitted($user, null, 'document');
 
         return $this->redirectAfterMutation($request, 'Your student document has been sent to the platform admin for Direct Seller verification.');
     }

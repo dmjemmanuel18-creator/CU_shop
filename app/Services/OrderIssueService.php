@@ -85,7 +85,7 @@ class OrderIssueService
             ]);
         }
 
-        return RefundRequest::create([
+        $refund = RefundRequest::create([
             'order_id' => $order->id,
             'store_id' => $order->store_id,
             'user_id' => $buyer?->id ?? $order->user_id,
@@ -94,6 +94,10 @@ class OrderIssueService
             'details' => $details,
             'status' => 'requested',
         ]);
+
+        $this->notifications->notifyRefundSubmitted($refund);
+
+        return $refund;
     }
 
     public function approveRefund(RefundRequest $refund, User $reviewer, PaystackService $paystack, ?string $note = null): RefundRequest

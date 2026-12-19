@@ -489,7 +489,7 @@ class AdminFinanceController extends Controller
         return back()->with('status', "Refund request #{$refund->id} created.");
     }
 
-    public function updateRefund(Request $request, RefundRequest $refundRequest, AuditLogger $audit): RedirectResponse
+    public function updateRefund(Request $request, RefundRequest $refundRequest, AuditLogger $audit, NotificationDispatcher $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999'],
@@ -521,6 +521,10 @@ class AdminFinanceController extends Controller
             after: ['status' => $refundRequest->status, 'amount' => (float) $refundRequest->amount],
             request: $request,
         );
+
+        if ($before['status'] !== $refundRequest->status) {
+            $notifications->notifyRefundStatusChanged($refundRequest->fresh() ?? $refundRequest);
+        }
 
         return back()->with('status', "Refund #{$refundRequest->id} updated.");
     }
@@ -586,7 +590,7 @@ class AdminFinanceController extends Controller
         return back()->with('status', "Dispute #{$dispute->id} created.");
     }
 
-    public function updateDispute(Request $request, OrderDispute $dispute, AuditLogger $audit): RedirectResponse
+    public function updateDispute(Request $request, OrderDispute $dispute, AuditLogger $audit, NotificationDispatcher $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:180'],
@@ -617,6 +621,10 @@ class AdminFinanceController extends Controller
             after: ['status' => $dispute->status],
             request: $request,
         );
+
+        if ($before['status'] !== $dispute->status) {
+            $notifications->notifyDisputeUpdated($dispute->fresh() ?? $dispute);
+        }
 
         return back()->with('status', "Dispute #{$dispute->id} updated.");
     }

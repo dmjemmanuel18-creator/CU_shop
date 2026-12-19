@@ -437,15 +437,39 @@ export default function Create({
                   {campusZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
                 </select>
 
-                <div className="shop-toggle-row"><span><b>Campus pickup</b><small>Let buyers collect orders at a campus spot.</small></span><input type="checkbox" checked={form.data.offers_pickup} onChange={(event) => form.setData('offers_pickup', event.target.checked)} aria-label="Offer campus pickup" /></div>
-                {form.data.offers_pickup && <div><label htmlFor="pickup-location">Pickup hall <b>*</b></label><select id="pickup-location" value={form.data.pickup_location} onChange={(event) => form.setData('pickup_location', event.target.value)}><option value="">Choose a hall</option>{campusZones.map((hall) => <option key={hall} value={hall}>{hall}</option>)}</select></div>}
+                <div className="shop-fulfillment-group" role="group" aria-label="Pickup and delivery options">
+                  <div className={`shop-fulfillment-card${form.data.offers_pickup ? ' is-enabled' : ''}`}>
+                    <div className="shop-toggle-row">
+                      <span><b>Campus pickup</b><small>Let buyers collect orders at a campus spot.</small></span>
+                      <input type="checkbox" checked={form.data.offers_pickup} onChange={(event) => form.setData('offers_pickup', event.target.checked)} aria-label="Offer campus pickup" />
+                    </div>
+                    {form.data.offers_pickup && (
+                      <div className="shop-fulfillment-body">
+                        <label htmlFor="pickup-location">Pickup hall <b>*</b></label>
+                        <select id="pickup-location" value={form.data.pickup_location} onChange={(event) => form.setData('pickup_location', event.target.value)}>
+                          <option value="">Choose a hall</option>
+                          {campusZones.map((hall) => <option key={hall} value={hall}>{hall}</option>)}
+                        </select>
+                      </div>
+                    )}
+                  </div>
 
-                <div className="shop-toggle-row"><span><b>Hostel / campus delivery</b><small>Set the areas you deliver to and any delivery fee.</small></span><input type="checkbox" checked={form.data.offers_delivery} onChange={(event) => form.setData('offers_delivery', event.target.checked)} aria-label="Offer campus delivery" /></div>
-                {form.data.offers_delivery && <div className="shop-delivery-builder">
-                  <div className="shop-zone-add-row"><input aria-label="Delivery area" value={zoneName} onChange={(event) => setZoneName(event.target.value)} placeholder="Hostel or delivery zone" /><label><span>₦</span><input aria-label="Delivery fee in naira" type="number" min="0" value={zoneFee} onChange={(event) => setZoneFee(event.target.value)} /></label><button type="button" onClick={addDeliveryZone}>Add zone</button></div>
-                  <div className="shop-zone-list">{form.data.delivery_zones.map((zone) => <span key={zone.name}>{zone.name} · {zone.fee === 0 ? 'Free' : formatNaira(zone.fee)}<button type="button" aria-label={`Remove ${zone.name}`} onClick={() => form.setData('delivery_zones', form.data.delivery_zones.filter((item) => item.name !== zone.name))}>×</button></span>)}</div>
-                  {form.errors.delivery_zones && <small className="field-error">{form.errors.delivery_zones}</small>}
-                </div>}
+                  <div className="shop-fulfillment-divider" aria-hidden="true"><span>Delivery</span></div>
+
+                  <div className={`shop-fulfillment-card${form.data.offers_delivery ? ' is-enabled' : ''}`}>
+                    <div className="shop-toggle-row">
+                      <span><b>Hostel / campus delivery</b><small>Set the areas you deliver to and any delivery fee.</small></span>
+                      <input type="checkbox" checked={form.data.offers_delivery} onChange={(event) => form.setData('offers_delivery', event.target.checked)} aria-label="Offer campus delivery" />
+                    </div>
+                    {form.data.offers_delivery && (
+                      <div className="shop-fulfillment-body shop-delivery-builder">
+                        <div className="shop-zone-add-row"><input aria-label="Delivery area" value={zoneName} onChange={(event) => setZoneName(event.target.value)} placeholder="Hostel or delivery zone" /><label><span>₦</span><input aria-label="Delivery fee in naira" type="number" min="0" value={zoneFee} onChange={(event) => setZoneFee(event.target.value)} /></label><button type="button" onClick={addDeliveryZone}>Add zone</button></div>
+                        <div className="shop-zone-list">{form.data.delivery_zones.map((zone) => <span key={zone.name}>{zone.name} · {zone.fee === 0 ? 'Free' : formatNaira(zone.fee)}<button type="button" aria-label={`Remove ${zone.name}`} onClick={() => form.setData('delivery_zones', form.data.delivery_zones.filter((item) => item.name !== zone.name))}>×</button></span>)}</div>
+                        {form.errors.delivery_zones && <small className="field-error">{form.errors.delivery_zones}</small>}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
                 <label>Typical prep / delivery time</label>
                 <div className="shop-pill-group">{prepTimes.map((time) => <button type="button" key={time} className={form.data.prep_or_delivery_time === time ? 'is-selected' : ''} onClick={() => form.setData('prep_or_delivery_time', form.data.prep_or_delivery_time === time ? '' : time)}>{time}</button>)}</div>

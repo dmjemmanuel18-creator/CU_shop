@@ -571,7 +571,7 @@ class StandaloneItemController extends Controller
             ->latest()
             ->value('id');
 
-        Review::create([
+        $review = Review::create([
             'order_id' => $verifiedOrderId,
             'store_id' => $product->store_id,
             'product_id' => $product->id,
@@ -581,6 +581,8 @@ class StandaloneItemController extends Controller
             'body' => filled($validated['body'] ?? null) ? trim((string) $validated['body']) : null,
             'status' => 'published',
         ]);
+
+        app(NotificationDispatcher::class)->notifyReviewSubmitted($review);
 
         return back()->with('status', 'Thanks! Your product review has been published.');
     }

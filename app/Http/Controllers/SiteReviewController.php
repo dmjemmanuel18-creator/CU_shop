@@ -3,13 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\SiteReview;
+use App\Services\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class SiteReviewController extends Controller
 {
-    public function store(Request $request): JsonResponse|RedirectResponse
+    public function store(Request $request, NotificationDispatcher $notifications): JsonResponse|RedirectResponse
     {
         $validated = $request->validate([
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
@@ -39,6 +40,8 @@ class SiteReviewController extends Controller
             'page_url' => filled($validated['page_url'] ?? null) ? mb_substr(trim((string) $validated['page_url']), 0, 255) : null,
             'status' => 'published',
         ]);
+
+        $notifications->notifySiteReviewSubmitted($review);
 
         if ($request->expectsJson()) {
             return response()->json([

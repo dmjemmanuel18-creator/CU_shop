@@ -235,7 +235,7 @@ export default function FooterSiteReview({ variant = 'full', pagePath }: FooterS
         <span className="footer-review-eyebrow">Campus Store Feedback</span>
         <h2 id="footer-site-review-heading">Review the site</h2>
         <p>
-          Tell us how your experience has been — whether you’re shopping, booking services, or running a campus storefront.
+          Tell us how your experience has been.
         </p>
         {summaryCount > 0 && (
           <div className="footer-review-summary-pill">
