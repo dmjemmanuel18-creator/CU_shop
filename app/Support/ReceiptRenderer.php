@@ -42,7 +42,7 @@ class ReceiptRenderer
             ? '<tr><td>VAT</td><td class="amt">' . e($formatNaira($vatAmount)) . '</td></tr>'
             : '';
         $feeRow = $paymentFee > 0
-            ? '<tr><td>Payment processing fee</td><td class="amt">' . e($formatNaira($paymentFee)) . '</td></tr>'
+            ? '<tr><td>Paystack charges</td><td class="amt">' . e($formatNaira($paymentFee)) . '</td></tr>'
             : '';
         $referenceRow = filled($order->payment_reference)
             ? '<div class="meta-row"><span>Payment reference</span><strong>' . e($order->payment_reference) . '</strong></div>'

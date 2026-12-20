@@ -148,7 +148,7 @@ export default function OrderConfirmation({ store, order }: OrderConfirmationPro
             {(order.discountAmount ?? 0) > 0 && <div className="shopfront-order-confirmation-row"><span>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</span><b>−{formatNaira(order.discountAmount ?? 0)}</b></div>}
             {order.deliveryFee > 0 && <div className="shopfront-order-confirmation-row"><span>Delivery fee</span><b>{formatNaira(order.deliveryFee)}</b></div>}
             {order.vatAmount > 0 && <div className="shopfront-order-confirmation-row"><span>VAT</span><b>{formatNaira(order.vatAmount)}</b></div>}
-            {(order.paymentFee ?? 0) > 0 && <div className="shopfront-order-confirmation-row"><span>Payment processing fee</span><b>{formatNaira(order.paymentFee ?? 0)}</b></div>}
+            {(order.paymentFee ?? 0) > 0 && <div className="shopfront-order-confirmation-row"><span>Paystack charges</span><b>{formatNaira(order.paymentFee ?? 0)}</b></div>}
             <div className="shopfront-order-confirmation-row is-total"><span>Total</span><b>{formatNaira(order.amountPaid)}</b></div>
           </section>
           <div className="shopfront-order-confirmation-actions">
