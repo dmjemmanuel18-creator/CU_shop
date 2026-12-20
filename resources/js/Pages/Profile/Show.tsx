@@ -5,7 +5,7 @@ import SiteLayout from '../../Components/SiteLayout';
 import { formatNaira } from '../../lib/format';
 
 type ProfileData = {
-  name: string; email: string; phone: string | null; whatsappNumber: string | null; telegramChatId: string | null; studentId: string | null; role: string;
+  name: string; email: string; phone: string | null; whatsappNumber: string | null; telegramHandle?: string | null; snapchatHandle?: string | null; instagramHandle?: string | null; telegramChatId: string | null; studentId: string | null; role: string;
   billingHostel: string | null; billingRoom: string | null;
   notifyOrderUpdates: boolean; notifySellerOrders: boolean; notifyLowStock: boolean; notifyWhatsapp: boolean; notifyTelegram: boolean;
 };
@@ -17,7 +17,7 @@ type PageLink = { url: string | null; label: string; active: boolean };
 type OrdersPage = { data: OrderActivity[]; links: PageLink[]; current_page: number; last_page: number; total: number };
 type Shop = { id: number; name: string; slug: string; status: string; isActive: boolean };
 type Props = { profile: ProfileData; orders: OrdersPage; shops: Shop[]; campusZones: string[] };
-type AccountData = { name: string; email: string; phone: string; student_id: string };
+type AccountData = { name: string; email: string; phone: string; student_id: string; whatsapp_number: string; telegram_handle: string; snapchat_handle: string; instagram_handle: string };
 type BillingData = { billing_hostel: string; billing_room: string };
 type PasswordData = { current_password: string; password: string; password_confirmation: string };
 
@@ -26,7 +26,16 @@ function readableStatus(value: string) {
 }
 
 export default function Show({ profile, orders, shops, campusZones }: Props) {
-  const account = useForm<AccountData>({ name: profile.name, email: profile.email, phone: profile.phone ?? '', student_id: profile.studentId ?? '' });
+  const account = useForm<AccountData>({
+    name: profile.name,
+    email: profile.email,
+    phone: profile.phone ?? '',
+    student_id: profile.studentId ?? '',
+    whatsapp_number: profile.whatsappNumber ?? '',
+    telegram_handle: profile.telegramHandle ?? '',
+    snapchat_handle: profile.snapchatHandle ?? '',
+    instagram_handle: profile.instagramHandle ?? '',
+  });
   const billing = useForm<BillingData>({
     billing_hostel: profile.billingHostel ?? '', billing_room: profile.billingRoom ?? '',
   });
@@ -69,6 +78,10 @@ export default function Show({ profile, orders, shops, campusZones }: Props) {
                 <label>Email address<input type="email" value={account.data.email} aria-invalid={Boolean(account.errors.email)} aria-describedby={account.errors.email ? 'profile-email-error' : undefined} onChange={(event) => account.setData('email', event.target.value)} autoComplete="email" required maxLength={255} />{account.errors.email && <small id="profile-email-error" className="account-field-error" role="alert">{account.errors.email}</small>}</label>
                 <label>Phone number<input type="tel" value={account.data.phone} aria-invalid={Boolean(account.errors.phone)} aria-describedby={account.errors.phone ? 'profile-phone-error' : undefined} onChange={(event) => account.setData('phone', event.target.value)} autoComplete="tel" maxLength={30} />{account.errors.phone && <small id="profile-phone-error" className="account-field-error" role="alert">{account.errors.phone}</small>}</label>
                 <label>Matric/Reg No. <span>(optional)</span><input value={account.data.student_id} aria-invalid={Boolean(account.errors.student_id)} aria-describedby={account.errors.student_id ? 'profile-student-id-error' : undefined} onChange={(event) => account.setData('student_id', event.target.value)} placeholder="25XX00000/2X0XXXX" autoComplete="off" maxLength={50} />{account.errors.student_id && <small id="profile-student-id-error" className="account-field-error" role="alert">{account.errors.student_id}</small>}</label>
+                <label>WhatsApp number <span>(optional)</span><input type="tel" value={account.data.whatsapp_number} onChange={(event) => account.setData('whatsapp_number', event.target.value)} placeholder="+234 800 000 0000" maxLength={30} /></label>
+                <label>Telegram handle <span>(optional)</span><input value={account.data.telegram_handle} onChange={(event) => account.setData('telegram_handle', event.target.value)} placeholder="@username" maxLength={80} /></label>
+                <label>Snapchat username <span>(optional)</span><input value={account.data.snapchat_handle} onChange={(event) => account.setData('snapchat_handle', event.target.value)} placeholder="username" maxLength={80} /></label>
+                <label>Instagram handle <span>(optional)</span><input value={account.data.instagram_handle} onChange={(event) => account.setData('instagram_handle', event.target.value)} placeholder="@username" maxLength={80} /></label>
                 <div className="account-form-actions"><button className="button button-dark" type="submit" disabled={account.processing}>{account.processing ? 'Saving…' : 'Save account details'}</button></div>
               </form>
             </section>

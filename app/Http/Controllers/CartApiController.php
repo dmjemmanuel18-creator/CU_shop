@@ -593,6 +593,19 @@ class CartApiController extends Controller
                 $firstContact = array_key_first($contacts);
                 $firstProductSlug = $order->items->first()?->product?->slug;
 
+                $summary = $order->contactSummaryText();
+                $contactLinks = collect($contacts)
+                    ->map(fn (array $contact, string $key) => [
+                        'key' => $key,
+                        'label' => $contact['label'],
+                        'url' => $store
+                            ? $store->contactUrl($key, $summary)
+                            : $seller?->contactUrl($key, $summary),
+                    ])
+                    ->filter(fn (array $contact) => filled($contact['url']))
+                    ->values()
+                    ->all();
+
                 return [
                     'orderNumber' => $order->order_number,
                     'storeName' => $store?->name ?? ($seller ? $seller->name . ' · Direct seller' : 'Direct seller'),
@@ -605,10 +618,9 @@ class CartApiController extends Controller
                     'deliveryFee' => (float) $order->delivery_fee,
                     'total' => (float) $order->total,
                     'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
-                    'contactUrl' => $firstContact
-                        ? ($store ? $store->contactUrl($firstContact, $order->contactSummaryText()) : $seller?->contactUrl($firstContact, $order->contactSummaryText()))
-                        : null,
-                    'contactLabel' => ($firstContact && isset($contacts[$firstContact])) ? $contacts[$firstContact]['label'] : 'WhatsApp',
+                    'contactUrl' => $contactLinks[0]['url'] ?? null,
+                    'contactLabel' => $contactLinks[0]['label'] ?? 'Seller',
+                    'contacts' => $contactLinks,
                     'confirmationUrl' => $store
                         ? route('storefront.order-confirmation', ['store' => $store->slug, 'order' => $order->order_number])
                         : ($firstProductSlug

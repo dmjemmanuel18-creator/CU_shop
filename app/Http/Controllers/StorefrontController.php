@@ -319,7 +319,11 @@ class StorefrontController extends Controller
             'deliveryZones' => $store->delivery_zones ?? [],
             'freeDeliveryThreshold' => $store->free_delivery_threshold !== null ? (float) $store->free_delivery_threshold : null,
             'contacts' => collect($store->contactMethods())
-                ->map(fn (array $contact, string $key) => ['key' => $key, 'label' => $contact['label']])
+                ->map(fn (array $contact, string $key) => [
+                    'key' => $key,
+                    'label' => $contact['label'],
+                    'url' => $store->contactUrl($key, "Hi! I'm interested in {$product->name} from {$store->name} on Campus Store."),
+                ])
                 ->values(),
         ];
         $productData = [
@@ -447,7 +451,11 @@ class StorefrontController extends Controller
             'deliveryZones' => $store->delivery_zones ?? [],
             'freeDeliveryThreshold' => $store->free_delivery_threshold !== null ? (float) $store->free_delivery_threshold : null,
             'contacts' => collect($store->contactMethods())
-                ->map(fn (array $contact, string $key) => ['key' => $key, 'label' => $contact['label']])
+                ->map(fn (array $contact, string $key) => [
+                    'key' => $key,
+                    'label' => $contact['label'],
+                    'url' => $store->contactUrl($key, "Hi! I found {$store->name} on Campus Store and have a question about my order."),
+                ])
                 ->values(),
         ];
 
@@ -829,6 +837,14 @@ class StorefrontController extends Controller
                 'textColor' => $store->text_color,
                 'mutedTextColor' => $store->muted_text_color,
                 'borderColor' => $store->border_color,
+                'contacts' => collect($store->contactMethods())
+                    ->map(fn (array $contact, string $key) => [
+                        'key' => $key,
+                        'label' => $contact['label'],
+                        'url' => $store->contactUrl($key, $order->contactSummaryText()),
+                    ])
+                    ->filter(fn (array $contact) => filled($contact['url']))
+                    ->values(),
             ],
             'order' => [
                 'orderNumber' => $order->order_number,

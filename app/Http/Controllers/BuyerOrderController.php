@@ -117,18 +117,35 @@ class BuyerOrderController extends Controller
                 ? route('items.order-receipt', ['productSlug' => $firstProductSlug, 'orderNumber' => $order->order_number])
                 : null);
 
+        $summary = $order->contactSummaryText();
         $sellerBlock = $order->store
             ? [
                 'name' => $order->store->name,
                 'slug' => $order->store->slug,
-                'whatsappUrl' => $order->store->whatsappUrl($order->contactSummaryText()),
+                'whatsappUrl' => $order->store->contactUrl('whatsapp', $summary),
+                'contacts' => collect($order->store->contactMethods())
+                    ->map(fn (array $contact, string $key) => [
+                        'key' => $key,
+                        'label' => $contact['label'],
+                        'url' => $order->store->contactUrl($key, $summary),
+                    ])
+                    ->filter(fn (array $contact) => filled($contact['url']))
+                    ->values()
+                    ->all(),
             ]
             : ($order->seller ? [
                 'name' => $order->seller->name . ' · Direct seller',
                 'slug' => null,
-                'whatsappUrl' => filled($order->seller->whatsapp_number ?: $order->seller->phone)
-                    ? $order->seller->whatsappUrl($order->contactSummaryText())
-                    : null,
+                'whatsappUrl' => $order->seller->contactUrl('whatsapp', $summary),
+                'contacts' => collect($order->seller->contactMethods())
+                    ->map(fn (array $contact, string $key) => [
+                        'key' => $key,
+                        'label' => $contact['label'],
+                        'url' => $order->seller->contactUrl($key, $summary),
+                    ])
+                    ->filter(fn (array $contact) => filled($contact['url']))
+                    ->values()
+                    ->all(),
             ] : null);
 
         return Inertia::render('Orders/Show', [

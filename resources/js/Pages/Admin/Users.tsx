@@ -13,6 +13,9 @@ type AdminUserRow = {
   studentId: string | null;
   phone: string | null;
   whatsappNumber: string | null;
+  telegramHandle?: string | null;
+  snapchatHandle?: string | null;
+  instagramHandle?: string | null;
   telegramChatId: string | null;
   campusZone: string | null;
   pickupLocation: string | null;
@@ -91,6 +94,9 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
     student_id: '',
     phone: '',
     whatsapp_number: '',
+    telegram_handle: '',
+    snapchat_handle: '',
+    instagram_handle: '',
     telegram_chat_id: '',
     campus_zone: '',
     pickup_location: '',
@@ -127,6 +133,9 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
       student_id: '',
       phone: '',
       whatsapp_number: '',
+      telegram_handle: '',
+      snapchat_handle: '',
+      instagram_handle: '',
       telegram_chat_id: '',
       campus_zone: '',
       pickup_location: '',
@@ -157,6 +166,9 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
       student_id: user.studentId ?? '',
       phone: user.phone ?? '',
       whatsapp_number: user.whatsappNumber ?? '',
+      telegram_handle: user.telegramHandle ?? '',
+      snapchat_handle: user.snapchatHandle ?? '',
+      instagram_handle: user.instagramHandle ?? '',
       telegram_chat_id: user.telegramChatId ?? '',
       campus_zone: user.campusZone ?? '',
       pickup_location: user.pickupLocation ?? '',
@@ -357,6 +369,18 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
               <label className="admin-field">
                 WhatsApp
                 <input value={form.data.whatsapp_number} onChange={(e) => form.setData('whatsapp_number', e.target.value)} />
+              </label>
+              <label className="admin-field">
+                Telegram handle
+                <input value={form.data.telegram_handle} onChange={(e) => form.setData('telegram_handle', e.target.value)} placeholder="@username" />
+              </label>
+              <label className="admin-field">
+                Snapchat username
+                <input value={form.data.snapchat_handle} onChange={(e) => form.setData('snapchat_handle', e.target.value)} placeholder="username" />
+              </label>
+              <label className="admin-field">
+                Instagram handle
+                <input value={form.data.instagram_handle} onChange={(e) => form.setData('instagram_handle', e.target.value)} placeholder="@username" />
               </label>
               <label className="admin-field">
                 Telegram chat ID

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import OrderChatPanel, { type OrderChatMessage } from '../../Components/OrderChatPanel';
+import SellerContactLinks, { type SellerContactLink } from '../../Components/SellerContactLinks';
 import SiteLayout from '../../Components/SiteLayout';
 import { formatNaira } from '../../lib/format';
 
@@ -30,7 +31,7 @@ type Props = {
     canRequestRefund: boolean;
     canReview: boolean;
     receiptUrl: string | null;
-    store: { name: string; slug: string; whatsappUrl: string } | null;
+    store: { name: string; slug: string | null; whatsappUrl?: string | null; contacts?: SellerContactLink[] } | null;
     items: { id: number; productId: number; name: string; variantName: string | null; unitPrice: number; quantity: number; lineTotal: number; reviewed: boolean }[];
     refundRequests: { id: number; amount: number; reason: string; details: string | null; status: string; reviewNote: string | null; createdAt: string | null }[];
     disputes: { id: number; reason: string; details: string; status: string; sellerResponse: string | null; adminResolution: string | null; createdAt: string | null }[];
@@ -84,9 +85,22 @@ export default function Show({ order }: Props) {
           </div>
           <div className="buyer-order-card-links">
             {order.receiptUrl && <a className="button button-outline" href={order.receiptUrl}>Download receipt</a>}
-            {order.store?.whatsappUrl && <a className="button button-dark" href={order.store.whatsappUrl} target="_blank" rel="noreferrer">Message seller</a>}
           </div>
         </div>
+
+        {order.store && ((order.store.contacts?.length ?? 0) > 0 || order.store.whatsappUrl) && (
+          <div className="seller-contact-card-box">
+            <SellerContactLinks
+              heading="Contact seller"
+              compact
+              contacts={
+                order.store.contacts && order.store.contacts.length > 0
+                  ? order.store.contacts
+                  : (order.store.whatsappUrl ? [{ key: 'whatsapp', label: 'WhatsApp', url: order.store.whatsappUrl }] : [])
+              }
+            />
+          </div>
+        )}
 
         <section className="buyer-timeline" aria-label="Order progress">
           {timelineSteps.map((step, idx) => (

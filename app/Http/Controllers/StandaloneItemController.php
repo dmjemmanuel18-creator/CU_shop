@@ -514,8 +514,19 @@ class StandaloneItemController extends Controller
             ? max(0.0, round((float) $order->payment_total - (float) $order->total, 2))
             : 0.0;
 
+        $storePayload = $this->sellerStorePayload($seller, $paystack, $product);
+        $orderSummary = $order->contactSummaryText();
+        $storePayload['contacts'] = collect($seller->contactMethods())
+            ->map(fn (array $contact, string $key) => [
+                'key' => $key,
+                'label' => $contact['label'],
+                'url' => $seller->contactUrl($key, $orderSummary),
+            ])
+            ->filter(fn (array $contact) => filled($contact['url']))
+            ->values();
+
         $payload = [
-            'store' => $this->sellerStorePayload($seller, $paystack, $product),
+            'store' => $storePayload,
             'order' => [
                 'orderNumber' => $order->order_number,
                 'status' => $order->status,
@@ -670,7 +681,16 @@ class StandaloneItemController extends Controller
             'deliveryZones' => [],
             'freeDeliveryThreshold' => null,
             'contacts' => collect($seller->contactMethods())
-                ->map(fn (array $contact, string $key) => ['key' => $key, 'label' => $contact['label']])
+                ->map(fn (array $contact, string $key) => [
+                    'key' => $key,
+                    'label' => $contact['label'],
+                    'url' => $seller->contactUrl(
+                        $key,
+                        $checkoutProduct
+                            ? "Hi! I'm interested in {$checkoutProduct->name} on Campus Store."
+                            : "Hi! I found your listing on Campus Store.",
+                    ),
+                ])
                 ->values(),
         ];
     }

@@ -59,6 +59,9 @@ class ProfileController extends Controller
                 'email' => $user->email,
                 'phone' => $user->phone,
                 'whatsappNumber' => $user->whatsapp_number,
+                'telegramHandle' => $user->telegram_handle,
+                'snapchatHandle' => $user->snapchat_handle,
+                'instagramHandle' => $user->instagram_handle,
                 'telegramChatId' => $user->telegram_chat_id,
                 'studentId' => $user->student_id,
                 'role' => $user->role,
@@ -84,11 +87,24 @@ class ProfileController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'student_id' => ['nullable', 'string', 'max:50', Rule::unique('users', 'student_id')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:30'],
+            'whatsapp_number' => ['nullable', 'string', 'max:30'],
+            'telegram_handle' => ['nullable', 'string', 'max:80'],
+            'snapchat_handle' => ['nullable', 'string', 'max:80'],
+            'instagram_handle' => ['nullable', 'string', 'max:80'],
         ], [], [
             'student_id' => 'Matric/Reg No.',
         ]);
 
-        $user->update($validated);
+        $user->update([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'student_id' => $validated['student_id'] ?? null,
+            'phone' => $validated['phone'] ?? null,
+            'whatsapp_number' => array_key_exists('whatsapp_number', $validated) ? (filled($validated['whatsapp_number']) ? trim((string) $validated['whatsapp_number']) : null) : $user->whatsapp_number,
+            'telegram_handle' => array_key_exists('telegram_handle', $validated) ? (filled($validated['telegram_handle']) ? ltrim(trim((string) $validated['telegram_handle']), '@') : null) : $user->telegram_handle,
+            'snapchat_handle' => array_key_exists('snapchat_handle', $validated) ? (filled($validated['snapchat_handle']) ? ltrim(trim((string) $validated['snapchat_handle']), '@') : null) : $user->snapchat_handle,
+            'instagram_handle' => array_key_exists('instagram_handle', $validated) ? (filled($validated['instagram_handle']) ? ltrim(trim((string) $validated['instagram_handle']), '@') : null) : $user->instagram_handle,
+        ]);
 
         return back()->with('status', 'Account details updated.');
     }

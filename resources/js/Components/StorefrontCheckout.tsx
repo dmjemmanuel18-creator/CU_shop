@@ -2,6 +2,8 @@ import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Icon from './Icon';
+import SocialContactInput, { formatSocialContactNote } from './SocialContactInput';
+import type { SocialContactChannel } from './SellerContactLinks';
 import { formatNaira, formatPercent } from '../lib/format';
 import type { SharedProps } from '../types';
 
@@ -18,6 +20,7 @@ export interface CheckoutCartItem {
 export interface CheckoutContactMethod {
   key: 'whatsapp' | 'telegram' | 'snapchat' | 'instagram';
   label: string;
+  url?: string;
 }
 
 interface DeliveryZone {
@@ -83,6 +86,8 @@ export default function StorefrontCheckout({
   const { auth } = usePage<SharedProps>().props;
   const [buyerName, setBuyerName] = useState(auth.user?.name ?? '');
   const [buyerPhone, setBuyerPhone] = useState('');
+  const [buyerSocialChannel, setBuyerSocialChannel] = useState<SocialContactChannel>('whatsapp');
+  const [buyerSocialHandle, setBuyerSocialHandle] = useState('');
   const [buyerEmail, setBuyerEmail] = useState(auth.user?.email ?? '');
   const [fulfillmentType, setFulfillmentType] = useState(offersPickup ? 'campus_pickup' : 'hostel_delivery');
   const [deliveryZone, setDeliveryZone] = useState(deliveryZones[0]?.name ?? '');
@@ -179,6 +184,9 @@ export default function StorefrontCheckout({
         items.filter((item) => Boolean(item.variantId)).map((item) => [item.variantId as number, item.quantity]),
       );
 
+      const socialNote = formatSocialContactNote(buyerSocialChannel, buyerSocialHandle);
+      const combinedNotes = [notes.trim(), socialNote].filter(Boolean).join('\n');
+
       const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
       const response = await fetch(orderUrl ?? `/${encodeURIComponent(storeSlug)}/orders`, {
         method: 'POST',
@@ -194,7 +202,7 @@ export default function StorefrontCheckout({
           buyer_email: buyerEmail || undefined,
           fulfillment_type: fulfillmentType,
           delivery_zone: fulfillmentType === 'hostel_delivery' ? deliveryZone : undefined,
-          notes: notes || undefined,
+          notes: combinedNotes || undefined,
           coupon_code: appliedCoupon?.code || undefined,
           payment_method: paymentMethod,
           contact_method: paymentMethod === 'contact' ? contactMethod : undefined,
@@ -292,6 +300,15 @@ export default function StorefrontCheckout({
             <label>Phone number<input type="tel" value={buyerPhone} aria-invalid={Boolean(fieldErrors.buyer_phone)} aria-describedby={fieldErrors.buyer_phone ? 'checkout-buyer-phone-error' : undefined} onChange={(event) => setBuyerPhone(event.target.value)} required maxLength={30} autoComplete="tel" />{fieldErrors.buyer_phone && <small id="checkout-buyer-phone-error" className="shopfront-checkout-error" role="alert">{fieldErrors.buyer_phone}</small>}</label>
             {paymentMethod === 'paystack' && <label>Email for payment receipt<input type="email" value={buyerEmail} aria-invalid={Boolean(fieldErrors.buyer_email)} aria-describedby={fieldErrors.buyer_email ? 'checkout-buyer-email-error' : undefined} onChange={(event) => setBuyerEmail(event.target.value)} required maxLength={255} autoComplete="email" />{fieldErrors.buyer_email && <small id="checkout-buyer-email-error" className="shopfront-checkout-error" role="alert">{fieldErrors.buyer_email}</small>}</label>}
           </div>
+
+          <SocialContactInput
+            idPrefix="checkout-social"
+            label="Preferred social contact for seller follow-up"
+            channel={buyerSocialChannel}
+            value={buyerSocialHandle}
+            onChannelChange={setBuyerSocialChannel}
+            onValueChange={setBuyerSocialHandle}
+          />
 
           <fieldset className="shopfront-checkout-options">
             <legend>How should you receive this order?</legend>

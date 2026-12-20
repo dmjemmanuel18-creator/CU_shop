@@ -2,6 +2,8 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import Icon from '../Components/Icon';
+import SocialContactInput from '../Components/SocialContactInput';
+import type { SocialContactChannel } from '../Components/SellerContactLinks';
 import type { CheckoutContactMethod } from '../Components/StorefrontCheckout';
 import SiteLayout from '../Components/SiteLayout';
 import { checkoutHref, formatNaira, formatPercent, productHref } from '../lib/format';
@@ -69,6 +71,8 @@ export default function Cart({ stores, recentOrders = [] }: CartProps) {
   );
   const [buyerName, setBuyerName] = useState(auth.user?.name ?? '');
   const [buyerPhone, setBuyerPhone] = useState('');
+  const [buyerSocialChannel, setBuyerSocialChannel] = useState<SocialContactChannel>('whatsapp');
+  const [buyerSocialHandle, setBuyerSocialHandle] = useState('');
   const [buyerEmail, setBuyerEmail] = useState(auth.user?.email ?? '');
   const [multiError, setMultiError] = useState('');
   const [multiSubmitting, setMultiSubmitting] = useState(false);
@@ -122,11 +126,12 @@ export default function Cart({ stores, recentOrders = [] }: CartProps) {
         if (!s) continue;
         const fulfillmentType = s.offersPickup ? 'campus_pickup' : 'hostel_delivery';
         const paymentMethod = s.onlineCheckoutAvailable ? 'paystack' : 'contact';
+        const preferredSellerContact = s.contacts.find((c) => c.key === buyerSocialChannel)?.key ?? s.contacts[0]?.key ?? 'whatsapp';
         shopsConfig[slug] = {
           fulfillment_type: fulfillmentType,
           delivery_zone: fulfillmentType === 'hostel_delivery' ? (s.deliveryZones[0]?.name ?? '') : undefined,
           payment_method: paymentMethod,
-          contact_method: paymentMethod === 'contact' ? (s.contacts[0]?.key ?? 'whatsapp') : undefined,
+          contact_method: paymentMethod === 'contact' ? preferredSellerContact : undefined,
         };
       }
 
@@ -318,6 +323,14 @@ export default function Cart({ stores, recentOrders = [] }: CartProps) {
                     <input value={buyerName} onChange={(e) => setBuyerName(e.target.value)} placeholder="Full name" required />
                     <input type="tel" value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} placeholder="Phone number" required />
                     <input type="email" value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} placeholder="Email (for receipts / Paystack)" />
+                    <SocialContactInput
+                      idPrefix="multi-checkout-social"
+                      label="Preferred social contact"
+                      channel={buyerSocialChannel}
+                      value={buyerSocialHandle}
+                      onChannelChange={setBuyerSocialChannel}
+                      onValueChange={setBuyerSocialHandle}
+                    />
                     {multiError && <small className="shopfront-checkout-error">{multiError}</small>}
                     <button type="submit" className="button button-dark" disabled={multiSubmitting}>
                       {multiSubmitting ? 'Creating orders…' : `Create ${checkoutableGroups.length} shop orders`}

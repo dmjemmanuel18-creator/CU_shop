@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
+import SellerContactLinks, { type SellerContactLink } from '../../Components/SellerContactLinks';
 import SiteLayout from '../../Components/SiteLayout';
 import { formatNaira } from '../../lib/format';
 
@@ -18,6 +19,7 @@ type GroupOrder = {
   amountPaid: number;
   contactUrl: string | null;
   contactLabel: string;
+  contacts?: SellerContactLink[];
   confirmationUrl: string | null;
   items: { name: string; variantName: string | null; quantity: number; lineTotal: number }[];
 };
@@ -103,10 +105,16 @@ export default function CheckoutGroup({ groupId, orders }: Props) {
                     <Icon name="lock" size={15} />
                     {payingOrder === order.orderNumber ? 'Opening Paystack…' : `Pay ${formatNaira(order.amountPaid)} with Paystack`}
                   </button>
-                ) : order.contactUrl && order.paymentMethod === 'contact' ? (
-                  <a className="button button-dark" href={order.contactUrl} target="_blank" rel="noreferrer">
-                    <Icon name="message" size={15} />Continue on {order.contactLabel}
-                  </a>
+                ) : order.paymentMethod === 'contact' && ((order.contacts?.length ?? 0) > 0 || order.contactUrl) ? (
+                  <SellerContactLinks
+                    compact
+                    heading="Message seller via"
+                    contacts={
+                      order.contacts && order.contacts.length > 0
+                        ? order.contacts
+                        : (order.contactUrl ? [{ key: 'whatsapp', label: order.contactLabel, url: order.contactUrl }] : [])
+                    }
+                  />
                 ) : null}
 
                 {order.confirmationUrl && (

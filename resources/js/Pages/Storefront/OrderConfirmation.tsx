@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import type { CSSProperties } from 'react';
 import { useEffect } from 'react';
 import Icon from '../../Components/Icon';
+import SellerContactLinks, { type SellerContactLink } from '../../Components/SellerContactLinks';
 import SiteLayout from '../../Components/SiteLayout';
 import { formatNaira } from '../../lib/format';
 import { useCampusCart } from '../../lib/cart';
@@ -22,6 +23,7 @@ interface OrderConfirmationProps {
     textColor: string;
     mutedTextColor: string;
     borderColor: string;
+    contacts?: SellerContactLink[];
   };
   order: {
     orderNumber: string;
@@ -151,6 +153,11 @@ export default function OrderConfirmation({ store, order }: OrderConfirmationPro
             {(order.paymentFee ?? 0) > 0 && <div className="shopfront-order-confirmation-row"><span>Paystack charges</span><b>{formatNaira(order.paymentFee ?? 0)}</b></div>}
             <div className="shopfront-order-confirmation-row is-total"><span>Total</span><b>{formatNaira(order.amountPaid)}</b></div>
           </section>
+          {(store.contacts?.length ?? 0) > 0 && (
+            <div className="seller-contact-card-box" style={{ width: '100%' }}>
+              <SellerContactLinks heading="Message seller" compact contacts={store.contacts ?? []} />
+            </div>
+          )}
           <div className="shopfront-order-confirmation-actions">
             {paid && <>
               <button type="button" className="button button-outline" onClick={() => window.print()}>Print receipt</button>

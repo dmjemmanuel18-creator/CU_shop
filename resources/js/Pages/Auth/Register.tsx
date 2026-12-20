@@ -3,6 +3,8 @@ import type { FormEvent } from 'react';
 import { useRef, useState } from 'react';
 import Icon from '../../Components/Icon';
 import PasswordInput from '../../Components/PasswordInput';
+import SocialContactInput from '../../Components/SocialContactInput';
+import type { SocialContactChannel } from '../../Components/SellerContactLinks';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
 import { formatPercent } from '../../lib/format';
 import type { SharedProps } from '../../types';
@@ -65,11 +67,17 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
     email: '',
     student_id: '',
     phone: '',
+    whatsapp_number: '',
+    telegram_handle: '',
+    snapchat_handle: '',
+    instagram_handle: '',
     billing_hostel: '',
     billing_room: '',
     password: '',
     password_confirmation: '',
   });
+  const [socialChannel, setSocialChannel] = useState<SocialContactChannel>('whatsapp');
+  const [socialHandle, setSocialHandle] = useState('');
   const errors: Record<string, string | undefined> = { ...pageErrors, ...form.errors };
   const primaryError = errors.email
     || errors.role
@@ -554,6 +562,33 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                       {errors.phone && <span id="register-phone-error" className="field-error" role="alert">{errors.phone}</span>}
                     </div>
                   </div>
+                  <SocialContactInput
+                    idPrefix="register-social"
+                    label="Social contact"
+                    channel={socialChannel}
+                    value={socialHandle}
+                    onChannelChange={(nextChannel) => {
+                      setSocialChannel(nextChannel);
+                      form.setData({
+                        ...form.data,
+                        whatsapp_number: nextChannel === 'whatsapp' ? socialHandle : '',
+                        telegram_handle: nextChannel === 'telegram' ? socialHandle : '',
+                        snapchat_handle: nextChannel === 'snapchat' ? socialHandle : '',
+                        instagram_handle: nextChannel === 'instagram' ? socialHandle : '',
+                      });
+                    }}
+                    onValueChange={(nextValue) => {
+                      setSocialHandle(nextValue);
+                      form.setData({
+                        ...form.data,
+                        whatsapp_number: socialChannel === 'whatsapp' ? nextValue : '',
+                        telegram_handle: socialChannel === 'telegram' ? nextValue : '',
+                        snapchat_handle: socialChannel === 'snapchat' ? nextValue : '',
+                        instagram_handle: socialChannel === 'instagram' ? nextValue : '',
+                      });
+                    }}
+                    error={errors.whatsapp_number || errors.telegram_handle || errors.snapchat_handle || errors.instagram_handle}
+                  />
                   <label htmlFor="password">Create a password</label>
                   <PasswordInput
                     id="password"

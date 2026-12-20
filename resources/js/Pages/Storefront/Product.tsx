@@ -5,6 +5,8 @@ import Icon from '../../Components/Icon';
 import ProductArt from '../../Components/ProductArt';
 import ProductCard from '../../Components/ProductCard';
 import ReviewsSection, { type StorefrontReviewItem } from '../../Components/ReviewsSection';
+import SellerContactLinks, { type SocialContactChannel } from '../../Components/SellerContactLinks';
+import SocialContactInput, { formatSocialContactNote } from '../../Components/SocialContactInput';
 import type { CheckoutContactMethod } from '../../Components/StorefrontCheckout';
 import SiteLayout from '../../Components/SiteLayout';
 import { checkoutHref, formatNaira, formatPercent } from '../../lib/format';
@@ -89,6 +91,8 @@ export default function ProductDetail({
   const [reportDetails, setReportDetails] = useState('');
   const [bookingName, setBookingName] = useState(auth.user?.name ?? '');
   const [bookingPhone, setBookingPhone] = useState('');
+  const [bookingSocialChannel, setBookingSocialChannel] = useState<SocialContactChannel>('whatsapp');
+  const [bookingSocialHandle, setBookingSocialHandle] = useState('');
   const [bookingDate, setBookingDate] = useState('');
   const [bookingSlot, setBookingSlot] = useState('10:00 AM');
   const [bookingLocation, setBookingLocation] = useState('');
@@ -145,13 +149,15 @@ export default function ProductDetail({
     const bookingUrl = store.isStandalone
       ? `/items/${encodeURIComponent(product.slug)}/bookings`
       : `/${encodeURIComponent(store.slug)}/products/${product.id}/bookings`;
+    const socialNote = formatSocialContactNote(bookingSocialChannel, bookingSocialHandle);
+    const combinedNotes = [bookingNotes.trim(), socialNote].filter(Boolean).join('\n');
     router.post(bookingUrl, {
       buyer_name: bookingName,
       buyer_phone: bookingPhone,
       scheduled_date: bookingDate,
       time_slot: bookingSlot,
       location_note: bookingLocation || undefined,
-      custom_requirements: bookingNotes || undefined,
+      custom_requirements: combinedNotes || undefined,
     }, {
       preserveScroll: true,
       onSuccess: () => {
@@ -280,6 +286,18 @@ export default function ProductDetail({
                 <div><Icon name="lock" size={16} /><span>{store.onlineCheckoutAvailable && buyerCommissionPercentage > 0 ? `Pay online (+${formatPercent(buyerCommissionPercentage)}% buyer VAT) or confirm directly with the ${store.isStandalone ? 'seller' : 'shop'}` : `Pay online or confirm directly with the ${store.isStandalone ? 'seller' : 'shop'}`}</span></div>
               </div>
 
+              {!store.isOwnStore && store.contacts.some((c) => Boolean(c.url)) && (
+                <div className="seller-contact-card-box">
+                  <SellerContactLinks
+                    heading={`Contact ${store.isStandalone ? 'seller' : 'shop'}`}
+                    compact
+                    contacts={store.contacts
+                      .filter((c) => Boolean(c.url))
+                      .map((c) => ({ key: c.key, label: c.label, url: c.url as string }))}
+                  />
+                </div>
+              )}
+
               {(product.specifications?.length ?? 0) > 0 && (
                 <section className="shopfront-specs-card" aria-label="Item specifications">
                   <h3>Item specifications</h3>
@@ -317,6 +335,14 @@ export default function ProductDetail({
                     </select>
                   </div>
                   <input value={bookingLocation} onChange={(e) => setBookingLocation(e.target.value)} placeholder="Hostel / preferred campus spot (optional)" />
+                  <SocialContactInput
+                    idPrefix="booking-social"
+                    label="Preferred social contact"
+                    channel={bookingSocialChannel}
+                    value={bookingSocialHandle}
+                    onChannelChange={setBookingSocialChannel}
+                    onValueChange={setBookingSocialHandle}
+                  />
                   <textarea rows={2} value={bookingNotes} onChange={(e) => setBookingNotes(e.target.value)} placeholder="Custom notes or service requirements (optional)" />
                   {bookingDone && <small style={{ color: '#047857' }}>{bookingDone}</small>}
                   <button type="submit" className="button button-outline">Request booking slot</button>
