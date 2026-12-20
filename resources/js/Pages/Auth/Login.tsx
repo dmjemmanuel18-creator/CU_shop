@@ -1,6 +1,7 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import Icon from '../../Components/Icon';
+import PasswordInput from '../../Components/PasswordInput';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
 import type { SharedProps } from '../../types';
 
@@ -47,7 +48,7 @@ export default function Login({ checkoutRedirect = false }: { checkoutRedirect?:
                 <input id="email" name="email" type="email" value={form.data.email} aria-invalid={Boolean(emailError)} aria-describedby={emailError ? 'login-email-error' : undefined} onChange={(event) => { if (form.errors.email) form.clearErrors('email'); form.setData('email', event.target.value); }} placeholder="you@covenantuniversity.edu.ng" autoComplete="email" required autoFocus />
                 {emailError && <span id="login-email-error" className="field-error" role="alert">{emailError}</span>}
                 <div className="label-row"><label htmlFor="password">Password</label><Link href="/forgot-password" className="text-link">Forgot password?</Link></div>
-                <input id="password" name="password" type="password" value={form.data.password} aria-invalid={Boolean(passwordError)} aria-describedby={passwordError ? 'login-password-error' : undefined} onChange={(event) => { if (form.errors.password) form.clearErrors('password'); form.setData('password', event.target.value); }} placeholder="Enter your password" autoComplete="current-password" required />
+                <PasswordInput id="password" name="password" value={form.data.password} aria-invalid={Boolean(passwordError)} aria-describedby={passwordError ? 'login-password-error' : undefined} onChange={(event) => { if (form.errors.password) form.clearErrors('password'); form.setData('password', event.target.value); }} placeholder="Enter your password" autoComplete="current-password" required />
                 {passwordError && <span id="login-password-error" className="field-error" role="alert">{passwordError}</span>}
                 <label className="remember-row"><input type="checkbox" checked={form.data.remember} onChange={(event) => form.setData('remember', event.target.checked)} /><span>Keep me logged in</span></label>
                 <button className="button button-dark auth-submit" type="submit" disabled={form.processing}>{form.processing ? 'Logging in…' : 'Log in'} <Icon name="arrow-right" size={15} /></button>

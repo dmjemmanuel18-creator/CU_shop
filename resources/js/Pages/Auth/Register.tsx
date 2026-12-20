@@ -2,6 +2,7 @@ import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useRef, useState } from 'react';
 import Icon from '../../Components/Icon';
+import PasswordInput from '../../Components/PasswordInput';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
 import { formatPercent } from '../../lib/format';
 import type { SharedProps } from '../../types';
@@ -554,10 +555,9 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                     </div>
                   </div>
                   <label htmlFor="password">Create a password</label>
-                  <input
+                  <PasswordInput
                     id="password"
                     name="password"
-                    type="password"
                     value={form.data.password}
                     onChange={(event) => {
                       if (form.errors.password) form.clearErrors('password');
@@ -571,10 +571,9 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                   />
                   {errors.password && <span id="register-password-error" className="field-error" role="alert">{errors.password}</span>}
                   <label htmlFor="password_confirmation">Confirm password</label>
-                  <input
+                  <PasswordInput
                     id="password_confirmation"
                     name="password_confirmation"
-                    type="password"
                     value={form.data.password_confirmation}
                     onChange={(event) => {
                       if (form.errors.password_confirmation) form.clearErrors('password_confirmation');

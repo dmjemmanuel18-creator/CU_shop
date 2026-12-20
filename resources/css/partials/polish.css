@@ -4115,6 +4115,52 @@ details[open] > :not(summary) {
     color: #087451;
 }
 
+/* ==========================================================================
+   28. Auth Password Visibility Toggle
+   ========================================================================== */
+
+.password-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.password-input-wrap input.password-input-field,
+.auth-form .password-input-wrap input.password-input-field {
+    width: 100%;
+    padding-right: 44px;
+}
+
+.password-toggle-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.password-toggle-btn:hover {
+    background: rgba(23, 59, 50, 0.08);
+    color: #173b32;
+}
+
+.password-toggle-btn:focus-visible {
+    outline: 2px solid var(--a11y-green-aa, #087451);
+    outline-offset: 1px;
+    color: #087451;
+}
+
 
 
 
