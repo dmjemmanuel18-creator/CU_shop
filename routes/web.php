@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\AdminModerationController;
 use App\Http\Controllers\Admin\AdminOperationsController;
 use App\Http\Controllers\Admin\AdminPlanBenefitController;
 use App\Http\Controllers\Admin\AdminSecurityController;
+use App\Http\Controllers\Admin\AdminSiteFeedbackController;
 use App\Http\Controllers\Admin\AdminStoreController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AdminVerificationController;
@@ -328,6 +329,9 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::delete('/categories/{categoryArtwork}', [AdminCommerceController::class, 'destroyCategory'])->name('categories.destroy');
 
         Route::get('/engagement', [AdminEngagementController::class, 'index'])->name('engagement');
+        Route::get('/site-feedback', [AdminSiteFeedbackController::class, 'index'])->name('site-feedback');
+        Route::put('/site-feedback/{siteReview}', [AdminSiteFeedbackController::class, 'updateStatus'])->name('site-feedback.update');
+        Route::delete('/site-feedback/{siteReview}', [AdminSiteFeedbackController::class, 'destroy'])->name('site-feedback.destroy');
         Route::post('/user-notifications', [AdminEngagementController::class, 'storeNotification'])->name('user-notifications.store');
         Route::put('/user-notifications/{notification}', [AdminEngagementController::class, 'updateNotification'])->name('user-notifications.update');
         Route::delete('/user-notifications/{notification}', [AdminEngagementController::class, 'destroyNotification'])->name('user-notifications.destroy');
