@@ -1251,3 +1251,296 @@ body {
         display: none;
     }
 }
+
+/* --------------------------------------------------------------------------
+   Landing Shop Deck: Hide peek hint on mobile & small tablet / touch devices
+   -------------------------------------------------------------------------- */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+    .deck-hint {
+        display: none;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Landing Shop Deck: Horizontal overflowing card rail on mobile only (<= 640px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+    .stores-section {
+        overflow-x: clip;
+    }
+
+    .store-deck-stage {
+        width: 100%;
+        max-width: 100%;
+        margin: 0;
+        padding: 0;
+    }
+
+    .store-deck {
+        position: relative;
+        top: 0;
+        height: auto;
+        width: 100vw;
+        max-width: none;
+        margin: 0 calc(50% - 50vw);
+        padding: 6px 18px 20px;
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 14px;
+        overflow-x: auto;
+        overflow-y: visible;
+        scroll-snap-type: x mandatory;
+        scroll-padding-inline: 18px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        perspective: none;
+    }
+
+    .store-deck::-webkit-scrollbar {
+        display: none;
+    }
+
+    .shop-card-stack,
+    .shop-card-stack--1,
+    .shop-card-stack--2,
+    .shop-card-stack--3,
+    .shop-card-stack--4,
+    .shop-card-stack--5 {
+        --deck-x: 0px;
+        --deck-y: 0px;
+        --deck-z: auto;
+        position: relative;
+        top: auto;
+        left: auto;
+        flex: 0 0 min(248px, 74vw);
+        width: min(248px, 74vw);
+        height: auto;
+        transform: none;
+        z-index: auto;
+        scroll-snap-align: start;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid #e8e9de;
+        border-radius: 16px;
+        background: #fffefa;
+        box-shadow: 0 10px 26px rgba(26, 53, 43, 0.11);
+        overflow: hidden;
+    }
+
+    .shop-card-stack:hover,
+    .shop-card-stack:focus-within {
+        z-index: auto;
+    }
+
+    .shop-card-front,
+    .shop-card-front:hover,
+    .shop-card-stack:hover .shop-card-front,
+    .shop-card-stack:focus-within .shop-card-front {
+        position: relative;
+        inset: auto;
+        order: 1;
+        height: 196px;
+        border-radius: 0;
+        box-shadow: none;
+        transform: none;
+        transition: none;
+    }
+
+    .shop-card-details,
+    .shop-card-stack:hover .shop-card-details,
+    .shop-card-stack:focus-within .shop-card-details {
+        position: relative;
+        inset: auto;
+        order: 2;
+        flex: 1;
+        padding: 14px 15px 16px;
+        border: 0;
+        border-radius: 0;
+        background: #fffefa;
+        box-shadow: none;
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition: none;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Mobile Text Centering (<= 440px, targeting 360px - 440px)
+   Centers standalone left-aligned text blocks while keeping horizontal flex
+   and grid rows left-aligned.
+   -------------------------------------------------------------------------- */
+@media (max-width: 440px) {
+    /* Landing */
+    .hero-copy {
+        text-align: center;
+        padding-left: 0;
+    }
+
+    .location-pill {
+        justify-content: center;
+    }
+
+    .hero-intro {
+        margin-inline: auto;
+    }
+
+    .category-shell {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .category-links {
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .section-heading {
+        align-items: center;
+        text-align: center;
+    }
+
+    .how-copy {
+        text-align: center;
+    }
+
+    .how-copy p {
+        margin-inline: auto;
+    }
+
+    .seller-cta-inner {
+        align-items: center;
+        text-align: center;
+    }
+
+    /* Marketplace, Catalog, Track, Legal & Buyer Headings */
+    .market-hero-inner {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .market-section-heading {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 10px;
+    }
+
+    .catalog-hero-copy,
+    .track-hero-inner,
+    .legal-hero,
+    .legal-section-head,
+    .shop-wizard-page-heading {
+        text-align: center;
+    }
+
+    .buyer-page-heading {
+        align-items: center;
+        text-align: center;
+    }
+
+    /* Auth Story & Form Headers (horizontal .label-row & .auth-note-card stay left-aligned) */
+    .auth-story-content {
+        text-align: center;
+    }
+
+    .auth-story-content .auth-note-card {
+        text-align: left;
+    }
+
+    .auth-form-wrap > .eyebrow,
+    .auth-form-wrap > h2,
+    .auth-form-wrap > .auth-subtitle,
+    .auth-switch,
+    .auth-currency,
+    .terms-note {
+        text-align: center;
+    }
+
+    .auth-form-wrap > .eyebrow {
+        display: block;
+    }
+
+    /* Footer & Site Review */
+    .footer-brand-col {
+        justify-items: center;
+        text-align: center;
+    }
+
+    .footer-col {
+        text-align: center;
+    }
+
+    .footer-col ul {
+        justify-items: center;
+    }
+
+    .footer-col a {
+        justify-content: center;
+    }
+
+    .footer-trust-note {
+        justify-content: center;
+        text-align: center;
+    }
+
+    .footer-bottom {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .footer-trust-pills {
+        justify-content: center;
+    }
+
+    .footer-review-copy {
+        justify-items: center;
+        text-align: center;
+    }
+
+    .footer-review-copy p {
+        margin-inline: auto;
+    }
+
+    .footer-review-rating-row {
+        justify-content: center;
+    }
+
+    .footer-review-hint {
+        text-align: center;
+    }
+
+    .footer-review-actions {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .footer-review-actions .footer-review-submit {
+        width: 100%;
+    }
+
+    .footer-review-compact-bar {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    /* Stacked Admin Section Headers (tables, stat grids & horizontal actions stay left-aligned) */
+    .admin-page-heading,
+    .admin-section-heading,
+    .admin-flash--banner {
+        align-items: center;
+        text-align: center;
+    }
+
+    /* Stacked shop card details inside mobile rail */
+    .shop-card-details {
+        align-items: center;
+        text-align: center;
+    }
+}
