@@ -182,7 +182,7 @@ class User extends Authenticatable implements MustVerifyEmail
             return null;
         }
 
-        return max(1, (int) config('paystack.direct_free_product_limit', 10));
+        return max(1, (int) config('paystack.direct_free_product_limit', 5));
     }
 
     public function isDirectVerified(): bool

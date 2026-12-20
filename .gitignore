@@ -16,4 +16,5 @@
 /bootstrap/cache/*
 /database/*.sqlite
 /coverage
-.phpunit.result.cache
+/.phpunit.result.cache
+/todolist.md

@@ -290,7 +290,7 @@ class PlanBenefitService
      */
     public function summaryBulletsForDirectTier(string $tier): array
     {
-        $limit = max(1, (int) config('paystack.direct_free_product_limit', 10));
+        $limit = max(1, (int) config('paystack.direct_free_product_limit', 5));
         $freePct = rtrim(rtrim(number_format((float) config('paystack.direct_free_commission_percentage', 20), 2, '.', ''), '0'), '.');
         $plusPct = rtrim(rtrim(number_format((float) config('paystack.direct_plus_commission_percentage', 15), 2, '.', ''), '0'), '.');
 

@@ -25,7 +25,7 @@ class DirectSellerPlanFlowTest extends TestCase
     {
         config([
             'paystack.secret_key' => 'paystack-test-secret',
-            'paystack.direct_free_product_limit' => 10,
+            'paystack.direct_free_product_limit' => 5,
             'paystack.direct_free_commission_percentage' => 20,
             'paystack.direct_plus_commission_percentage' => 15,
             'paystack.direct_plus_plan_code' => 'PLN_direct_plus_live',
@@ -37,7 +37,7 @@ class DirectSellerPlanFlowTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Auth/Register')
                 ->where('sellerPlans.direct.free.price', 0)
-                ->where('sellerPlans.direct.free.listingLimit', 10)
+                ->where('sellerPlans.direct.free.listingLimit', 5)
                 ->where('sellerPlans.direct.free.commissionPercentage', 20)
                 ->has('sellerPlans.direct.free.benefits', 6)
                 ->where('sellerPlans.direct.plus.price', 3000)

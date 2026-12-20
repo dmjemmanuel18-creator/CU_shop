@@ -41,9 +41,9 @@ class StandaloneSellingTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Selling/Index')
                 ->where('commissionPercentage', 20)
-                ->where('listingLimit', 10)
+                ->where('listingLimit', 5)
                 ->where('directPlan.tier', 'free')
-                ->where('directPlan.freeListingLimit', 10)
+                ->where('directPlan.freeListingLimit', 5)
                 ->where('directPlan.plusCommissionPercentage', 15)
                 ->where('directPlan.plusPrice', 3000));
 

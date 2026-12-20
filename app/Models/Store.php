@@ -16,8 +16,8 @@ class Store extends Model
     use HasFactory;
 
     public const BILLING_TIERS = ['basic', 'paid', 'free'];
-    public const BASIC_PRODUCT_LIMIT = 10;
-    public const FREE_PRODUCT_LIMIT = 10;
+    public const BASIC_PRODUCT_LIMIT = 7;
+    public const FREE_PRODUCT_LIMIT = 7;
 
     public const CATEGORIES = [
         'Apparel',
