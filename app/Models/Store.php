@@ -158,6 +158,8 @@ class Store extends Model
         'billing_tier',
         'verification_status',
         'verification_note',
+        'verified_at',
+        'verification_expires_at',
         'logo_path',
         'cover_image_path',
         'landing_card_image_path',
@@ -203,6 +205,8 @@ class Store extends Model
             'accepts_whatsapp_orders' => 'boolean',
             'accepts_online_payment' => 'boolean',
             'account_number' => 'encrypted',
+            'verified_at' => 'datetime',
+            'verification_expires_at' => 'datetime',
             'suspended_at' => 'datetime',
         ];
     }
@@ -308,12 +312,26 @@ class Store extends Model
 
     public function scopeVerified(Builder $query): Builder
     {
-        return $query->where('verification_status', 'verified');
+        return $query->where('verification_status', 'verified')
+            ->where(function (Builder $q): void {
+                $q->whereNull('verification_expires_at')
+                    ->orWhere('verification_expires_at', '>', now());
+            });
+    }
+
+    public function isVerificationExpired(): bool
+    {
+        return $this->verification_expires_at !== null && $this->verification_expires_at->isPast();
     }
 
     public function isVerified(): bool
     {
-        return $this->verification_status === 'verified';
+        return $this->verification_status === 'verified' && ! $this->isVerificationExpired();
+    }
+
+    public static function verificationExpiryDate(): \Illuminate\Support\Carbon
+    {
+        return now()->addYears(max(1, (int) config('campus.verification_validity_years', 1)));
     }
 
     public function getCoverImageUrlAttribute(): ?string

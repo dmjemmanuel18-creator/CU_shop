@@ -281,8 +281,12 @@ class StoreSettingsController extends Controller
                 'verification' => array_merge([
                     'billingTier' => $store->billing_tier,
                     'eligible' => app(PlanBenefitService::class)->hasShopVerification($store),
-                    'status' => $store->verification_status,
+                    'status' => $store->isVerificationExpired() && $store->verification_status === 'verified' ? 'expired' : $store->verification_status,
+                    'verified' => $store->isVerified(),
                     'note' => $store->verification_note,
+                    'verifiedAt' => $store->verified_at?->toIso8601String(),
+                    'expiresAt' => $store->verification_expires_at?->toIso8601String(),
+                    'isExpired' => $store->verification_status === 'expired' || $store->isVerificationExpired(),
                     'latestRequest' => $latestVerification ? [
                         'id' => (int) $latestVerification->id,
                         'method' => $latestVerification->method,

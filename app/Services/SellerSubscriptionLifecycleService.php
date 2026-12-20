@@ -252,7 +252,7 @@ class SellerSubscriptionLifecycleService
             $user->direct_paystack_pending_plan_reference = null;
             $user->direct_subscription_grace_ends_at = null;
 
-            if ($user->direct_verified_at !== null && $user->direct_verification_status !== 'rejected') {
+            if ($user->direct_verified_at !== null && $user->direct_verification_status !== 'rejected' && ! $user->isDirectVerificationExpired()) {
                 $user->direct_verification_status = 'verified';
                 $user->direct_verification_note = 'Verified Campus Direct Seller.';
             }
@@ -269,8 +269,9 @@ class SellerSubscriptionLifecycleService
      * 2) Lock shops whose 7-day grace period has elapsed.
      * 3) Move newly overdue active/non_renewing Direct Plus plans into their 7-day grace period.
      * 4) Revert Direct Plus accounts whose 7-day grace period has elapsed back to Direct Free.
+     * 5) Expire shop and direct seller verifications whose 1-year validity has elapsed.
      *
-     * @return array{grace_started: int, shops_locked: int, direct_grace_started: int, direct_reverted: int}
+     * @return array{grace_started: int, shops_locked: int, direct_grace_started: int, direct_reverted: int, verifications_expired: int, direct_verifications_expired: int}
      */
     public function processExpirations(): array
     {
@@ -278,6 +279,8 @@ class SellerSubscriptionLifecycleService
         $shopsLocked = 0;
         $directGraceStarted = 0;
         $directReverted = 0;
+        $verificationsExpired = 0;
+        $directVerificationsExpired = 0;
 
         User::query()
             ->whereIn('seller_tier', ['basic', 'paid'])
@@ -329,11 +332,51 @@ class SellerSubscriptionLifecycleService
                 }
             });
 
+        $notifications = app(NotificationDispatcher::class);
+
+        Store::query()
+            ->where('verification_status', 'verified')
+            ->whereNotNull('verification_expires_at')
+            ->where('verification_expires_at', '<=', now())
+            ->orderBy('id')
+            ->chunkById(100, function ($stores) use (&$verificationsExpired, $notifications): void {
+                foreach ($stores as $store) {
+                    $expiredOn = $store->verification_expires_at?->format('M j, Y') ?? now()->format('M j, Y');
+                    $note = "Your 1-year verification expired on {$expiredOn}. Re-verify to restore your Verified badge.";
+                    $store->update([
+                        'verification_status' => 'expired',
+                        'verification_note' => $note,
+                    ]);
+                    $notifications->notifyStoreVerificationStatus($store, 'expired', $note);
+                    $verificationsExpired++;
+                }
+            });
+
+        User::query()
+            ->where('direct_verification_status', 'verified')
+            ->whereNotNull('direct_verification_expires_at')
+            ->where('direct_verification_expires_at', '<=', now())
+            ->orderBy('id')
+            ->chunkById(100, function ($users) use (&$directVerificationsExpired, $notifications): void {
+                foreach ($users as $user) {
+                    $expiredOn = $user->direct_verification_expires_at?->format('M j, Y') ?? now()->format('M j, Y');
+                    $note = "Your 1-year verification expired on {$expiredOn}. Re-verify to restore your Verified badge.";
+                    $user->forceFill([
+                        'direct_verification_status' => 'expired',
+                        'direct_verification_note' => $note,
+                    ])->save();
+                    $notifications->notifyDirectVerificationStatus($user, 'expired', $note);
+                    $directVerificationsExpired++;
+                }
+            });
+
         return [
             'grace_started' => $graceStarted,
             'shops_locked' => $shopsLocked,
             'direct_grace_started' => $directGraceStarted,
             'direct_reverted' => $directReverted,
+            'verifications_expired' => $verificationsExpired,
+            'direct_verifications_expired' => $directVerificationsExpired,
         ];
     }
 
@@ -416,7 +459,9 @@ class SellerSubscriptionLifecycleService
                 }
             }
 
-            if (($archived['verification_status'] ?? null) === 'verified' && $store->verification_status !== 'rejected') {
+            if (($archived['verification_status'] ?? null) === 'verified'
+                && $store->verification_status !== 'rejected'
+                && ! $store->isVerificationExpired()) {
                 $restoredFields['verification_status'] = 'verified';
             }
 

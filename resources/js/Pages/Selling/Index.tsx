@@ -127,6 +127,8 @@ interface DirectVerificationInfo {
   eligible: boolean;
   note: string | null;
   verifiedAt: string | null;
+  expiresAt?: string | null;
+  isExpired?: boolean;
   defaultMatric: string;
   studentEmailDomains: string[];
   documentTypes: Record<string, string>;
@@ -883,6 +885,29 @@ export default function SellingIndex({
                   </p>
                 </div>
               </div>
+
+              {(verification?.isExpired || verification?.status === 'expired') && (
+                <div className="seller-listing-notice is-full" role="alert" style={{ marginBottom: 14 }}>
+                  <span>
+                    <strong>Verification expired</strong>
+                    <small>
+                      Your 1-year seller verification expired
+                      {verification?.expiresAt
+                        ? ` on ${new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                        : ''}
+                      . Re-verify below to restore your Verified Campus Direct Seller badge.
+                    </small>
+                  </span>
+                </div>
+              )}
+
+              {verification?.verified && verification?.expiresAt && !verification?.isExpired && (
+                <p style={{ marginBottom: 12, fontSize: 12.5, color: '#55665d' }}>
+                  Verified until{' '}
+                  <strong>{new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+                  {' '}· Verification lasts 1 year and will need to be renewed once it expires.
+                </p>
+              )}
 
               {!(verification?.eligible ?? isPlusTier) ? (
                 <div className="seller-listing-notice is-full">

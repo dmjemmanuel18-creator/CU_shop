@@ -447,6 +447,7 @@ class NotificationDispatcher
         $headline = match ($normalized) {
             'verified', 'approved' => "Your verification request for {$store->name} has been approved.",
             'rejected' => "Your verification request for {$store->name} has been rejected.",
+            'expired' => "Your verification for {$store->name} has expired.",
             default => "Your verification request for {$store->name} has been updated to " . str_replace('_', ' ', $normalized) . '.',
         };
 
@@ -506,6 +507,7 @@ class NotificationDispatcher
         $headline = match ($normalized) {
             'verified', 'approved' => 'Your direct seller verification request has been approved.',
             'rejected' => 'Your direct seller verification request has been rejected.',
+            'expired' => 'Your direct seller verification has expired.',
             default => 'Your direct seller verification request has been updated to ' . str_replace('_', ' ', $normalized) . '.',
         };
 

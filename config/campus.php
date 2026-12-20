@@ -7,4 +7,6 @@ return [
     ))),
 
     'verification_token_ttl_hours' => (int) env('CAMPUS_VERIFICATION_TOKEN_TTL_HOURS', 24),
+
+    'verification_validity_years' => max(1, (int) env('CAMPUS_VERIFICATION_VALIDITY_YEARS', 1)),
 ];

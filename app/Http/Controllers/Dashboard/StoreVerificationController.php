@@ -171,6 +171,7 @@ class StoreVerificationController extends Controller
             $seller->forceFill([
                 'direct_verification_status' => 'verified',
                 'direct_verified_at' => now(),
+                'direct_verification_expires_at' => Store::verificationExpiryDate(),
                 'direct_verification_note' => "Verified via {$verificationRequest->student_email}",
             ])->save();
 
@@ -199,6 +200,8 @@ class StoreVerificationController extends Controller
 
         $store->update([
             'verification_status' => 'verified',
+            'verified_at' => now(),
+            'verification_expires_at' => Store::verificationExpiryDate(),
             'verification_note' => "Verified via {$verificationRequest->student_email}",
         ]);
 

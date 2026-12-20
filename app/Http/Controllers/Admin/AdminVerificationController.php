@@ -171,12 +171,15 @@ class AdminVerificationController extends Controller
             if ($store) {
                 $store->update([
                     'verification_status' => $mappedStatus,
+                    'verified_at' => $mappedStatus === 'verified' ? now() : null,
+                    'verification_expires_at' => $mappedStatus === 'verified' ? Store::verificationExpiryDate() : null,
                     'verification_note' => ($validated['review_note'] ?? null) ?: $store->verification_note,
                 ]);
             } elseif ($user) {
                 $user->forceFill([
                     'direct_verification_status' => $mappedStatus,
-                    'direct_verified_at' => $mappedStatus === 'verified' ? ($user->direct_verified_at ?? now()) : null,
+                    'direct_verified_at' => $mappedStatus === 'verified' ? now() : null,
+                    'direct_verification_expires_at' => $mappedStatus === 'verified' ? Store::verificationExpiryDate() : null,
                     'direct_verification_note' => ($validated['review_note'] ?? null) ?: $user->direct_verification_note,
                 ])->save();
                 $notifications->notifyDirectVerificationStatus($user, $mappedStatus, ($validated['review_note'] ?? null) ?: null);
@@ -231,6 +234,8 @@ class AdminVerificationController extends Controller
         if ($verificationRequest->store) {
             $verificationRequest->store->update([
                 'verification_status' => $mappedStatus,
+                'verified_at' => $mappedStatus === 'verified' ? now() : ($mappedStatus === 'pending' ? $verificationRequest->store->verified_at : null),
+                'verification_expires_at' => $mappedStatus === 'verified' ? Store::verificationExpiryDate() : ($mappedStatus === 'pending' ? $verificationRequest->store->verification_expires_at : null),
                 'verification_note' => ($validated['review_note'] ?? null) ?: $verificationRequest->store->verification_note,
             ]);
             $notifications->notifyStoreVerificationStatus($verificationRequest->store, $mappedStatus, ($validated['review_note'] ?? null) ?: null);
@@ -238,7 +243,8 @@ class AdminVerificationController extends Controller
             $directUser = $verificationRequest->user;
             $directUser->forceFill([
                 'direct_verification_status' => $mappedStatus,
-                'direct_verified_at' => $mappedStatus === 'verified' ? ($directUser->direct_verified_at ?? now()) : null,
+                'direct_verified_at' => $mappedStatus === 'verified' ? now() : ($mappedStatus === 'pending' ? $directUser->direct_verified_at : null),
+                'direct_verification_expires_at' => $mappedStatus === 'verified' ? Store::verificationExpiryDate() : ($mappedStatus === 'pending' ? $directUser->direct_verification_expires_at : null),
                 'direct_verification_note' => ($validated['review_note'] ?? null) ?: $directUser->direct_verification_note,
             ])->save();
             $notifications->notifyDirectVerificationStatus($directUser, $mappedStatus, ($validated['review_note'] ?? null) ?: null);

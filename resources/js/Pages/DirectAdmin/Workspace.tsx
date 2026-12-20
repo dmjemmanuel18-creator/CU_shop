@@ -105,6 +105,8 @@ interface VerificationInfo {
   eligible: boolean;
   note: string | null;
   verifiedAt: string | null;
+  expiresAt?: string | null;
+  isExpired?: boolean;
   defaultMatric: string;
   studentEmailDomains: string[];
   documentTypes: Record<string, string>;
@@ -976,6 +978,29 @@ export default function Workspace({
               {verification.verified && <span className="shopfront-product-verified"> · Verified</span>}
               {verification.note ? ` — ${verification.note}` : ''}
             </p>
+
+            {(verification.isExpired || verification.status === 'expired') && (
+              <div className="seller-listing-notice is-full direct-admin-notice" role="alert">
+                <span>
+                  <strong>Verification expired</strong>
+                  <small>
+                    Your 1-year seller verification expired
+                    {verification.expiresAt
+                      ? ` on ${new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                      : ''}
+                    . Re-verify below using your student email or CU student document to restore your Verified badge.
+                  </small>
+                </span>
+              </div>
+            )}
+
+            {verification.verified && verification.expiresAt && !verification.isExpired && (
+              <p className="direct-admin-verify-meta">
+                Verified until{' '}
+                <strong>{new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+                {' '}· Verification lasts 1 year and will need to be renewed once it expires.
+              </p>
+            )}
 
             {verification.latestRequest && (
               <p className="direct-admin-verify-meta">

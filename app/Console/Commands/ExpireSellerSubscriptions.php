@@ -18,6 +18,9 @@ class ExpireSellerSubscriptions extends Command
         if ($summary['direct_grace_started'] > 0 || $summary['direct_reverted'] > 0) {
             $this->info("Direct Plus: started {$summary['direct_grace_started']} grace period(s) and reverted {$summary['direct_reverted']} expired account(s) to Free.");
         }
+        if ($summary['verifications_expired'] > 0 || $summary['direct_verifications_expired'] > 0) {
+            $this->info("Expired {$summary['verifications_expired']} shop verification(s) and {$summary['direct_verifications_expired']} direct seller verification(s).");
+        }
 
         return self::SUCCESS;
     }

@@ -222,16 +222,22 @@ class StandaloneSellingController extends Controller
                 'plusCommissionPercentage' => $paystack->directCommissionPercentageForTier('plus'),
                 'plusPrice' => (int) config('paystack.direct_plus_plan_price', 3000),
                 'plusAvailable' => $paystack->isDirectPlusCheckoutAvailable(),
-                'verificationStatus' => $user->direct_verification_status ?: 'unverified',
+                'verificationStatus' => $user->isDirectVerificationExpired() && $user->direct_verification_status === 'verified'
+                    ? 'expired'
+                    : ($user->direct_verification_status ?: 'unverified'),
                 'verified' => $user->isDirectVerified(),
                 'grace' => $directGrace,
             ],
             'verification' => array_merge([
-                'status' => $user->direct_verification_status ?: 'unverified',
+                'status' => $user->isDirectVerificationExpired() && $user->direct_verification_status === 'verified'
+                    ? 'expired'
+                    : ($user->direct_verification_status ?: 'unverified'),
                 'verified' => $user->isDirectVerified(),
                 'eligible' => $user->hasActiveDirectPlusPlan(),
                 'note' => $user->direct_verification_note,
                 'verifiedAt' => $user->direct_verified_at?->toIso8601String(),
+                'expiresAt' => $user->direct_verification_expires_at?->toIso8601String(),
+                'isExpired' => $user->direct_verification_status === 'expired' || $user->isDirectVerificationExpired(),
                 'defaultMatric' => $user->student_id ?? '',
                 'studentEmailDomains' => config('campus.student_email_domains', ['stu.cu.edu.ng']),
                 'documentTypes' => StoreVerificationRequest::DOCUMENT_TYPES,

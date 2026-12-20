@@ -71,6 +71,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'direct_verification_status',
         'direct_verification_note',
         'direct_verified_at',
+        'direct_verification_expires_at',
         'password',
     ];
 
@@ -104,6 +105,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'direct_paystack_subscription_next_payment_at' => 'datetime',
             'direct_subscription_grace_ends_at' => 'datetime',
             'direct_verified_at' => 'datetime',
+            'direct_verification_expires_at' => 'datetime',
             'is_suspended' => 'boolean',
             'suspended_at' => 'datetime',
             'notify_order_updates' => 'boolean',
@@ -185,9 +187,16 @@ class User extends Authenticatable implements MustVerifyEmail
         return max(1, (int) config('paystack.direct_free_product_limit', 5));
     }
 
+    public function isDirectVerificationExpired(): bool
+    {
+        return $this->direct_verification_expires_at !== null && $this->direct_verification_expires_at->isPast();
+    }
+
     public function isDirectVerified(): bool
     {
-        return $this->direct_verification_status === 'verified' && $this->hasActiveDirectPlusPlan();
+        return $this->direct_verification_status === 'verified'
+            && $this->hasActiveDirectPlusPlan()
+            && ! $this->isDirectVerificationExpired();
     }
 
     public function hasActiveProPlan(): bool

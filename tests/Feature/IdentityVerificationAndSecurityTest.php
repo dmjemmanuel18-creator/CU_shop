@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class IdentityVerificationAndSecurityTest extends TestCase
@@ -230,5 +231,84 @@ class IdentityVerificationAndSecurityTest extends TestCase
 
         $this->assertSame('admin', $vendor->fresh()->role);
         $this->assertDatabaseHas('admin_audit_logs', ['action' => 'user.role_updated', 'target_id' => $vendor->id]);
+    }
+
+    public function test_verification_expires_after_one_year_and_surfaces_expired_props_on_dashboards(): void
+    {
+        $owner = $this->verifiedUser([
+            'name' => 'Shop Owner',
+            'email' => 'expiry-owner@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'paid',
+            'paystack_subscription_status' => 'active',
+            'paystack_subscription_next_payment_at' => now()->addMonths(15),
+            'password' => 'password123',
+        ]);
+
+        $store = Store::create([
+            'user_id' => $owner->id,
+            'name' => 'Expiry Test Shop',
+            'slug' => 'expiry-test-shop',
+            'whatsapp_number' => '08012345678',
+            'category' => 'Apparel',
+            'billing_tier' => 'paid',
+            'status' => 'active',
+            'is_active' => true,
+            'verification_status' => 'verified',
+            'verified_at' => now(),
+            'verification_expires_at' => Store::verificationExpiryDate(),
+        ]);
+
+        $directSeller = $this->verifiedUser([
+            'name' => 'Direct Seller',
+            'email' => 'expiry-direct@cushop.edu',
+            'role' => 'vendor',
+            'direct_tier' => 'plus',
+            'direct_paystack_subscription_status' => 'active',
+            'direct_paystack_subscription_next_payment_at' => now()->addMonths(15),
+            'direct_verification_status' => 'verified',
+            'direct_verified_at' => now(),
+            'direct_verification_expires_at' => Store::verificationExpiryDate(),
+            'password' => 'password123',
+        ]);
+
+        $this->assertTrue($store->isVerified());
+        $this->assertTrue($directSeller->isDirectVerified());
+        $this->assertTrue($store->verification_expires_at->isSameDay(now()->addYear()));
+        $this->assertTrue($directSeller->direct_verification_expires_at->isSameDay(now()->addYear()));
+
+        // Advance past the 1-year validity window
+        $store->update(['verification_expires_at' => now()->subDay()]);
+        $directSeller->forceFill(['direct_verification_expires_at' => now()->subDay()])->save();
+
+        $this->assertFalse($store->fresh()->isVerified());
+        $this->assertFalse($directSeller->fresh()->isDirectVerified());
+
+        $this->artisan('seller-plans:expire')->assertSuccessful();
+
+        $store->refresh();
+        $directSeller->refresh();
+        $this->assertSame('expired', $store->verification_status);
+        $this->assertSame('expired', $directSeller->direct_verification_status);
+        $this->assertStringContainsString('1-year verification expired', (string) $store->verification_note);
+        $this->assertStringContainsString('1-year verification expired', (string) $directSeller->direct_verification_note);
+
+        $this->actingAs($owner)
+            ->get(route('seller-admin.settings', ['store' => $store->slug]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard/Settings')
+                ->where('verification.status', 'expired')
+                ->where('verification.isExpired', true)
+                ->where('verification.verified', false));
+
+        $this->actingAs($directSeller)
+            ->get('/direct-admin/verification')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('DirectAdmin/Workspace')
+                ->where('verification.status', 'expired')
+                ->where('verification.isExpired', true)
+                ->where('verification.verified', false));
     }
 }

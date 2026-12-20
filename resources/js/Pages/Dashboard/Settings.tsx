@@ -22,7 +22,11 @@ type VerificationInfo = {
   billingTier: 'basic' | 'paid' | 'free';
   eligible?: boolean;
   status: string;
+  verified?: boolean;
   note: string | null;
+  verifiedAt?: string | null;
+  expiresAt?: string | null;
+  isExpired?: boolean;
   maxUploadBytes?: number;
   maxUploadLabel?: string;
   latestRequest: {
@@ -167,6 +171,29 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
           Current status: <strong style={{ textTransform: 'capitalize' }}>{verification.status}</strong>
           {verification.note ? ` — ${verification.note}` : ''}
         </p>
+
+        {(verification.isExpired || verification.status === 'expired') && (
+          <div className="seller-listing-notice is-full" role="alert" style={{ marginTop: 12 }}>
+            <span>
+              <strong>Verification expired</strong>
+              <small>
+                Your 1-year verification for {activeStore.name} expired
+                {verification.expiresAt
+                  ? ` on ${new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                  : ''}
+                . Submit a new student email or document verification below to restore your Verified badge.
+              </small>
+            </span>
+          </div>
+        )}
+
+        {verification.verified && verification.expiresAt && !verification.isExpired && (
+          <p style={{ marginTop: 8, fontSize: 12.5, color: '#55665d' }}>
+            Verified until{' '}
+            <strong>{new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+            {' '}· Verification lasts 1 year and will need to be renewed once it expires.
+          </p>
+        )}
 
         {!(verification.eligible ?? verification.billingTier === 'paid') ? (
           <div className="seller-listing-notice is-full" style={{ marginTop: 12 }}>

@@ -293,6 +293,8 @@ class AdminStoreController extends Controller
                 'status' => $validated['status'],
                 'is_active' => $request->boolean('is_active', true),
                 'verification_status' => $validated['verification_status'],
+                'verified_at' => $validated['verification_status'] === 'verified' ? now() : null,
+                'verification_expires_at' => $validated['verification_status'] === 'verified' ? Store::verificationExpiryDate() : null,
             ]);
         });
 
@@ -386,6 +388,10 @@ class AdminStoreController extends Controller
             'status' => $validated['status'],
             'is_active' => $request->boolean('is_active'),
             'verification_status' => $validated['verification_status'],
+            'verified_at' => $validated['verification_status'] === 'verified' ? ($store->verified_at ?? now()) : null,
+            'verification_expires_at' => $validated['verification_status'] === 'verified'
+                ? ($store->verification_expires_at && ! $store->isVerificationExpired() ? $store->verification_expires_at : Store::verificationExpiryDate())
+                : null,
             'verification_note' => filled($validated['verification_note'] ?? null) ? trim((string) $validated['verification_note']) : $store->verification_note,
         ]);
 
@@ -695,8 +701,11 @@ class AdminStoreController extends Controller
         ]);
 
         if (in_array($validated['status'], ['approved', 'rejected'], true)) {
+            $isApproved = $validated['status'] === 'approved';
             $store->update([
-                'verification_status' => $validated['status'] === 'approved' ? 'verified' : 'rejected',
+                'verification_status' => $isApproved ? 'verified' : 'rejected',
+                'verified_at' => $isApproved ? now() : null,
+                'verification_expires_at' => $isApproved ? Store::verificationExpiryDate() : null,
                 'verification_note' => ($validated['review_note'] ?? null) ?: $store->verification_note,
             ]);
         }
@@ -749,13 +758,16 @@ class AdminStoreController extends Controller
         if ($verificationRequest->store) {
             $verificationRequest->store->update([
                 'verification_status' => $mappedStatus,
+                'verified_at' => $mappedStatus === 'verified' ? now() : ($mappedStatus === 'pending' ? $verificationRequest->store->verified_at : null),
+                'verification_expires_at' => $mappedStatus === 'verified' ? Store::verificationExpiryDate() : ($mappedStatus === 'pending' ? $verificationRequest->store->verification_expires_at : null),
                 'verification_note' => ($validated['review_note'] ?? null) ?: $verificationRequest->store->verification_note,
             ]);
         } elseif ($verificationRequest->user) {
             $directUser = $verificationRequest->user;
             $directUser->forceFill([
                 'direct_verification_status' => $mappedStatus,
-                'direct_verified_at' => $mappedStatus === 'verified' ? ($directUser->direct_verified_at ?? now()) : null,
+                'direct_verified_at' => $mappedStatus === 'verified' ? now() : ($mappedStatus === 'pending' ? $directUser->direct_verified_at : null),
+                'direct_verification_expires_at' => $mappedStatus === 'verified' ? Store::verificationExpiryDate() : ($mappedStatus === 'pending' ? $directUser->direct_verification_expires_at : null),
                 'direct_verification_note' => ($validated['review_note'] ?? null) ?: $directUser->direct_verification_note,
             ])->save();
             $notifications->notifyDirectVerificationStatus($directUser, $mappedStatus, ($validated['review_note'] ?? null) ?: null);
@@ -814,6 +826,8 @@ class AdminStoreController extends Controller
         $before = ['verification_status' => $store->verification_status];
         $store->update([
             'verification_status' => $validated['verification_status'],
+            'verified_at' => $validated['verification_status'] === 'verified' ? now() : null,
+            'verification_expires_at' => $validated['verification_status'] === 'verified' ? Store::verificationExpiryDate() : null,
             'verification_note' => $validated['reason'],
         ]);
 
