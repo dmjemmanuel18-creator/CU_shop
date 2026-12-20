@@ -26,11 +26,42 @@ interface CartStore {
   contacts: CheckoutContactMethod[];
 }
 
-interface CartProps {
-  stores: CartStore[];
+interface RecentCartOrder {
+  id: number;
+  orderNumber: string;
+  storeSlug: string;
+  storeName: string;
+  isStandalone: boolean;
+  status: string;
+  statusLabel: string;
+  paymentStatus: string | null;
+  paymentMethod: string | null;
+  total: number;
+  createdAt: string | null;
+  productIds: number[];
+  items: {
+    name: string;
+    variantName: string | null;
+    quantity: number;
+    lineTotal: number;
+  }[];
+  orderUrl: string;
+  trackUrl: string;
 }
 
-export default function Cart({ stores }: CartProps) {
+interface CartProps {
+  stores: CartStore[];
+  recentOrders?: RecentCartOrder[];
+}
+
+function statusPillTone(status: string): string {
+  if (['completed', 'delivered'].includes(status)) return 'is-complete';
+  if (['confirmed', 'preparing', 'ready_for_pickup', 'ready', 'out_for_delivery'].includes(status)) return 'is-progress';
+  if (['cancelled', 'refunded'].includes(status)) return 'is-closed';
+  return 'is-pending';
+}
+
+export default function Cart({ stores, recentOrders = [] }: CartProps) {
   const { auth } = usePage<SharedProps>().props;
   const { items, count, setQuantity, clearCart } = useCampusCart();
   const [multiOpen, setMultiOpen] = useState(
@@ -48,8 +79,31 @@ export default function Cart({ stores }: CartProps) {
     items.forEach((item) => grouped.set(item.store.slug, [...(grouped.get(item.store.slug) ?? []), item]));
     return [...grouped.entries()];
   }, [items]);
+
+  const activeOrderByGroup = useMemo(() => {
+    const map = new Map<string, RecentCartOrder>();
+    for (const [slug, storeItems] of groups) {
+      const cartProductIds = new Set(storeItems.map((i) => i.id));
+      const matched = recentOrders.find(
+        (order) =>
+          order.storeSlug === slug
+          && !['cancelled', 'refunded'].includes(order.status)
+          && order.productIds.some((pid) => cartProductIds.has(pid)),
+      );
+      if (matched) {
+        map.set(slug, matched);
+      }
+    }
+    return map;
+  }, [groups, recentOrders]);
+
+  const checkoutableGroups = useMemo(
+    () => groups.filter(([slug]) => !activeOrderByGroup.has(slug) && storeBySlug.has(slug)),
+    [groups, activeOrderByGroup, storeBySlug],
+  );
+
   const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
-  const estimatedOnlineVat = groups.reduce((vatTotal, [slug, storeItems]) => {
+  const estimatedOnlineVat = checkoutableGroups.reduce((vatTotal, [slug, storeItems]) => {
     const store = storeBySlug.get(slug);
     if (!store?.onlineCheckoutAvailable || !store.paystackCommissionPercentage) return vatTotal;
     const shopSubtotalKobo = Math.round(storeItems.reduce((sum, item) => sum + item.price * item.quantity, 0) * 100);
@@ -63,7 +117,7 @@ export default function Cart({ stores }: CartProps) {
     setMultiSubmitting(true);
     try {
       const shopsConfig: Record<string, unknown> = {};
-      for (const [slug] of groups) {
+      for (const [slug] of checkoutableGroups) {
         const s = storeBySlug.get(slug);
         if (!s) continue;
         const fulfillmentType = s.offersPickup ? 'campus_pickup' : 'hostel_delivery';
@@ -89,12 +143,14 @@ export default function Cart({ stores }: CartProps) {
           buyer_name: buyerName,
           buyer_phone: buyerPhone,
           buyer_email: buyerEmail || undefined,
-          items: items.map((item) => ({
-            store_slug: item.store.slug,
-            product_id: item.id,
-            variant_id: item.variantId ?? null,
-            quantity: item.quantity,
-          })),
+          items: checkoutableGroups.flatMap(([, groupItems]) =>
+            groupItems.map((item) => ({
+              store_slug: item.store.slug,
+              product_id: item.id,
+              variant_id: item.variantId ?? null,
+              quantity: item.quantity,
+            })),
+          ),
           shops: shopsConfig,
         }),
       });
@@ -127,13 +183,59 @@ export default function Cart({ stores }: CartProps) {
           {items.length > 0 && <button className="campus-cart-clear" type="button" onClick={clearCart}>Clear cart</button>}
         </div>
 
-        {!items.length ? <section className="campus-cart-empty">
-          <span><Icon name="cart" size={24} /></span><h2>Your cart is empty</h2><p>Explore campus products and add something you like.</p>
-          <Link className="button button-dark" href="/stores"><Icon name="basket" size={16} />Browse products</Link>
-        </section> : <div className="campus-cart-content">
+        {!items.length ? (
+          <div className="cart-empty-stack">
+            <section className="campus-cart-empty">
+              <span><Icon name="cart" size={24} /></span><h2>Your cart is empty</h2><p>Explore campus products and add something you like.</p>
+              <Link className="button button-dark" href="/stores"><Icon name="basket" size={16} />Browse products</Link>
+            </section>
+
+            {recentOrders.length > 0 && (
+              <section className="cart-recent-orders" aria-label="Recent orders">
+                <div className="cart-recent-orders-head">
+                  <div>
+                    <span className="eyebrow">RECENTLY CHECKED OUT</span>
+                    <h2>Track your orders</h2>
+                  </div>
+                  <Link className="text-link text-link-icon" href="/orders">All orders<Icon name="arrow-right" size={14} /></Link>
+                </div>
+                <div className="cart-recent-orders-list">
+                  {recentOrders.slice(0, 5).map((order) => (
+                    <article className="campus-cart-shop cart-recent-order-card" key={order.id}>
+                      <div className="campus-cart-shop-heading">
+                        <div>
+                          <span className="eyebrow">{order.isStandalone ? 'DIRECT SELLER' : 'SHOP ORDER'} · #{order.orderNumber}</span>
+                          <h2>{order.storeName}</h2>
+                        </div>
+                        <span className={`cart-order-status-pill ${statusPillTone(order.status)}`}>{order.statusLabel}</span>
+                      </div>
+                      <ul className="cart-recent-order-items">
+                        {order.items.map((item, idx) => (
+                          <li key={`${order.id}-${idx}`}>
+                            <span>{item.quantity}× {item.name}{item.variantName ? ` (${item.variantName})` : ''}</span>
+                            <b>{formatNaira(item.lineTotal)}</b>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="campus-cart-shop-footer">
+                        <div className="campus-cart-shop-totals">
+                          <span>Order total <b>{formatNaira(order.total)}</b></span>
+                        </div>
+                        <Link className="button button-dark" href={auth.user ? order.orderUrl : order.trackUrl}>
+                          <Icon name="truck" size={15} />Track item
+                        </Link>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        ) : <div className="campus-cart-content">
           <div className="campus-cart-groups">
             {groups.map(([slug, storeItems]) => {
               const store = storeBySlug.get(slug);
+              const matchedOrder = activeOrderByGroup.get(slug);
               const shopName = store?.name ?? storeItems[0].store.name;
               const shopSubtotal = storeItems.reduce((total, item) => total + item.price * item.quantity, 0);
               const buyerRate = store?.onlineCheckoutAvailable ? store.paystackCommissionPercentage / 2 : 0;
@@ -170,9 +272,18 @@ export default function Cart({ stores }: CartProps) {
                 <div className="campus-cart-shop-footer">
                   <div className="campus-cart-shop-totals">
                     <span>{store?.isStandalone ? 'Seller subtotal' : 'Shop subtotal'} <b>{formatNaira(shopSubtotal)}</b></span>
-                    {shopBuyerVat > 0 && <small className="campus-cart-vat-note">Online checkout VAT ({formatPercent(buyerRate)}%): {formatNaira(shopBuyerVat)}</small>}
+                    {shopBuyerVat > 0 && !matchedOrder && <small className="campus-cart-vat-note">Online checkout VAT ({formatPercent(buyerRate)}%): {formatNaira(shopBuyerVat)}</small>}
                   </div>
-                  {store ? <Link className="button button-dark" href={checkoutHref(store.slug, Boolean(store.isStandalone), storeItems[0]?.slug)}>
+                  {matchedOrder ? (
+                    <div className="cart-order-status-bar">
+                      <span className={`cart-order-status-pill ${statusPillTone(matchedOrder.status)}`}>
+                        #{matchedOrder.orderNumber} · {matchedOrder.statusLabel}
+                      </span>
+                      <Link className="button button-dark" href={auth.user ? matchedOrder.orderUrl : matchedOrder.trackUrl}>
+                        <Icon name="truck" size={15} />Track item
+                      </Link>
+                    </div>
+                  ) : store ? <Link className="button button-dark" href={checkoutHref(store.slug, Boolean(store.isStandalone), storeItems[0]?.slug)}>
                     <Icon name="lock" size={15} />{store.isStandalone ? 'Checkout with this seller' : 'Checkout with this shop'}
                   </Link> : <p>This listing is no longer available. Remove these items to continue.</p>}
                 </div>
@@ -187,7 +298,7 @@ export default function Cart({ stores }: CartProps) {
             {estimatedOnlineVat > 0 && <div><span>Est. online checkout VAT</span><b>{formatNaira(estimatedOnlineVat)}</b></div>}
             <p>Delivery, pickup, and final VAT are confirmed during each shop’s checkout.</p>
 
-            {groups.length >= 2 && (
+            {checkoutableGroups.length >= 2 && (
               <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
                 <button
                   type="button"
@@ -200,7 +311,7 @@ export default function Cart({ stores }: CartProps) {
                     setMultiOpen((v) => !v);
                   }}
                 >
-                  {multiOpen ? 'Hide combined checkout' : `Checkout all ${groups.length} shops together`}
+                  {multiOpen ? 'Hide combined checkout' : `Checkout all ${checkoutableGroups.length} shops together`}
                 </button>
                 {multiOpen && (
                   <form onSubmit={submitMultiCheckout} className="shopfront-booking-card">
@@ -209,7 +320,7 @@ export default function Cart({ stores }: CartProps) {
                     <input type="email" value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} placeholder="Email (for receipts / Paystack)" />
                     {multiError && <small className="shopfront-checkout-error">{multiError}</small>}
                     <button type="submit" className="button button-dark" disabled={multiSubmitting}>
-                      {multiSubmitting ? 'Creating orders…' : `Create ${groups.length} shop orders`}
+                      {multiSubmitting ? 'Creating orders…' : `Create ${checkoutableGroups.length} shop orders`}
                     </button>
                   </form>
                 )}

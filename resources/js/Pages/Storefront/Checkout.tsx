@@ -20,6 +20,7 @@ interface CheckoutPageProps {
     };
     category: string;
     verified: boolean;
+    isOwnStore?: boolean;
     billingTier: 'basic' | 'paid' | 'free';
     accentColor: string;
     backgroundColor: string;
@@ -85,7 +86,17 @@ export default function Checkout({ store }: CheckoutPageProps) {
             <span>Checkout</span>
           </nav>
 
-          {cartItems.length > 0 ? (
+          {store.isOwnStore ? (
+            <section className="campus-cart-empty">
+              <span><Icon name="shield-check" size={24} /></span>
+              <h2>You cannot purchase from your own {isStandalone ? 'listing' : 'shop'}</h2>
+              <p>Sellers can preview their listings inside their dashboard or storefront, but self-purchases are disabled.</p>
+              <div className="shopfront-order-confirmation-actions">
+                <Link className="button button-dark" href={backHref}><Icon name="store" size={15} />{isStandalone ? 'Back to listing' : `Back to ${store.name}`}</Link>
+                <Link className="button button-outline" href="/explore"><Icon name="basket" size={15} />Explore marketplace</Link>
+              </div>
+            </section>
+          ) : cartItems.length > 0 ? (
             <StorefrontCheckout
               storeSlug={store.slug}
               storeName={store.name}

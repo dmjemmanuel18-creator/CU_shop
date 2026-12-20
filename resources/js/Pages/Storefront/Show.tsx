@@ -29,6 +29,7 @@ interface StorefrontProps {
     url: string;
   };
   store: StorePreview & {
+    isOwnStore?: boolean;
     whatsappNumber: string | null;
     tagline: string | null;
     businessType: string;
@@ -373,6 +374,7 @@ export default function Show({
   const cartSubtotal = storeCart.reduce((total, item) => total + item.price * item.quantity, 0);
 
   function addProductToCart(product: Omit<ProductPreview, 'store'>) {
+    if (store.isOwnStore) return;
     addItem({ ...product, store: { name: store.name, slug: store.slug, category: store.category, verified: store.verified } });
   }
 
@@ -563,7 +565,7 @@ export default function Show({
                 const productButton = elementContent(target('button'), 'Add to cart');
                 return <article className="shopfront-product-card" style={elementStyle(target('card'))} {...editorTargetProps(target('card'))} key={product.id}>
                   <Link className="shopfront-product-media" style={elementStyle(target('image'))} {...editorTargetProps(target('image'))} href={productHref(store.slug, product.slug)} aria-label={'View ' + productName}><img src={product.imageUrl || '/images/product-placeholder.svg'} alt={product.imageUrl ? productName : 'Product placeholder for ' + productName} loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/product-placeholder.svg'; }} /><span className={'shopfront-stock-badge' + (product.stock > 0 ? ' is-available' : '')}><i />{product.stock > 0 ? 'Available' : 'Check availability'}</span><span className="shopfront-product-index">{String(index + 1).padStart(2, '0')}</span></Link>
-                  <div className="shopfront-product-body"><span className="shopfront-product-category" style={elementStyle(target('category'))} {...editorTargetProps(target('category'))}>{productCategory}</span>{product.promoTag && <span className="promo-tag">{product.promoTag}</span>}<h3 style={elementStyle(target('name'))} {...editorTargetProps(target('name'))}><Link href={productHref(store.slug, product.slug)}>{productName}</Link></h3>{productDescription && <p style={elementStyle(target('description'))} {...editorTargetProps(target('description'))}>{productDescription}</p>}<div className="shopfront-product-bottom"><b style={elementStyle(target('price'))} {...editorTargetProps(target('price'))}>{productPrice}</b><span>{product.stock > 0 ? product.stock + ' in stock' : 'Limited availability'}</span></div><button type="button" className="shopfront-product-cta shopfront-product-cta--add" style={elementStyle(target('button'))} {...editorTargetProps(target('button'))} onClick={() => addProductToCart(product)} disabled={isShowingPlaceholderProducts || product.stock <= 0 || (cart[product.id] ?? 0) >= product.stock}><span><Icon name="shopping-bag" size={15} />{product.stock <= 0 ? 'Out of stock' : productButton}</span><Icon name="arrow-right" size={15} /></button></div>
+                  <div className="shopfront-product-body"><span className="shopfront-product-category" style={elementStyle(target('category'))} {...editorTargetProps(target('category'))}>{productCategory}</span>{product.promoTag && <span className="promo-tag">{product.promoTag}</span>}<h3 style={elementStyle(target('name'))} {...editorTargetProps(target('name'))}><Link href={productHref(store.slug, product.slug)}>{productName}</Link></h3>{productDescription && <p style={elementStyle(target('description'))} {...editorTargetProps(target('description'))}>{productDescription}</p>}<div className="shopfront-product-bottom"><b style={elementStyle(target('price'))} {...editorTargetProps(target('price'))}>{productPrice}</b><span>{product.stock > 0 ? product.stock + ' in stock' : 'Limited availability'}</span></div><button type="button" className="shopfront-product-cta shopfront-product-cta--add" style={elementStyle(target('button'))} {...editorTargetProps(target('button'))} onClick={() => addProductToCart(product)} disabled={Boolean(store.isOwnStore) || isShowingPlaceholderProducts || product.stock <= 0 || (cart[product.id] ?? 0) >= product.stock}><span><Icon name="shopping-bag" size={15} />{store.isOwnStore ? 'Your listing' : (product.stock <= 0 ? 'Out of stock' : productButton)}</span><Icon name="arrow-right" size={15} /></button></div>
                 </article>;
               })}</div>
               {totalCatalogPages > 1 && (

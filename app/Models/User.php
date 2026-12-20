@@ -266,6 +266,22 @@ class User extends Authenticatable implements MustVerifyEmail
             ->withTimestamps();
     }
 
+    /**
+     * IDs of stores owned or managed by this user.
+     *
+     * @return array<int, int>
+     */
+    public function ownedOrManagedStoreIds(): array
+    {
+        return $this->stores()
+            ->pluck('id')
+            ->merge($this->managedStores()->pluck('stores.id'))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function accessibleStores(): Builder
     {
         return Store::query()->where(function (Builder $query): void {

@@ -108,6 +108,15 @@ class StandaloneSellingTest extends TestCase
                 ->where('product.usefulInfo', 'Meetup at Daniel Hall lobby.')
                 ->where('product.specifications.0.label', 'Condition'));
 
+        // Sellers do not see their own listings in the public marketplace feed.
+        $this->get('/stores')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Marketplace/Stores')
+                ->has('products', 0));
+
+        // Buyers/guests DO see the published standalone listing.
+        auth()->logout();
         $this->get('/stores')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page

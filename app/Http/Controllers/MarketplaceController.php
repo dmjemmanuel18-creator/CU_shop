@@ -24,8 +24,13 @@ class MarketplaceController extends Controller
         $maxPrice = is_numeric($request->query('max_price')) ? (float) $request->query('max_price') : null;
         $minRating = is_numeric($request->query('min_rating')) ? (float) $request->query('min_rating') : null;
 
+        $user = $request->user();
+        $excludedStoreIds = $user ? $user->ownedOrManagedStoreIds() : [];
+        $excludedUserId = $user?->id;
+
         $storesQuery = Store::query()
             ->active()
+            ->when($excludedStoreIds !== [], fn ($q) => $q->whereNotIn('stores.id', $excludedStoreIds))
             ->withCount([
                 'products' => fn ($query) => $query->where('is_active', true)->where('moderation_status', '!=', 'hidden'),
                 'reviews as reviews_count' => fn ($query) => $query->published(),
@@ -55,7 +60,7 @@ class MarketplaceController extends Controller
 
         $stores = $storesQuery->get();
         if ($search !== '' && $stores->isEmpty()) {
-            $stores = $this->findSimilarStores($search, $category);
+            $stores = $this->findSimilarStores($search, $category, $excludedStoreIds);
         }
 
         $productQuery = $this->activeCatalogProductsQuery(
@@ -67,11 +72,13 @@ class MarketplaceController extends Controller
             inStock: $inStock,
             minPrice: $minPrice,
             maxPrice: $maxPrice,
+            excludedUserId: $excludedUserId,
+            excludedStoreIds: $excludedStoreIds,
         );
 
         $catalogProducts = $productQuery->take(24)->get();
         if ($search !== '' && $catalogProducts->isEmpty()) {
-            $catalogProducts = $this->findSimilarProducts($search, $category, 24);
+            $catalogProducts = $this->findSimilarProducts($search, $category, 24, $excludedUserId, $excludedStoreIds);
         }
 
         $categoryImages = $this->categoryImages();
@@ -126,6 +133,10 @@ class MarketplaceController extends Controller
         $minPrice = is_numeric($request->query('min_price')) ? (float) $request->query('min_price') : null;
         $maxPrice = is_numeric($request->query('max_price')) ? (float) $request->query('max_price') : null;
 
+        $user = $request->user();
+        $excludedStoreIds = $user ? $user->ownedOrManagedStoreIds() : [];
+        $excludedUserId = $user?->id;
+
         $categoryImages = $this->categoryImages();
 
         $query = $this->activeCatalogProductsQuery(
@@ -137,6 +148,8 @@ class MarketplaceController extends Controller
             inStock: $inStock,
             minPrice: $minPrice,
             maxPrice: $maxPrice,
+            excludedUserId: $excludedUserId,
+            excludedStoreIds: $excludedStoreIds,
         );
 
         $paginated = $query->paginate(24)->withQueryString();
@@ -144,7 +157,7 @@ class MarketplaceController extends Controller
         $pagination = $this->formatPagination($paginated);
 
         if ($search !== '' && $products->isEmpty() && $paginated->currentPage() === 1) {
-            $products = $this->findSimilarProducts($search, $category, 24);
+            $products = $this->findSimilarProducts($search, $category, 24, $excludedUserId, $excludedStoreIds);
         }
 
         $productPreviews = $products->map(fn (Product $product) => $this->formatProductPreview($product))->values();
@@ -197,8 +210,12 @@ class MarketplaceController extends Controller
         $minRating = is_numeric($request->query('min_rating')) ? (float) $request->query('min_rating') : null;
         $categoryImages = $this->categoryImages();
 
+        $user = $request->user();
+        $excludedStoreIds = $user ? $user->ownedOrManagedStoreIds() : [];
+
         $query = Store::query()
             ->active()
+            ->when($excludedStoreIds !== [], fn ($q) => $q->whereNotIn('stores.id', $excludedStoreIds))
             ->withCount([
                 'products' => fn ($query) => $query->where('is_active', true)->where('moderation_status', '!=', 'hidden'),
                 'reviews as reviews_count' => fn ($query) => $query->published(),
@@ -232,7 +249,7 @@ class MarketplaceController extends Controller
         $pagination = $this->formatPagination($paginated);
 
         if ($search !== '' && $stores->isEmpty() && $paginated->currentPage() === 1) {
-            $stores = $this->findSimilarStores($search, $category);
+            $stores = $this->findSimilarStores($search, $category, $excludedStoreIds);
         }
 
         $storePreviews = $stores->map(fn (Store $store) => $this->formatStorePreview($store))->values();
@@ -282,6 +299,8 @@ class MarketplaceController extends Controller
         bool $inStock,
         ?float $minPrice,
         ?float $maxPrice,
+        ?int $excludedUserId = null,
+        array $excludedStoreIds = [],
     ) {
         $query = Product::query()
             ->select('products.*')
@@ -291,6 +310,18 @@ class MarketplaceController extends Controller
             ->with(['store.user', 'user'])
             ->where('products.is_active', true)
             ->where('products.moderation_status', '!=', 'hidden')
+            ->when($excludedUserId !== null, function ($q) use ($excludedUserId, $excludedStoreIds) {
+                $q->where(function ($sub) use ($excludedUserId) {
+                    $sub->whereNull('products.user_id')
+                        ->orWhere('products.user_id', '!=', $excludedUserId);
+                });
+                if ($excludedStoreIds !== []) {
+                    $q->where(function ($sub) use ($excludedStoreIds) {
+                        $sub->whereNull('products.store_id')
+                            ->orWhereNotIn('products.store_id', $excludedStoreIds);
+                    });
+                }
+            })
             ->where(function ($query) {
                 $query->where(function ($storeProduct) {
                     $storeProduct->whereNotNull('products.store_id')
@@ -421,12 +452,29 @@ class MarketplaceController extends Controller
             ->all();
     }
 
-    private function findSimilarProducts(string $search, string $category, int $limit)
-    {
+    private function findSimilarProducts(
+        string $search,
+        string $category,
+        int $limit,
+        ?int $excludedUserId = null,
+        array $excludedStoreIds = [],
+    ) {
         return Product::query()
             ->with(['store.user', 'user'])
             ->where('is_active', true)
             ->where('moderation_status', '!=', 'hidden')
+            ->when($excludedUserId !== null, function ($q) use ($excludedUserId, $excludedStoreIds) {
+                $q->where(function ($sub) use ($excludedUserId) {
+                    $sub->whereNull('user_id')
+                        ->orWhere('user_id', '!=', $excludedUserId);
+                });
+                if ($excludedStoreIds !== []) {
+                    $q->where(function ($sub) use ($excludedStoreIds) {
+                        $sub->whereNull('store_id')
+                            ->orWhereNotIn('store_id', $excludedStoreIds);
+                    });
+                }
+            })
             ->where(function ($query) use ($category) {
                 $query->whereHas('store', function ($storeQuery) use ($category) {
                     $storeQuery->active();
@@ -479,10 +527,11 @@ class MarketplaceController extends Controller
             ->values();
     }
 
-    private function findSimilarStores(string $search, string $category)
+    private function findSimilarStores(string $search, string $category, array $excludedStoreIds = [])
     {
         return Store::query()
             ->active()
+            ->when($excludedStoreIds !== [], fn ($q) => $q->whereNotIn('stores.id', $excludedStoreIds))
             ->withCount(['products' => fn ($query) => $query->where('is_active', true)->where('moderation_status', '!=', 'hidden')])
             ->with(['products' => fn ($query) => $query
                 ->where('is_active', true)

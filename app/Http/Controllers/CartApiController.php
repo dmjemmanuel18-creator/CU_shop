@@ -39,7 +39,8 @@ class CartApiController extends Controller
             'quantity' => ['required', 'integer', 'min:0', 'max:99'],
         ]);
 
-        $userId = $request->user()->id;
+        $user = $request->user();
+        $userId = $user->id;
         $product = Product::with('store')->findOrFail($validated['product_id']);
         $variantId = $validated['variant_id'] ?? null;
 
@@ -50,6 +51,13 @@ class CartApiController extends Controller
                 ->delete();
 
             return response()->json(['items' => $this->serializeCart($userId)]);
+        }
+
+        if (($product->store && $product->store->isManagedBy($user))
+            || ($product->user_id !== null && (int) $product->user_id === (int) $userId)) {
+            throw ValidationException::withMessages([
+                'product_id' => 'You cannot purchase your own listing or buy from your own shop.',
+            ]);
         }
 
         $maxStock = $product->stock;
@@ -106,9 +114,16 @@ class CartApiController extends Controller
         ))));
 
         $isAdmin = $request->user()->isAdmin();
+        $excludedStoreIds = $request->user()->ownedOrManagedStoreIds();
         $productsById = Product::where('is_active', true)
             ->where('moderation_status', '!=', 'hidden')
             ->whereIn('id', $productIds)
+            ->where(function ($sub) use ($userId) {
+                $sub->whereNull('user_id')->orWhere('user_id', '!=', $userId);
+            })
+            ->when($excludedStoreIds !== [], fn ($q) => $q->where(function ($sub) use ($excludedStoreIds) {
+                $sub->whereNull('store_id')->orWhereNotIn('store_id', $excludedStoreIds);
+            }))
             ->when(! $isAdmin, fn ($q) => $q->where(function ($sub) {
                 $sub->whereNull('store_id')
                     ->orWhereHas('store', fn ($store) => $store->where('is_demo', false));
@@ -251,6 +266,10 @@ class CartApiController extends Controller
                         ->where('is_suspended', false)
                         ->findOrFail((int) $matches[1]);
 
+                    if ((int) $seller->id === (int) $request->user()->id) {
+                        throw ValidationException::withMessages(['shops' => 'You cannot purchase your own direct listings.']);
+                    }
+
                     if (! is_array($shopCfg)) {
                         throw ValidationException::withMessages(['shops' => "Missing checkout options for {$seller->name}."]);
                     }
@@ -384,6 +403,9 @@ class CartApiController extends Controller
                 }
 
                 $store = Store::query()->active()->where('slug', $storeSlug)->firstOrFail();
+                if ($store->isManagedBy($request->user())) {
+                    throw ValidationException::withMessages(['shops' => "You cannot purchase from your own shop ({$store->name})."]);
+                }
                 if (! is_array($shopCfg)) {
                     throw ValidationException::withMessages(['shops' => "Missing checkout options for {$store->name}."]);
                 }

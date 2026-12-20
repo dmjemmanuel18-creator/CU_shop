@@ -4262,6 +4262,135 @@ details[open] > :not(summary) {
     word-break: break-word;
 }
 
+/* ==========================================================================
+   30. Cart Order Tracking Status & Own Listing Guard Notice
+   ========================================================================== */
+
+.cart-empty-stack {
+    display: grid;
+    gap: 24px;
+}
+
+.cart-recent-orders {
+    display: grid;
+    gap: 14px;
+}
+
+.cart-recent-orders-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.cart-recent-orders-head h2 {
+    margin: 4px 0 0;
+    font-family: var(--display);
+    font-size: 22px;
+    letter-spacing: -0.02em;
+    color: #102b25;
+}
+
+.cart-recent-orders-list {
+    display: grid;
+    gap: 14px;
+}
+
+.cart-recent-order-items {
+    list-style: none;
+    margin: 0;
+    padding: 0 20px 14px;
+    display: grid;
+    gap: 8px;
+}
+
+.cart-recent-order-items li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13.5px;
+    color: #364940;
+}
+
+.cart-order-status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.cart-order-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.cart-order-status-pill.is-pending {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.cart-order-status-pill.is-progress {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.cart-order-status-pill.is-complete {
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+.cart-order-status-pill.is-closed {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #b42318;
+}
+
+.own-listing-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 13px 15px;
+    margin: 14px 0;
+    border: 1px solid rgba(23, 59, 50, 0.14);
+    border-radius: 12px;
+    background: #f5f9f6;
+    color: #173b32;
+}
+
+.own-listing-notice .site-icon {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: #087451;
+}
+
+.own-listing-notice strong {
+    display: block;
+    font-size: 13.5px;
+    color: #102b25;
+}
+
+.own-listing-notice small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #4b5f57;
+}
+
 
 
 

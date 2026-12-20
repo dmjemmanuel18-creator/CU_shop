@@ -140,6 +140,7 @@ class StorefrontController extends Controller
                 'businessType' => $store->business_type,
                 'subcategories' => $store->subcategories ?? [],
                 'verified' => $store->isVerified(),
+                'isOwnStore' => $store->isManagedBy($request->user()),
                 'billingTier' => $store->billing_tier,
                 'productsCount' => $products->count(),
                 'whatsappNumber' => $store->whatsapp_number,
@@ -214,11 +215,24 @@ class StorefrontController extends Controller
             ->where('slug', $productSlug)
             ->firstOrFail();
 
+        $currentUser = $request->user();
+        $excludedStoreIds = $currentUser ? $currentUser->ownedOrManagedStoreIds() : [];
+
         $moreLikeThis = Product::query()
             ->with('store')
             ->where('id', '!=', $product->id)
             ->where('is_active', true)
             ->where('moderation_status', '!=', 'hidden')
+            ->when($currentUser !== null, function ($q) use ($currentUser, $excludedStoreIds) {
+                $q->where(function ($sub) use ($currentUser) {
+                    $sub->whereNull('user_id')->orWhere('user_id', '!=', $currentUser->id);
+                });
+                if ($excludedStoreIds !== []) {
+                    $q->where(function ($sub) use ($excludedStoreIds) {
+                        $sub->whereNull('store_id')->orWhereNotIn('store_id', $excludedStoreIds);
+                    });
+                }
+            })
             ->whereHas('store', fn ($query) => $query->active()->where('category', $store->category))
             ->when($product->subcategory, fn ($query) => $query->orderByRaw(
                 'CASE WHEN subcategory = ? THEN 0 WHEN store_id = ? THEN 1 ELSE 2 END',
@@ -287,6 +301,7 @@ class StorefrontController extends Controller
             'slug' => $store->slug,
             'category' => $store->category,
             'verified' => $store->isVerified(),
+            'isOwnStore' => $store->isManagedBy($request->user()),
             'billingTier' => $store->billing_tier,
             'accentColor' => $store->accent_color,
             'backgroundColor' => $store->background_color,
@@ -414,6 +429,7 @@ class StorefrontController extends Controller
             'slug' => $store->slug,
             'category' => $store->category,
             'verified' => $store->isVerified(),
+            'isOwnStore' => $store->isManagedBy($request->user()),
             'billingTier' => $store->billing_tier,
             'accentColor' => $store->accent_color,
             'backgroundColor' => $store->background_color,
@@ -447,6 +463,12 @@ class StorefrontController extends Controller
     public function placeOrder(Request $request, Store $store, PaystackService $paystack, NotificationDispatcher $notifications): JsonResponse
     {
         abort_unless($this->isStoreAccessible($store, false, $request->user()), 404);
+
+        if ($store->isManagedBy($request->user())) {
+            throw ValidationException::withMessages([
+                'quantities' => 'You cannot purchase from your own shop.',
+            ]);
+        }
 
         $validated = $request->validate([
             'buyer_name' => ['required', 'string', 'max:120'],
@@ -741,6 +763,12 @@ class StorefrontController extends Controller
     ): JsonResponse|\Illuminate\Http\RedirectResponse {
         abort_unless($this->isStoreAccessible($store, false, $request->user()), 404);
         abort_unless($product->store_id === $store->id && $product->is_active && $product->is_service, 404);
+
+        if ($store->isManagedBy($request->user())) {
+            throw ValidationException::withMessages([
+                'scheduled_date' => 'You cannot book a service from your own shop.',
+            ]);
+        }
 
         $validated = $request->validate([
             'buyer_name' => ['required', 'string', 'max:120'],

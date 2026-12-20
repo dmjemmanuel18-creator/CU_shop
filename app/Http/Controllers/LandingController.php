@@ -12,8 +12,13 @@ class LandingController extends Controller
 {
     public function index(Request $request, PaystackService $paystack)
     {
+        $user = $request->user();
+        $excludedStoreIds = $user ? $user->ownedOrManagedStoreIds() : [];
+        $excludedUserId = $user?->id;
+
         $featuredStores = Store::query()
             ->active()
+            ->when($excludedStoreIds !== [], fn ($q) => $q->whereNotIn('stores.id', $excludedStoreIds))
             ->with(['products' => fn ($query) => $query->where('is_active', true)->where('moderation_status', '!=', 'hidden')->inRandomOrder()])
             ->withCount(['products' => fn ($query) => $query->where('is_active', true)->where('moderation_status', '!=', 'hidden')])
             ->orderByRaw("CASE WHEN billing_tier = 'paid' THEN 0 ELSE 1 END")
@@ -29,6 +34,18 @@ class LandingController extends Controller
             ->with(['store.user', 'user'])
             ->where('products.is_active', true)
             ->where('products.moderation_status', '!=', 'hidden')
+            ->when($excludedUserId !== null, function ($q) use ($excludedUserId, $excludedStoreIds) {
+                $q->where(function ($sub) use ($excludedUserId) {
+                    $sub->whereNull('products.user_id')
+                        ->orWhere('products.user_id', '!=', $excludedUserId);
+                });
+                if ($excludedStoreIds !== []) {
+                    $q->where(function ($sub) use ($excludedStoreIds) {
+                        $sub->whereNull('products.store_id')
+                            ->orWhereNotIn('products.store_id', $excludedStoreIds);
+                    });
+                }
+            })
             ->where(function ($query) {
                 $query->where(function ($storeProduct) {
                     $storeProduct->whereNotNull('products.store_id')

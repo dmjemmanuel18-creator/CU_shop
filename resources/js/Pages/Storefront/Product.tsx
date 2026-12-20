@@ -23,6 +23,7 @@ interface ProductDetailProps {
     };
     category: string;
     verified: boolean;
+    isOwnStore?: boolean;
     billingTier: 'basic' | 'paid' | 'free';
     accentColor: string;
     backgroundColor: string;
@@ -234,32 +235,44 @@ export default function ProductDetail({
                 </Link>
               )}
 
-              {inStock && <div className="shopfront-product-detail-purchase">
-                <div className="shopfront-product-detail-quantity" aria-label="Choose quantity">
-                  <button type="button" onClick={() => setQuantity((current) => Math.max(1, current - 1))} aria-label="Decrease quantity">−</button>
-                  <span aria-live="polite">{quantity}</span>
-                  <button type="button" onClick={() => setQuantity((current) => Math.min(Math.max(1, activeStock - cartQuantity), current + 1))} disabled={quantity >= activeStock - cartQuantity} aria-label="Increase quantity">+</button>
+              {store.isOwnStore ? (
+                <div className="own-listing-notice" role="status">
+                  <Icon name="shield-check" size={17} />
+                  <span>
+                    <strong>This is your own listing</strong>
+                    <small>You can preview how buyers see it here, but you cannot purchase or book from your own {store.isStandalone ? 'account' : 'shop'}.</small>
+                  </span>
                 </div>
-                <button type="button" className="button button-dark shopfront-product-detail-add" onClick={addToCart} disabled={quantity > activeStock - cartQuantity}>
-                  <Icon name="shopping-bag" size={17} />Add to cart
-                </button>
-                {auth.user && (
-                  <button
-                    type="button"
-                    className={`button button-outline shopfront-fav-button${isFavorited ? ' is-saved' : ''}`}
-                    onClick={() => router.post(`/favorites/products/${product.id}`, {}, { preserveScroll: true })}
-                  >
-                    {isFavorited ? 'Saved' : 'Save'}
-                  </button>
-                )}
-              </div>}
+              ) : (
+                <>
+                  {inStock && <div className="shopfront-product-detail-purchase">
+                    <div className="shopfront-product-detail-quantity" aria-label="Choose quantity">
+                      <button type="button" onClick={() => setQuantity((current) => Math.max(1, current - 1))} aria-label="Decrease quantity">−</button>
+                      <span aria-live="polite">{quantity}</span>
+                      <button type="button" onClick={() => setQuantity((current) => Math.min(Math.max(1, activeStock - cartQuantity), current + 1))} disabled={quantity >= activeStock - cartQuantity} aria-label="Increase quantity">+</button>
+                    </div>
+                    <button type="button" className="button button-dark shopfront-product-detail-add" onClick={addToCart} disabled={quantity > activeStock - cartQuantity}>
+                      <Icon name="shopping-bag" size={17} />Add to cart
+                    </button>
+                    {auth.user && (
+                      <button
+                        type="button"
+                        className={`button button-outline shopfront-fav-button${isFavorited ? ' is-saved' : ''}`}
+                        onClick={() => router.post(`/favorites/products/${product.id}`, {}, { preserveScroll: true })}
+                      >
+                        {isFavorited ? 'Saved' : 'Save'}
+                      </button>
+                    )}
+                  </div>}
 
-              {!inStock && <p className="shopfront-product-out-of-stock">This item is out of stock. Contact the {store.isStandalone ? 'seller' : 'shop'} to ask when it will be available.</p>}
+                  {!inStock && <p className="shopfront-product-out-of-stock">This item is out of stock. Contact the {store.isStandalone ? 'seller' : 'shop'} to ask when it will be available.</p>}
 
-              {cartQuantity > 0 && <div className="shopfront-product-detail-cart">
-                <span><Icon name="check" size={16} />{cartQuantity} {cartQuantity === 1 ? 'item' : 'items'} in your cart</span>
-                <Link href={checkoutHref(store.slug, Boolean(store.isStandalone), product.slug)}>Continue to checkout<Icon name="arrow-right" size={15} /></Link>
-              </div>}
+                  {cartQuantity > 0 && <div className="shopfront-product-detail-cart">
+                    <span><Icon name="check" size={16} />{cartQuantity} {cartQuantity === 1 ? 'item' : 'items'} in your cart</span>
+                    <Link href={checkoutHref(store.slug, Boolean(store.isStandalone), product.slug)}>Continue to checkout<Icon name="arrow-right" size={15} /></Link>
+                  </div>}
+                </>
+              )}
 
               <div className="shopfront-product-detail-notes">
                 <div><Icon name="map-pin" size={16} /><span>{store.offersPickup ? `Pickup at ${store.pickupLocation || 'a campus location'}` : 'Pickup details arranged with seller'}</span></div>
@@ -288,7 +301,7 @@ export default function ProductDetail({
                 </section>
               )}
 
-              {product.isService && (
+              {product.isService && !store.isOwnStore && (
                 <form className="shopfront-booking-card" onSubmit={submitBooking}>
                   <h3>Book a time slot{product.serviceDurationMinutes ? ` (${product.serviceDurationMinutes} mins)` : ''}</h3>
                   <div className="shopfront-booking-grid">

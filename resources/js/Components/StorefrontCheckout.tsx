@@ -269,6 +269,7 @@ export default function StorefrontCheckout({
         <div className="shopfront-order-summary"><pre>{contactResult.summary}</pre></div>
         <div className="shopfront-checkout-result-actions">
           <button type="button" className="button button-outline" onClick={copyOrderSummary}><Icon name={copied ? 'check' : 'copy'} size={15} />{copied ? 'Copied' : 'Copy order summary'}</button>
+          <a className="button button-outline" href={`/orders/${encodeURIComponent(contactResult.orderNumber)}`}><Icon name="truck" size={15} />Track item</a>
           <a className="button button-dark" href={contactResult.url} target="_blank" rel="noopener noreferrer" onClick={() => { if (contactResult.method !== 'whatsapp') void copyOrderSummary(); onContactContinue?.(); }}><Icon name="message" size={15} />Continue to {contactResult.label}</a>
         </div>
       </div> : <>

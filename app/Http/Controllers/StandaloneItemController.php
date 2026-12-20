@@ -36,6 +36,12 @@ class StandaloneItemController extends Controller
         $seller = $product->resolveSeller();
         abort_unless($seller !== null && $product->is_service, 404);
 
+        if ($request->user() && (int) $seller->id === (int) $request->user()->id) {
+            throw ValidationException::withMessages([
+                'scheduled_date' => 'You cannot book your own service listing.',
+            ]);
+        }
+
         $validated = $request->validate([
             'buyer_name' => ['required', 'string', 'max:120'],
             'buyer_phone' => ['required', 'string', 'max:30'],
@@ -76,11 +82,24 @@ class StandaloneItemController extends Controller
         $seller = $product->resolveSeller();
         abort_unless($seller !== null, 404);
 
+        $currentUser = $request->user();
+        $excludedStoreIds = $currentUser ? $currentUser->ownedOrManagedStoreIds() : [];
+
         $moreLikeThis = Product::query()
             ->with(['store.user', 'user'])
             ->where('id', '!=', $product->id)
             ->where('is_active', true)
             ->where('moderation_status', '!=', 'hidden')
+            ->when($currentUser !== null, function ($q) use ($currentUser, $excludedStoreIds) {
+                $q->where(function ($sub) use ($currentUser) {
+                    $sub->whereNull('user_id')->orWhere('user_id', '!=', $currentUser->id);
+                });
+                if ($excludedStoreIds !== []) {
+                    $q->where(function ($sub) use ($excludedStoreIds) {
+                        $sub->whereNull('store_id')->orWhereNotIn('store_id', $excludedStoreIds);
+                    });
+                }
+            })
             ->availableAsStandalone()
             ->where(function ($q): void {
                 $q->whereHas('user', fn ($u) => $u->where('is_suspended', false))
@@ -221,6 +240,12 @@ class StandaloneItemController extends Controller
         $primaryProduct = $this->findActiveProduct($productSlug);
         $seller = $primaryProduct->resolveSeller();
         abort_unless($seller !== null, 404);
+
+        if ($request->user() && (int) $seller->id === (int) $request->user()->id) {
+            throw ValidationException::withMessages([
+                'quantities' => 'You cannot purchase your own listing.',
+            ]);
+        }
 
         $contacts = $seller->contactMethods();
         $validated = $request->validate([
@@ -627,6 +652,7 @@ class StandaloneItemController extends Controller
             'slug' => 'seller-' . $seller->id,
             'category' => $checkoutProduct?->category ?: ($checkoutProduct?->store?->category ?? Store::CATEGORIES[0]),
             'verified' => $seller->isDirectVerified(),
+            'isOwnStore' => auth()->check() && (int) auth()->id() === (int) $seller->id,
             'billingTier' => 'basic',
             'accentColor' => '#059669',
             'backgroundColor' => '#F8FAFC',

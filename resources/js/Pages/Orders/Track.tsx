@@ -50,7 +50,13 @@ function getStepIndex(status: string): number {
 
 export default function Track({ searched, order }: Props) {
   const { auth } = usePage<SharedProps>().props;
-  const form = useForm({ order_number: '', contact: '' });
+  const initialOrderParam = typeof window !== 'undefined'
+    ? (new URLSearchParams(window.location.search).get('order') ?? '')
+    : '';
+  const form = useForm({
+    order_number: initialOrderParam,
+    contact: auth.user?.email ?? '',
+  });
 
   function submit(event: FormEvent) {
     event.preventDefault();
