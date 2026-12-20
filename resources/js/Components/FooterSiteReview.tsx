@@ -12,7 +12,7 @@ type FooterSiteReviewProps = {
 const RATING_LABELS: Record<number, string> = {
   1: 'Needs work',
   2: 'Fair',
-  3: 'Good',
+  3: 'Okay',
   4: 'Very good',
   5: 'Love it!',
 };
@@ -51,6 +51,7 @@ export default function FooterSiteReview({ variant = 'full', pagePath }: FooterS
   const displayRating = hoveredRating || form.data.rating;
   const summaryCount = siteReviewSummary?.count ?? 0;
   const summaryAvg = siteReviewSummary?.average ?? 0;
+  const summaryTone = summaryCount > 0 ? Math.min(5, Math.max(1, Math.round(summaryAvg))) : 0;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -111,7 +112,7 @@ export default function FooterSiteReview({ variant = 'full', pagePath }: FooterS
 
     return (
       <form className="footer-review-form" onSubmit={submit} noValidate>
-        <div className="footer-review-rating-row">
+        <div className="footer-review-rating-row" data-rating={displayRating || undefined}>
           <div
             className="footer-review-stars"
             role="radiogroup"
@@ -238,7 +239,7 @@ export default function FooterSiteReview({ variant = 'full', pagePath }: FooterS
           Tell us how your experience has been.
         </p>
         {summaryCount > 0 && (
-          <div className="footer-review-summary-pill">
+          <div className="footer-review-summary-pill" data-rating={summaryTone}>
             <span className="footer-review-summary-star" aria-hidden="true">★</span>
             <strong>{summaryAvg.toFixed(1)}</strong>
             <span>· {summaryCount} {summaryCount === 1 ? 'review' : 'reviews'}</span>

@@ -3481,15 +3481,15 @@ details[open] > :not(summary) {
 
 .footer-review-star:hover {
     transform: translateY(-1px);
-    border-color: #fcd34d;
-    background: #fffbeb;
-    color: #f59e0b;
+    border-color: var(--star-border, #d6a47c);
+    background: var(--star-bg, #fdf4eb);
+    color: var(--star-color, #92400e);
 }
 
 .footer-review-star.is-filled {
-    border-color: #fcd34d;
-    background: #fffbeb;
-    color: #d97706;
+    border-color: var(--star-border, #d6a47c);
+    background: var(--star-bg, #fdf4eb);
+    color: var(--star-color, #92400e);
 }
 
 .footer-review-star:focus-visible {
@@ -3500,7 +3500,69 @@ details[open] > :not(summary) {
 .footer-review-rating-label {
     font-size: 12.5px;
     font-weight: 700;
-    color: #364940;
+    color: var(--star-color, #364940);
+    transition: color 0.14s ease;
+}
+
+/* Review star color scheme: red -> brown -> yellow -> lime -> green */
+[data-rating="1"] {
+    --star-color: #dc2626;
+    --star-bg: #fef2f2;
+    --star-border: #fca5a5;
+}
+
+[data-rating="2"] {
+    --star-color: #92400e;
+    --star-bg: #fdf4eb;
+    --star-border: #d6a47c;
+}
+
+[data-rating="3"] {
+    --star-color: #ca8a04;
+    --star-bg: #fefce8;
+    --star-border: #fde047;
+}
+
+[data-rating="4"] {
+    --star-color: #65a30d;
+    --star-bg: #f7fee7;
+    --star-border: #bef264;
+}
+
+[data-rating="5"] {
+    --star-color: #16a34a;
+    --star-bg: #f0fdf4;
+    --star-border: #86efac;
+}
+
+.footer-review-summary-pill[data-rating] {
+    border-color: var(--star-border);
+    background: var(--star-bg);
+    color: var(--star-color);
+}
+
+.footer-review-summary-pill[data-rating] .footer-review-summary-star {
+    color: var(--star-color);
+}
+
+.shopfront-reviews-stars-lg[data-rating],
+.shopfront-review-stars[data-rating],
+.shopfront-review-rating-text[data-rating] {
+    color: var(--star-color);
+}
+
+.shopfront-reviews-bar-label[data-rating] {
+    color: var(--star-color);
+    font-weight: 700;
+}
+
+.shopfront-reviews-bar-fill[data-rating] {
+    background: var(--star-color);
+}
+
+.shopfront-star-picker[data-rating] .shopfront-star-btn.is-filled,
+.shopfront-star-picker[data-rating] .shopfront-star-btn:hover {
+    color: var(--star-color);
 }
 
 .footer-review-inputs {

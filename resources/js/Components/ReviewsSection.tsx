@@ -53,6 +53,7 @@ export default function ReviewsSection({
   emptyText,
 }: Props) {
   const [formOpen, setFormOpen] = useState(false);
+  const [hoveredRating, setHoveredRating] = useState(0);
   const [starFilter, setStarFilter] = useState<number | 'all'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'highest' | 'lowest'>('newest');
   const [page, setPage] = useState(1);
@@ -69,6 +70,9 @@ export default function ReviewsSection({
     ?? (reviews.length > 0
       ? Math.round((reviews.reduce((sum, item) => sum + item.rating, 0) / reviews.length) * 10) / 10
       : 0);
+
+  const averageTone = count > 0 ? Math.min(5, Math.max(1, Math.round(average))) : 0;
+  const activePickerRating = hoveredRating || form.data.rating;
 
   const breakdown = useMemo(() => {
     const total = Math.max(reviews.length, 1);
@@ -115,7 +119,7 @@ export default function ReviewsSection({
         <div className="shopfront-reviews-score">
           <div className="shopfront-reviews-score-number">
             <strong>{count > 0 ? average.toFixed(1) : '—'}</strong>
-            <span className="shopfront-reviews-stars-lg" aria-hidden="true">
+            <span className="shopfront-reviews-stars-lg" data-rating={averageTone || undefined} aria-hidden="true">
               {'★'.repeat(Math.round(average))}{'☆'.repeat(Math.max(0, 5 - Math.round(average)))}
             </span>
             <small>
@@ -137,9 +141,9 @@ export default function ReviewsSection({
                     setPage(1);
                   }}
                 >
-                  <span className="shopfront-reviews-bar-label">{row.star} ★</span>
+                  <span className="shopfront-reviews-bar-label" data-rating={row.star}>{row.star} ★</span>
                   <span className="shopfront-reviews-bar-track">
-                    <span className="shopfront-reviews-bar-fill" style={{ width: `${row.percent}%` }} />
+                    <span className="shopfront-reviews-bar-fill" data-rating={row.star} style={{ width: `${row.percent}%` }} />
                   </span>
                   <span className="shopfront-reviews-bar-count">{row.hits}</span>
                 </button>
@@ -173,9 +177,17 @@ export default function ReviewsSection({
         <form className="shopfront-review-form" onSubmit={submit}>
           <div className="shopfront-review-form-header">
             <b>Rate this {targetLabel}</b>
-            <span>{form.data.rating}/5 · {ratingLabels[form.data.rating] ?? ''}</span>
+            <span className="shopfront-review-rating-text" data-rating={activePickerRating}>
+              {activePickerRating}/5 · {ratingLabels[activePickerRating] ?? ''}
+            </span>
           </div>
-          <div className="shopfront-star-picker" role="radiogroup" aria-label={`Rating out of 5 for this ${targetLabel}`}>
+          <div
+            className="shopfront-star-picker"
+            data-rating={activePickerRating}
+            role="radiogroup"
+            aria-label={`Rating out of 5 for this ${targetLabel}`}
+            onMouseLeave={() => setHoveredRating(0)}
+          >
             {[1, 2, 3, 4, 5].map((star) => (
               <button
                 key={star}
@@ -183,7 +195,10 @@ export default function ReviewsSection({
                 role="radio"
                 aria-checked={form.data.rating === star}
                 aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`}
-                className={`shopfront-star-btn${form.data.rating >= star ? ' is-filled' : ''}`}
+                className={`shopfront-star-btn${activePickerRating >= star ? ' is-filled' : ''}`}
+                onMouseEnter={() => setHoveredRating(star)}
+                onFocus={() => setHoveredRating(star)}
+                onBlur={() => setHoveredRating(0)}
                 onClick={() => form.setData('rating', star)}
               >
                 ★
@@ -271,7 +286,11 @@ export default function ReviewsSection({
                         </div>
                       </div>
                       <div className="shopfront-review-rating-col">
-                        <span className="shopfront-review-stars" aria-label={`${review.rating} out of 5 stars`}>
+                        <span
+                          className="shopfront-review-stars"
+                          data-rating={Math.min(5, Math.max(1, Math.round(review.rating)))}
+                          aria-label={`${review.rating} out of 5 stars`}
+                        >
                           {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
                         </span>
                         {review.verifiedPurchase && (
