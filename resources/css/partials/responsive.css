@@ -1301,12 +1301,12 @@ body {
         display: none;
     }
 
-    .shop-card-stack,
-    .shop-card-stack--1,
-    .shop-card-stack--2,
-    .shop-card-stack--3,
-    .shop-card-stack--4,
-    .shop-card-stack--5 {
+    .store-deck .shop-card-stack,
+    .store-deck .shop-card-stack--1,
+    .store-deck .shop-card-stack--2,
+    .store-deck .shop-card-stack--3,
+    .store-deck .shop-card-stack--4,
+    .store-deck .shop-card-stack--5 {
         --deck-x: 0px;
         --deck-y: 0px;
         --deck-z: auto;
@@ -1328,15 +1328,15 @@ body {
         overflow: hidden;
     }
 
-    .shop-card-stack:hover,
-    .shop-card-stack:focus-within {
+    .store-deck .shop-card-stack:hover,
+    .store-deck .shop-card-stack:focus-within {
         z-index: auto;
     }
 
-    .shop-card-front,
-    .shop-card-front:hover,
-    .shop-card-stack:hover .shop-card-front,
-    .shop-card-stack:focus-within .shop-card-front {
+    .store-deck .shop-card-front,
+    .store-deck .shop-card-front:hover,
+    .store-deck .shop-card-stack:hover .shop-card-front,
+    .store-deck .shop-card-stack:focus-within .shop-card-front {
         position: relative;
         inset: auto;
         order: 1;
@@ -1347,9 +1347,9 @@ body {
         transition: none;
     }
 
-    .shop-card-details,
-    .shop-card-stack:hover .shop-card-details,
-    .shop-card-stack:focus-within .shop-card-details {
+    .store-deck .shop-card-details,
+    .store-deck .shop-card-stack:hover .shop-card-details,
+    .store-deck .shop-card-stack:focus-within .shop-card-details {
         position: relative;
         inset: auto;
         order: 2;
@@ -1363,6 +1363,103 @@ body {
         visibility: visible;
         transform: none;
         transition: none;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   All Shops Tablet & Mobile Cards (<= 1024px): larger image ratio & less detail
+   -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+    .market-page .deck-hint {
+        display: none;
+    }
+
+    .market-store-list {
+        gap: 14px;
+        margin-bottom: 24px;
+    }
+
+    .market-store-list > .market-shop-card {
+        position: relative;
+        top: auto;
+        left: auto;
+        width: 100%;
+        height: auto;
+        transform: none;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid #e8e9de;
+        border-radius: 14px;
+        background: #fffefa;
+        box-shadow: 0 8px 20px rgba(26, 53, 43, 0.08);
+        overflow: hidden;
+    }
+
+    .market-store-list > .market-shop-card:hover,
+    .market-store-list > .market-shop-card:focus-within {
+        z-index: auto;
+    }
+
+    .market-store-list .market-shop-card .shop-card-front,
+    .market-store-list .market-shop-card:hover .shop-card-front,
+    .market-store-list .market-shop-card:focus-within .shop-card-front {
+        position: relative;
+        inset: auto;
+        order: 1;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        border-radius: 0;
+        box-shadow: none;
+        transform: none;
+        transition: none;
+    }
+
+    .market-store-list .market-shop-card .shop-card-details,
+    .market-store-list .market-shop-card:hover .shop-card-details,
+    .market-store-list .market-shop-card:focus-within .shop-card-details {
+        position: relative;
+        inset: auto;
+        order: 2;
+        flex: 1;
+        padding: 10px 12px 12px;
+        gap: 3px;
+        border: 0;
+        border-radius: 0;
+        background: #fffefa;
+        box-shadow: none;
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition: none;
+    }
+
+    .market-store-list .market-shop-card .shop-card-details p,
+    .market-store-list .market-shop-card .shop-card-item-count {
+        display: none;
+    }
+
+    .market-store-list .market-shop-card .shop-card-category {
+        font-size: 9px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+    .market-store-list .market-shop-card .shop-card-details h3 {
+        font-size: 14.5px;
+        line-height: 1.25;
+        margin: 0;
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .market-store-list .market-shop-card .shop-card-link {
+        margin-top: 2px;
+        font-size: 10.5px;
     }
 }
 
