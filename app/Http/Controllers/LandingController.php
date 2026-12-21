@@ -188,7 +188,7 @@ class LandingController extends Controller
             'trendingProducts' => $trendingProducts->map($formatProduct)->values(),
         ])->withViewData('socialMeta', [
             'type' => 'website',
-            'title' => 'Campus Store — Covenant University Student Marketplace',
+            'title' => 'Campus Store - Covenant University Student Marketplace',
             'description' => 'Discover student-run storefronts, snacks, study essentials, tech, and campus services across Covenant University.',
             'imageUrl' => url('/images/campus-store-logo.png'),
             'url' => route('home'),

@@ -140,7 +140,7 @@ class MarketplaceController extends Controller
             ],
         ])->withViewData('socialMeta', [
             'type' => 'website',
-            'title' => 'Explore Campus Store — Covenant University',
+            'title' => 'Explore Campus Store - Covenant University',
             'description' => 'Browse student-run shops and products across every hall at Covenant University.',
             'imageUrl' => url('/images/campus-store-logo.png'),
             'url' => route('explore'),
@@ -220,7 +220,7 @@ class MarketplaceController extends Controller
             ],
         ])->withViewData('socialMeta', [
             'type' => 'website',
-            'title' => 'All Products — Campus Store',
+            'title' => 'All Products - Campus Store',
             'description' => 'Shop student-made goods, snacks, gadgets, books, and campus services on Campus Store.',
             'imageUrl' => url('/images/campus-store-logo.png'),
             'url' => route('stores.list'),
@@ -324,7 +324,7 @@ class MarketplaceController extends Controller
             ],
         ])->withViewData('socialMeta', [
             'type' => 'website',
-            'title' => 'All Shops — Campus Store',
+            'title' => 'All Shops - Campus Store',
             'description' => 'Discover student-owned storefronts across Covenant University halls.',
             'imageUrl' => url('/images/campus-store-logo.png'),
             'url' => route('shops.list'),

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import GlobalSelectMenu from './Components/GlobalSelectMenu';
 
 createInertiaApp({
-  title: (title) => (title ? `${title} — Campus Store` : 'Campus Store — Campus Marketplace'),
+  title: (title) => (title ? `${title} - Campus Store` : 'Campus Store - Campus Marketplace'),
   pages: { path: './Pages', extension: '.tsx' },
   strictMode: true,
 });

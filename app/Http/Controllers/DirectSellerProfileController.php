@@ -88,7 +88,7 @@ class DirectSellerProfileController extends Controller
             ])->values(),
         ])->withViewData('socialMeta', [
             'type' => 'profile',
-            'title' => "{$user->name} — Direct Seller | Campus Store",
+            'title' => "{$user->name} - Direct Seller | Campus Store",
             'description' => "Browse individual campus items listed by {$user->name} on Covenant University Campus Store.",
             'imageUrl' => url('/images/campus-store-logo.png'),
             'url' => route('sellers.show', ['user' => $sellerSlug]),

@@ -26,7 +26,7 @@ interface DirectSellerProps {
 
 export default function DirectSeller({ seller, products }: DirectSellerProps) {
   return (
-    <SiteLayout title={`${seller.name} — Direct Seller`} headerVariant="explore">
+    <SiteLayout title={`${seller.name} - Direct Seller`} headerVariant="explore">
       <section className="market-hero direct-seller-hero">
         <div className="section-shell direct-seller-hero-inner">
           <div className="direct-seller-identity">

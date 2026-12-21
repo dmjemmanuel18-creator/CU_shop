@@ -63,7 +63,7 @@ class StorefrontController extends Controller
                 : url('/' . ltrim($rawOgImageUrl, '/')));
         $socialMeta = [
             'type' => 'website',
-            'title' => $store->name . ' — Campus Store',
+            'title' => $store->name . ' - Campus Store',
             'description' => trim((string) $store->tagline) !== ''
                 ? $store->tagline
                 : (trim((string) $store->bio) !== ''
@@ -268,7 +268,7 @@ class StorefrontController extends Controller
 
         $socialMeta = [
             'type' => 'product',
-            'title' => $product->name . ' — ' . $store->name . ' | Campus Store',
+            'title' => $product->name . ' - ' . $store->name . ' | Campus Store',
             'description' => trim((string) $product->description) !== ''
                 ? $product->description
                 : $product->name . ' is available from ' . $store->name . ' on Campus Store.',
