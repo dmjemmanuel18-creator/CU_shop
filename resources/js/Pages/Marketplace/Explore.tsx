@@ -88,6 +88,12 @@ export default function Explore({ stores, products, categories, campusZones = []
             {stores.map((store) => <article className="shop-card-stack market-shop-card" key={store.id}>
               <div className="shop-card-details">
                 <span className="shop-card-category">{store.category}{store.verified ? ' · Verified' : ''}</span>
+                {store.hoursStatusLabel && (
+                  <span className={`open-now-pill${store.isOpenNow ? ' is-open' : ' is-closed'}`}>
+                    <i aria-hidden="true" />
+                    {store.hoursStatusLabel}
+                  </span>
+                )}
                 {store.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}
                 <h3>{store.name}</h3>
                 <p>{store.bio ?? 'Student-run finds, made for campus life.'}</p>

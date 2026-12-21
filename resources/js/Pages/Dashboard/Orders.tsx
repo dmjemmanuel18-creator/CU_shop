@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
 import OrderChatPanel, { type OrderChatMessage } from '../../Components/OrderChatPanel';
 import { formatNaira } from '../../lib/format';
+import type { SharedProps } from '../../types';
 
 type Order = {
-  id: number; orderNumber: string; buyerName: string; buyerPhone: string; buyerWhatsAppUrl: string | null; status: string; paymentStatus: string; paymentMethod: string | null; fulfillmentType: string; pickupLocation: string | null; deliveryZone: string | null; total: number; paymentFee: number; notes: string | null; createdAt: string | null;
+  id: number; orderNumber: string; buyerName: string; buyerPhone: string; buyerWhatsAppUrl: string | null; status: string; paymentStatus: string; paymentMethod: string | null; fulfillmentType: string; pickupLocation: string | null; deliveryZone: string | null; hasPickupCode?: boolean; pickupVerifiedAt?: string | null; total: number; paymentFee: number; notes: string | null; createdAt: string | null;
   items: { name: string; variantName?: string | null; quantity: number; lineTotal: number }[];
   refundRequests?: { id: number; amount: number; reason: string; status: string; reviewNote: string | null }[];
   disputes?: { id: number; reason: string; details: string; status: string; sellerResponse: string | null }[];
@@ -19,11 +20,35 @@ const filters = [['all', 'All orders'], ['pending', 'Pending / awaiting payment'
 const dateFormat = (date: string | null) => date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date)) : '—';
 
 export default function Orders({ activeStore, stores, orders, filter, search }: Props) {
+  const { errors } = usePage<SharedProps>().props;
   const [query, setQuery] = useState(search);
+  const [pickupCodes, setPickupCodes] = useState<Record<number, string>>({});
+  const [pickupErrorOrderId, setPickupErrorOrderId] = useState<number | null>(null);
   const storeQuery = { store: activeStore.slug };
   const navigate = (nextFilter: string, q = query) => router.get('/seller-admin/orders', { ...storeQuery, filter: nextFilter, q: q || undefined }, { preserveState: true, replace: true });
   const isPaymentLocked = (order: Order) => !['contact_pending', 'paid'].includes(order.paymentStatus);
   const currentOrders = orders.data;
+
+  function handleStatusChange(order: Order, nextStatus: string) {
+    setPickupErrorOrderId(order.id);
+    const code = (pickupCodes[order.id] ?? '').trim();
+    router.patch(
+      `/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/orders/${order.id}/status`,
+      {
+        status: nextStatus,
+        pickup_code: nextStatus === 'completed' && code !== '' ? code : undefined,
+      },
+      {
+        preserveScroll: true,
+        onSuccess: () => {
+          setPickupErrorOrderId(null);
+          if (nextStatus === 'completed') {
+            setPickupCodes((prev) => ({ ...prev, [order.id]: '' }));
+          }
+        },
+      },
+    );
+  }
 
   return <AdminLayout
     title="Orders"
@@ -35,7 +60,7 @@ export default function Orders({ activeStore, stores, orders, filter, search }: 
     <section className="admin-stat-grid admin-stat-grid--compact"><article className="admin-stat-card"><span className="admin-stat-label">Total matching orders</span><strong>{orders.total}</strong><small>Page {orders.current_page} of {orders.last_page}</small></article><article className="admin-stat-card"><span className="admin-stat-label">Payment not confirmed</span><strong>{currentOrders.filter((order) => isPaymentLocked(order)).length}</strong><small>On this page</small></article><article className="admin-stat-card"><span className="admin-stat-label">Needs fulfillment</span><strong>{currentOrders.filter((order) => ['paid', 'contact_pending'].includes(order.paymentStatus) && !['completed', 'cancelled'].includes(order.status)).length}</strong><small>On this page</small></article></section>
     <section className="admin-panel"><div className="admin-list-toolbar admin-list-toolbar--orders"><div className="admin-filter-tabs admin-filter-tabs--scroll">{filters.map(([key, label]) => <button key={key} onClick={() => navigate(key)} className={filter === key ? 'is-active' : ''}>{label}</button>)}</div><form className="admin-search-field" onSubmit={(event) => { event.preventDefault(); navigate(filter); }}><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search orders or buyers" /></form></div>
       {currentOrders.length ? <><div className="admin-order-list">{currentOrders.map((order) => <details className="admin-order-card" key={order.id}><summary><span className="admin-order-number"><strong>#{order.orderNumber}</strong><small>{dateFormat(order.createdAt)}</small></span><span className="admin-order-buyer"><strong>{order.buyerName}</strong><small>{order.buyerPhone}</small></span><span className="admin-order-items">{order.items.reduce((sum, item) => sum + item.quantity, 0)} items</span><span className={`admin-tag admin-order-payment-tag admin-tag--${order.paymentStatus}`}>{order.paymentStatus.replaceAll('_', ' ')}</span><strong className="admin-order-total">{formatNaira(order.total)}</strong><span className={`admin-tag admin-order-status-tag admin-tag--${order.status}`}>{order.status.replaceAll('_', ' ')}</span><span className="admin-order-chevron">⌄</span></summary>
-        <div className="admin-order-detail"><div className="admin-order-lines">{order.items.map((item, index) => <div key={`${order.id}-${index}`}><span>{item.quantity} × {item.name}{item.variantName ? ` (${item.variantName})` : ''}</span><strong>{formatNaira(item.lineTotal)}</strong></div>)}</div><div className="admin-order-info"><div><span>Fulfillment</span><strong>{order.fulfillmentType === 'hostel_delivery' ? `Delivery · ${order.deliveryZone || 'Area not specified'}` : `Pickup · ${order.pickupLocation || 'Location not specified'}`}</strong></div><div><span>Payment method</span><strong>{order.paymentMethod || 'Contact seller'}</strong></div>{order.notes && <div><span>Buyer note</span><strong>{order.notes}</strong></div>}</div><div className="admin-order-actions">{order.buyerWhatsAppUrl && <a className="admin-button admin-button--outline" href={order.buyerWhatsAppUrl} target="_blank" rel="noreferrer"><Icon name="message" size={16} />Contact buyer</a>}{isPaymentLocked(order) ? <span className="admin-muted-note">This order cannot be fulfilled until payment is confirmed.</span> : <label className="admin-status-select">Update status<select value={order.status} onChange={(event) => router.patch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/orders/${order.id}/status`, { status: event.target.value })}><option value={order.status}>{order.status.replaceAll('_', ' ')}</option>{['preparing', 'ready_for_pickup', 'completed', ...(order.paymentStatus === 'paid' ? [] : ['cancelled'])].filter((status) => status !== order.status).map((status) => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}</select></label>}</div>
+        <div className="admin-order-detail"><div className="admin-order-lines">{order.items.map((item, index) => <div key={`${order.id}-${index}`}><span>{item.quantity} × {item.name}{item.variantName ? ` (${item.variantName})` : ''}</span><strong>{formatNaira(item.lineTotal)}</strong></div>)}</div><div className="admin-order-info"><div><span>Fulfillment</span><strong>{order.fulfillmentType === 'hostel_delivery' ? `Delivery · ${order.deliveryZone || 'Area not specified'}` : `Pickup · ${order.pickupLocation || 'Location not specified'}`}</strong></div><div><span>Payment method</span><strong>{order.paymentMethod || 'Contact seller'}</strong></div>{order.notes && <div><span>Buyer note</span><strong>{order.notes}</strong></div>}</div><div className="admin-order-actions">{order.buyerWhatsAppUrl && <a className="admin-button admin-button--outline" href={order.buyerWhatsAppUrl} target="_blank" rel="noreferrer"><Icon name="message" size={16} />Contact buyer</a>}{order.pickupVerifiedAt && <span className="pickup-verified-pill"><Icon name="shield-check" size={13} /> Pickup verified</span>}{isPaymentLocked(order) ? <span className="admin-muted-note">This order cannot be fulfilled until payment is confirmed.</span> : <div className="pickup-code-inline">{order.fulfillmentType === 'campus_pickup' && order.hasPickupCode && order.status !== 'completed' && <input type="text" inputMode="numeric" maxLength={6} className="pickup-code-input" value={pickupCodes[order.id] ?? ''} onChange={(e) => setPickupCodes((prev) => ({ ...prev, [order.id]: e.target.value.replace(/\D/g, '').slice(0, 6) }))} placeholder="6-digit code (optional)" aria-label={`Optional pickup confirmation code for order ${order.orderNumber}`} />}<label className="admin-status-select">Update status<select value={order.status} onChange={(event) => handleStatusChange(order, event.target.value)}><option value={order.status}>{order.status.replaceAll('_', ' ')}</option>{['preparing', 'ready_for_pickup', 'completed', ...(order.paymentStatus === 'paid' ? [] : ['cancelled'])].filter((status) => status !== order.status).map((status) => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}</select></label></div>}</div>{pickupErrorOrderId === order.id && errors?.pickup_code && <small className="admin-field-error">{Array.isArray(errors.pickup_code) ? errors.pickup_code[0] : errors.pickup_code}</small>}
           {(order.refundRequests ?? []).map((refund) => (
             <div className="admin-issue-box" key={`r-${refund.id}`}>
               <strong>Refund request: {formatNaira(refund.amount)} · {refund.status}</strong>

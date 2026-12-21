@@ -160,6 +160,8 @@ class Store extends Model
         'verification_note',
         'verified_at',
         'verification_expires_at',
+        'verification_reminder_30d_sent_at',
+        'verification_reminder_7d_sent_at',
         'logo_path',
         'cover_image_path',
         'landing_card_image_path',
@@ -207,6 +209,8 @@ class Store extends Model
             'account_number' => 'encrypted',
             'verified_at' => 'datetime',
             'verification_expires_at' => 'datetime',
+            'verification_reminder_30d_sent_at' => 'datetime',
+            'verification_reminder_7d_sent_at' => 'datetime',
             'suspended_at' => 'datetime',
         ];
     }

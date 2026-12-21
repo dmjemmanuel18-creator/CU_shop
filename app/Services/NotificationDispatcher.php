@@ -15,6 +15,7 @@ use App\Models\RefundRequest;
 use App\Models\Review;
 use App\Models\ServiceBooking;
 use App\Models\SiteReview;
+use App\Models\StockAlert;
 use App\Models\Store;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -532,6 +533,94 @@ class NotificationDispatcher
             eventType: "seller.direct_verification_{$normalized}",
             idempotencyBase: "seller.direct_verification:{$seller->id}:{$normalized}:" . now()->format('Y-m-d-H-i'),
             message: "Campus Store: {$headline}",
+        );
+    }
+
+    public function notifyStoreVerificationExpiringSoon(Store $store, int $daysRemaining): void
+    {
+        $store->loadMissing('user');
+        $seller = $store->user;
+        if (! $seller || blank($seller->email)) {
+            return;
+        }
+
+        $expiresOn = $store->verification_expires_at?->format('M j, Y') ?? now()->addDays($daysRemaining)->format('M j, Y');
+        $headline = "Your verification for {$store->name} expires in {$daysRemaining} days.";
+
+        $this->dispatchMail(
+            user: $seller,
+            recipient: $seller->email,
+            eventType: "seller.verification_reminder_{$daysRemaining}d",
+            idempotencyKey: "seller.verification_reminder:{$store->id}:{$daysRemaining}d:" . ($store->verification_expires_at?->format('Y-m-d') ?? now()->format('Y-m-d')),
+            subject: $headline,
+            headline: $headline,
+            lines: [
+                "Your 1-year Verified badge for {$store->name} will expire on {$expiresOn}.",
+                'Submit a quick student email or CU student ID re-verification in Shop Settings before then to keep your Verified badge uninterrupted.',
+            ],
+            actionLabel: 'Renew Shop Verification',
+            actionUrl: route('seller-admin.settings', ['store' => $store->slug]),
+        );
+    }
+
+    public function notifyDirectVerificationExpiringSoon(User $seller, int $daysRemaining): void
+    {
+        if (blank($seller->email)) {
+            return;
+        }
+
+        $expiresOn = $seller->direct_verification_expires_at?->format('M j, Y') ?? now()->addDays($daysRemaining)->format('M j, Y');
+        $headline = "Your direct seller verification expires in {$daysRemaining} days.";
+
+        $this->dispatchMail(
+            user: $seller,
+            recipient: $seller->email,
+            eventType: "seller.direct_verification_reminder_{$daysRemaining}d",
+            idempotencyKey: "seller.direct_verification_reminder:{$seller->id}:{$daysRemaining}d:" . ($seller->direct_verification_expires_at?->format('Y-m-d') ?? now()->format('Y-m-d')),
+            subject: $headline,
+            headline: $headline,
+            lines: [
+                "Your 1-year Verified Campus Direct Seller badge will expire on {$expiresOn}.",
+                'Re-verify using your student email or CU student document before then to keep your Verified badge active.',
+            ],
+            actionLabel: 'Renew Seller Verification',
+            actionUrl: $seller->hasActiveDirectPlusPlan() ? route('direct-admin.verification') : route('sell.index'),
+        );
+    }
+
+    public function notifyBackInStock(StockAlert $alert): void
+    {
+        $alert->loadMissing(['product.store', 'variant', 'user']);
+        $product = $alert->product;
+        if (! $product || ! $product->is_active || blank($alert->email)) {
+            return;
+        }
+
+        $itemLabel = $alert->variant
+            ? "{$product->name} ({$alert->variant->name})"
+            : $product->name;
+
+        $productUrl = $product->isSoldAsStandalone()
+            ? route('items.show', ['productSlug' => $product->slug])
+            : ($product->store
+                ? route('storefront.products.show', ['store' => $product->store->slug, 'productSlug' => $product->slug])
+                : route('stores.list'));
+
+        $headline = "{$itemLabel} is back in stock!";
+
+        $this->dispatchMail(
+            user: $alert->user,
+            recipient: (string) $alert->email,
+            eventType: 'buyer.back_in_stock',
+            idempotencyKey: "buyer.back_in_stock:{$alert->id}",
+            subject: $headline,
+            headline: $headline,
+            lines: [
+                "Good news — {$itemLabel} has been restocked on Campus Store.",
+                'Grab yours before it sells out again.',
+            ],
+            actionLabel: 'View Item',
+            actionUrl: $productUrl,
         );
     }
 

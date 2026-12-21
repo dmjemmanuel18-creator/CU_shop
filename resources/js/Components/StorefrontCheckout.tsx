@@ -84,13 +84,17 @@ export default function StorefrontCheckout({
   onClose,
 }: CheckoutProps) {
   const { auth } = usePage<SharedProps>().props;
+  const contactDefaults = auth.user?.contactDefaults;
+  const matchedDefaultZone = deliveryZones.find(
+    (z) => contactDefaults?.billingHostel && z.name.toLowerCase() === contactDefaults.billingHostel.toLowerCase(),
+  )?.name;
   const [buyerName, setBuyerName] = useState(auth.user?.name ?? '');
-  const [buyerPhone, setBuyerPhone] = useState('');
-  const [buyerSocialChannel, setBuyerSocialChannel] = useState<SocialContactChannel>('whatsapp');
-  const [buyerSocialHandle, setBuyerSocialHandle] = useState('');
+  const [buyerPhone, setBuyerPhone] = useState(contactDefaults?.phone ?? '');
+  const [buyerSocialChannel, setBuyerSocialChannel] = useState<SocialContactChannel>(contactDefaults?.preferredChannel ?? 'whatsapp');
+  const [buyerSocialHandle, setBuyerSocialHandle] = useState(contactDefaults?.preferredHandle ?? '');
   const [buyerEmail, setBuyerEmail] = useState(auth.user?.email ?? '');
   const [fulfillmentType, setFulfillmentType] = useState(offersPickup ? 'campus_pickup' : 'hostel_delivery');
-  const [deliveryZone, setDeliveryZone] = useState(deliveryZones[0]?.name ?? '');
+  const [deliveryZone, setDeliveryZone] = useState(matchedDefaultZone ?? deliveryZones[0]?.name ?? '');
   const [notes, setNotes] = useState('');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);

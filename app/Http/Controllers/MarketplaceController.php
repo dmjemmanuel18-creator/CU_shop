@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\CategoryArtwork;
 use App\Support\CatalogSearch;
+use App\Support\StoreHours;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
@@ -20,6 +21,7 @@ class MarketplaceController extends Controller
         $businessType = trim((string) $request->query('business_type', ''));
         $sort = trim((string) $request->query('sort', 'featured'));
         $inStock = $request->boolean('in_stock');
+        $openNow = $request->boolean('open_now');
         $minPrice = is_numeric($request->query('min_price')) ? (float) $request->query('min_price') : null;
         $maxPrice = is_numeric($request->query('max_price')) ? (float) $request->query('max_price') : null;
         $minRating = is_numeric($request->query('min_rating')) ? (float) $request->query('min_rating') : null;
@@ -59,7 +61,10 @@ class MarketplaceController extends Controller
         }
 
         $stores = $storesQuery->get();
-        if ($search !== '' && $stores->isEmpty()) {
+        if ($openNow) {
+            $stores = $stores->filter(fn (Store $store) => StoreHours::status($store->operating_hours)['isOpenNow'])->values();
+        }
+        if ($search !== '' && $stores->isEmpty() && ! $openNow) {
             $stores = $this->findSimilarStores($search, $category, $excludedStoreIds);
         }
 
@@ -110,6 +115,7 @@ class MarketplaceController extends Controller
                 'max_price' => $maxPrice !== null ? (string) $maxPrice : '',
                 'min_rating' => $minRating !== null ? (string) $minRating : '',
                 'in_stock' => $inStock,
+                'open_now' => $openNow,
                 'business_type' => $businessType,
                 'sort' => $sort,
             ],
@@ -130,6 +136,7 @@ class MarketplaceController extends Controller
         $businessType = trim((string) $request->query('business_type', ''));
         $sort = trim((string) $request->query('sort', 'featured'));
         $inStock = $request->boolean('in_stock');
+        $openNow = $request->boolean('open_now');
         $minPrice = is_numeric($request->query('min_price')) ? (float) $request->query('min_price') : null;
         $maxPrice = is_numeric($request->query('max_price')) ? (float) $request->query('max_price') : null;
 
@@ -188,6 +195,7 @@ class MarketplaceController extends Controller
                 'min_price' => $minPrice !== null ? (string) $minPrice : '',
                 'max_price' => $maxPrice !== null ? (string) $maxPrice : '',
                 'in_stock' => $inStock,
+                'open_now' => $openNow,
                 'business_type' => $businessType,
                 'sort' => $sort,
             ],
@@ -207,6 +215,7 @@ class MarketplaceController extends Controller
         $hall = trim((string) $request->query('hall', ''));
         $businessType = trim((string) $request->query('business_type', ''));
         $sort = trim((string) $request->query('sort', 'featured'));
+        $openNow = $request->boolean('open_now');
         $minRating = is_numeric($request->query('min_rating')) ? (float) $request->query('min_rating') : null;
         $categoryImages = $this->categoryImages();
 
@@ -229,6 +238,18 @@ class MarketplaceController extends Controller
                     ->orWhere('bio', 'like', "%{$search}%");
             }));
 
+        if ($openNow) {
+            $openStoreIds = Store::query()
+                ->active()
+                ->whereNotNull('operating_hours')
+                ->get(['id', 'operating_hours'])
+                ->filter(fn (Store $store) => StoreHours::status($store->operating_hours)['isOpenNow'])
+                ->pluck('id')
+                ->all();
+
+            $query->whereIn('stores.id', $openStoreIds === [] ? [0] : $openStoreIds);
+        }
+
         if ($minRating !== null && $minRating > 0) {
             $query->whereRaw(
                 '(SELECT COALESCE(AVG(rating), 0) FROM reviews WHERE reviews.store_id = stores.id AND reviews.is_hidden = 0) >= ?',
@@ -248,7 +269,7 @@ class MarketplaceController extends Controller
         $stores = $paginated->getCollection();
         $pagination = $this->formatPagination($paginated);
 
-        if ($search !== '' && $stores->isEmpty() && $paginated->currentPage() === 1) {
+        if ($search !== '' && $stores->isEmpty() && $paginated->currentPage() === 1 && ! $openNow) {
             $stores = $this->findSimilarStores($search, $category, $excludedStoreIds);
         }
 
@@ -278,6 +299,7 @@ class MarketplaceController extends Controller
                 'category' => $category,
                 'hall' => $hall,
                 'min_rating' => $minRating !== null ? (string) $minRating : '',
+                'open_now' => $openNow,
                 'business_type' => $businessType,
                 'sort' => $sort,
             ],
@@ -376,6 +398,8 @@ class MarketplaceController extends Controller
     /** @return array<string, mixed> */
     private function formatStorePreview(Store $store): array
     {
+        $hours = StoreHours::status($store->operating_hours);
+
         return [
             'id' => (int) $store->id,
             'name' => $store->name,
@@ -390,6 +414,8 @@ class MarketplaceController extends Controller
             'productsCount' => (int) $store->products_count,
             'coverImageUrl' => $store->cover_image_url,
             'logoUrl' => $store->logo_url,
+            'isOpenNow' => $hours['isOpenNow'],
+            'hoursStatusLabel' => $hours['statusLabel'],
         ];
     }
 

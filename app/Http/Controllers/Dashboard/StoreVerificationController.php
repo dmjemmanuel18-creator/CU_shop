@@ -172,6 +172,8 @@ class StoreVerificationController extends Controller
                 'direct_verification_status' => 'verified',
                 'direct_verified_at' => now(),
                 'direct_verification_expires_at' => Store::verificationExpiryDate(),
+                'direct_verification_reminder_30d_sent_at' => null,
+                'direct_verification_reminder_7d_sent_at' => null,
                 'direct_verification_note' => "Verified via {$verificationRequest->student_email}",
             ])->save();
 
@@ -202,6 +204,8 @@ class StoreVerificationController extends Controller
             'verification_status' => 'verified',
             'verified_at' => now(),
             'verification_expires_at' => Store::verificationExpiryDate(),
+            'verification_reminder_30d_sent_at' => null,
+            'verification_reminder_7d_sent_at' => null,
             'verification_note' => "Verified via {$verificationRequest->student_email}",
         ]);
 

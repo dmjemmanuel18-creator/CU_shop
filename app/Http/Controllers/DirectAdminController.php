@@ -190,6 +190,68 @@ class DirectAdminController extends Controller
         ]);
     }
 
+    public function qrCodes(Request $request, PaystackService $paystack): Response|RedirectResponse|JsonResponse
+    {
+        if ($guard = $this->guardDirectPlus($request)) {
+            return $guard;
+        }
+
+        $user = $request->user();
+        $search = trim((string) $request->query('q', ''));
+        $productStatus = trim((string) $request->query('product_status', 'all'));
+
+        $baseQuery = Product::query()->availableAsStandaloneForSeller($user->id);
+        $totalProducts = (clone $baseQuery)->count();
+        $activeProducts = (clone $baseQuery)->where('is_active', true)->count();
+
+        $query = Product::query()
+            ->availableAsStandaloneForSeller($user->id)
+            ->latest();
+
+        if ($productStatus === 'active') {
+            $query->where('is_active', true);
+        } elseif ($productStatus === 'inactive') {
+            $query->where('is_active', false);
+        } else {
+            $productStatus = 'all';
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('category', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        $products = $query
+            ->paginate(12, ['*'], 'products_page')
+            ->withQueryString()
+            ->through(fn (Product $product) => [
+                'id' => (int) $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'category' => $product->category ?: Store::CATEGORIES[0],
+                'price' => (float) $product->price,
+                'stock' => (int) $product->stock,
+                'imageUrl' => $product->imageUrl(),
+                'active' => (bool) $product->is_active,
+            ]);
+
+        return Inertia::render('DirectAdmin/Workspace', [
+            'section' => 'qr-codes',
+            'directWorkspace' => $this->workspaceProps($user, $paystack),
+            'products' => $products,
+            'productStats' => [
+                'total' => $totalProducts,
+                'active' => $activeProducts,
+                'outOfStock' => (clone $baseQuery)->where('stock', '<=', 0)->count(),
+            ],
+            'search' => $search,
+            'productStatusFilter' => $productStatus,
+        ]);
+    }
+
     public function orders(Request $request, PaystackService $paystack): Response|RedirectResponse|JsonResponse
     {
         if ($guard = $this->guardDirectPlus($request)) {
@@ -233,6 +295,8 @@ class DirectAdminController extends Controller
                 'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
                 'fulfillmentType' => $order->fulfillment_type,
                 'pickupLocation' => $order->pickup_location,
+                'hasPickupCode' => $order->fulfillment_type === 'campus_pickup' && filled($order->pickup_code),
+                'pickupVerifiedAt' => $order->pickup_verified_at?->toIso8601String(),
                 'createdAt' => $order->created_at?->toIso8601String(),
                 'items' => $order->items->map(fn ($item) => [
                     'name' => $item->product_name,

@@ -1,11 +1,12 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import Icon from '../../Components/Icon';
 import PaginationControls from '../../Components/PaginationControls';
+import ShareQrCard from '../../Components/ShareQrCard';
 import AccessibleDialog from '../../Components/AccessibleDialog';
 import SiteLayout from '../../Components/SiteLayout';
-import { formatNaira, formatPercent } from '../../lib/format';
+import { formatNaira, formatPercent, productHref } from '../../lib/format';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
   DEFAULT_MAX_UPLOAD_LABEL,
@@ -13,7 +14,7 @@ import {
   formatFileSize,
   validateVerificationFile,
 } from '../../lib/verificationUpload';
-import type { PaginatedData } from '../../types';
+import type { PaginatedData, SharedProps } from '../../types';
 
 type SpecificationDraft = { label: string; value: string };
 type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
@@ -68,6 +69,8 @@ interface StandaloneOrder {
   amountPaid: number;
   fulfillmentType: string;
   pickupLocation: string | null;
+  hasPickupCode?: boolean;
+  pickupVerifiedAt?: string | null;
   createdAt: string | null;
   items: { name: string; variantName: string | null; quantity: number; lineTotal: number }[];
 }
@@ -257,10 +260,14 @@ export default function SellingIndex({
   payoutSummary,
   sellerSettings,
 }: SellingIndexProps) {
+  const { errors: pageErrors } = usePage<SharedProps>().props;
   const [query, setQuery] = useState(search);
+  const [pickupCodes, setPickupCodes] = useState<Record<number, string>>({});
+  const [pickupErrorOrderId, setPickupErrorOrderId] = useState<number | null>(null);
   const defaultCategory = categories[0] ?? 'Apparel';
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StandaloneProduct | null>(null);
+  const [qrProduct, setQrProduct] = useState<StandaloneProduct | null>(null);
   const productForm = useForm<ProductFormData>(emptyProductForm(defaultCategory));
 
   const settingsForm = useForm({
@@ -489,6 +496,9 @@ export default function SellingIndex({
                   <Icon name="store" size={16} />Upgrade to a shop plan
                 </Link>
               )}
+              <Link className="button button-outline" href="/sell/qr-codes">
+                <Icon name="qr-code" size={16} />QR codes
+              </Link>
               <button type="button" className="button button-dark" onClick={openCreate} disabled={limitReached}>
                 <Icon name="plus" size={16} />Add item
               </button>
@@ -658,6 +668,14 @@ export default function SellingIndex({
                             </td>
                             <td>
                               <div className="admin-row-actions">
+                                <button
+                                  type="button"
+                                  aria-label={`QR code for ${product.name}`}
+                                  title="Listing QR code"
+                                  onClick={() => setQrProduct(product)}
+                                >
+                                  <Icon name="qr-code" size={15} />
+                                </button>
                                 <Link title="View public listing" aria-label={`View ${product.name}`} href={`/items/${encodeURIComponent(product.slug)}`}>
                                   <span>↗</span>
                                 </Link>
@@ -1114,15 +1132,48 @@ export default function SellingIndex({
                             <td><strong>{formatNaira(order.total)}</strong></td>
                             <td>
                               {['paid', 'contact_pending'].includes(order.paymentStatus) ? (
-                                <select
-                                  aria-label={`Update status for order ${order.orderNumber}`}
-                                  value={ORDER_STATUSES.some((s) => s.value === order.status) ? order.status : 'preparing'}
-                                  onChange={(e) => {
-                                    router.patch(`/sell/orders/${order.id}/status`, { status: e.target.value }, { preserveScroll: true });
-                                  }}
-                                >
-                                  {ORDER_STATUSES.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-                                </select>
+                                <div className="pickup-code-inline pickup-code-inline--table">
+                                  {order.pickupVerifiedAt && (
+                                    <span className="pickup-verified-pill"><Icon name="shield-check" size={12} /> Verified</span>
+                                  )}
+                                  {order.fulfillmentType === 'campus_pickup' && order.hasPickupCode && order.status !== 'completed' && (
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      maxLength={6}
+                                      className="pickup-code-input"
+                                      value={pickupCodes[order.id] ?? ''}
+                                      onChange={(e) => setPickupCodes((prev) => ({ ...prev, [order.id]: e.target.value.replace(/\D/g, '').slice(0, 6) }))}
+                                      placeholder="6-digit code"
+                                      aria-label={`Optional pickup code for order ${order.orderNumber}`}
+                                    />
+                                  )}
+                                  <select
+                                    aria-label={`Update status for order ${order.orderNumber}`}
+                                    value={ORDER_STATUSES.some((s) => s.value === order.status) ? order.status : 'preparing'}
+                                    onChange={(e) => {
+                                      const nextStatus = e.target.value;
+                                      const code = (pickupCodes[order.id] ?? '').trim();
+                                      setPickupErrorOrderId(order.id);
+                                      router.patch(
+                                        `/sell/orders/${order.id}/status`,
+                                        { status: nextStatus, pickup_code: nextStatus === 'completed' && code !== '' ? code : undefined },
+                                        {
+                                          preserveScroll: true,
+                                          onSuccess: () => {
+                                            setPickupErrorOrderId(null);
+                                            if (nextStatus === 'completed') setPickupCodes((prev) => ({ ...prev, [order.id]: '' }));
+                                          },
+                                        },
+                                      );
+                                    }}
+                                  >
+                                    {ORDER_STATUSES.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                                  </select>
+                                  {pickupErrorOrderId === order.id && pageErrors?.pickup_code && (
+                                    <small className="admin-field-error">{Array.isArray(pageErrors.pickup_code) ? pageErrors.pickup_code[0] : pageErrors.pickup_code}</small>
+                                  )}
+                                </div>
                               ) : (
                                 <span>{order.status.replaceAll('_', ' ')}</span>
                               )}
@@ -1548,6 +1599,37 @@ export default function SellingIndex({
             </button>
           </div>
         </form>
+      </AccessibleDialog>
+
+      <AccessibleDialog
+        open={qrProduct !== null}
+        onClose={() => setQrProduct(null)}
+        ariaLabel={qrProduct ? `QR code for ${qrProduct.name}` : 'Listing QR code'}
+      >
+        <div className="admin-dialog-heading">
+          <div>
+            <span className="admin-eyebrow">LISTING QR CODE</span>
+            <h2>{qrProduct?.name}</h2>
+          </div>
+          <button type="button" className="admin-dialog-close" onClick={() => setQrProduct(null)} aria-label="Close">×</button>
+        </div>
+        {qrProduct && (
+          <>
+            <ShareQrCard
+              eyebrow={qrProduct.category}
+              title={qrProduct.name}
+              meta={`${formatNaira(qrProduct.price)} · ${qrProduct.stock} left`}
+              description="Download this listing's QR poster or copy its direct link to share on WhatsApp status or campus fliers."
+              url={productHref('', qrProduct.slug, true)}
+              fileSlug={`item-${qrProduct.slug}`}
+            />
+            <div className="share-qr-dialog-footer">
+              <Link className="text-link" href="/sell/qr-codes">
+                Open all QR codes <Icon name="arrow-right" size={14} />
+              </Link>
+            </div>
+          </>
+        )}
       </AccessibleDialog>
     </SiteLayout>
   );

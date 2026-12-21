@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { router, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
 import PaginationControls from '../../Components/PaginationControls';
 import AccessibleDialog from '../../Components/AccessibleDialog';
-import { formatNaira } from '../../lib/format';
+import ShareQrCard from '../../Components/ShareQrCard';
+import { formatNaira, productHref } from '../../lib/format';
 import type { PaginatedData } from '../../types';
 
 type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
@@ -33,6 +34,7 @@ const initialData = (): ProductData => ({ name: '', description: '', specificati
 export default function Products({ activeStore, stores, products, search, statusFilter, subcategoryFilter, stats, subcategories, billingTier, listingLimit, canUsePromoTags, canUsePreorder }: Props) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
+  const [qrProduct, setQrProduct] = useState<Product | null>(null);
   const [query, setQuery] = useState(search);
   const form = useForm<ProductData>(initialData());
 
@@ -98,7 +100,22 @@ export default function Products({ activeStore, stores, products, search, status
 
   const listingLimitReached = listingLimit !== null && stats.total >= listingLimit;
 
-  return <AdminLayout title="Products" active="products" stores={stores} activeStore={activeStore} actions={<button className="admin-button admin-button--primary" onClick={openCreate} disabled={listingLimitReached}><Icon name="plus" size={17} />Add product</button>}>
+  return <AdminLayout
+    title="Products"
+    active="products"
+    stores={stores}
+    activeStore={activeStore}
+    actions={
+      <div className="platform-inline-actions">
+        <Link className="admin-button admin-button--outline" href={`/seller-admin/qr-codes?store=${encodeURIComponent(activeStore.slug)}`}>
+          <Icon name="qr-code" size={16} />QR codes
+        </Link>
+        <button className="admin-button admin-button--primary" onClick={openCreate} disabled={listingLimitReached}>
+          <Icon name="plus" size={17} />Add product
+        </button>
+      </div>
+    }
+  >
     {listingLimit !== null && <div className={`seller-listing-notice${listingLimitReached ? ' is-full' : ''}`}><span><strong>{stats.total} of {listingLimit} Basic listings used</strong><small>{listingLimitReached ? 'Upgrade to Pro to add unlimited products.' : `${listingLimit - stats.total} listing${listingLimit - stats.total === 1 ? '' : 's'} remaining on Basic.`}</small>{form.errors.listing_limit && <small className="admin-field-error">{form.errors.listing_limit}</small>}</span>{listingLimitReached && <a className="admin-button admin-button--primary" href={`/seller-plan?from=seller-admin&store=${encodeURIComponent(activeStore.slug)}`}>Upgrade to Pro</a>}</div>}
     <section className="admin-stat-grid admin-stat-grid--compact"><article className="admin-stat-card"><span className="admin-stat-label">All products</span><strong>{stats.total}</strong><small>In your catalog</small></article><article className="admin-stat-card"><span className="admin-stat-label">Active</span><strong>{stats.active}</strong><small>Visible to buyers</small></article><article className="admin-stat-card"><span className="admin-stat-label">Out of stock</span><strong>{stats.outOfStock}</strong><small>Restock to sell again</small></article></section>
     <section className="admin-panel">
@@ -131,7 +148,7 @@ export default function Products({ activeStore, stores, products, search, status
       </div>
       {products.data.length ? (
         <>
-          <div className="admin-table-wrap"><table className="admin-table admin-product-table"><caption className="sr-only">Store product catalog</caption><thead><tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col">Price</th><th scope="col">Inventory</th><th scope="col">Status</th><th scope="col" aria-label="Actions" /></tr></thead><tbody>{products.data.map((product) => <tr key={product.id}><td><div className="admin-product-name"><span className="admin-product-thumb">{product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}</span><span><strong>{product.name}</strong><small>{product.description || 'No description'}</small></span></div></td><td>{product.subcategory || 'Uncategorized'}</td><td><strong>{formatNaira(product.price)}</strong></td><td><span className={product.stock <= 0 ? 'admin-stock-empty' : ''}>{product.stock} in stock</span></td><td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--draft'}`}>{product.active ? 'Active' : 'Paused'}</span></td><td><div className="admin-row-actions"><button aria-label={`Edit ${product.name}`} title="Edit" onClick={() => openEdit(product)}><span>✎</span></button><button aria-label={product.active ? `Pause ${product.name}` : `Activate ${product.name}`} title={product.active ? 'Pause product' : 'Activate product'} onClick={() => router.patch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}/active`)}><span>{product.active ? 'Ⅱ' : '▶'}</span></button><button aria-label={`Delete ${product.name}`} title="Delete product" onClick={() => { if (window.confirm(`Delete “${product.name}”?`)) router.delete(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}`); }}><span>×</span></button></div></td></tr>)}</tbody></table></div>
+          <div className="admin-table-wrap"><table className="admin-table admin-product-table"><caption className="sr-only">Store product catalog</caption><thead><tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col">Price</th><th scope="col">Inventory</th><th scope="col">Status</th><th scope="col" aria-label="Actions" /></tr></thead><tbody>{products.data.map((product) => <tr key={product.id}><td><div className="admin-product-name"><span className="admin-product-thumb">{product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}</span><span><strong>{product.name}</strong><small>{product.description || 'No description'}</small></span></div></td><td>{product.subcategory || 'Uncategorized'}</td><td><strong>{formatNaira(product.price)}</strong></td><td><span className={product.stock <= 0 ? 'admin-stock-empty' : ''}>{product.stock} in stock</span></td><td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--draft'}`}>{product.active ? 'Active' : 'Paused'}</span></td><td><div className="admin-row-actions"><button type="button" aria-label={`QR code for ${product.name}`} title="Product QR code" onClick={() => setQrProduct(product)}><Icon name="qr-code" size={15} /></button><button aria-label={`Edit ${product.name}`} title="Edit" onClick={() => openEdit(product)}><span>✎</span></button><button aria-label={product.active ? `Pause ${product.name}` : `Activate ${product.name}`} title={product.active ? 'Pause product' : 'Activate product'} onClick={() => router.patch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}/active`)}><span>{product.active ? 'Ⅱ' : '▶'}</span></button><button aria-label={`Delete ${product.name}`} title="Delete product" onClick={() => { if (window.confirm(`Delete “${product.name}”?`)) router.delete(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}`); }}><span>×</span></button></div></td></tr>)}</tbody></table></div>
           <PaginationControls pagination={products} label="products" />
         </>
       ) : (
@@ -231,6 +248,37 @@ export default function Products({ activeStore, stores, products, search, status
         <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={form.data.is_active} onChange={(event) => form.setData('is_active', event.target.checked)} /><span><strong>Show this product in my store</strong><small>You can pause it later without deleting the listing.</small></span></label>
         <div className="admin-form-actions admin-field--wide"><button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button><button type="submit" className="admin-button admin-button--primary" disabled={form.processing}>{form.processing ? 'Saving…' : editing ? 'Save changes' : 'Add product'}</button></div>
       </form>
+    </AccessibleDialog>
+
+    <AccessibleDialog
+      open={qrProduct !== null}
+      onClose={() => setQrProduct(null)}
+      ariaLabel={qrProduct ? `QR code for ${qrProduct.name}` : 'Product QR code'}
+    >
+      <div className="admin-dialog-heading">
+        <div>
+          <span className="admin-eyebrow">PRODUCT QR CODE</span>
+          <h2>{qrProduct?.name}</h2>
+        </div>
+        <button type="button" className="admin-dialog-close" onClick={() => setQrProduct(null)} aria-label="Close">×</button>
+      </div>
+      {qrProduct && (
+        <>
+          <ShareQrCard
+            eyebrow={qrProduct.subcategory || activeStore.name}
+            title={qrProduct.name}
+            meta={`${formatNaira(qrProduct.price)} · ${qrProduct.stock} in stock`}
+            description="Download this product's QR poster or copy its direct link to share on WhatsApp, flyers, or hostel boards."
+            url={productHref(activeStore.slug, qrProduct.slug)}
+            fileSlug={`${activeStore.slug}-${qrProduct.slug}`}
+          />
+          <div className="share-qr-dialog-footer">
+            <Link className="text-link" href={`/seller-admin/qr-codes?store=${encodeURIComponent(activeStore.slug)}`}>
+              Open all QR codes <Icon name="arrow-right" size={14} />
+            </Link>
+          </div>
+        </>
+      )}
     </AccessibleDialog>
   </AdminLayout>;
 }

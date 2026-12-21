@@ -4630,6 +4630,381 @@ details[open] > :not(summary) {
     }
 }
 
+/* ==========================================================================
+   33. Phase 1 & 2: QR Share Card, Pickup OTP, Open Now Pill, Stock Waitlist
+   ========================================================================== */
+
+.share-qr-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 20px;
+    align-items: center;
+    padding: 20px;
+    border-radius: 16px;
+    background: #fcfdf9;
+    border: 1px solid rgba(16, 43, 37, 0.12);
+}
+
+.share-qr-preview {
+    width: 152px;
+    height: 152px;
+    padding: 10px;
+    border-radius: 14px;
+    background: #ffffff;
+    border: 1px solid rgba(16, 43, 37, 0.12);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 6px 18px rgba(16, 43, 37, 0.06);
+}
+
+.share-qr-preview img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 6px;
+}
+
+.share-qr-placeholder {
+    font-size: 12px;
+    color: #5b6d64;
+}
+
+.share-qr-body {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+.share-qr-body h3 {
+    margin: 0;
+    font-family: var(--display);
+    font-size: 18px;
+    color: var(--ink-deep);
+}
+
+.share-qr-body p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #516259;
+}
+
+.share-qr-picker {
+    display: grid;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #1f3930;
+}
+
+.share-qr-url {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #f1f6f2;
+    border: 1px solid #d7e4dc;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: #15392d;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.share-qr-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.pickup-code-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    padding: 18px 22px;
+    margin-bottom: 18px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #f3faf5 0%, #e9f6ef 100%);
+    border: 1px solid rgba(8, 116, 81, 0.24);
+}
+
+.pickup-code-copy {
+    display: grid;
+    gap: 4px;
+}
+
+.pickup-code-copy strong {
+    font-family: var(--display);
+    font-size: 17px;
+    color: #102b25;
+}
+
+.pickup-code-copy p {
+    margin: 0;
+    font-size: 13px;
+    color: #465d53;
+}
+
+.pickup-code-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.pickup-code-digits {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 18px;
+    border-radius: 12px;
+    background: #102b25;
+    color: #ffffff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    box-shadow: 0 8px 18px rgba(16, 43, 37, 0.16);
+}
+
+.pickup-verified-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.pickup-code-inline {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.pickup-code-inline--table {
+    justify-content: flex-end;
+}
+
+.pickup-code-input {
+    width: 148px;
+    height: 38px;
+    padding: 0 11px;
+    border-radius: 10px;
+    border: 1px solid #cbd7cf;
+    background: #ffffff;
+    color: #132922;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+
+.pickup-code-input:focus {
+    outline: none;
+    border-color: #087451;
+    box-shadow: 0 0 0 3px rgba(8, 116, 81, 0.12);
+}
+
+.open-now-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    width: fit-content;
+    vertical-align: middle;
+}
+
+.open-now-pill i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    background: currentColor;
+}
+
+.open-now-pill.is-open {
+    background: #e3f8ec;
+    color: #0f6a46;
+    border: 1px solid rgba(15, 106, 70, 0.22);
+}
+
+.open-now-pill.is-closed {
+    background: #f3f5f4;
+    color: #5a6962;
+    border: 1px solid rgba(90, 105, 98, 0.2);
+}
+
+.stock-alert-box {
+    margin: 14px 0 18px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: #f7faf8;
+    border: 1px solid rgba(16, 43, 37, 0.14);
+    display: grid;
+    gap: 12px;
+}
+
+.stock-alert-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: #087451;
+}
+
+.stock-alert-head strong {
+    display: block;
+    font-size: 14px;
+    color: #102b25;
+}
+
+.stock-alert-head small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: #55665d;
+}
+
+.stock-alert-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.stock-alert-row input {
+    flex: 1 1 200px;
+    min-width: 0;
+    height: 42px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border: 1px solid #cdd9d1;
+    background: #ffffff;
+    font: 500 13.5px var(--sans);
+    color: #132922;
+}
+
+.stock-alert-row input:focus {
+    outline: none;
+    border-color: #087451;
+    box-shadow: 0 0 0 3px rgba(8, 116, 81, 0.1);
+}
+
+.stock-alert-success {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f6a46;
+}
+
+@media (max-width: 640px) {
+    .share-qr-card {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        text-align: center;
+    }
+
+    .share-qr-actions {
+        justify-content: center;
+    }
+
+    .pickup-code-card {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .pickup-code-digits {
+        font-size: 20px;
+    }
+}
+
+.qr-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 14px;
+}
+
+.share-qr-card--compact {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+    align-items: start;
+}
+
+.share-qr-card--compact .share-qr-preview {
+    width: 132px;
+    height: 132px;
+    padding: 8px;
+}
+
+.share-qr-heading-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.share-qr-meta {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #214036;
+}
+
+.share-qr-card--compact h3 {
+    font-size: 16px;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.share-qr-card--compact .share-qr-actions .admin-button {
+    padding: 8px 12px;
+    font-size: 12.5px;
+}
+
+.share-qr-dialog-footer {
+    margin-top: 14px;
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media (max-width: 1024px) {
+    .qr-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .share-qr-card--compact {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        text-align: center;
+    }
+
+    .share-qr-heading-row {
+        justify-content: center;
+    }
+}
+
 
 
 

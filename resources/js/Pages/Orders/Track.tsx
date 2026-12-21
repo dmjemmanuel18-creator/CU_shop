@@ -16,6 +16,8 @@ type Props = {
     fulfillmentType: string;
     pickupLocation: string | null;
     deliveryZone: string | null;
+    pickupCode?: string | null;
+    pickupVerifiedAt?: string | null;
     total: number;
     amountPaid: number;
     createdAt: string | null;
@@ -247,6 +249,26 @@ export default function Track({ searched, order }: Props) {
                     );
                   })}
                 </ol>
+              )}
+
+              {order.fulfillmentType === 'campus_pickup' && order.pickupCode && (
+                <div className="pickup-code-card">
+                  <div className="pickup-code-copy">
+                    <span className="eyebrow">CAMPUS PICKUP CODE</span>
+                    <strong>Show this 6-digit code at pickup</strong>
+                    <p>
+                      {order.pickupVerifiedAt
+                        ? 'Your seller has verified this pickup handoff.'
+                        : 'Share this code with the seller when collecting your order.'}
+                    </p>
+                  </div>
+                  <div className="pickup-code-value">
+                    <span className="pickup-code-digits">{order.pickupCode}</span>
+                    {order.pickupVerifiedAt && (
+                      <span className="pickup-verified-pill"><Icon name="shield-check" size={13} /> Pickup verified</span>
+                    )}
+                  </div>
+                </div>
               )}
 
               <div className="track-meta-grid">

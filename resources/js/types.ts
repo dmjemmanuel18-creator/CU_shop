@@ -11,6 +11,13 @@ export interface UserSummary {
   inGracePeriod?: boolean;
   emailVerified?: boolean;
   twoFactorEnabled?: boolean;
+  contactDefaults?: {
+    phone: string;
+    preferredChannel: 'whatsapp' | 'telegram' | 'snapchat' | 'instagram';
+    preferredHandle: string;
+    billingHostel: string;
+    billingRoom: string;
+  };
 }
 
 export interface NotificationItem {
@@ -62,6 +69,8 @@ export interface StorePreview {
   coverImageUrl?: string | null;
   landingCardImageUrl?: string | null;
   logoUrl?: string | null;
+  isOpenNow?: boolean;
+  hoursStatusLabel?: string | null;
 }
 
 export interface ProductSpecification {

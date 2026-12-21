@@ -1,11 +1,12 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import AccessibleDialog from '../../Components/AccessibleDialog';
 import DirectAdminLayout, { type DirectWorkspaceMeta } from '../../Components/DirectAdminLayout';
 import Icon from '../../Components/Icon';
 import PaginationControls from '../../Components/PaginationControls';
-import { formatNaira } from '../../lib/format';
+import ShareQrCard from '../../Components/ShareQrCard';
+import { formatNaira, productHref } from '../../lib/format';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
   DEFAULT_MAX_UPLOAD_LABEL,
@@ -13,7 +14,7 @@ import {
   formatFileSize,
   validateVerificationFile,
 } from '../../lib/verificationUpload';
-import type { PaginatedData } from '../../types';
+import type { PaginatedData, SharedProps } from '../../types';
 
 type SpecificationDraft = { label: string; value: string };
 type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
@@ -68,6 +69,8 @@ interface DirectOrder {
   amountPaid: number;
   fulfillmentType: string;
   pickupLocation: string | null;
+  hasPickupCode?: boolean;
+  pickupVerifiedAt?: string | null;
   createdAt: string | null;
   items: { name: string; variantName: string | null; quantity: number; lineTotal: number }[];
 }
@@ -141,7 +144,7 @@ interface SellerSettings {
 }
 
 interface Props {
-  section: 'home' | 'products' | 'orders' | 'payouts' | 'verification' | 'settings';
+  section: 'home' | 'products' | 'qr-codes' | 'orders' | 'payouts' | 'verification' | 'settings';
   directWorkspace: DirectWorkspaceMeta;
   stats?: {
     products: number;
@@ -249,6 +252,7 @@ const ORDER_STATUSES = [
 const SECTION_TITLES: Record<Props['section'], string> = {
   home: 'Home',
   products: 'Listings',
+  'qr-codes': 'QR codes',
   orders: 'Orders',
   payouts: 'Payouts',
   verification: 'Verification',
@@ -283,10 +287,14 @@ export default function Workspace({
   paystackBanks = [],
   sellerSettings,
 }: Props) {
+  const { errors: pageErrors } = usePage<SharedProps>().props;
   const [query, setQuery] = useState(search);
+  const [pickupCodes, setPickupCodes] = useState<Record<number, string>>({});
+  const [pickupErrorOrderId, setPickupErrorOrderId] = useState<number | null>(null);
   const defaultCategory = categories[0] ?? 'Apparel';
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<DirectProduct | null>(null);
+  const [qrProduct, setQrProduct] = useState<DirectProduct | null>(null);
   const productForm = useForm<ProductFormData>(emptyProductForm(defaultCategory));
 
   const settingsForm = useForm({
@@ -466,9 +474,18 @@ export default function Workspace({
   }
 
   const headerActions = section === 'products' ? (
-    <button type="button" className="admin-button admin-button--primary" onClick={openCreate}>
-      <Icon name="plus" size={16} />Add listing
-    </button>
+    <div className="platform-inline-actions">
+      <Link className="admin-button admin-button--outline" href="/direct-admin/qr-codes">
+        <Icon name="qr-code" size={16} />QR codes
+      </Link>
+      <button type="button" className="admin-button admin-button--primary" onClick={openCreate}>
+        <Icon name="plus" size={16} />Add listing
+      </button>
+    </div>
+  ) : section === 'qr-codes' ? (
+    <Link className="admin-button admin-button--outline" href="/direct-admin/products">
+      <Icon name="box" size={16} />Manage listings
+    </Link>
   ) : section === 'home' ? (
     <Link className="admin-button admin-button--primary" href="/direct-admin/products">
       <Icon name="plus" size={16} />Manage listings
@@ -699,6 +716,9 @@ export default function Workspace({
                           <td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--pending'}`}>{product.active ? 'Active' : 'Paused'}</span></td>
                           <td className="is-right">
                             <div className="platform-inline-actions direct-admin-actions-end">
+                              <button type="button" className="admin-button admin-button--outline" onClick={() => setQrProduct(product)}>
+                                <Icon name="qr-code" size={14} />QR
+                              </button>
                               <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(product)}>Edit</button>
                               <button type="button" className="admin-button admin-button--outline" onClick={() => router.patch(`/sell/products/${product.id}/active`, {}, { preserveScroll: true })}>
                                 {product.active ? 'Pause' : 'Resume'}
@@ -731,6 +751,75 @@ export default function Workspace({
             )}
           </section>
         </>
+      )}
+
+      {section === 'qr-codes' && products && (
+        <section className="admin-panel">
+          <div className="admin-section-heading">
+            <div>
+              <span className="admin-eyebrow">LISTING QR CODES</span>
+              <h2>Individual listing codes ({productStats?.total ?? products.total})</h2>
+              <p>Each listing gets its own downloadable QR poster linking straight to its checkout page.</p>
+            </div>
+            {productStats && <span className="admin-progress-count">{productStats.active} active</span>}
+          </div>
+
+          <div className="admin-list-toolbar" style={{ marginTop: 14 }}>
+            <div className="admin-filter-tabs">
+              {['all', 'active', 'inactive'].map((ps) => (
+                <button
+                  key={ps}
+                  type="button"
+                  className={productStatusFilter === ps ? 'is-active' : ''}
+                  onClick={() => router.get('/direct-admin/qr-codes', { q: query || undefined, product_status: ps }, { preserveState: true, preserveScroll: true, replace: true })}
+                >
+                  {ps === 'inactive' ? 'Paused' : ps}
+                </button>
+              ))}
+            </div>
+            <form
+              className="admin-search-field"
+              onSubmit={(e) => {
+                e.preventDefault();
+                router.get('/direct-admin/qr-codes', { q: query || undefined, product_status: productStatusFilter }, { preserveState: true, preserveScroll: true, replace: true });
+              }}
+            >
+              <Icon name="search" size={16} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search listing QR codes" />
+            </form>
+          </div>
+
+          {products.data.length > 0 ? (
+            <>
+              <div className="qr-grid">
+                {products.data.map((product) => (
+                  <ShareQrCard
+                    key={product.id}
+                    compact
+                    eyebrow={product.category}
+                    title={product.name}
+                    meta={`${formatNaira(product.price)} · ${product.stock} in stock`}
+                    badge={{ label: product.active ? 'Active' : 'Paused', tone: product.active ? 'live' : 'draft' }}
+                    description=""
+                    url={productHref('', product.slug, true)}
+                    fileSlug={`item-${product.slug}`}
+                    qrSize={132}
+                  />
+                ))}
+              </div>
+              <PaginationControls pagination={products} label="listing QR codes" />
+            </>
+          ) : (
+            <div className="admin-empty-state">
+              <span><Icon name="qr-code" size={22} /></span>
+              <h3>{search || productStatusFilter !== 'all' ? 'No matching listing QR codes' : 'No listings yet'}</h3>
+              <p>{search || productStatusFilter !== 'all' ? 'Try another search or status filter.' : 'Add listings to generate individual QR posters for every item.'}</p>
+              <Link className="admin-button admin-button--primary" href="/direct-admin/products">
+                <Icon name="plus" size={16} />Go to listings
+              </Link>
+            </div>
+          )}
+        </section>
       )}
 
       {section === 'orders' && orders && (
@@ -802,15 +891,50 @@ export default function Workspace({
                           <td><strong>{formatNaira(order.total)}</strong></td>
                           <td className="is-right">
                             {['contact_pending', 'paid'].includes(order.paymentStatus) ? (
-                              <select
-                                aria-label={`Update status for order ${order.orderNumber}`}
-                                className="admin-select-field"
-                                value={order.status}
-                                onChange={(e) => router.patch(`/sell/orders/${order.id}/status`, { status: e.target.value }, { preserveScroll: true })}
-                              >
-                                {!ORDER_STATUSES.some((s) => s.value === order.status) && <option value={order.status}>{order.status.replaceAll('_', ' ')}</option>}
-                                {ORDER_STATUSES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
-                              </select>
+                              <div className="pickup-code-inline pickup-code-inline--table">
+                                {order.pickupVerifiedAt && (
+                                  <span className="pickup-verified-pill"><Icon name="shield-check" size={12} /> Verified</span>
+                                )}
+                                {order.fulfillmentType === 'campus_pickup' && order.hasPickupCode && order.status !== 'completed' && (
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={6}
+                                    className="pickup-code-input"
+                                    value={pickupCodes[order.id] ?? ''}
+                                    onChange={(e) => setPickupCodes((prev) => ({ ...prev, [order.id]: e.target.value.replace(/\D/g, '').slice(0, 6) }))}
+                                    placeholder="6-digit code"
+                                    aria-label={`Optional pickup code for order ${order.orderNumber}`}
+                                  />
+                                )}
+                                <select
+                                  aria-label={`Update status for order ${order.orderNumber}`}
+                                  className="admin-select-field"
+                                  value={order.status}
+                                  onChange={(e) => {
+                                    const nextStatus = e.target.value;
+                                    const code = (pickupCodes[order.id] ?? '').trim();
+                                    setPickupErrorOrderId(order.id);
+                                    router.patch(
+                                      `/sell/orders/${order.id}/status`,
+                                      { status: nextStatus, pickup_code: nextStatus === 'completed' && code !== '' ? code : undefined },
+                                      {
+                                        preserveScroll: true,
+                                        onSuccess: () => {
+                                          setPickupErrorOrderId(null);
+                                          if (nextStatus === 'completed') setPickupCodes((prev) => ({ ...prev, [order.id]: '' }));
+                                        },
+                                      },
+                                    );
+                                  }}
+                                >
+                                  {!ORDER_STATUSES.some((s) => s.value === order.status) && <option value={order.status}>{order.status.replaceAll('_', ' ')}</option>}
+                                  {ORDER_STATUSES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
+                                </select>
+                                {pickupErrorOrderId === order.id && pageErrors?.pickup_code && (
+                                  <small className="admin-field-error">{Array.isArray(pageErrors.pickup_code) ? pageErrors.pickup_code[0] : pageErrors.pickup_code}</small>
+                                )}
+                              </div>
                             ) : (
                               <span className={`admin-tag admin-tag--${order.status}`}>{order.status.replaceAll('_', ' ')}</span>
                             )}
@@ -1299,6 +1423,37 @@ export default function Workspace({
             </button>
           </div>
         </form>
+      </AccessibleDialog>
+
+      <AccessibleDialog
+        open={qrProduct !== null}
+        onClose={() => setQrProduct(null)}
+        ariaLabel={qrProduct ? `QR code for ${qrProduct.name}` : 'Listing QR code'}
+      >
+        <div className="admin-dialog-heading">
+          <div>
+            <span className="admin-eyebrow">LISTING QR CODE</span>
+            <h2>{qrProduct?.name}</h2>
+          </div>
+          <button type="button" className="admin-dialog-close" onClick={() => setQrProduct(null)} aria-label="Close">×</button>
+        </div>
+        {qrProduct && (
+          <>
+            <ShareQrCard
+              eyebrow={qrProduct.category}
+              title={qrProduct.name}
+              meta={`${formatNaira(qrProduct.price)} · ${qrProduct.stock} in stock`}
+              description="Download this listing's QR poster or copy its direct link to share on WhatsApp status or campus fliers."
+              url={productHref('', qrProduct.slug, true)}
+              fileSlug={`item-${qrProduct.slug}`}
+            />
+            <div className="share-qr-dialog-footer">
+              <Link className="text-link" href="/direct-admin/qr-codes">
+                Open all QR codes <Icon name="arrow-right" size={14} />
+              </Link>
+            </div>
+          </>
+        )}
       </AccessibleDialog>
     </DirectAdminLayout>
   );

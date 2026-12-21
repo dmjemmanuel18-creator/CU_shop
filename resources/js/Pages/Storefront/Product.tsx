@@ -89,16 +89,48 @@ export default function ProductDetail({
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [reportDetails, setReportDetails] = useState('');
+  const contactDefaults = auth.user?.contactDefaults;
+  const defaultSpot = [contactDefaults?.billingHostel, contactDefaults?.billingRoom].filter(Boolean).join(' · ');
   const [bookingName, setBookingName] = useState(auth.user?.name ?? '');
-  const [bookingPhone, setBookingPhone] = useState('');
-  const [bookingSocialChannel, setBookingSocialChannel] = useState<SocialContactChannel>('whatsapp');
-  const [bookingSocialHandle, setBookingSocialHandle] = useState('');
+  const [bookingPhone, setBookingPhone] = useState(contactDefaults?.phone ?? '');
+  const [bookingSocialChannel, setBookingSocialChannel] = useState<SocialContactChannel>(contactDefaults?.preferredChannel ?? 'whatsapp');
+  const [bookingSocialHandle, setBookingSocialHandle] = useState(contactDefaults?.preferredHandle ?? '');
   const [bookingDate, setBookingDate] = useState('');
   const [bookingSlot, setBookingSlot] = useState('10:00 AM');
-  const [bookingLocation, setBookingLocation] = useState('');
+  const [bookingLocation, setBookingLocation] = useState(defaultSpot);
   const [bookingNotes, setBookingNotes] = useState('');
   const [bookingDone, setBookingDone] = useState('');
+  const [stockAlertEmail, setStockAlertEmail] = useState(auth.user?.email ?? '');
+  const [stockAlertSending, setStockAlertSending] = useState(false);
+  const [stockAlertDone, setStockAlertDone] = useState('');
+  const [stockAlertError, setStockAlertError] = useState('');
   const { items: savedCart, addItem } = useCampusCart();
+
+  function submitStockAlert(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setStockAlertError('');
+    setStockAlertDone('');
+    setStockAlertSending(true);
+    router.post(
+      '/stock-alerts',
+      {
+        product_id: product.id,
+        product_variant_id: selectedVariant?.id ?? undefined,
+        email: stockAlertEmail.trim() || undefined,
+      },
+      {
+        preserveScroll: true,
+        onSuccess: () => {
+          setStockAlertDone(`We'll email ${stockAlertEmail.trim() || auth.user?.email || 'you'} as soon as this item is restocked.`);
+        },
+        onError: (errors) => {
+          const msg = errors.email || errors.product_id || 'Could not save your alert. Please check your email and try again.';
+          setStockAlertError(Array.isArray(msg) ? msg[0] : String(msg));
+        },
+        onFinish: () => setStockAlertSending(false),
+      },
+    );
+  }
   const storefrontStyle = {
     '--shopfront-accent': store.accentColor,
     '--shopfront-background': store.backgroundColor,
@@ -271,7 +303,38 @@ export default function ProductDetail({
                     )}
                   </div>}
 
-                  {!inStock && <p className="shopfront-product-out-of-stock">This item is out of stock. Contact the {store.isStandalone ? 'seller' : 'shop'} to ask when it will be available.</p>}
+                  {!inStock && (
+                    <>
+                      <p className="shopfront-product-out-of-stock">This item is out of stock. Leave your email below or contact the {store.isStandalone ? 'seller' : 'shop'} to know when it returns.</p>
+                      <form className="stock-alert-box" onSubmit={submitStockAlert} aria-label="Back-in-stock alert">
+                        <div className="stock-alert-head">
+                          <Icon name="bell" size={16} />
+                          <div>
+                            <strong>Notify me when back in stock</strong>
+                            <small>Get a one-time alert as soon as the seller restocks{selectedVariant ? ` (${selectedVariant.name})` : ''}.</small>
+                          </div>
+                        </div>
+                        {stockAlertDone ? (
+                          <p className="stock-alert-success" role="status"><Icon name="check" size={14} /> {stockAlertDone}</p>
+                        ) : (
+                          <div className="stock-alert-row">
+                            <input
+                              type="email"
+                              value={stockAlertEmail}
+                              onChange={(e) => setStockAlertEmail(e.target.value)}
+                              placeholder="Enter your email address"
+                              required={!auth.user?.email}
+                              aria-label="Email for restock notification"
+                            />
+                            <button type="submit" className="button button-dark" disabled={stockAlertSending}>
+                              {stockAlertSending ? 'Saving…' : 'Notify me'}
+                            </button>
+                          </div>
+                        )}
+                        {stockAlertError && <small className="account-field-error" role="alert">{stockAlertError}</small>}
+                      </form>
+                    </>
+                  )}
 
                   {cartQuantity > 0 && <div className="shopfront-product-detail-cart">
                     <span><Icon name="check" size={16} />{cartQuantity} {cartQuantity === 1 ? 'item' : 'items'} in your cart</span>

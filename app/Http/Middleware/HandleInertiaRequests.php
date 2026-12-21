@@ -57,6 +57,25 @@ class HandleInertiaRequests extends Middleware
                     'inGracePeriod' => $user->isInSubscriptionGracePeriod(),
                     'emailVerified' => $user->hasVerifiedEmail(),
                     'twoFactorEnabled' => $user->hasTwoFactorEnabled(),
+                    'contactDefaults' => [
+                        'phone' => $user->phone ?: ($user->whatsapp_number ?: ''),
+                        'preferredChannel' => filled($user->whatsapp_number)
+                            ? 'whatsapp'
+                            : (filled($user->telegram_handle)
+                                ? 'telegram'
+                                : (filled($user->snapchat_handle)
+                                    ? 'snapchat'
+                                    : (filled($user->instagram_handle) ? 'instagram' : 'whatsapp'))),
+                        'preferredHandle' => filled($user->whatsapp_number)
+                            ? (string) $user->whatsapp_number
+                            : (filled($user->telegram_handle)
+                                ? (string) $user->telegram_handle
+                                : (filled($user->snapchat_handle)
+                                    ? (string) $user->snapchat_handle
+                                    : (filled($user->instagram_handle) ? (string) $user->instagram_handle : ''))),
+                        'billingHostel' => (string) ($user->billing_hostel ?? ''),
+                        'billingRoom' => (string) ($user->billing_room ?? ''),
+                    ],
                 ] : null,
             ],
             'favorites' => fn () => $user ? (function () use ($user) {

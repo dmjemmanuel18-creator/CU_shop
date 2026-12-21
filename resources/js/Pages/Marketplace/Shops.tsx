@@ -23,6 +23,7 @@ interface ShopsProps {
   filters?: {
     hall: string;
     min_rating: string;
+    open_now?: boolean;
     business_type: string;
     sort: string;
   };
@@ -39,15 +40,18 @@ export default function Shops({ shops, pagination, categories, campusZones = [],
   const [query, setQuery] = useState(search);
   const [hall, setHall] = useState(filters?.hall ?? '');
   const [minRating, setMinRating] = useState(filters?.min_rating ?? '');
+  const [openNow, setOpenNow] = useState(Boolean(filters?.open_now));
   const [sort, setSort] = useState(filters?.sort ?? 'featured');
 
-  function applyFilters(overrides: { q?: string; hall?: string; min_rating?: string; sort?: string } = {}) {
+  function applyFilters(overrides: { q?: string; hall?: string; min_rating?: string; open_now?: boolean; sort?: string } = {}) {
     const nextSort = overrides.sort ?? sort;
+    const nextOpenNow = overrides.open_now ?? openNow;
     router.get('/shops', {
       q: (overrides.q ?? query) || undefined,
       category: selectedCategory || undefined,
       hall: (overrides.hall ?? hall) || undefined,
       min_rating: (overrides.min_rating ?? minRating) || undefined,
+      open_now: nextOpenNow ? 1 : undefined,
       sort: nextSort !== 'featured' ? nextSort : undefined,
     }, { preserveState: true, preserveScroll: true, replace: true });
   }
@@ -102,6 +106,18 @@ export default function Shops({ shops, pagination, categories, campusZones = [],
                 {option.label}
               </button>
             ))}
+            <button
+              type="button"
+              className={`filter-chip${openNow ? ' filter-chip-active' : ''}`}
+              aria-pressed={openNow}
+              onClick={() => {
+                const next = !openNow;
+                setOpenNow(next);
+                applyFilters({ open_now: next });
+              }}
+            >
+              Open now
+            </button>
           </div>
           <div className="market-filter-selects">
             {campusZones.length > 0 && (
@@ -123,6 +139,12 @@ export default function Shops({ shops, pagination, categories, campusZones = [],
             {shops.map((shop) => <article className="shop-card-stack market-shop-card" key={shop.id}>
               <div className="shop-card-details">
                 <span className="shop-card-category">{shop.category}{shop.verified ? ' · Verified' : ''}</span>
+                {shop.hoursStatusLabel && (
+                  <span className={`open-now-pill${shop.isOpenNow ? ' is-open' : ' is-closed'}`}>
+                    <i aria-hidden="true" />
+                    {shop.hoursStatusLabel}
+                  </span>
+                )}
                 {shop.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}
                 <h3>{shop.name}</h3>
                 <p>{shop.bio ?? 'Student-run finds, made for campus life.'}</p>

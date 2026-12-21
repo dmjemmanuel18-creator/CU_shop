@@ -72,6 +72,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'direct_verification_note',
         'direct_verified_at',
         'direct_verification_expires_at',
+        'direct_verification_reminder_30d_sent_at',
+        'direct_verification_reminder_7d_sent_at',
         'password',
     ];
 
@@ -106,6 +108,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'direct_subscription_grace_ends_at' => 'datetime',
             'direct_verified_at' => 'datetime',
             'direct_verification_expires_at' => 'datetime',
+            'direct_verification_reminder_30d_sent_at' => 'datetime',
+            'direct_verification_reminder_7d_sent_at' => 'datetime',
             'is_suspended' => 'boolean',
             'suspended_at' => 'datetime',
             'notify_order_updates' => 'boolean',

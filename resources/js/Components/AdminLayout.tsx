@@ -59,6 +59,7 @@ const navGroups = [
   ] },
   { label: 'Sales channels', links: [
     { key: 'design', label: 'Shop editor', href: '/seller-admin/design', icon: 'store' },
+    { key: 'qr-codes', label: 'QR codes', href: '/seller-admin/qr-codes', icon: 'qr-code' },
   ] },
   { label: 'Manage', links: [
     { key: 'plan', label: 'Plans & billing', href: '/seller-plan', icon: 'sparkles' },

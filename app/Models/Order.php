@@ -11,6 +11,15 @@ class Order extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::creating(function (Order $order): void {
+            if (($order->fulfillment_type ?? 'campus_pickup') === 'campus_pickup' && blank($order->pickup_code)) {
+                $order->pickup_code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            }
+        });
+    }
+
     public function setBuyerPhoneAttribute(?string $phone): void
     {
         $this->attributes['buyer_phone'] = $phone;
@@ -35,6 +44,8 @@ class Order extends Model
         'stock_reserved',
         'fulfillment_type',
         'pickup_location',
+        'pickup_code',
+        'pickup_verified_at',
         'delivery_zone',
         'subtotal',
         'delivery_fee',
@@ -56,6 +67,7 @@ class Order extends Model
             'payment_total' => 'decimal:2',
             'payment_fee' => 'decimal:2',
             'paid_at' => 'datetime',
+            'pickup_verified_at' => 'datetime',
             'checkout_expires_at' => 'datetime',
             'stock_reserved' => 'boolean',
         ];

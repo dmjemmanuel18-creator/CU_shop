@@ -270,8 +270,9 @@ class SellerSubscriptionLifecycleService
      * 3) Move newly overdue active/non_renewing Direct Plus plans into their 7-day grace period.
      * 4) Revert Direct Plus accounts whose 7-day grace period has elapsed back to Direct Free.
      * 5) Expire shop and direct seller verifications whose 1-year validity has elapsed.
+     * 6) Send 30-day and 7-day verification expiry reminders.
      *
-     * @return array{grace_started: int, shops_locked: int, direct_grace_started: int, direct_reverted: int, verifications_expired: int, direct_verifications_expired: int}
+     * @return array{grace_started: int, shops_locked: int, direct_grace_started: int, direct_reverted: int, verifications_expired: int, direct_verifications_expired: int, verification_reminders_sent: int}
      */
     public function processExpirations(): array
     {
@@ -281,6 +282,7 @@ class SellerSubscriptionLifecycleService
         $directReverted = 0;
         $verificationsExpired = 0;
         $directVerificationsExpired = 0;
+        $verificationRemindersSent = 0;
 
         User::query()
             ->whereIn('seller_tier', ['basic', 'paid'])
@@ -370,6 +372,81 @@ class SellerSubscriptionLifecycleService
                 }
             });
 
+        // 30-day & 7-day verification expiry warnings (disjoint windows, idempotent via reminder timestamp columns)
+        $now = now();
+        $sevenDaysOut = $now->copy()->addDays(7);
+        $thirtyDaysOut = $now->copy()->addDays(30);
+
+        Store::query()
+            ->where('verification_status', 'verified')
+            ->whereNotNull('verification_expires_at')
+            ->where('verification_expires_at', '>', $now)
+            ->where('verification_expires_at', '<=', $sevenDaysOut)
+            ->whereNull('verification_reminder_7d_sent_at')
+            ->orderBy('id')
+            ->chunkById(100, function ($stores) use ($notifications, &$verificationRemindersSent): void {
+                foreach ($stores as $store) {
+                    $daysLeft = max(1, (int) now()->diffInDays($store->verification_expires_at, false));
+                    $notifications->notifyStoreVerificationExpiringSoon($store, min(7, $daysLeft));
+                    $store->forceFill([
+                        'verification_reminder_7d_sent_at' => now(),
+                        'verification_reminder_30d_sent_at' => $store->verification_reminder_30d_sent_at ?? now(),
+                    ])->save();
+                    $verificationRemindersSent++;
+                }
+            });
+
+        Store::query()
+            ->where('verification_status', 'verified')
+            ->whereNotNull('verification_expires_at')
+            ->where('verification_expires_at', '>', $sevenDaysOut)
+            ->where('verification_expires_at', '<=', $thirtyDaysOut)
+            ->whereNull('verification_reminder_30d_sent_at')
+            ->orderBy('id')
+            ->chunkById(100, function ($stores) use ($notifications, &$verificationRemindersSent): void {
+                foreach ($stores as $store) {
+                    $daysLeft = max(1, (int) now()->diffInDays($store->verification_expires_at, false));
+                    $notifications->notifyStoreVerificationExpiringSoon($store, min(30, $daysLeft));
+                    $store->forceFill(['verification_reminder_30d_sent_at' => now()])->save();
+                    $verificationRemindersSent++;
+                }
+            });
+
+        User::query()
+            ->where('direct_verification_status', 'verified')
+            ->whereNotNull('direct_verification_expires_at')
+            ->where('direct_verification_expires_at', '>', $now)
+            ->where('direct_verification_expires_at', '<=', $sevenDaysOut)
+            ->whereNull('direct_verification_reminder_7d_sent_at')
+            ->orderBy('id')
+            ->chunkById(100, function ($users) use ($notifications, &$verificationRemindersSent): void {
+                foreach ($users as $user) {
+                    $daysLeft = max(1, (int) now()->diffInDays($user->direct_verification_expires_at, false));
+                    $notifications->notifyDirectVerificationExpiringSoon($user, min(7, $daysLeft));
+                    $user->forceFill([
+                        'direct_verification_reminder_7d_sent_at' => now(),
+                        'direct_verification_reminder_30d_sent_at' => $user->direct_verification_reminder_30d_sent_at ?? now(),
+                    ])->save();
+                    $verificationRemindersSent++;
+                }
+            });
+
+        User::query()
+            ->where('direct_verification_status', 'verified')
+            ->whereNotNull('direct_verification_expires_at')
+            ->where('direct_verification_expires_at', '>', $sevenDaysOut)
+            ->where('direct_verification_expires_at', '<=', $thirtyDaysOut)
+            ->whereNull('direct_verification_reminder_30d_sent_at')
+            ->orderBy('id')
+            ->chunkById(100, function ($users) use ($notifications, &$verificationRemindersSent): void {
+                foreach ($users as $user) {
+                    $daysLeft = max(1, (int) now()->diffInDays($user->direct_verification_expires_at, false));
+                    $notifications->notifyDirectVerificationExpiringSoon($user, min(30, $daysLeft));
+                    $user->forceFill(['direct_verification_reminder_30d_sent_at' => now()])->save();
+                    $verificationRemindersSent++;
+                }
+            });
+
         return [
             'grace_started' => $graceStarted,
             'shops_locked' => $shopsLocked,
@@ -377,6 +454,7 @@ class SellerSubscriptionLifecycleService
             'direct_reverted' => $directReverted,
             'verifications_expired' => $verificationsExpired,
             'direct_verifications_expired' => $directVerificationsExpired,
+            'verification_reminders_sent' => $verificationRemindersSent,
         ];
     }
 

@@ -69,10 +69,11 @@ export default function Cart({ stores, recentOrders = [] }: CartProps) {
   const [multiOpen, setMultiOpen] = useState(
     () => typeof window !== 'undefined' && Boolean(auth.user) && new URLSearchParams(window.location.search).get('multi') === '1',
   );
+  const contactDefaults = auth.user?.contactDefaults;
   const [buyerName, setBuyerName] = useState(auth.user?.name ?? '');
-  const [buyerPhone, setBuyerPhone] = useState('');
-  const [buyerSocialChannel, setBuyerSocialChannel] = useState<SocialContactChannel>('whatsapp');
-  const [buyerSocialHandle, setBuyerSocialHandle] = useState('');
+  const [buyerPhone, setBuyerPhone] = useState(contactDefaults?.phone ?? '');
+  const [buyerSocialChannel, setBuyerSocialChannel] = useState<SocialContactChannel>(contactDefaults?.preferredChannel ?? 'whatsapp');
+  const [buyerSocialHandle, setBuyerSocialHandle] = useState(contactDefaults?.preferredHandle ?? '');
   const [buyerEmail, setBuyerEmail] = useState(auth.user?.email ?? '');
   const [multiError, setMultiError] = useState('');
   const [multiSubmitting, setMultiSubmitting] = useState(false);

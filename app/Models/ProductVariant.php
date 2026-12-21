@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\NotificationDispatcher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ProductVariant extends Model
 {
@@ -32,6 +34,41 @@ class ProductVariant extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function stockAlerts(): HasMany
+    {
+        return $this->hasMany(StockAlert::class, 'product_variant_id');
+    }
+
+    protected static function booted(): void
+    {
+        static::updated(function (ProductVariant $variant): void {
+            if (! $variant->wasChanged('stock')) {
+                return;
+            }
+
+            if ((int) $variant->getOriginal('stock') > 0 || (int) $variant->stock <= 0) {
+                return;
+            }
+
+            $alerts = StockAlert::query()
+                ->with(['product.store', 'variant', 'user'])
+                ->where('product_id', $variant->product_id)
+                ->where('product_variant_id', $variant->id)
+                ->whereNull('notified_at')
+                ->get();
+
+            if ($alerts->isEmpty()) {
+                return;
+            }
+
+            $dispatcher = app(NotificationDispatcher::class);
+            foreach ($alerts as $alert) {
+                $alert->update(['notified_at' => now()]);
+                $dispatcher->notifyBackInStock($alert);
+            }
+        });
     }
 
     public function effectivePrice(): float

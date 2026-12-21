@@ -21,6 +21,9 @@ class ExpireSellerSubscriptions extends Command
         if ($summary['verifications_expired'] > 0 || $summary['direct_verifications_expired'] > 0) {
             $this->info("Expired {$summary['verifications_expired']} shop verification(s) and {$summary['direct_verifications_expired']} direct seller verification(s).");
         }
+        if ($summary['verification_reminders_sent'] > 0) {
+            $this->info("Sent {$summary['verification_reminders_sent']} verification expiry reminder(s).");
+        }
 
         return self::SUCCESS;
     }

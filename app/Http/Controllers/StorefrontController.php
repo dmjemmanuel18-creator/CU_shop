@@ -14,6 +14,7 @@ use App\Services\CouponService;
 use App\Services\NotificationDispatcher;
 use App\Services\PaystackService;
 use App\Support\ReceiptRenderer;
+use App\Support\StoreHours;
 use App\Support\StorefrontLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -107,6 +108,8 @@ class StorefrontController extends Controller
             && ! $store->isManagedBy($currentUser)
             && ! $hasReviewedStore;
 
+        $hoursStatus = StoreHours::status($store->operating_hours);
+
         return Inertia::render('Storefront/Show', [
             'editorPreview' => $editorPreview,
             'socialMeta' => $socialMeta,
@@ -166,6 +169,8 @@ class StorefrontController extends Controller
                 'offersDelivery' => $store->offers_delivery,
                 'prepOrDeliveryTime' => $store->prep_or_delivery_time,
                 'operatingHours' => $store->operating_hours ?? [],
+                'isOpenNow' => $hoursStatus['isOpenNow'],
+                'hoursStatusLabel' => $hoursStatus['statusLabel'],
                 'acceptsWhatsappOrders' => $store->accepts_whatsapp_orders,
                 'onlineCheckoutEnabled' => (bool) $store->accepts_online_payment,
                 'onlineCheckoutAvailable' => $paystack->canCheckoutStore($store),

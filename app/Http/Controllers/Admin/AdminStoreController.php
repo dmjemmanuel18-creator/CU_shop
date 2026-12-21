@@ -834,6 +834,8 @@ class AdminStoreController extends Controller
             'verification_status' => $validated['verification_status'],
             'verified_at' => $validated['verification_status'] === 'verified' ? now() : null,
             'verification_expires_at' => $validated['verification_status'] === 'verified' ? Store::verificationExpiryDate() : null,
+            'verification_reminder_30d_sent_at' => $validated['verification_status'] === 'verified' ? null : $store->verification_reminder_30d_sent_at,
+            'verification_reminder_7d_sent_at' => $validated['verification_status'] === 'verified' ? null : $store->verification_reminder_7d_sent_at,
             'verification_note' => $validated['reason'],
         ]);
 

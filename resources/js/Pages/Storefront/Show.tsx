@@ -136,7 +136,10 @@ function currentOpeningStatus(hours: StorefrontProps['store']['operatingHours'])
   if (!Object.keys(hours).length) return null;
 
   const values = currentCampusDay();
-  const today = hours[values.weekday];
+  const normalized = Object.fromEntries(
+    Object.entries(hours).map(([day, val]) => [day.toLowerCase(), val]),
+  );
+  const today = normalized[values.weekday.toLowerCase()];
   if (!today?.open || !today.start || !today.end) return 'Closed now';
 
   const now = Number(values.hour) * 60 + Number(values.minute);
@@ -501,7 +504,15 @@ export default function Show({
           <div className="shopfront-identity">
             <div className="shopfront-logo" style={elementStyle('hero:logo')} {...editorTargetProps('hero:logo')}><img src={store.logoUrl || '/images/campus-store-logo.png'} alt={store.name + ' logo'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/campus-store-logo.png'; }} /></div>
             <div className="shopfront-identity-copy">
-              <div className="shopfront-eyebrow-row"><span>{store.category}</span><i />{businessTypeLabel}</div>
+              <div className="shopfront-eyebrow-row">
+                <span>{store.category}</span><i />{businessTypeLabel}
+                {store.hoursStatusLabel && (
+                  <span className={`open-now-pill${store.isOpenNow ? ' is-open' : ' is-closed'}`}>
+                    <i aria-hidden="true" />
+                    {store.hoursStatusLabel}
+                  </span>
+                )}
+              </div>
               <h1 id="shopfront-title" style={elementStyle('hero:heading')} {...editorTargetProps('hero:heading')}>{heading(store.name)}</h1>
               {store.tagline && <p className="shopfront-tagline" style={elementStyle('hero:tagline') ?? elementStyle('hero:description')} {...editorTargetProps('hero:tagline')}>{store.tagline}</p>}
               {store.bio && <p className="shopfront-description" style={elementStyle('hero:bio') ?? elementStyle('hero:description')} {...editorTargetProps('hero:bio')}>{store.bio}</p>}

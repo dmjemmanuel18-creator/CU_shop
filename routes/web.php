@@ -28,6 +28,7 @@ use App\Http\Controllers\Dashboard\InventoryController;
 use App\Http\Controllers\Dashboard\OrderController;
 use App\Http\Controllers\Dashboard\PayoutController;
 use App\Http\Controllers\Dashboard\ProductController;
+use App\Http\Controllers\Dashboard\QrCodeController;
 use App\Http\Controllers\Dashboard\SellerAdminController;
 use App\Http\Controllers\Dashboard\StoreSettingsController;
 use App\Http\Controllers\Dashboard\StoreVerificationController;
@@ -45,6 +46,7 @@ use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SellerPlanController;
 use App\Http\Controllers\SellingOptionsController;
 use App\Http\Controllers\SiteReviewController;
+use App\Http\Controllers\StockAlertController;
 use App\Http\Controllers\StandaloneItemController;
 use App\Http\Controllers\StandaloneSellingController;
 use App\Http\Controllers\StorefrontController;
@@ -65,6 +67,9 @@ Route::post('/checkout-groups/{groupId}/orders/{orderNumber}/pay', [CartApiContr
 Route::post('/site-reviews', [SiteReviewController::class, 'store'])
     ->middleware('throttle:6,1')
     ->name('site-reviews.store');
+Route::post('/stock-alerts', [StockAlertController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('stock-alerts.store');
 
 Route::get('/terms', [LegalController::class, 'terms'])->name('legal.terms');
 Route::get('/privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
@@ -152,6 +157,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::prefix('sell')->name('sell.')->group(function () {
         Route::get('/', [StandaloneSellingController::class, 'index'])->name('index');
+        Route::get('/qr-codes', [StandaloneSellingController::class, 'qrCodes'])->name('qr-codes');
         Route::put('/settings', [StandaloneSellingController::class, 'updateSettings'])->name('settings.update');
         Route::post('/verification', [StandaloneSellingController::class, 'submitVerification'])->name('verification.submit');
         Route::post('/products', [StandaloneSellingController::class, 'storeProduct'])->name('products.store');
@@ -165,6 +171,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('direct-admin')->name('direct-admin.')->group(function () {
         Route::get('/', [DirectAdminController::class, 'home'])->name('home');
         Route::get('/products', [DirectAdminController::class, 'products'])->name('products');
+        Route::get('/qr-codes', [DirectAdminController::class, 'qrCodes'])->name('qr-codes');
         Route::get('/orders', [DirectAdminController::class, 'orders'])->name('orders');
         Route::get('/payouts', [DirectAdminController::class, 'payouts'])->name('payouts');
         Route::get('/verification', [DirectAdminController::class, 'verification'])->name('verification');
@@ -200,6 +207,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/coupons', [CouponController::class, 'index'])->name('coupons.index');
         Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
         Route::get('/design', [StoreSettingsController::class, 'design'])->name('design');
+        Route::get('/qr-codes', [QrCodeController::class, 'index'])->name('qr-codes.index');
         Route::get('/settings', [StoreSettingsController::class, 'settings'])->name('settings');
 
         Route::post('/stores/{store:slug}/products', [ProductController::class, 'store'])->name('products.store');

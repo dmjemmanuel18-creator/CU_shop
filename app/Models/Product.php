@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\NotificationDispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -145,6 +146,41 @@ class Product extends Model
     public function bookings(): HasMany
     {
         return $this->hasMany(ServiceBooking::class);
+    }
+
+    public function stockAlerts(): HasMany
+    {
+        return $this->hasMany(StockAlert::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::updated(function (Product $product): void {
+            if (! $product->wasChanged('stock')) {
+                return;
+            }
+
+            if ((int) $product->getOriginal('stock') > 0 || (int) $product->stock <= 0) {
+                return;
+            }
+
+            $alerts = StockAlert::query()
+                ->with(['product.store', 'variant', 'user'])
+                ->where('product_id', $product->id)
+                ->whereNull('product_variant_id')
+                ->whereNull('notified_at')
+                ->get();
+
+            if ($alerts->isEmpty()) {
+                return;
+            }
+
+            $dispatcher = app(NotificationDispatcher::class);
+            foreach ($alerts as $alert) {
+                $alert->update(['notified_at' => now()]);
+                $dispatcher->notifyBackInStock($alert);
+            }
+        });
     }
 
     /** @return array<int, string> */

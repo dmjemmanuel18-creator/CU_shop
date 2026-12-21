@@ -61,6 +61,8 @@ class OrderController extends Controller
             'fulfillmentType' => $order->fulfillment_type,
             'pickupLocation' => $order->pickup_location,
             'deliveryZone' => $order->delivery_zone,
+            'hasPickupCode' => $order->fulfillment_type === 'campus_pickup' && filled($order->pickup_code),
+            'pickupVerifiedAt' => $order->pickup_verified_at?->toIso8601String(),
             'total' => (float) $order->total,
             'paymentFee' => (float) $order->payment_fee,
             'notes' => $order->notes,
@@ -116,6 +118,7 @@ class OrderController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(['preparing', 'ready_for_pickup', 'completed', 'cancelled'])],
+            'pickup_code' => ['nullable', 'string', 'max:12'],
         ]);
 
         if (! in_array($order->payment_status, ['contact_pending', 'paid'], true)) {
@@ -130,7 +133,24 @@ class OrderController extends Controller
             ]);
         }
 
-        $order->update(['status' => $validated['status']]);
+        $updates = ['status' => $validated['status']];
+        $enteredCode = trim((string) ($validated['pickup_code'] ?? ''));
+        if (
+            $validated['status'] === 'completed'
+            && $enteredCode !== ''
+            && $order->fulfillment_type === 'campus_pickup'
+            && filled($order->pickup_code)
+        ) {
+            $normalizedCode = preg_replace('/\D+/', '', $enteredCode) ?? '';
+            if (! hash_equals((string) $order->pickup_code, $normalizedCode)) {
+                throw ValidationException::withMessages([
+                    'pickup_code' => 'Pickup confirmation code does not match this order. Leave blank to complete without code.',
+                ]);
+            }
+            $updates['pickup_verified_at'] = now();
+        }
+
+        $order->update($updates);
         $notifications->notifyOrderStatusChanged($order->fresh(['store', 'user']) ?? $order);
 
         return back()->with('status', 'Order status updated.');

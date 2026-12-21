@@ -150,6 +150,8 @@ class StandaloneSellingController extends Controller
                 'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
                 'fulfillmentType' => $order->fulfillment_type,
                 'pickupLocation' => $order->pickup_location,
+                'hasPickupCode' => $order->fulfillment_type === 'campus_pickup' && filled($order->pickup_code),
+                'pickupVerifiedAt' => $order->pickup_verified_at?->toIso8601String(),
                 'createdAt' => $order->created_at?->toIso8601String(),
                 'items' => $order->items->map(fn ($item) => [
                     'name' => $item->product_name,
@@ -274,6 +276,66 @@ class StandaloneSellingController extends Controller
                 'payoutAccountName' => $user->account_name,
                 'payoutAccountLastFour' => $user->account_number ? substr((string) $user->account_number, -4) : null,
             ],
+        ]);
+    }
+
+    public function qrCodes(Request $request): Response|RedirectResponse
+    {
+        $user = $request->user();
+        if ($user->role !== 'vendor') {
+            return redirect()->route('selling-options.show');
+        }
+
+        $search = trim((string) $request->query('q', ''));
+        $productStatus = trim((string) $request->query('product_status', 'all'));
+
+        $baseQuery = Product::query()->availableAsStandaloneForSeller($user->id);
+        $totalProducts = (clone $baseQuery)->count();
+        $activeProducts = (clone $baseQuery)->where('is_active', true)->count();
+
+        $query = Product::query()
+            ->availableAsStandaloneForSeller($user->id)
+            ->latest();
+
+        if ($productStatus === 'active') {
+            $query->where('is_active', true);
+        } elseif ($productStatus === 'inactive') {
+            $query->where('is_active', false);
+        } else {
+            $productStatus = 'all';
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('category', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        $products = $query
+            ->paginate(12, ['*'], 'products_page')
+            ->withQueryString()
+            ->through(fn (Product $product) => [
+                'id' => (int) $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'category' => $product->category ?: Store::CATEGORIES[0],
+                'price' => (float) $product->price,
+                'stock' => (int) $product->stock,
+                'imageUrl' => $product->imageUrl(),
+                'active' => (bool) $product->is_active,
+            ]);
+
+        return Inertia::render('Selling/QrCodes', [
+            'products' => $products,
+            'search' => $search,
+            'productStatusFilter' => $productStatus,
+            'stats' => [
+                'total' => $totalProducts,
+                'active' => $activeProducts,
+            ],
+            'isPlusTier' => $user->hasActiveDirectPlusPlan(),
         ]);
     }
 
@@ -651,6 +713,7 @@ class StandaloneSellingController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(['preparing', 'ready_for_pickup', 'completed', 'cancelled'])],
+            'pickup_code' => ['nullable', 'string', 'max:12'],
         ]);
 
         if (! in_array($order->payment_status, ['contact_pending', 'paid'], true)) {
@@ -659,7 +722,24 @@ class StandaloneSellingController extends Controller
             ]);
         }
 
-        $order->update(['status' => $validated['status']]);
+        $updates = ['status' => $validated['status']];
+        $enteredCode = trim((string) ($validated['pickup_code'] ?? ''));
+        if (
+            $validated['status'] === 'completed'
+            && $enteredCode !== ''
+            && $order->fulfillment_type === 'campus_pickup'
+            && filled($order->pickup_code)
+        ) {
+            $normalizedCode = preg_replace('/\D+/', '', $enteredCode) ?? '';
+            if (! hash_equals((string) $order->pickup_code, $normalizedCode)) {
+                throw ValidationException::withMessages([
+                    'pickup_code' => 'Pickup confirmation code does not match this order. Leave blank to complete without code.',
+                ]);
+            }
+            $updates['pickup_verified_at'] = now();
+        }
+
+        $order->update($updates);
         $notifications->notifyOrderStatusChanged($order);
 
         if (! $request->expectsJson()) {

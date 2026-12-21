@@ -28,7 +28,7 @@ export type DirectWorkspaceMeta = {
 
 type Props = PropsWithChildren<{
   title: string;
-  active: 'home' | 'products' | 'orders' | 'payouts' | 'verification' | 'settings';
+  active: 'home' | 'products' | 'qr-codes' | 'orders' | 'payouts' | 'verification' | 'settings';
   workspace: DirectWorkspaceMeta;
   actions?: ReactNode;
 }>;
@@ -40,6 +40,7 @@ const navGroups = [
       { key: 'home', label: 'Home', href: '/direct-admin', icon: 'home' },
       { key: 'orders', label: 'Orders', href: '/direct-admin/orders', icon: 'bag' },
       { key: 'products', label: 'Listings', href: '/direct-admin/products', icon: 'box' },
+      { key: 'qr-codes', label: 'QR codes', href: '/direct-admin/qr-codes', icon: 'qr-code' },
       { key: 'payouts', label: 'Payouts', href: '/direct-admin/payouts', icon: 'wallet' },
     ],
   },
