@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Services\PlanBenefitService;
 use App\Support\SellerAdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,12 +21,29 @@ class QrCodeController extends Controller
             return $store;
         }
 
+        $canUseQrCodes = app(PlanBenefitService::class)->hasQrCodes($store);
         $search = trim((string) $request->query('q', ''));
         $status = trim((string) $request->query('status', 'all'));
 
         $baseQuery = $store->products();
         $totalProducts = (clone $baseQuery)->count();
         $activeProducts = (clone $baseQuery)->where('is_active', true)->count();
+
+        if (! $canUseQrCodes) {
+            return Inertia::render('Dashboard/QrCodes', array_merge(
+                SellerAdminContext::pageProps($request, $store),
+                [
+                    'canUseQrCodes' => false,
+                    'products' => new LengthAwarePaginator([], 0, 12, 1, ['path' => $request->url()]),
+                    'search' => $search,
+                    'statusFilter' => $status,
+                    'stats' => [
+                        'total' => $totalProducts,
+                        'active' => $activeProducts,
+                    ],
+                ],
+            ));
+        }
 
         $query = $store->products()->latest();
 
@@ -61,6 +80,7 @@ class QrCodeController extends Controller
         return Inertia::render('Dashboard/QrCodes', array_merge(
             SellerAdminContext::pageProps($request, $store),
             [
+                'canUseQrCodes' => true,
                 'products' => $products,
                 'search' => $search,
                 'statusFilter' => $status,

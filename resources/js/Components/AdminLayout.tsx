@@ -25,6 +25,7 @@ export type ActiveAdminStore = Pick<AdminStore, 'id' | 'name' | 'slug' | 'status
   tagline: string | null;
   subcategories: string[];
   logoUrl: string | null;
+  canUseQrCodes?: boolean;
   productsCount: number;
   ordersCount: number;
 };
@@ -196,6 +197,7 @@ export default function AdminLayout({ title, active, stores, activeStore, subscr
               </a> : <Link key={item.key} className={`admin-nav-link${active === item.key ? ' is-active' : ''}`} aria-current={active === item.key ? 'page' : undefined} href={item.key === 'plan' ? planHref : storeHref(item.href)} onClick={() => setMobileOpen(false)}>
                 <Icon name={item.icon as never} size={18} /><span>{item.key === 'design' && activeStore.billingTier !== 'paid' ? 'Store appearance' : item.key === 'plan' && showGraceBanner ? 'Renew subscription' : item.key === 'plan' && activeStore.billingTier !== 'paid' ? 'Upgrade to Pro' : item.label}</span>
                 {item.key === 'orders' && stores.length > 0 && activeStore.ordersCount > 0 && <small>{activeStore.ordersCount}</small>}
+                {item.key === 'qr-codes' && activeStore.canUseQrCodes === false && <small>Pro</small>}
               </Link>)}
           </section>)}
         </nav>

@@ -19,6 +19,7 @@ use App\Support\UploadLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -216,6 +217,7 @@ class StandaloneSellingController extends Controller
             'orderStatusFilter' => $orderStatus,
             'listingLimit' => $limit,
             'canUsePreorder' => $user->hasActiveDirectPlusPlan() || $user->isAdmin(),
+            'canUseQrCodes' => $user->hasActiveDirectPlusPlan() || $user->isAdmin(),
             'commissionPercentage' => $paystack->noShopCommissionPercentage($user),
             'directPlan' => [
                 'tier' => $directTier,
@@ -286,12 +288,27 @@ class StandaloneSellingController extends Controller
             return redirect()->route('selling-options.show');
         }
 
+        $canUseQrCodes = $user->hasActiveDirectPlusPlan() || $user->isAdmin();
         $search = trim((string) $request->query('q', ''));
         $productStatus = trim((string) $request->query('product_status', 'all'));
 
         $baseQuery = Product::query()->availableAsStandaloneForSeller($user->id);
         $totalProducts = (clone $baseQuery)->count();
         $activeProducts = (clone $baseQuery)->where('is_active', true)->count();
+
+        if (! $canUseQrCodes) {
+            return Inertia::render('Selling/QrCodes', [
+                'canUseQrCodes' => false,
+                'products' => new LengthAwarePaginator([], 0, 12, 1, ['path' => $request->url()]),
+                'search' => $search,
+                'productStatusFilter' => $productStatus,
+                'stats' => [
+                    'total' => $totalProducts,
+                    'active' => $activeProducts,
+                ],
+                'isPlusTier' => false,
+            ]);
+        }
 
         $query = Product::query()
             ->availableAsStandaloneForSeller($user->id)
@@ -328,6 +345,7 @@ class StandaloneSellingController extends Controller
             ]);
 
         return Inertia::render('Selling/QrCodes', [
+            'canUseQrCodes' => true,
             'products' => $products,
             'search' => $search,
             'productStatusFilter' => $productStatus,

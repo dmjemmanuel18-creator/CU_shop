@@ -27,11 +27,13 @@ type Props = {
   listingLimit: number | null;
   canUsePromoTags?: boolean;
   canUsePreorder?: boolean;
+  canUseQrCodes?: boolean;
 };
 
 const initialData = (): ProductData => ({ name: '', description: '', specifications: [], useful_info: '', subcategory: '', promo_tag: '', price: '', stock: '1', low_stock_threshold: '5', is_active: true, is_service: false, service_duration_minutes: '60', requires_booking_slot: true, is_preorder: false, preorder_date: '', image: null, images: [], remove_image_ids: [], primary_image_id: null, variants: [] });
 
-export default function Products({ activeStore, stores, products, search, statusFilter, subcategoryFilter, stats, subcategories, billingTier, listingLimit, canUsePromoTags, canUsePreorder }: Props) {
+export default function Products({ activeStore, stores, products, search, statusFilter, subcategoryFilter, stats, subcategories, billingTier, listingLimit, canUsePromoTags, canUsePreorder, canUseQrCodes }: Props) {
+  const qrEnabled = canUseQrCodes ?? billingTier === 'paid';
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [qrProduct, setQrProduct] = useState<Product | null>(null);
@@ -263,21 +265,32 @@ export default function Products({ activeStore, stores, products, search, status
         <button type="button" className="admin-dialog-close" onClick={() => setQrProduct(null)} aria-label="Close">×</button>
       </div>
       {qrProduct && (
-        <>
-          <ShareQrCard
-            eyebrow={qrProduct.subcategory || activeStore.name}
-            title={qrProduct.name}
-            meta={`${formatNaira(qrProduct.price)} · ${qrProduct.stock} in stock`}
-            description="Download this product's QR poster or copy its direct link to share on WhatsApp, flyers, or hostel boards."
-            url={productHref(activeStore.slug, qrProduct.slug)}
-            fileSlug={`${activeStore.slug}-${qrProduct.slug}`}
-          />
-          <div className="share-qr-dialog-footer">
-            <Link className="text-link" href={`/seller-admin/qr-codes?store=${encodeURIComponent(activeStore.slug)}`}>
-              Open all QR codes <Icon name="arrow-right" size={14} />
+        qrEnabled ? (
+          <>
+            <ShareQrCard
+              eyebrow={qrProduct.subcategory || activeStore.name}
+              title={qrProduct.name}
+              meta={`${formatNaira(qrProduct.price)} · ${qrProduct.stock} in stock`}
+              description="Download this product's QR poster or copy its direct link to share on WhatsApp, flyers, or hostel boards."
+              url={productHref(activeStore.slug, qrProduct.slug)}
+              fileSlug={`${activeStore.slug}-${qrProduct.slug}`}
+            />
+            <div className="share-qr-dialog-footer">
+              <Link className="text-link" href={`/seller-admin/qr-codes?store=${encodeURIComponent(activeStore.slug)}`}>
+                Open all QR codes <Icon name="arrow-right" size={14} />
+              </Link>
+            </div>
+          </>
+        ) : (
+          <div className="admin-empty-state">
+            <span><Icon name="lock" size={22} /></span>
+            <h3>QR code posters are a Shop Pro feature</h3>
+            <p>Upgrade {activeStore.name} to Shop Pro to generate downloadable QR code posters for your shop and every product.</p>
+            <Link className="admin-button admin-button--primary" href={`/seller-plan?from=seller-admin&store=${encodeURIComponent(activeStore.slug)}`}>
+              <Icon name="sparkles" size={16} />Upgrade to Shop Pro
             </Link>
           </div>
-        </>
+        )
       )}
     </AccessibleDialog>
   </AdminLayout>;

@@ -158,6 +158,7 @@ interface SellingIndexProps {
   orderStatusFilter: string;
   listingLimit: number | null;
   canUsePreorder?: boolean;
+  canUseQrCodes?: boolean;
   commissionPercentage: number;
   directPlan?: DirectPlanInfo;
   verification?: DirectVerificationInfo;
@@ -248,6 +249,7 @@ export default function SellingIndex({
   orderStatusFilter,
   listingLimit,
   canUsePreorder,
+  canUseQrCodes,
   commissionPercentage,
   directPlan,
   verification,
@@ -1614,21 +1616,32 @@ export default function SellingIndex({
           <button type="button" className="admin-dialog-close" onClick={() => setQrProduct(null)} aria-label="Close">×</button>
         </div>
         {qrProduct && (
-          <>
-            <ShareQrCard
-              eyebrow={qrProduct.category}
-              title={qrProduct.name}
-              meta={`${formatNaira(qrProduct.price)} · ${qrProduct.stock} left`}
-              description="Download this listing's QR poster or copy its direct link to share on WhatsApp status or campus fliers."
-              url={productHref('', qrProduct.slug, true)}
-              fileSlug={`item-${qrProduct.slug}`}
-            />
-            <div className="share-qr-dialog-footer">
-              <Link className="text-link" href="/sell/qr-codes">
-                Open all QR codes <Icon name="arrow-right" size={14} />
+          (canUseQrCodes ?? directPlan?.tier === 'plus') ? (
+            <>
+              <ShareQrCard
+                eyebrow={qrProduct.category}
+                title={qrProduct.name}
+                meta={`${formatNaira(qrProduct.price)} · ${qrProduct.stock} left`}
+                description="Download this listing's QR poster or copy its direct link to share on WhatsApp status or campus fliers."
+                url={productHref('', qrProduct.slug, true)}
+                fileSlug={`item-${qrProduct.slug}`}
+              />
+              <div className="share-qr-dialog-footer">
+                <Link className="text-link" href="/sell/qr-codes">
+                  Open all QR codes <Icon name="arrow-right" size={14} />
+                </Link>
+              </div>
+            </>
+          ) : (
+            <div className="admin-empty-state">
+              <span><Icon name="lock" size={22} /></span>
+              <h3>QR code posters are a Direct Plus feature</h3>
+              <p>Upgrade to Direct Plus to generate downloadable QR code posters for every listing and unlock unlimited items, lower commission, and verification.</p>
+              <Link className="admin-button admin-button--primary" href="/seller-plan?mode=direct&from=sell">
+                <Icon name="sparkles" size={16} />Upgrade to Direct Plus
               </Link>
             </div>
-          </>
+          )
         )}
       </AccessibleDialog>
     </SiteLayout>

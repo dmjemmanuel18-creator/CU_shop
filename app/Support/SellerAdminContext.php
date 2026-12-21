@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Store;
 use App\Services\AdminDemoStoreService;
+use App\Services\PlanBenefitService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -99,6 +100,7 @@ class SellerAdminContext
                 'tagline' => $activeStore->tagline,
                 'subcategories' => $activeStore->subcategories ?? [],
                 'logoUrl' => $activeStore->logo_url,
+                'canUseQrCodes' => app(PlanBenefitService::class)->hasQrCodes($activeStore),
                 'productsCount' => (int) ($matched?->products_count ?? $activeStore->products()->count()),
                 'ordersCount' => (int) ($matched?->orders_count ?? $activeStore->orders()->count()),
             ],

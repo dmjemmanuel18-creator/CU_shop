@@ -122,6 +122,7 @@ class ProductController extends Controller
                 'listingLimit' => app(PlanBenefitService::class)->listingLimit($store),
                 'canUsePromoTags' => app(PlanBenefitService::class)->hasPromoTags($store),
                 'canUsePreorder' => app(PlanBenefitService::class)->hasPreorder($store),
+                'canUseQrCodes' => app(PlanBenefitService::class)->hasQrCodes($store),
             ],
         ));
     }

@@ -60,6 +60,7 @@ class SellerQrCodesSectionTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Dashboard/QrCodes')
+                ->where('canUseQrCodes', true)
                 ->where('stats.total', 2)
                 ->where('stats.active', 1)
                 ->has('products.data', 2));
@@ -70,6 +71,46 @@ class SellerQrCodesSectionTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('products.data', 1)
                 ->where('products.data.0.slug', $productA->slug));
+
+        // Shop Basic is gated from generating QR codes.
+        $basicOwner = $this->verifiedUser([
+            'name' => 'Basic QR Owner',
+            'email' => 'basic-qr@cushop.edu',
+            'role' => 'vendor',
+            'seller_tier' => 'basic',
+            'paystack_subscription_status' => 'active',
+            'paystack_subscription_next_payment_at' => now()->addMonth(),
+            'password' => 'password123',
+        ]);
+
+        $basicStore = Store::create([
+            'user_id' => $basicOwner->id,
+            'name' => 'Basic Shop',
+            'slug' => 'basic-qr-shop',
+            'whatsapp_number' => '08011113333',
+            'category' => 'Apparel',
+            'billing_tier' => 'basic',
+            'status' => 'active',
+            'is_active' => true,
+        ]);
+
+        Product::create([
+            'store_id' => $basicStore->id,
+            'name' => 'Basic Tee',
+            'slug' => 'basic-tee',
+            'price' => 5000,
+            'stock' => 5,
+            'is_active' => true,
+            'moderation_status' => 'approved',
+        ]);
+
+        $this->actingAs($basicOwner)
+            ->get('/seller-admin/qr-codes?store=' . $basicStore->slug)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard/QrCodes')
+                ->where('canUseQrCodes', false)
+                ->has('products.data', 0));
     }
 
     public function test_direct_plus_and_direct_free_have_dedicated_qr_codes_sections(): void
@@ -130,10 +171,24 @@ class SellerQrCodesSectionTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Selling/QrCodes')
+                ->where('canUseQrCodes', false)
                 ->where('isPlusTier', false)
                 ->where('stats.total', 1)
                 ->where('stats.active', 1)
+                ->has('products.data', 0));
+
+        $this->actingAs($directFree)
+            ->get('/direct-admin/qr-codes')
+            ->assertRedirect();
+
+        $this->actingAs($directPlus)
+            ->get('/sell/qr-codes')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Selling/QrCodes')
+                ->where('canUseQrCodes', true)
+                ->where('isPlusTier', true)
                 ->has('products.data', 1)
-                ->where('products.data.0.slug', $freeProduct->slug));
+                ->where('products.data.0.slug', $plusProduct->slug));
     }
 }

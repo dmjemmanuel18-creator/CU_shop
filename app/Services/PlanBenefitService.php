@@ -105,6 +105,16 @@ class PlanBenefitService
                 'sort_order' => 7,
                 'is_active' => true,
             ],
+            [
+                'key' => 'qr_codes',
+                'name' => 'QR code posters for shop & products',
+                'description' => 'Generate downloadable QR code posters for your storefront and every individual product listing.',
+                'value_type' => 'boolean',
+                'free_value' => 'false',
+                'paid_value' => 'true',
+                'sort_order' => 8,
+                'is_active' => true,
+            ],
         ];
 
         $createdAny = false;
@@ -220,6 +230,16 @@ class PlanBenefitService
         return $store->billing_tier === 'paid';
     }
 
+    public function hasQrCodes(Store $store): bool
+    {
+        $raw = $this->rawValueForStore($store, 'qr_codes');
+        if ($raw !== null) {
+            return $this->toBool($raw);
+        }
+
+        return $store->billing_tier === 'paid';
+    }
+
     /**
      * @return array<int, string>
      */
@@ -255,6 +275,7 @@ class PlanBenefitService
                             'shop_verification' => 'Standard seller profile (verified badge on Pro)',
                             'featured_boost' => 'Standard search & category placement',
                             'preorder_listings' => 'Standard in-stock listings (pre-orders on Pro)',
+                            'qr_codes' => 'Shareable links only (QR code posters on Pro)',
                             default => null,
                         };
                     }
@@ -300,6 +321,7 @@ class PlanBenefitService
                 "{$plusPct}% lower commission, split between buyer and seller",
                 'Verified Campus Seller badge (@stu.cu.edu.ng or CU ID)',
                 'Pre-order listings with release dates',
+                'Shareable QR code posters for every listing',
                 'Commission-free contact checkout (WhatsApp / phone)',
                 'Direct Paystack card & bank transfer payouts',
             ];
@@ -310,6 +332,7 @@ class PlanBenefitService
             "{$freePct}% commission, split between buyer and seller",
             'Standard seller profile (verified badge on Plus)',
             'Standard in-stock listings (pre-orders on Plus)',
+            'Shareable listing links (QR code posters on Plus)',
             'Commission-free contact checkout (WhatsApp / phone)',
             'No monthly fee — upgrade to Direct Plus or a shop anytime',
         ];
