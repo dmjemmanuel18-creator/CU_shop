@@ -1,5 +1,5 @@
 {
-  "name": "Campus Store — Covenant University",
+  "name": "Campus Store - Covenant University",
   "short_name": "CampusStore",
   "description": "Student-run shops, individual campus finds, and bookable services at Covenant University.",
   "start_url": "/",
@@ -13,13 +13,13 @@
       "src": "/images/pwa-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/images/pwa-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
