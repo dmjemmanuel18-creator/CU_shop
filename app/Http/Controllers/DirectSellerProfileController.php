@@ -17,6 +17,7 @@ class DirectSellerProfileController extends Controller
     {
         abort_if($user->is_suspended, 404);
         abort_unless(in_array($user->role, ['vendor', 'admin'], true), 404);
+        abort_unless($user->hasActiveDirectPlusPlan() || $user->isAdmin(), 404);
 
         $products = Product::query()
             ->availableAsStandaloneForSeller($user->id)

@@ -154,7 +154,7 @@ class LandingController extends Controller
                 'store' => $isStandalone ? [
                     'name' => ($seller?->name ?? 'Direct seller') . ($product->store !== null ? ' · Direct seller' : ''),
                     'slug' => 'seller-' . ($seller?->id ?? $product->user_id),
-                    'sellerProfileSlug' => $seller?->ensureSellerSlug(),
+                    'sellerProfileSlug' => ($seller && ($seller->hasActiveDirectPlusPlan() || $seller->isAdmin())) ? $seller->ensureSellerSlug() : null,
                     'category' => $product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]),
                     'verified' => (bool) $seller?->isDirectVerified(),
                     'billingTier' => 'basic',

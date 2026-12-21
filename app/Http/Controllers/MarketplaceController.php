@@ -464,7 +464,7 @@ class MarketplaceController extends Controller
             'store' => $isStandalone ? [
                 'name' => $seller?->name ?? 'Direct seller',
                 'slug' => 'seller-' . ($seller?->id ?? $product->user_id),
-                'sellerProfileSlug' => $seller?->ensureSellerSlug(),
+                'sellerProfileSlug' => ($seller && ($seller->hasActiveDirectPlusPlan() || $seller->isAdmin())) ? $seller->ensureSellerSlug() : null,
                 'category' => $product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]),
                 'verified' => (bool) $seller?->isDirectVerified(),
                 'billingTier' => 'basic',

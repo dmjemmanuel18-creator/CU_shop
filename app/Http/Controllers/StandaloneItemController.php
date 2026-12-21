@@ -652,7 +652,7 @@ class StandaloneItemController extends Controller
     {
         return [
             'isStandalone' => true,
-            'sellerProfileSlug' => $seller->ensureSellerSlug(),
+            'sellerProfileSlug' => ($seller->hasActiveDirectPlusPlan() || $seller->isAdmin()) ? $seller->ensureSellerSlug() : null,
             'productSlug' => $checkoutProduct?->slug,
             'logoUrl' => null,
             'storefrontChrome' => [

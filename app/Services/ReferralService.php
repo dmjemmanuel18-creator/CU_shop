@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 class ReferralService
 {
+    public const MAX_REWARDED_REFERRALS = 3;
+
     public function attributeSignup(User $newUser, ?string $rawCode): ?Referral
     {
         $code = strtoupper(trim((string) $rawCode));
@@ -22,6 +24,15 @@ class ReferralService
             ->first();
 
         if (! $referrer || (int) $referrer->id === (int) $newUser->id) {
+            return null;
+        }
+
+        $rewardedCount = Referral::query()
+            ->where('referrer_id', $referrer->id)
+            ->where('status', 'rewarded')
+            ->count();
+
+        if ($rewardedCount >= self::MAX_REWARDED_REFERRALS) {
             return null;
         }
 
@@ -68,6 +79,21 @@ class ReferralService
 
         return DB::transaction(function () use ($referral, $referrer, $reason): Referral {
             $now = now();
+
+            $rewardedCount = Referral::query()
+                ->where('referrer_id', $referrer->id)
+                ->where('status', 'rewarded')
+                ->count();
+
+            if ($rewardedCount >= self::MAX_REWARDED_REFERRALS) {
+                $referral->update([
+                    'status' => 'qualified',
+                    'reward_note' => 'Referrer has already reached the maximum of ' . self::MAX_REWARDED_REFERRALS . ' referral rewards.',
+                    'qualified_at' => $referral->qualified_at ?? $now,
+                ]);
+
+                return $referral->fresh(['referrer', 'referredUser']) ?? $referral;
+            }
 
             if ($referrer->isPaidPlanMember()) {
                 $referrer->forceFill([

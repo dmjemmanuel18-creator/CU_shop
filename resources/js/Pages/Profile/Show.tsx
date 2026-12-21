@@ -22,6 +22,8 @@ type ReferralSummary = {
   shareUrl: string;
   totalReferred: number;
   rewardedCount: number;
+  maxReferrals?: number;
+  remainingReferrals?: number;
   isPaidPlanMember: boolean;
   commissionFreeUntil: string | null;
   nextSubscriptionDiscountPercent: number;
@@ -156,7 +158,8 @@ export default function Show({ profile, orders, shops, campusZones, referral }: 
 
                 <div className="account-overview-stats" style={{ marginTop: 14, marginBottom: 0 }}>
                   <article><span>Total invited</span><strong>{referral.totalReferred}</strong></article>
-                  <article><span>Verified &amp; rewarded</span><strong>{referral.rewardedCount}</strong></article>
+                  <article><span>Rewards used</span><strong>{referral.rewardedCount} / {referral.maxReferrals ?? 3}</strong></article>
+                  <article><span>Remaining</span><strong>{referral.remainingReferrals ?? Math.max(0, 3 - referral.rewardedCount)}</strong></article>
                 </div>
 
                 {referral.recent.length > 0 && (

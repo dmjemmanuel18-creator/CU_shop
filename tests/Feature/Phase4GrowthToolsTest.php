@@ -234,5 +234,28 @@ class Phase4GrowthToolsTest extends TestCase
                 ->where('stats.rewarded', 2)
                 ->where('stats.commissionFreeRewards', 1)
                 ->where('stats.subscriptionDiscountRewards', 1));
+
+        // Referral cap: freeBuyer already has 1 rewarded referral; 2 more succeed, 4th is blocked.
+        for ($i = 2; $i <= 3; $i++) {
+            $friend = User::create([
+                'name' => "Friend Extra {$i}",
+                'email' => "friend-extra-{$i}@cushop.edu",
+                'role' => 'customer',
+                'password' => 'password123',
+            ]);
+            $ref = $referrals->attributeSignup($friend, $freeCode);
+            $this->assertNotNull($ref);
+            $referrals->qualifyAndRewardForUser($friend, 'Email verified');
+        }
+
+        $this->assertSame(3, $freeBuyer->referralsMade()->where('status', 'rewarded')->count());
+
+        $fourthFriend = User::create([
+            'name' => 'Friend Fourth',
+            'email' => 'friend-fourth@cushop.edu',
+            'role' => 'customer',
+            'password' => 'password123',
+        ]);
+        $this->assertNull($referrals->attributeSignup($fourthFriend, $freeCode));
     }
 }

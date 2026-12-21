@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Store;
+use App\Services\ReferralService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -68,6 +69,8 @@ class ProfileController extends Controller
                 'createdAt' => $ref->created_at?->toIso8601String(),
             ])->values();
 
+        $rewardedCount = $user->referralsMade()->where('status', 'rewarded')->count();
+
         return Inertia::render('Profile/Show', [
             'profile' => [
                 'name' => $user->name,
@@ -95,7 +98,9 @@ class ProfileController extends Controller
                 'code' => $referralCode,
                 'shareUrl' => route('register.show', ['ref' => $referralCode]),
                 'totalReferred' => $user->referralsMade()->count(),
-                'rewardedCount' => $user->referralsMade()->where('status', 'rewarded')->count(),
+                'rewardedCount' => $rewardedCount,
+                'maxReferrals' => ReferralService::MAX_REWARDED_REFERRALS,
+                'remainingReferrals' => max(0, ReferralService::MAX_REWARDED_REFERRALS - $rewardedCount),
                 'isPaidPlanMember' => $user->isPaidPlanMember(),
                 'commissionFreeUntil' => $user->hasActiveCommissionFreeWeek() ? $user->commission_free_until?->toIso8601String() : null,
                 'nextSubscriptionDiscountPercent' => (int) ($user->next_subscription_discount_percent ?? 0),

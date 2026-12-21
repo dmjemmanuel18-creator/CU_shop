@@ -210,7 +210,7 @@ export default function SellerPlan({
                           'Standard seller profile (verified badge on Plus)',
                           'Standard in-stock listings (pre-orders on Plus)',
                           'Shareable listing links (QR code posters on Plus)',
-                          'Public direct seller profile page (/sellers/your-name)',
+                          'Individual listing links only (seller profile page on Plus)',
                           'Earn a commission-free week with referrals',
                           'Commission-free contact checkout (WhatsApp / phone)',
                           'No monthly fee — upgrade to Direct Plus or a shop anytime',

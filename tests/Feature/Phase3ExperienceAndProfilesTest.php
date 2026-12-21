@@ -145,5 +145,16 @@ class Phase3ExperienceAndProfilesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('seller.isOwnProfile', true));
+
+        // Direct Free sellers do not have a public /sellers/{slug} profile page.
+        $freeSeller = $this->verifiedUser([
+            'name' => 'Free Seller',
+            'email' => 'free-seller-p3@cushop.edu',
+            'role' => 'vendor',
+            'direct_tier' => 'free',
+            'password' => 'password123',
+        ]);
+        $freeSlug = $freeSeller->ensureSellerSlug();
+        $this->get("/sellers/{$freeSlug}")->assertNotFound();
     }
 }
