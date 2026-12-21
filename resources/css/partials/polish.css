@@ -4545,6 +4545,91 @@ details[open] > :not(summary) {
     }
 }
 
+/* ==========================================================================
+   32. Beta / Paystack Test Mode Banner
+   ========================================================================== */
+
+.test-mode-banner {
+    position: relative;
+    z-index: 60;
+    background: linear-gradient(90deg, #102b25 0%, #173b32 100%);
+    color: #f4f7f5;
+    border-bottom: 1px solid rgba(167, 243, 208, 0.2);
+}
+
+.test-mode-banner-inner {
+    width: min(1240px, calc(100% - 32px));
+    margin: 0 auto;
+    padding: 8px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.test-mode-badge {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+}
+
+.test-mode-banner-inner p {
+    margin: 0;
+    text-align: center;
+    color: #e6f0ea;
+}
+
+.test-mode-banner-inner strong {
+    color: #ffffff;
+}
+
+.test-mode-dismiss {
+    flex-shrink: 0;
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #f4f7f5;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.test-mode-dismiss:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.4);
+}
+
+.test-mode-dismiss:focus-visible {
+    outline: 2px solid #a7f3d0;
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+    .test-mode-banner-inner {
+        flex-wrap: wrap;
+        gap: 6px 8px;
+        padding: 8px 0;
+        font-size: 11.5px;
+    }
+
+    .test-mode-banner-inner p {
+        order: 3;
+        width: 100%;
+    }
+}
+
 
 
 

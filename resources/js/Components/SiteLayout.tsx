@@ -5,6 +5,7 @@ import type { SharedProps } from '../types';
 import Icon from './Icon';
 import NotificationBell from './NotificationBell';
 import FooterSiteReview from './FooterSiteReview';
+import TestModeBanner from './TestModeBanner';
 import { useCampusCart } from '../lib/cart';
 import { elementCss, type ElementAppearance } from '../lib/storefrontElements';
 
@@ -211,6 +212,7 @@ export default function SiteLayout({ title, headerVariant, children, description
         {ogUrl && <meta head-key="og-url" property="og:url" content={ogUrl} />}
         <meta head-key="theme-color" name="theme-color" content="#F8FAFC" />
       </Head>
+      {!storefrontChrome?.editorMode && <TestModeBanner />}
       {showHeader && <header className={`site-header site-header--${headerVariant}`}>
         <div className="nav-shell">
           {headerVariant === 'storefront' && storefrontChrome ? (

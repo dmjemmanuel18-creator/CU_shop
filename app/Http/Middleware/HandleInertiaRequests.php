@@ -43,6 +43,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'appName' => config('app.name'),
+            'paystackTestMode' => fn () => str_starts_with(trim((string) config('paystack.secret_key', '')), 'sk_test_'),
             'auth' => [
                 'user' => fn () => $user ? [
                     ...$user->only('id', 'name', 'email', 'role'),
