@@ -531,6 +531,18 @@ export default function SiteLayout({ title, headerVariant, children, description
           <div className="footer-shell footer-compact-review-wrap">
             <FooterSiteReview variant="compact" pagePath={pathname} />
           </div>
+          <div className="footer-shell footer-bottom footer-bottom--compact">
+            <p className="footer-copyright">
+              <span className="footer-copyright-mark" aria-hidden="true">©</span>
+              <span>{currentYear} <strong>Campus Store</strong>. All rights reserved.</span>
+              <span className="footer-copyright-sep" aria-hidden="true">·</span>
+              <span>Covenant University, Ota, Ogun State.</span>
+            </p>
+            <div className="footer-trust-pills">
+              <span><Icon name="lock" size={12} /> Paystack Secured</span>
+              <span><Icon name="shield-check" size={12} /> Verified Campus Shops</span>
+            </div>
+          </div>
         </footer>
       ) : isUtilityFooter ? (
         <footer className="site-footer site-footer--utility">
@@ -563,7 +575,12 @@ export default function SiteLayout({ title, headerVariant, children, description
               </nav>
             </div>
             <div className="footer-bottom">
-              <p>© {currentYear} Campus Store · Covenant University, Ota, Ogun State.</p>
+              <p className="footer-copyright">
+                <span className="footer-copyright-mark" aria-hidden="true">©</span>
+                <span>{currentYear} <strong>Campus Store</strong>. All rights reserved.</span>
+                <span className="footer-copyright-sep" aria-hidden="true">·</span>
+                <span>Covenant University, Ota, Ogun State.</span>
+              </p>
               <div className="footer-trust-pills">
                 <span><Icon name="lock" size={12} /> Paystack Secured</span>
                 <span>₦ NGN</span>
@@ -677,7 +694,12 @@ export default function SiteLayout({ title, headerVariant, children, description
             <FooterSiteReview variant="full" pagePath={pathname} />
 
             <div className="footer-bottom">
-              <p>© {currentYear} Campus Store · Made for campus life at Covenant University, Ota, Ogun State.</p>
+              <p className="footer-copyright">
+                <span className="footer-copyright-mark" aria-hidden="true">©</span>
+                <span>{currentYear} <strong>Campus Store</strong>. All rights reserved.</span>
+                <span className="footer-copyright-sep" aria-hidden="true">·</span>
+                <span>Made for campus life at Covenant University, Ota, Ogun State.</span>
+              </p>
               <div className="footer-trust-pills">
                 <span><Icon name="lock" size={12} /> Paystack Secured</span>
                 <span><Icon name="shield-check" size={12} /> Verified Campus Shops</span>

@@ -1242,10 +1242,52 @@ h1.platform-topbar-title {
     gap: 12px 20px;
 }
 
-.footer-bottom p {
+.footer-bottom--compact {
+    padding-top: 14px;
+    padding-bottom: 18px;
+}
+
+.footer-bottom p,
+.footer-copyright {
     margin: 0;
     font-size: 12.5px;
-    color: #64746b;
+    line-height: 1.5;
+    color: #55665d;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.footer-copyright strong {
+    font-weight: 700;
+    color: #173b32;
+}
+
+.footer-copyright-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(23, 59, 50, 0.18);
+    background: #ffffff;
+    color: #087451;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.footer-copyright-sep {
+    color: #94a39b;
+    font-weight: 700;
+}
+
+@media (max-width: 640px) {
+    .footer-copyright {
+        justify-content: center;
+        text-align: center;
+    }
 }
 
 .footer-trust-pills {
