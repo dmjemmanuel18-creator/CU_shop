@@ -148,6 +148,9 @@ class SellerSubscriptionLifecycleService
             $user->previous_seller_tier = null;
             $user->seller_plan_selected = true;
             $user->seller_tier = $normalizedTier;
+            if ((int) ($user->next_subscription_discount_percent ?? 0) > 0) {
+                $user->next_subscription_discount_percent = 0;
+            }
             $user->save();
 
             foreach ($user->stores()->where('is_demo', false)->get() as $store) {
@@ -213,6 +216,9 @@ class SellerSubscriptionLifecycleService
             $user->direct_paystack_subscription_next_payment_at = null;
             $user->direct_paystack_pending_plan_reference = null;
             $user->direct_subscription_grace_ends_at = null;
+            if ((int) ($user->next_subscription_discount_percent ?? 0) > 0) {
+                $user->next_subscription_discount_percent = 0;
+            }
             if ($wasVerified) {
                 $user->direct_verification_status = 'pending';
                 $user->direct_verification_note = 'Verified badge paused while Direct Plus is inactive. Renew Direct Plus to restore it automatically.';
@@ -251,6 +257,9 @@ class SellerSubscriptionLifecycleService
             $user->direct_paystack_subscription_next_payment_at = $nextPaymentAt ?? now()->addMonth();
             $user->direct_paystack_pending_plan_reference = null;
             $user->direct_subscription_grace_ends_at = null;
+            if ((int) ($user->next_subscription_discount_percent ?? 0) > 0) {
+                $user->next_subscription_discount_percent = 0;
+            }
 
             if ($user->direct_verified_at !== null && $user->direct_verification_status !== 'rejected' && ! $user->isDirectVerificationExpired()) {
                 $user->direct_verification_status = 'verified';
@@ -447,6 +456,16 @@ class SellerSubscriptionLifecycleService
                 }
             });
 
+        $expiredPromosCleared = Product::query()
+            ->whereNotNull('promo_ends_at')
+            ->where('promo_ends_at', '<=', $now)
+            ->update([
+                'promo_tag' => null,
+                'promo_price' => null,
+                'promo_starts_at' => null,
+                'promo_ends_at' => null,
+            ]);
+
         return [
             'grace_started' => $graceStarted,
             'shops_locked' => $shopsLocked,
@@ -455,6 +474,7 @@ class SellerSubscriptionLifecycleService
             'verifications_expired' => $verificationsExpired,
             'direct_verifications_expired' => $directVerificationsExpired,
             'verification_reminders_sent' => $verificationRemindersSent,
+            'expired_promos_cleared' => $expiredPromosCleared,
         ];
     }
 

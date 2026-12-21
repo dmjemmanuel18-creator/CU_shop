@@ -5005,6 +5005,152 @@ details[open] > :not(summary) {
     }
 }
 
+/* ==========================================================================
+   34. Phase 3 & 4: Trending/Recently Viewed Rails, Direct Seller Profile, Flash Sale Price, Referrals
+   ========================================================================== */
+
+.campus-rail-section {
+    margin: 0 0 36px;
+}
+
+.campus-product-rail {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    padding: 4px 2px 14px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+}
+
+.campus-product-rail-item {
+    flex: 0 0 252px;
+    scroll-snap-align: start;
+}
+
+.campus-product-rail-item .market-product-card {
+    height: 100%;
+}
+
+.market-price-stack {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+}
+
+.market-price-original {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #7c8c84;
+    text-decoration: line-through;
+}
+
+.direct-seller-hero-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px 32px;
+}
+
+.direct-seller-identity {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.direct-seller-avatar {
+    width: 68px;
+    height: 68px;
+    border-radius: 20px;
+    background: #102b25;
+    color: #ffffff;
+    display: inline-grid;
+    place-items: center;
+    font-family: var(--display);
+    font-size: 28px;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.direct-seller-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin-top: 8px;
+    font-size: 13.5px;
+    color: #4b5d54;
+}
+
+.direct-seller-meta-row span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.direct-seller-contacts-panel {
+    padding: 16px 20px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid rgba(16, 43, 37, 0.12);
+    box-shadow: 0 6px 20px rgba(16, 43, 37, 0.05);
+}
+
+.referral-share-box {
+    display: grid;
+    gap: 10px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: #f7faf8;
+    border: 1px solid rgba(16, 43, 37, 0.12);
+}
+
+.referral-share-box small {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #5b6d64;
+}
+
+.referral-code-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 20px;
+    font-weight: 800;
+    color: #102b25;
+    letter-spacing: 0.06em;
+}
+
+.referral-reward-banner {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 14px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    background: #e3f8ec;
+    border: 1px solid rgba(8, 116, 81, 0.24);
+    color: #0f6a46;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+@media (max-width: 640px) {
+    .campus-product-rail-item {
+        flex: 0 0 220px;
+    }
+
+    .direct-seller-identity {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .direct-seller-meta-row {
+        justify-content: center;
+    }
+}
+
 
 
 

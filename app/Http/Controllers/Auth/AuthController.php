@@ -7,6 +7,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\PaystackService;
 use App\Services\PlanBenefitService;
+use App\Services\ReferralService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,7 @@ class AuthController extends Controller
         return Inertia::render('Auth/Register', [
             'campusZones' => Store::CAMPUS_ZONES,
             'checkoutRedirect' => $this->isCheckoutIntended($request),
+            'referralCode' => strtoupper(trim((string) $request->query('ref', ''))),
             'sellerPlans' => [
                 'basic' => [
                     'price' => (int) config('paystack.basic_plan_price', 2500),
@@ -129,6 +131,7 @@ class AuthController extends Controller
             'instagram_handle' => ['nullable', 'string', 'max:80'],
             'billing_hostel' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
             'billing_room' => ['nullable', 'string', 'max:40'],
+            'referral_code' => ['nullable', 'string', 'max:32'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [], [
             'student_id' => 'Matric/Reg No.',
@@ -155,6 +158,10 @@ class AuthController extends Controller
                 'seller_plan_selected' => $validated['role'] !== 'vendor',
                 'password' => $validated['password'],
             ]));
+
+        if (filled($validated['referral_code'] ?? null)) {
+            app(ReferralService::class)->attributeSignup($user, (string) $validated['referral_code']);
+        }
 
         try {
             $user->sendEmailVerificationNotification();

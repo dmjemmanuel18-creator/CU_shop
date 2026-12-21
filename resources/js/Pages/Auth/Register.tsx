@@ -22,6 +22,7 @@ type PlanSummary = {
 type Props = {
   campusZones: string[];
   checkoutRedirect?: boolean;
+  referralCode?: string;
   sellerPlans?: {
     basic: PlanSummary;
     pro: PlanSummary;
@@ -46,7 +47,7 @@ function normalizeErrors(raw?: Record<string, string | string[]>): Record<string
   return result;
 }
 
-export default function Register({ campusZones, checkoutRedirect = false, sellerPlans }: Props) {
+export default function Register({ campusZones, checkoutRedirect = false, referralCode = '', sellerPlans }: Props) {
   const { errors: rawPageErrors } = usePage<SharedProps>().props;
   const pageErrors = normalizeErrors(rawPageErrors);
   const initialStage: SignupStage = (pageErrors.billing_hostel || pageErrors.billing_room)
@@ -73,6 +74,7 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
     instagram_handle: '',
     billing_hostel: '',
     billing_room: '',
+    referral_code: referralCode,
     password: '',
     password_confirmation: '',
   });
@@ -97,10 +99,13 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
       'Up to 10 product listings',
       '15% commission, split between buyer and seller',
       'Standard storefront appearance (logo & accent color)',
-      'Standard product cards (no promo tags)',
+      'Standard product cards (promo tags & flash sales on Pro)',
       'Standard seller profile (verified badge on Pro)',
       'Standard search & category placement',
       'Standard in-stock listings (pre-orders on Pro)',
+      'Shareable links only (QR code posters on Pro)',
+      'CSV product export & import (up to listing limit)',
+      'Earn 50% off your next subscription with referrals',
     ],
     available: true,
   };
@@ -116,6 +121,8 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
       'Standard seller profile (verified badge on Plus)',
       'Standard in-stock listings (pre-orders on Plus)',
       'Shareable listing links (QR code posters on Plus)',
+      'Public direct seller profile page (/sellers/your-name)',
+      'Earn a commission-free week with referrals',
       'Commission-free contact checkout (WhatsApp / phone)',
       'No monthly fee — upgrade to Direct Plus or a shop anytime',
     ],
@@ -130,6 +137,8 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
       'Verified Campus Seller badge (@stu.cu.edu.ng or CU ID)',
       'Pre-order listings with release dates',
       'Shareable QR code posters for every listing',
+      'Public direct seller profile page (/sellers/your-name)',
+      'Earn 50% off your next subscription with referrals',
       'Commission-free contact checkout (WhatsApp / phone)',
       'Direct Paystack card & bank transfer payouts',
     ],
@@ -145,9 +154,11 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
       'Full storefront editor access',
       'Featured / Top Vendor badges',
       'Homepage and category boost',
-      'Product promo tags',
+      'Promo tags & scheduled flash sales',
       'Pre-order listings with release dates',
       'QR code posters for shop & products',
+      'Bulk CSV product import & export',
+      'Earn 50% off your next subscription with referrals',
       '10% commission, split between buyer and seller',
     ],
     available: true,
@@ -624,6 +635,18 @@ export default function Register({ campusZones, checkoutRedirect = false, seller
                     required
                   />
                   {errors.password_confirmation && <span id="register-password-confirmation-error" className="field-error" role="alert">{errors.password_confirmation}</span>}
+                  <label htmlFor="referral_code">Referral / ambassador code <span>(optional)</span></label>
+                  <input
+                    id="referral_code"
+                    name="referral_code"
+                    type="text"
+                    value={form.data.referral_code}
+                    onChange={(event) => form.setData('referral_code', event.target.value.toUpperCase())}
+                    placeholder="e.g. CU-JOHN12"
+                    maxLength={32}
+                    autoComplete="off"
+                  />
+                  {errors.referral_code && <span className="field-error" role="alert">{errors.referral_code}</span>}
                   <button className="button button-dark auth-submit" type="submit" disabled={checkingEmail}>
                     {checkingEmail ? 'Checking email…' : 'Continue to billing details'} <Icon name="arrow-right" size={16} />
                   </button>

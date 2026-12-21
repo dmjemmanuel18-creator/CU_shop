@@ -187,8 +187,10 @@ class StorefrontController extends Controller
                 'specifications' => $product->specifications ?? [],
                 'usefulInfo' => $product->useful_info,
                 'subcategory' => $product->subcategory,
-                'promoTag' => $product->promo_tag,
-                'price' => (float) $product->price,
+                'promoTag' => $product->activePromoTag(),
+                'promoEndsAt' => $product->isPromoActive() ? $product->promo_ends_at?->toIso8601String() : null,
+                'price' => $product->effectivePrice(),
+                'originalPrice' => $product->effectivePrice() < (float) $product->price ? (float) $product->price : null,
                 'stock' => (int) $product->stock,
                 'imageUrl' => $product->imageUrl(),
                 'galleryUrls' => $product->galleryUrls(),
@@ -219,6 +221,8 @@ class StorefrontController extends Controller
             ->where('moderation_status', '!=', 'hidden')
             ->where('slug', $productSlug)
             ->firstOrFail();
+
+        $product->recordView($request);
 
         $currentUser = $request->user();
         $excludedStoreIds = $currentUser ? $currentUser->ownedOrManagedStoreIds() : [];
@@ -576,7 +580,8 @@ class StorefrontController extends Controller
                     $product->decrement('stock', $qty);
                     $lowStockAlerts[] = [$product->fresh(), null];
 
-                    $lineTotal = round((float) $product->price * $qty, 2);
+                    $unitPrice = $product->effectivePrice();
+                    $lineTotal = round($unitPrice * $qty, 2);
                     $subtotal += $lineTotal;
 
                     $preparedItems[] = [
@@ -584,7 +589,7 @@ class StorefrontController extends Controller
                         'product_variant_id' => null,
                         'product_name' => $product->name,
                         'variant_name' => null,
-                        'unit_price' => $product->price,
+                        'unit_price' => $unitPrice,
                         'quantity' => $qty,
                         'line_total' => $lineTotal,
                     ];

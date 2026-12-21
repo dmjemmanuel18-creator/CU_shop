@@ -116,6 +116,8 @@ export interface ProductPreview {
   subcategory?: string | null;
   promoTag?: string | null;
   price: number;
+  originalPrice?: number | null;
+  promoEndsAt?: string | null;
   stock: number;
   imageUrl: string | null;
   galleryUrls?: string[];
@@ -125,5 +127,7 @@ export interface ProductPreview {
   isPreorder?: boolean;
   preorderDate?: string | null;
   variants?: ProductVariantPreview[];
-  store: Pick<StorePreview, 'name' | 'slug' | 'category' | 'verified' | 'billingTier' | 'isStandalone'>;
+  store: Pick<StorePreview, 'name' | 'slug' | 'category' | 'verified' | 'billingTier' | 'isStandalone'> & {
+    sellerProfileSlug?: string | null;
+  };
 }

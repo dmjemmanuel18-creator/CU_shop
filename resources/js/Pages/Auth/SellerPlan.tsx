@@ -208,6 +208,10 @@ export default function SellerPlan({
                           `Up to ${directFreeListingLimit} individual item listings`,
                           `${formatPercent(directFreeCommissionPercentage)}% commission, split between buyer and seller`,
                           'Standard seller profile (verified badge on Plus)',
+                          'Standard in-stock listings (pre-orders on Plus)',
+                          'Shareable listing links (QR code posters on Plus)',
+                          'Public direct seller profile page (/sellers/your-name)',
+                          'Earn a commission-free week with referrals',
                           'Commission-free contact checkout (WhatsApp / phone)',
                           'No monthly fee — upgrade to Direct Plus or a shop anytime',
                         ]).map((item, idx) => <li key={idx}>{item}</li>)}
@@ -250,6 +254,10 @@ export default function SellerPlan({
                           'Unlimited individual item listings',
                           `${formatPercent(directPlusCommissionPercentage)}% lower commission, split between buyer and seller`,
                           'Verified Campus Seller badge (@stu.cu.edu.ng or CU ID)',
+                          'Pre-order listings with release dates',
+                          'Shareable QR code posters for every listing',
+                          'Public direct seller profile page (/sellers/your-name)',
+                          'Earn 50% off your next subscription with referrals',
                           'Commission-free contact checkout (WhatsApp / phone)',
                           'Direct Paystack card & bank transfer payouts',
                         ]).map((item, idx) => <li key={idx}>{item}</li>)}
@@ -359,9 +367,13 @@ export default function SellerPlan({
                           `Up to ${basicListingLimit} product listings`,
                           `${formatPercent(basicCommissionPercentage)}% commission, split between buyer and seller`,
                           'Standard storefront appearance (logo & accent color)',
-                          'Standard product cards (no promo tags)',
+                          'Standard product cards (promo tags & flash sales on Pro)',
                           'Standard seller profile (verified badge on Pro)',
                           'Standard search & category placement',
+                          'Standard in-stock listings (pre-orders on Pro)',
+                          'Shareable links only (QR code posters on Pro)',
+                          'CSV product export & import (up to listing limit)',
+                          'Earn 50% off your next subscription with referrals',
                         ]).map((item, idx) => <li key={idx}>{item}</li>)}
                       </ul>
                       <button
@@ -400,7 +412,11 @@ export default function SellerPlan({
                           'Full storefront editor access',
                           'Featured / Top Vendor badges',
                           'Homepage and category boost',
-                          'Product promo tags',
+                          'Promo tags & scheduled flash sales',
+                          'Pre-order listings with release dates',
+                          'QR code posters for shop & products',
+                          'Bulk CSV product import & export',
+                          'Earn 50% off your next subscription with referrals',
                           `${formatPercent(proCommissionPercentage)}% commission, split between buyer and seller`,
                         ]).map((item, idx) => <li key={idx}>{item}</li>)}
                       </ul>

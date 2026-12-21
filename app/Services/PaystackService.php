@@ -231,7 +231,7 @@ class PaystackService
         return $this->validatedCommissionPercentage(app(PlanBenefitService::class)->commissionPercentageForTier($tier));
     }
 
-    public function customerTotal(float $sellerTotal, Store|User $target): float
+    public function customerTotal(float $sellerTotal, Store|User $target, ?User $buyer = null): float
     {
         $sellerTotalKobo = (int) round($sellerTotal * 100);
         $commission = $this->checkoutCommissionPercentage($target);
@@ -240,20 +240,35 @@ class PaystackService
             throw new RuntimeException('The order total cannot be negative.');
         }
 
+        if ($buyer?->hasActiveCommissionFreeWeek()) {
+            return round($sellerTotalKobo / 100, 2);
+        }
+
         $commissionKobo = (int) round($sellerTotalKobo * $commission / 100, 0, PHP_ROUND_HALF_UP);
         $buyerCommissionKobo = (int) round($commissionKobo / 2, 0, PHP_ROUND_HALF_UP);
 
         return round(($sellerTotalKobo + $buyerCommissionKobo) / 100, 2);
     }
 
-    public function transactionCharge(float $sellerTotal, Store|User $target): int
+    public function transactionCharge(float $sellerTotal, Store|User $target, ?User $buyer = null): int
     {
         $sellerTotalKobo = (int) round($sellerTotal * 100);
         if ($sellerTotalKobo < 0) {
             throw new RuntimeException('The order total cannot be negative.');
         }
 
-        return (int) round($sellerTotalKobo * $this->checkoutCommissionPercentage($target) / 100, 0, PHP_ROUND_HALF_UP);
+        $fullCommissionKobo = (int) round($sellerTotalKobo * $this->checkoutCommissionPercentage($target) / 100, 0, PHP_ROUND_HALF_UP);
+        $buyerHalf = (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);
+        $sellerHalf = max(0, $fullCommissionKobo - $buyerHalf);
+
+        if ($buyer?->hasActiveCommissionFreeWeek()) {
+            $buyerHalf = 0;
+        }
+        if ($target instanceof User && $target->effectiveDirectTier() === 'free' && $target->hasActiveCommissionFreeWeek()) {
+            $sellerHalf = 0;
+        }
+
+        return $buyerHalf + $sellerHalf;
     }
 
     public function initialize(Order $order, Store|User $target, string $email): array
@@ -298,7 +313,8 @@ class PaystackService
         if (filled($subaccountCode)) {
             $payload['subaccount'] = $subaccountCode;
             $payload['bearer'] = 'subaccount';
-            $payload['transaction_charge'] = $this->transactionCharge((float) $order->total, $target);
+            $buyerUser = $order->relationLoaded('user') ? $order->user : $order->user()->first();
+            $payload['transaction_charge'] = $this->transactionCharge((float) $order->total, $target, $buyerUser);
         }
 
         $response = $this->client()->post('/transaction/initialize', $payload)->throw();
@@ -341,21 +357,33 @@ class PaystackService
             });
         }
 
+        $discountPercent = max(0, min(90, (int) ($user->next_subscription_discount_percent ?? 0)));
+        $chargedAmount = $discountPercent > 0
+            ? max(10000, (int) round($amount * (100 - $discountPercent) / 100))
+            : $amount;
+
         $metadata = array_filter([
             'seller_plan' => $normalizedPlan,
             'seller_user_id' => $user->id,
             'source' => $source,
             'store_slug' => $storeSlug,
+            'subscription_discount_percent' => $discountPercent > 0 ? $discountPercent : null,
         ], fn ($value) => $value !== null && $value !== '');
 
-        $response = $this->client()->post('/transaction/initialize', [
+        $payload = [
             'email' => $user->email,
-            'amount' => $amount,
-            'plan' => $planCode,
+            'amount' => $chargedAmount,
             'reference' => $reference,
             'callback_url' => route('seller-plan.callback'),
             'metadata' => $metadata,
-        ])->throw();
+        ];
+
+        // Only attach Paystack recurring plan code when charging full plan price; discounted referral cycle uses custom amount.
+        if ($discountPercent === 0) {
+            $payload['plan'] = $planCode;
+        }
+
+        $response = $this->client()->post('/transaction/initialize', $payload)->throw();
         $data = $response->json('data', []);
         if (! $response->json('status') || ! filled($data['authorization_url'] ?? null)) {
             throw new RuntimeException("Paystack did not return a {$normalizedPlan} subscription authorization URL.");

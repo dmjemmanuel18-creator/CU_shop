@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AdminFinanceController;
 use App\Http\Controllers\Admin\AdminModerationController;
 use App\Http\Controllers\Admin\AdminOperationsController;
 use App\Http\Controllers\Admin\AdminPlanBenefitController;
+use App\Http\Controllers\Admin\AdminReferralController;
 use App\Http\Controllers\Admin\AdminSecurityController;
 use App\Http\Controllers\Admin\AdminSiteFeedbackController;
 use App\Http\Controllers\Admin\AdminStoreController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\BuyerOrderController;
 use App\Http\Controllers\CartApiController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\DirectAdminController;
+use App\Http\Controllers\DirectSellerProfileController;
 use App\Http\Controllers\Dashboard\AnalyticsController;
 use App\Http\Controllers\Dashboard\BookingController;
 use App\Http\Controllers\Dashboard\CouponController;
@@ -27,6 +29,7 @@ use App\Http\Controllers\Dashboard\CustomerController;
 use App\Http\Controllers\Dashboard\InventoryController;
 use App\Http\Controllers\Dashboard\OrderController;
 use App\Http\Controllers\Dashboard\PayoutController;
+use App\Http\Controllers\Dashboard\ProductBulkController;
 use App\Http\Controllers\Dashboard\ProductController;
 use App\Http\Controllers\Dashboard\QrCodeController;
 use App\Http\Controllers\Dashboard\SellerAdminController;
@@ -211,6 +214,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/settings', [StoreSettingsController::class, 'settings'])->name('settings');
 
         Route::post('/stores/{store:slug}/products', [ProductController::class, 'store'])->name('products.store');
+        Route::get('/stores/{store:slug}/products/export.csv', [ProductBulkController::class, 'exportCsv'])->name('products.export-csv');
+        Route::get('/stores/{store:slug}/products/template.csv', [ProductBulkController::class, 'templateCsv'])->name('products.template-csv');
+        Route::post('/stores/{store:slug}/products/import-csv', [ProductBulkController::class, 'importCsv'])->name('products.import-csv');
         Route::put('/stores/{store:slug}/products/{product}', [ProductController::class, 'update'])->name('products.update');
         Route::patch('/stores/{store:slug}/products/{product}/active', [ProductController::class, 'toggleActive'])->name('products.active');
         Route::delete('/stores/{store:slug}/products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
@@ -340,6 +346,8 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::get('/site-feedback', [AdminSiteFeedbackController::class, 'index'])->name('site-feedback');
         Route::put('/site-feedback/{siteReview}', [AdminSiteFeedbackController::class, 'updateStatus'])->name('site-feedback.update');
         Route::delete('/site-feedback/{siteReview}', [AdminSiteFeedbackController::class, 'destroy'])->name('site-feedback.destroy');
+        Route::get('/referrals', [AdminReferralController::class, 'index'])->name('referrals');
+        Route::post('/referrals/{referral}/reward', [AdminReferralController::class, 'grantReward'])->name('referrals.reward');
         Route::post('/user-notifications', [AdminEngagementController::class, 'storeNotification'])->name('user-notifications.store');
         Route::put('/user-notifications/{notification}', [AdminEngagementController::class, 'updateNotification'])->name('user-notifications.update');
         Route::delete('/user-notifications/{notification}', [AdminEngagementController::class, 'destroyNotification'])->name('user-notifications.destroy');
@@ -362,6 +370,9 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::delete('/notifications/{notificationLog}', [AdminOperationsController::class, 'destroyNotificationLog'])->name('notifications.destroy');
         Route::get('/audit-logs', [AdminOperationsController::class, 'auditLogs'])->name('audit-logs');
     });
+
+// Public direct seller profile route MUST stay above wildcard /{store:slug} storefront routes.
+Route::get('/sellers/{user:seller_slug}', [DirectSellerProfileController::class, 'show'])->name('sellers.show');
 
 // Public standalone item routes MUST stay above the wildcard /{store:slug} storefront routes.
 Route::get('/items/{productSlug}/checkout', [StandaloneItemController::class, 'checkout'])

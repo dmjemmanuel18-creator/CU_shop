@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -26,8 +27,12 @@ class Product extends Model
         'subcategory',
         'category',
         'promo_tag',
+        'promo_starts_at',
+        'promo_ends_at',
         'price',
+        'promo_price',
         'stock',
+        'views_count',
         'low_stock_threshold',
         'low_stock_alerted_at',
         'image_path',
@@ -46,7 +51,11 @@ class Product extends Model
         return [
             'specifications' => 'array',
             'price' => 'decimal:2',
+            'promo_price' => 'decimal:2',
+            'promo_starts_at' => 'datetime',
+            'promo_ends_at' => 'datetime',
             'stock' => 'integer',
+            'views_count' => 'integer',
             'low_stock_threshold' => 'integer',
             'low_stock_alerted_at' => 'datetime',
             'is_active' => 'boolean',
@@ -151,6 +160,74 @@ class Product extends Model
     public function stockAlerts(): HasMany
     {
         return $this->hasMany(StockAlert::class);
+    }
+
+    public function isPromoActive(): bool
+    {
+        $hasPromo = filled($this->promo_tag)
+            || ($this->promo_price !== null && (float) $this->promo_price > 0 && (float) $this->promo_price < (float) $this->price);
+
+        if (! $hasPromo) {
+            return false;
+        }
+
+        $now = now();
+        if ($this->promo_starts_at !== null && $this->promo_starts_at->isFuture()) {
+            return false;
+        }
+        if ($this->promo_ends_at !== null && $this->promo_ends_at->lessThanOrEqualTo($now)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function effectivePrice(): float
+    {
+        if (
+            $this->promo_price !== null
+            && (float) $this->promo_price > 0
+            && (float) $this->promo_price < (float) $this->price
+            && $this->isPromoActive()
+        ) {
+            return (float) $this->promo_price;
+        }
+
+        return (float) $this->price;
+    }
+
+    public function activePromoTag(): ?string
+    {
+        if (! $this->isPromoActive()) {
+            return null;
+        }
+
+        return filled($this->promo_tag) ? (string) $this->promo_tag : null;
+    }
+
+    public function recordView(Request $request): void
+    {
+        $viewer = $request->user();
+        if ($viewer !== null) {
+            if ($this->user_id !== null && (int) $this->user_id === (int) $viewer->id) {
+                return;
+            }
+            if ($this->store_id !== null && in_array((int) $this->store_id, $viewer->ownedOrManagedStoreIds(), true)) {
+                return;
+            }
+        }
+
+        if ($request->hasSession()) {
+            $viewed = (array) $request->session()->get('viewed_product_ids', []);
+            if (in_array((int) $this->id, $viewed, true)) {
+                return;
+            }
+            $viewed[] = (int) $this->id;
+            $request->session()->put('viewed_product_ids', array_slice($viewed, -100));
+        }
+
+        static::whereKey($this->id)->increment('views_count');
+        $this->views_count = (int) $this->views_count + 1;
     }
 
     protected static function booted(): void

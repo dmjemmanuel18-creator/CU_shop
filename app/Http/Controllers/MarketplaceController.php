@@ -86,6 +86,24 @@ class MarketplaceController extends Controller
             $catalogProducts = $this->findSimilarProducts($search, $category, 24, $excludedUserId, $excludedStoreIds);
         }
 
+        $trendingProducts = $this->activeCatalogProductsQuery(
+            search: '',
+            category: '',
+            hall: '',
+            businessType: '',
+            sort: 'featured',
+            inStock: false,
+            minPrice: null,
+            maxPrice: null,
+            excludedUserId: $excludedUserId,
+            excludedStoreIds: $excludedStoreIds,
+        )
+            ->reorder()
+            ->orderByRaw('(COALESCE(products.views_count, 0) + (SELECT COUNT(*) FROM order_items WHERE order_items.product_id = products.id) * 5) DESC')
+            ->latest('products.created_at')
+            ->take(8)
+            ->get();
+
         $categoryImages = $this->categoryImages();
 
         $data = [
@@ -102,6 +120,7 @@ class MarketplaceController extends Controller
         return Inertia::render('Marketplace/Explore', [
             'stores' => $stores->map(fn (Store $store) => $this->formatStorePreview($store))->values(),
             'products' => $catalogProducts->map(fn (Product $product) => $this->formatProductPreview($product))->values(),
+            'trendingProducts' => $trendingProducts->map(fn (Product $product) => $this->formatProductPreview($product))->values(),
             'categories' => Store::CATEGORIES,
             'campusZones' => Store::CAMPUS_ZONES,
             'categoryImages' => $categoryImages,
@@ -425,13 +444,18 @@ class MarketplaceController extends Controller
         $isStandalone = $product->isSoldAsStandalone();
         $seller = $isStandalone ? $product->resolveSeller() : null;
 
+        $effectivePrice = $isStandalone ? (float) $product->price : $product->effectivePrice();
+        $originalPrice = (! $isStandalone && $effectivePrice < (float) $product->price) ? (float) $product->price : null;
+
         return [
             'id' => (int) $product->id,
             'name' => $product->name,
             'slug' => $product->slug,
             'description' => $product->description,
-            'promoTag' => $isStandalone ? null : $product->promo_tag,
-            'price' => (float) $product->price,
+            'promoTag' => $isStandalone ? null : $product->activePromoTag(),
+            'promoEndsAt' => (! $isStandalone && $product->isPromoActive()) ? $product->promo_ends_at?->toIso8601String() : null,
+            'price' => $effectivePrice,
+            'originalPrice' => $originalPrice,
             'stock' => (int) $product->stock,
             'imageUrl' => $product->imageUrl(),
             'isService' => (bool) $product->is_service,
@@ -440,6 +464,7 @@ class MarketplaceController extends Controller
             'store' => $isStandalone ? [
                 'name' => $seller?->name ?? 'Direct seller',
                 'slug' => 'seller-' . ($seller?->id ?? $product->user_id),
+                'sellerProfileSlug' => $seller?->ensureSellerSlug(),
                 'category' => $product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]),
                 'verified' => (bool) $seller?->isDirectVerified(),
                 'billingTier' => 'basic',

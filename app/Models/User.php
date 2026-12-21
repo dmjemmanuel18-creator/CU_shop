@@ -7,10 +7,12 @@ use App\Notifications\VerifyAccountNotification;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -24,6 +26,11 @@ class User extends Authenticatable implements MustVerifyEmail
 
     protected $fillable = [
         'name',
+        'seller_slug',
+        'referral_code',
+        'referred_by_user_id',
+        'commission_free_until',
+        'next_subscription_discount_percent',
         'email',
         'student_id',
         'role',
@@ -110,6 +117,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'direct_verification_expires_at' => 'datetime',
             'direct_verification_reminder_30d_sent_at' => 'datetime',
             'direct_verification_reminder_7d_sent_at' => 'datetime',
+            'commission_free_until' => 'datetime',
+            'next_subscription_discount_percent' => 'integer',
             'is_suspended' => 'boolean',
             'suspended_at' => 'datetime',
             'notify_order_updates' => 'boolean',
@@ -128,6 +137,70 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isAdmin(): bool
     {
         return $this->role === 'admin' && ! $this->is_suspended;
+    }
+
+    protected static function booted(): void
+    {
+        static::created(function (User $user): void {
+            $updates = [];
+            if (blank($user->seller_slug)) {
+                $base = Str::slug((string) $user->name) ?: 'seller';
+                $updates['seller_slug'] = Str::limit($base, 80, '') . '-' . $user->id;
+            }
+            if (blank($user->referral_code)) {
+                $prefix = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', (string) $user->name) ?: 'CU', 0, 4));
+                $updates['referral_code'] = sprintf('CU-%s%d', $prefix, $user->id);
+            }
+            if ($updates !== []) {
+                $user->forceFill($updates)->saveQuietly();
+            }
+        });
+    }
+
+    public function ensureSellerSlug(): string
+    {
+        if (filled($this->seller_slug)) {
+            return (string) $this->seller_slug;
+        }
+
+        $base = Str::slug((string) $this->name) ?: 'seller';
+        $slug = Str::limit($base, 80, '') . '-' . $this->id;
+        $this->forceFill(['seller_slug' => $slug])->saveQuietly();
+
+        return $slug;
+    }
+
+    public function ensureReferralCode(): string
+    {
+        if (filled($this->referral_code)) {
+            return (string) $this->referral_code;
+        }
+
+        $prefix = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', (string) $this->name) ?: 'CU', 0, 4));
+        $code = sprintf('CU-%s%d', $prefix, $this->id);
+        $this->forceFill(['referral_code' => $code])->saveQuietly();
+
+        return $code;
+    }
+
+    public function hasActiveCommissionFreeWeek(): bool
+    {
+        return $this->commission_free_until !== null && $this->commission_free_until->isFuture();
+    }
+
+    public function isPaidPlanMember(): bool
+    {
+        return $this->hasActiveShopPlan() || $this->hasActiveDirectPlusPlan();
+    }
+
+    public function referralsMade(): HasMany
+    {
+        return $this->hasMany(Referral::class, 'referrer_id');
+    }
+
+    public function referredBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'referred_by_user_id');
     }
 
     public function hasVerifiedEmail(): bool

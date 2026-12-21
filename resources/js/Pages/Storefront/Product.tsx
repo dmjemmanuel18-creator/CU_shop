@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import type { CSSProperties, FormEvent } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Icon from '../../Components/Icon';
 import ProductArt from '../../Components/ProductArt';
 import ProductCard from '../../Components/ProductCard';
@@ -11,11 +11,13 @@ import type { CheckoutContactMethod } from '../../Components/StorefrontCheckout'
 import SiteLayout from '../../Components/SiteLayout';
 import { checkoutHref, formatNaira, formatPercent } from '../../lib/format';
 import { useCampusCart } from '../../lib/cart';
+import { recordRecentlyViewed } from '../../lib/recentlyViewed';
 import type { ProductPreview, ProductSpecification, ProductVariantPreview, SharedProps } from '../../types';
 
 interface ProductDetailProps {
   store: {
     isStandalone?: boolean;
+    sellerProfileSlug?: string | null;
     name: string;
     slug: string;
     logoUrl: string | null;
@@ -105,6 +107,32 @@ export default function ProductDetail({
   const [stockAlertDone, setStockAlertDone] = useState('');
   const [stockAlertError, setStockAlertError] = useState('');
   const { items: savedCart, addItem } = useCampusCart();
+
+  useEffect(() => {
+    if (store.isOwnStore) return;
+    recordRecentlyViewed({
+      id: product.id,
+      name: product.name,
+      slug: product.slug,
+      description: product.description,
+      promoTag: product.promoTag,
+      price: product.price,
+      stock: product.stock,
+      imageUrl: product.imageUrl,
+      isService: product.isService,
+      isPreorder: product.isPreorder,
+      preorderDate: product.preorderDate,
+      store: {
+        name: store.name,
+        slug: store.slug,
+        sellerProfileSlug: store.sellerProfileSlug ?? null,
+        category: store.category,
+        verified: store.verified,
+        billingTier: store.billingTier,
+        isStandalone: Boolean(store.isStandalone),
+      },
+    });
+  }, [product.id]);
 
   function submitStockAlert(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -261,10 +289,18 @@ export default function ProductDetail({
               )}
 
               {store.isStandalone ? (
-                <div className="shopfront-product-seller">
-                  <span className="shopfront-product-seller-icon"><Icon name="user" size={17} /></span>
-                  <span><small>Sold by</small><b>{store.name}{store.verified && <span className="shopfront-product-verified"> · Verified</span>}</b></span>
-                </div>
+                store.sellerProfileSlug ? (
+                  <Link className="shopfront-product-seller" href={`/sellers/${encodeURIComponent(store.sellerProfileSlug)}`}>
+                    <span className="shopfront-product-seller-icon"><Icon name="user" size={17} /></span>
+                    <span><small>Sold by</small><b>{store.name}{store.verified && <span className="shopfront-product-verified"> · Verified</span>}</b></span>
+                    <Icon name="arrow-right" size={16} />
+                  </Link>
+                ) : (
+                  <div className="shopfront-product-seller">
+                    <span className="shopfront-product-seller-icon"><Icon name="user" size={17} /></span>
+                    <span><small>Sold by</small><b>{store.name}{store.verified && <span className="shopfront-product-verified"> · Verified</span>}</b></span>
+                  </div>
+                )
               ) : (
                 <Link className="shopfront-product-seller" href={`/${encodeURIComponent(store.slug)}`}>
                   <span className="shopfront-product-seller-icon"><Icon name="store" size={17} /></span>

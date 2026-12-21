@@ -53,6 +53,21 @@ class ProfileController extends Controller
             ])
             ->values();
 
+        $referralCode = $user->ensureReferralCode();
+        $recentReferrals = $user->referralsMade()
+            ->with('referredUser:id,name,created_at')
+            ->latest()
+            ->take(10)
+            ->get()
+            ->map(fn ($ref) => [
+                'id' => (int) $ref->id,
+                'referredName' => $ref->referredUser?->name ?? 'Campus student',
+                'status' => $ref->status,
+                'rewardType' => $ref->reward_type,
+                'rewardNote' => $ref->reward_note,
+                'createdAt' => $ref->created_at?->toIso8601String(),
+            ])->values();
+
         return Inertia::render('Profile/Show', [
             'profile' => [
                 'name' => $user->name,
@@ -76,6 +91,16 @@ class ProfileController extends Controller
             'orders' => $orders,
             'shops' => $shops,
             'campusZones' => Store::CAMPUS_ZONES,
+            'referral' => [
+                'code' => $referralCode,
+                'shareUrl' => route('register.show', ['ref' => $referralCode]),
+                'totalReferred' => $user->referralsMade()->count(),
+                'rewardedCount' => $user->referralsMade()->where('status', 'rewarded')->count(),
+                'isPaidPlanMember' => $user->isPaidPlanMember(),
+                'commissionFreeUntil' => $user->hasActiveCommissionFreeWeek() ? $user->commission_free_until?->toIso8601String() : null,
+                'nextSubscriptionDiscountPercent' => (int) ($user->next_subscription_discount_percent ?? 0),
+                'recent' => $recentReferrals,
+            ],
         ]);
     }
 

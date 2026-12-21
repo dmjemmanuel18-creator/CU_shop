@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import Icon from '../../Components/Icon';
@@ -16,7 +17,17 @@ type OrderActivity = {
 type PageLink = { url: string | null; label: string; active: boolean };
 type OrdersPage = { data: OrderActivity[]; links: PageLink[]; current_page: number; last_page: number; total: number };
 type Shop = { id: number; name: string; slug: string; status: string; isActive: boolean };
-type Props = { profile: ProfileData; orders: OrdersPage; shops: Shop[]; campusZones: string[] };
+type ReferralSummary = {
+  code: string;
+  shareUrl: string;
+  totalReferred: number;
+  rewardedCount: number;
+  isPaidPlanMember: boolean;
+  commissionFreeUntil: string | null;
+  nextSubscriptionDiscountPercent: number;
+  recent: { id: number; referredName: string; status: string; rewardType: string | null; rewardNote: string | null; createdAt: string | null }[];
+};
+type Props = { profile: ProfileData; orders: OrdersPage; shops: Shop[]; campusZones: string[]; referral?: ReferralSummary };
 type AccountData = { name: string; email: string; phone: string; student_id: string; whatsapp_number: string; telegram_handle: string; snapchat_handle: string; instagram_handle: string };
 type BillingData = { billing_hostel: string; billing_room: string };
 type PasswordData = { current_password: string; password: string; password_confirmation: string };
@@ -25,7 +36,8 @@ function readableStatus(value: string) {
   return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export default function Show({ profile, orders, shops, campusZones }: Props) {
+export default function Show({ profile, orders, shops, campusZones, referral }: Props) {
+  const [copiedRef, setCopiedRef] = useState(false);
   const account = useForm<AccountData>({
     name: profile.name,
     email: profile.email,
@@ -66,7 +78,7 @@ export default function Show({ profile, orders, shops, campusZones }: Props) {
         <div className="account-content-grid">
           <aside className="account-sidebar">
             <div className="account-identity"><span className="account-avatar">{profile.name.trim().slice(0, 1).toUpperCase()}</span><strong>{profile.name}</strong><small>{profile.email}</small></div>
-            <nav aria-label="Profile sections"><a href="#account-details">Account details</a><a href="#billing-details">Billing information</a><a href="#notifications">Notifications</a><a href="#security">Password & security</a><a href="#activity">Order activity</a><Link href="/orders">Order tracking</Link><Link href="/favorites">Saved favorites</Link></nav>
+            <nav aria-label="Profile sections"><a href="#account-details">Account details</a><a href="#billing-details">Billing information</a>{referral && <a href="#referrals">Referrals &amp; rewards</a>}<a href="#notifications">Notifications</a><a href="#security">Password & security</a><a href="#activity">Order activity</a><Link href="/orders">Order tracking</Link><Link href="/favorites">Saved favorites</Link></nav>
             {shops.length > 0 && <div className="account-shops"><h2>Your shops</h2>{shops.map((shop) => <Link href={shop.isActive && shop.status === 'active' ? `/${encodeURIComponent(shop.slug)}` : `/seller-admin?store=${encodeURIComponent(shop.slug)}`} key={shop.id}><span><b>{shop.name}</b><small>{readableStatus(shop.status)}</small></span><Icon name="arrow-up-right" size={15} /></Link>)}</div>}
             {profile.role === 'vendor' && shops.length === 0 && <div className="account-shop-prompt"><b>Selling without a shop?</b><p>List up to 5 individual items directly at a 20% split commission or open a shop anytime.</p><Link href="/sell">Manage direct listings <Icon name="arrow-right" size={14} /></Link></div>}
           </aside>
@@ -93,6 +105,73 @@ export default function Show({ profile, orders, shops, campusZones }: Props) {
                 <div className="account-form-actions"><button className="button button-dark" type="submit" disabled={billing.processing}>{billing.processing ? 'Saving…' : 'Save billing information'}</button></div>
               </form>
             </section>
+
+            {referral && (
+              <section className="account-panel" id="referrals">
+                <div className="account-panel-heading">
+                  <span className="account-panel-icon"><Icon name="sparkles" size={18} /></span>
+                  <div>
+                    <h2>Invite friends &amp; earn rewards</h2>
+                    <p>
+                      {referral.isPaidPlanMember
+                        ? 'Earn 50% off your next subscription payment whenever a student joins and verifies with your referral link.'
+                        : 'Earn a 7-day commission-free week whenever a student joins and verifies with your referral link.'}
+                    </p>
+                  </div>
+                </div>
+
+                {(referral.commissionFreeUntil || referral.nextSubscriptionDiscountPercent > 0) && (
+                  <div className="referral-reward-banner" role="status">
+                    <Icon name="shield-check" size={16} />
+                    <span>
+                      {referral.nextSubscriptionDiscountPercent > 0
+                        ? `Active reward: ${referral.nextSubscriptionDiscountPercent}% off your next subscription checkout.`
+                        : `Active reward: Commission-free week active until ${new Date(referral.commissionFreeUntil as string).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}.`}
+                    </span>
+                  </div>
+                )}
+
+                <div className="referral-share-box">
+                  <div>
+                    <small>Your referral code</small>
+                    <strong className="referral-code-value">{referral.code}</strong>
+                  </div>
+                  <div className="share-qr-url" title={referral.shareUrl}>{referral.shareUrl}</div>
+                  <div className="share-qr-actions">
+                    <button
+                      type="button"
+                      className="button button-dark"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(referral.shareUrl).then(() => {
+                          setCopiedRef(true);
+                          window.setTimeout(() => setCopiedRef(false), 2200);
+                        });
+                      }}
+                    >
+                      <Icon name={copiedRef ? 'check' : 'copy'} size={15} />
+                      {copiedRef ? 'Referral link copied' : 'Copy referral link'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="account-overview-stats" style={{ marginTop: 14, marginBottom: 0 }}>
+                  <article><span>Total invited</span><strong>{referral.totalReferred}</strong></article>
+                  <article><span>Verified &amp; rewarded</span><strong>{referral.rewardedCount}</strong></article>
+                </div>
+
+                {referral.recent.length > 0 && (
+                  <div className="buyer-issue-list" style={{ marginTop: 14 }}>
+                    <h3>Recent referrals</h3>
+                    {referral.recent.map((item) => (
+                      <div className="buyer-issue-item" key={item.id}>
+                        <strong>{item.referredName} · {readableStatus(item.status)}</strong>
+                        {item.rewardNote && <small>{item.rewardNote}</small>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
             <section className="account-panel" id="notifications"><div className="account-panel-heading"><span className="account-panel-icon"><Icon name="message" size={18} /></span><div><h2>Notification preferences</h2><p>Receive updates via Gmail, WhatsApp, and Telegram (or both when configured).</p></div></div>
               <form className="account-form-grid" onSubmit={saveNotifications}>

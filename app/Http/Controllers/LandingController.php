@@ -72,6 +72,53 @@ class LandingController extends Controller
             ->take(4)
             ->get();
 
+        $trendingProducts = Product::query()
+            ->select('products.*')
+            ->leftJoin('stores', 'stores.id', '=', 'products.store_id')
+            ->leftJoin('users as store_owners', 'store_owners.id', '=', 'stores.user_id')
+            ->leftJoin('users as direct_sellers', 'direct_sellers.id', '=', 'products.user_id')
+            ->with(['store.user', 'user'])
+            ->withCount('orderItems')
+            ->where('products.is_active', true)
+            ->where('products.moderation_status', '!=', 'hidden')
+            ->when($excludedUserId !== null, function ($q) use ($excludedUserId, $excludedStoreIds) {
+                $q->where(function ($sub) use ($excludedUserId) {
+                    $sub->whereNull('products.user_id')
+                        ->orWhere('products.user_id', '!=', $excludedUserId);
+                });
+                if ($excludedStoreIds !== []) {
+                    $q->where(function ($sub) use ($excludedStoreIds) {
+                        $sub->whereNull('products.store_id')
+                            ->orWhereNotIn('products.store_id', $excludedStoreIds);
+                    });
+                }
+            })
+            ->where(function ($query) {
+                $query->where(function ($storeProduct) {
+                    $storeProduct->whereNotNull('products.store_id')
+                        ->where('stores.is_active', true)
+                        ->where('stores.status', 'active')
+                        ->where('stores.is_demo', false)
+                        ->whereNull('stores.locked_at')
+                        ->whereNull('stores.suspended_at')
+                        ->where('store_owners.is_suspended', false);
+                })->orWhere(function ($standaloneProduct) {
+                    $standaloneProduct->whereNull('products.store_id')
+                        ->whereNotNull('products.user_id')
+                        ->where('direct_sellers.is_suspended', false);
+                })->orWhere(function ($lockedStoreProduct) {
+                    $lockedStoreProduct->whereNotNull('products.store_id')
+                        ->whereNotNull('stores.locked_at')
+                        ->where('stores.is_demo', false)
+                        ->whereNull('stores.suspended_at')
+                        ->where('store_owners.is_suspended', false);
+                });
+            })
+            ->orderByRaw('(COALESCE(products.views_count, 0) + (SELECT COUNT(*) FROM order_items WHERE order_items.product_id = products.id) * 5) DESC')
+            ->latest('products.created_at')
+            ->take(8)
+            ->get();
+
         $data = [
             'app' => config('app.name'),
             'featured_stores' => $featuredStores,
@@ -81,6 +128,47 @@ class LandingController extends Controller
         if ($request->expectsJson()) {
             return response()->json($data);
         }
+
+        $formatProduct = function (Product $product) use ($paystack) {
+            $isStandalone = $product->isSoldAsStandalone();
+            $seller = $product->resolveSeller();
+            $target = $isStandalone ? $seller : $product->store;
+
+            $effectivePrice = $isStandalone ? (float) $product->price : $product->effectivePrice();
+            $originalPrice = (! $isStandalone && $effectivePrice < (float) $product->price) ? (float) $product->price : null;
+
+            return [
+                'id' => (int) $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'description' => $product->description,
+                'price' => $effectivePrice,
+                'originalPrice' => $originalPrice,
+                'buyerPrice' => $target ? $paystack->customerTotal($effectivePrice, $target) : $effectivePrice,
+                'stock' => (int) $product->stock,
+                'imageUrl' => $product->imageUrl(),
+                'promoTag' => $isStandalone ? null : $product->activePromoTag(),
+                'promoEndsAt' => (! $isStandalone && $product->isPromoActive()) ? $product->promo_ends_at?->toIso8601String() : null,
+                'isPreorder' => (bool) $product->is_preorder,
+                'preorderDate' => $product->preorder_date?->toDateString(),
+                'store' => $isStandalone ? [
+                    'name' => ($seller?->name ?? 'Direct seller') . ($product->store !== null ? ' · Direct seller' : ''),
+                    'slug' => 'seller-' . ($seller?->id ?? $product->user_id),
+                    'sellerProfileSlug' => $seller?->ensureSellerSlug(),
+                    'category' => $product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]),
+                    'verified' => (bool) $seller?->isDirectVerified(),
+                    'billingTier' => 'basic',
+                    'isStandalone' => true,
+                ] : [
+                    'name' => $product->store->name,
+                    'slug' => $product->store->slug,
+                    'category' => $product->store->category,
+                    'verified' => $product->store->isVerified(),
+                    'billingTier' => $product->store->billing_tier,
+                    'isStandalone' => false,
+                ],
+            ];
+        };
 
         return Inertia::render('Landing', [
             'featuredStores' => $featuredStores->map(fn (Store $store) => [
@@ -96,40 +184,8 @@ class LandingController extends Controller
                 'landingCardImageUrl' => $store->landing_card_image_url ?? $store->cover_image_url ?? $store->products->first()?->imageUrl(),
                 'logoUrl' => $store->logo_url,
             ])->values(),
-            'featuredProducts' => $featuredProducts->map(function (Product $product) use ($paystack) {
-                $isStandalone = $product->isSoldAsStandalone();
-                $seller = $product->resolveSeller();
-                $target = $isStandalone ? $seller : $product->store;
-
-                return [
-                    'id' => (int) $product->id,
-                    'name' => $product->name,
-                    'slug' => $product->slug,
-                    'description' => $product->description,
-                    'price' => (float) $product->price,
-                    'buyerPrice' => $target ? $paystack->customerTotal((float) $product->price, $target) : (float) $product->price,
-                    'stock' => (int) $product->stock,
-                    'imageUrl' => $product->imageUrl(),
-                    'promoTag' => $isStandalone ? null : $product->promo_tag,
-                    'isPreorder' => (bool) $product->is_preorder,
-                    'preorderDate' => $product->preorder_date?->toDateString(),
-                    'store' => $isStandalone ? [
-                        'name' => ($seller?->name ?? 'Direct seller') . ($product->store !== null ? ' · Direct seller' : ''),
-                        'slug' => 'seller-' . ($seller?->id ?? $product->user_id),
-                        'category' => $product->category ?: ($product->store?->category ?? Store::CATEGORIES[0]),
-                        'verified' => (bool) $seller?->isDirectVerified(),
-                        'billingTier' => 'basic',
-                        'isStandalone' => true,
-                    ] : [
-                        'name' => $product->store->name,
-                        'slug' => $product->store->slug,
-                        'category' => $product->store->category,
-                        'verified' => $product->store->isVerified(),
-                        'billingTier' => $product->store->billing_tier,
-                        'isStandalone' => false,
-                    ],
-                ];
-            })->values(),
+            'featuredProducts' => $featuredProducts->map($formatProduct)->values(),
+            'trendingProducts' => $trendingProducts->map($formatProduct)->values(),
         ])->withViewData('socialMeta', [
             'type' => 'website',
             'title' => 'Campus Store — Covenant University Student Marketplace',

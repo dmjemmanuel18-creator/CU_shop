@@ -4,7 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#f5f5ef">
+    <meta name="theme-color" content="#087451">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" sizes="192x192" href="/images/pwa-icon-192.png">
     <link rel="icon" type="image/png" sizes="128x128" href="/images/campus-store-favicon.png">
     @isset($socialMeta)
         <title data-inertia="">{{ $socialMeta['title'] }}</title>

@@ -2,6 +2,8 @@ import { Link, router, usePage } from '@inertiajs/react';
 import type { MouseEvent } from 'react';
 import Icon from '../Components/Icon';
 import ProductArt from '../Components/ProductArt';
+import ProductCard from '../Components/ProductCard';
+import RecentlyViewedStrip from '../Components/RecentlyViewedStrip';
 import ShopArtwork from '../Components/ShopArtwork';
 import SiteLayout from '../Components/SiteLayout';
 import { formatNaira, productHref, storeHref } from '../lib/format';
@@ -10,9 +12,10 @@ import type { ProductPreview, SharedProps, StorePreview } from '../types';
 interface LandingProps {
   featuredStores: StorePreview[];
   featuredProducts: ProductPreview[];
+  trendingProducts?: ProductPreview[];
 }
 
-export default function Landing({ featuredStores, featuredProducts }: LandingProps) {
+export default function Landing({ featuredStores, featuredProducts, trendingProducts = [] }: LandingProps) {
   const { auth } = usePage<SharedProps>().props;
   const user = auth.user;
   const ownShopHref = user?.storeSlug ? storeHref(user.storeSlug) : null;
@@ -81,6 +84,28 @@ export default function Landing({ featuredStores, featuredProducts }: LandingPro
 
       <section className="stores-section" id="shops">
         <div className="section-shell">
+          {trendingProducts.length > 0 && (
+            <section className="campus-rail-section" aria-label="Trending on campus" style={{ marginBottom: 42 }}>
+              <div className="market-section-heading">
+                <div>
+                  <span className="eyebrow">POPULAR RIGHT NOW</span>
+                  <h2>Trending on campus</h2>
+                </div>
+                <Link className="text-link text-link-icon" href="/stores">
+                  <span>All products</span>
+                  <Icon name="arrow-right" size={14} />
+                </Link>
+              </div>
+              <div className="campus-product-rail">
+                {trendingProducts.map((product, index) => (
+                  <div className="campus-product-rail-item" key={`trend-${product.id}`}>
+                    <ProductCard product={product} index={index} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          <RecentlyViewedStrip />
           <div className="section-heading"><div><span className="eyebrow">GOOD PEOPLE, GOOD FINDS</span><h2>Meet your campus shops.</h2></div><Link className="text-link text-link-icon" href="/shops"><Icon name="shopping-bag" size={14} />All shops</Link></div>
           {featuredStores.length ? (
             <div className="store-deck-stage" aria-label="Featured campus shops">

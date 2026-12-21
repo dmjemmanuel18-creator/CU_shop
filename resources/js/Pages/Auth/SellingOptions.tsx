@@ -52,12 +52,12 @@ export default function SellingOptions({
               <div className="signup-choice-list" aria-label="Choose how to start selling">
                 <button className="signup-choice-card" type="button" onClick={() => choose('with_shop')} disabled={processing !== null}>
                   <span className="signup-choice-icon"><Icon name="store" size={19} /></span>
-                  <span><b>{processing === 'with_shop' ? 'Opening shop setup…' : 'With a shop'}</b><small>Choose Basic (₦2,500/mo) or Pro (₦5,000/mo) to open your storefront.</small></span>
+                  <span><b>{processing === 'with_shop' ? 'Opening shop setup…' : 'With a shop'}</b><small>Basic (₦2,500/mo) or Pro (₦5,000/mo · storefront editor, QR posters, flash sales &amp; pre-orders).</small></span>
                   <Icon name="arrow-right" size={16} />
                 </button>
                 <button className="signup-choice-card" type="button" onClick={() => choose('without_shop')} disabled={processing !== null}>
                   <span className="signup-choice-icon"><Icon name="user" size={19} /></span>
-                  <span><b>{processing === 'without_shop' ? 'Opening direct listings…' : 'Without a shop'}</b><small>Direct Free (up to {directFreeListingLimit} items, {directFreeCommissionPercentage}% split) or Direct Plus (₦{directPlusPrice.toLocaleString('en-NG')}/mo, unlimited items, {directPlusCommissionPercentage}% split &amp; verification).</small></span>
+                  <span><b>{processing === 'without_shop' ? 'Opening direct listings…' : 'Without a shop'}</b><small>Direct Free (up to {directFreeListingLimit} items, {directFreeCommissionPercentage}% split) or Direct Plus (₦{directPlusPrice.toLocaleString('en-NG')}/mo · unlimited, {directPlusCommissionPercentage}% split, QR posters, pre-orders &amp; verification).</small></span>
                   <Icon name="arrow-right" size={16} />
                 </button>
               </div>

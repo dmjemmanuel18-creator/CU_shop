@@ -18,6 +18,7 @@ class PlanBenefit extends Model
         'shop_verification',
         'featured_boost',
         'preorder_listings',
+        'qr_codes',
     ];
 
     protected $fillable = [

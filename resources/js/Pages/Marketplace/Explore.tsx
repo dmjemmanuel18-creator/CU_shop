@@ -4,6 +4,7 @@ import { Link, router } from '@inertiajs/react';
 import CategoryScroller from '../../Components/CategoryScroller';
 import Icon from '../../Components/Icon';
 import ProductCard from '../../Components/ProductCard';
+import RecentlyViewedStrip from '../../Components/RecentlyViewedStrip';
 import ShopArtwork from '../../Components/ShopArtwork';
 import SiteLayout from '../../Components/SiteLayout';
 import type { ProductPreview, StorePreview } from '../../types';
@@ -11,6 +12,7 @@ import type { ProductPreview, StorePreview } from '../../types';
 interface ExploreProps {
   stores: StorePreview[];
   products: ProductPreview[];
+  trendingProducts?: ProductPreview[];
   categories: string[];
   campusZones?: string[];
   categoryImages: Record<string, string>;
@@ -26,7 +28,7 @@ function exploreHref(search: string, category: string): string {
   return `/explore${params.size ? `?${params.toString()}` : ''}`;
 }
 
-export default function Explore({ stores, products, categories, campusZones = [], categoryImages, search, selectedCategory, filters }: ExploreProps) {
+export default function Explore({ stores, products, trendingProducts = [], categories, campusZones = [], categoryImages, search, selectedCategory, filters }: ExploreProps) {
   const [query, setQuery] = useState(search);
   const [hall, setHall] = useState(filters?.hall ?? '');
   const [sort, setSort] = useState(filters?.sort ?? 'featured');
@@ -109,6 +111,28 @@ export default function Explore({ stores, products, categories, campusZones = []
         </>}
 
         <div className="catalog-products-page explore-products-catalog">
+          {!search && !selectedCategory && trendingProducts.length > 0 && (
+            <section className="campus-rail-section" aria-label="Trending on campus">
+              <div className="market-section-heading">
+                <div>
+                  <span className="eyebrow">POPULAR RIGHT NOW</span>
+                  <h2>Trending on campus</h2>
+                </div>
+                <Link className="text-link text-link-icon" href="/stores">
+                  <span>All products</span>
+                  <Icon name="arrow-right" size={14} />
+                </Link>
+              </div>
+              <div className="campus-product-rail">
+                {trendingProducts.map((product, index) => (
+                  <div className="campus-product-rail-item" key={`ex-trend-${product.id}`}>
+                    <ProductCard product={product} index={index} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {!search && !selectedCategory && <RecentlyViewedStrip />}
           <div className="market-section-heading market-products-heading"><div><span className="eyebrow">GOOD THINGS, CLOSE BY</span><h2>{search ? 'Matching finds' : 'Fresh from campus'}</h2></div><Link className="text-link text-link-icon" href="/stores" onClick={(event) => transitionPage(event, '/stores')} aria-disabled={Boolean(pendingPage)}><span>All products</span><Icon name="arrow-right" size={15} /></Link></div>
           <CategoryScroller
             categories={categories}

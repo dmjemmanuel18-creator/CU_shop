@@ -67,8 +67,8 @@ class PlanBenefitService
             ],
             [
                 'key' => 'promo_tags',
-                'name' => 'Product promo tags',
-                'description' => 'Highlight products with custom promo badges like "New" or "Limited offer".',
+                'name' => 'Promo tags & scheduled flash sales',
+                'description' => 'Highlight products with custom promo badges, sale prices, and start/end dates that auto-expire.',
                 'value_type' => 'boolean',
                 'free_value' => 'false',
                 'paid_value' => 'true',
@@ -251,7 +251,7 @@ class PlanBenefitService
 
         $this->ensureDefaultsSeeded();
 
-        return collect($this->allBenefits())
+        $bullets = collect($this->allBenefits())
             ->filter(fn (PlanBenefit $benefit) => (bool) $benefit->is_active)
             ->map(function (PlanBenefit $benefit) use ($tier): ?string {
                 $raw = $tier === 'paid' ? $benefit->paid_value : $benefit->free_value;
@@ -265,13 +265,15 @@ class PlanBenefitService
 
                 if ($benefit->value_type === 'boolean') {
                     if ($this->toBool((string) $raw)) {
-                        return $benefit->name;
+                        return $benefit->key === 'promo_tags'
+                            ? 'Promo tags & scheduled flash sales'
+                            : $benefit->name;
                     }
 
                     if ($tier !== 'paid') {
                         return match ($benefit->key) {
                             'storefront_editor' => 'Standard storefront appearance (logo & accent color)',
-                            'promo_tags' => 'Standard product cards (no promo tags)',
+                            'promo_tags' => 'Standard product cards (promo tags & flash sales on Pro)',
                             'shop_verification' => 'Standard seller profile (verified badge on Pro)',
                             'featured_boost' => 'Standard search & category placement',
                             'preorder_listings' => 'Standard in-stock listings (pre-orders on Pro)',
@@ -304,6 +306,13 @@ class PlanBenefitService
             ->filter()
             ->values()
             ->all();
+
+        $bullets[] = $tier === 'paid'
+            ? 'Bulk CSV product import & export'
+            : 'CSV product export & import (up to listing limit)';
+        $bullets[] = 'Earn 50% off your next subscription with referrals';
+
+        return $bullets;
     }
 
     /**
@@ -322,6 +331,8 @@ class PlanBenefitService
                 'Verified Campus Seller badge (@stu.cu.edu.ng or CU ID)',
                 'Pre-order listings with release dates',
                 'Shareable QR code posters for every listing',
+                'Public direct seller profile page (/sellers/your-name)',
+                'Earn 50% off your next subscription with referrals',
                 'Commission-free contact checkout (WhatsApp / phone)',
                 'Direct Paystack card & bank transfer payouts',
             ];
@@ -333,6 +344,8 @@ class PlanBenefitService
             'Standard seller profile (verified badge on Plus)',
             'Standard in-stock listings (pre-orders on Plus)',
             'Shareable listing links (QR code posters on Plus)',
+            'Public direct seller profile page (/sellers/your-name)',
+            'Earn a commission-free week with referrals',
             'Commission-free contact checkout (WhatsApp / phone)',
             'No monthly fee — upgrade to Direct Plus or a shop anytime',
         ];

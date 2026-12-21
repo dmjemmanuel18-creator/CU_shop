@@ -590,11 +590,15 @@ class SellerPlanController extends Controller
 
     private function validSubscriptionTransaction(array $transaction, User $user, string $reference, string $tier): bool
     {
-        $expectedAmount = match ($tier) {
+        $baseAmount = match ($tier) {
             'direct_plus' => (int) config('paystack.direct_plus_plan_price', 3000) * 100,
             'basic' => (int) config('paystack.basic_plan_price', 2500) * 100,
             default => (int) config('paystack.pro_plan_price', 5000) * 100,
         };
+        $discountPercent = max(0, min(90, (int) ($user->next_subscription_discount_percent ?? data_get($transaction, 'metadata.subscription_discount_percent', 0))));
+        $expectedAmount = $discountPercent > 0
+            ? max(10000, (int) round($baseAmount * (100 - $discountPercent) / 100))
+            : $baseAmount;
         $configuredPlanCode = match ($tier) {
             'direct_plus' => (string) config('paystack.direct_plus_plan_code'),
             'basic' => (string) config('paystack.basic_plan_code'),

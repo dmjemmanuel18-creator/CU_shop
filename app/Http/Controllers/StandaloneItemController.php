@@ -82,6 +82,8 @@ class StandaloneItemController extends Controller
         $seller = $product->resolveSeller();
         abort_unless($seller !== null, 404);
 
+        $product->recordView($request);
+
         $currentUser = $request->user();
         $excludedStoreIds = $currentUser ? $currentUser->ownedOrManagedStoreIds() : [];
 
@@ -650,6 +652,7 @@ class StandaloneItemController extends Controller
     {
         return [
             'isStandalone' => true,
+            'sellerProfileSlug' => $seller->ensureSellerSlug(),
             'productSlug' => $checkoutProduct?->slug,
             'logoUrl' => null,
             'storefrontChrome' => [

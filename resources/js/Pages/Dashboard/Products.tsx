@@ -12,8 +12,8 @@ import type { PaginatedData } from '../../types';
 type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
 type SpecificationDraft = { label: string; value: string };
 type GalleryImage = { id: number; url: string; isPrimary: boolean };
-type Product = { id: number; name: string; slug: string; description: string | null; specifications?: SpecificationDraft[]; usefulInfo?: string | null; subcategory: string | null; promoTag: string | null; price: number; stock: number; lowStockThreshold?: number; moderationStatus?: string; imageUrl: string | null; images?: GalleryImage[]; isService?: boolean; serviceDurationMinutes?: number | null; requiresBookingSlot?: boolean; isPreorder?: boolean; preorderDate?: string | null; active: boolean; variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[] };
-type ProductData = { name: string; description: string; specifications: SpecificationDraft[]; useful_info: string; subcategory: string; promo_tag: string; price: string; stock: string; low_stock_threshold: string; is_active: boolean; is_service: boolean; service_duration_minutes: string; requires_booking_slot: boolean; is_preorder: boolean; preorder_date: string; image: File | null; images: File[]; remove_image_ids: number[]; primary_image_id: number | null; variants: VariantDraft[]; listing_limit?: string };
+type Product = { id: number; name: string; slug: string; description: string | null; specifications?: SpecificationDraft[]; usefulInfo?: string | null; subcategory: string | null; promoTag: string | null; promoPrice?: number | null; promoStartsAt?: string | null; promoEndsAt?: string | null; price: number; stock: number; lowStockThreshold?: number; moderationStatus?: string; imageUrl: string | null; images?: GalleryImage[]; isService?: boolean; serviceDurationMinutes?: number | null; requiresBookingSlot?: boolean; isPreorder?: boolean; preorderDate?: string | null; active: boolean; variants?: { id: number; name: string; size: string | null; color: string | null; price: number | null; stock: number; lowStockThreshold: number }[] };
+type ProductData = { name: string; description: string; specifications: SpecificationDraft[]; useful_info: string; subcategory: string; promo_tag: string; promo_price: string; promo_starts_at: string; promo_ends_at: string; price: string; stock: string; low_stock_threshold: string; is_active: boolean; is_service: boolean; service_duration_minutes: string; requires_booking_slot: boolean; is_preorder: boolean; preorder_date: string; image: File | null; images: File[]; remove_image_ids: number[]; primary_image_id: number | null; variants: VariantDraft[]; listing_limit?: string };
 type Props = {
   activeStore: ActiveAdminStore;
   stores: AdminStore[];
@@ -30,15 +30,17 @@ type Props = {
   canUseQrCodes?: boolean;
 };
 
-const initialData = (): ProductData => ({ name: '', description: '', specifications: [], useful_info: '', subcategory: '', promo_tag: '', price: '', stock: '1', low_stock_threshold: '5', is_active: true, is_service: false, service_duration_minutes: '60', requires_booking_slot: true, is_preorder: false, preorder_date: '', image: null, images: [], remove_image_ids: [], primary_image_id: null, variants: [] });
+const initialData = (): ProductData => ({ name: '', description: '', specifications: [], useful_info: '', subcategory: '', promo_tag: '', promo_price: '', promo_starts_at: '', promo_ends_at: '', price: '', stock: '1', low_stock_threshold: '5', is_active: true, is_service: false, service_duration_minutes: '60', requires_booking_slot: true, is_preorder: false, preorder_date: '', image: null, images: [], remove_image_ids: [], primary_image_id: null, variants: [] });
 
 export default function Products({ activeStore, stores, products, search, statusFilter, subcategoryFilter, stats, subcategories, billingTier, listingLimit, canUsePromoTags, canUsePreorder, canUseQrCodes }: Props) {
   const qrEnabled = canUseQrCodes ?? billingTier === 'paid';
   const [modalOpen, setModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [qrProduct, setQrProduct] = useState<Product | null>(null);
   const [query, setQuery] = useState(search);
   const form = useForm<ProductData>(initialData());
+  const importForm = useForm<{ csv_file: File | null }>({ csv_file: null });
 
   function navigateFilters(next: { q?: string; status?: string; subcategory?: string }) {
     router.get('/seller-admin/products', {
@@ -63,6 +65,9 @@ export default function Products({ activeStore, stores, products, search, status
       useful_info: product.usefulInfo ?? '',
       subcategory: product.subcategory ?? '',
       promo_tag: product.promoTag ?? '',
+      promo_price: product.promoPrice !== null && product.promoPrice !== undefined ? String(product.promoPrice) : '',
+      promo_starts_at: product.promoStartsAt ?? '',
+      promo_ends_at: product.promoEndsAt ?? '',
       price: String(product.price),
       stock: String(product.stock),
       low_stock_threshold: String(product.lowStockThreshold ?? 5),
@@ -109,6 +114,12 @@ export default function Products({ activeStore, stores, products, search, status
     activeStore={activeStore}
     actions={
       <div className="platform-inline-actions">
+        <a className="admin-button admin-button--outline" href={`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/export.csv`}>
+          Export CSV
+        </a>
+        <button type="button" className="admin-button admin-button--outline" onClick={() => { importForm.reset(); importForm.clearErrors(); setImportModalOpen(true); }}>
+          Import CSV
+        </button>
         <Link className="admin-button admin-button--outline" href={`/seller-admin/qr-codes?store=${encodeURIComponent(activeStore.slug)}`}>
           <Icon name="qr-code" size={16} />QR codes
         </Link>
@@ -185,7 +196,14 @@ export default function Products({ activeStore, stores, products, search, status
         <label className="admin-field">Quantity in stock<input type="number" min="0" step="1" value={form.data.stock} onChange={(event) => form.setData('stock', event.target.value)} required />{form.errors.stock && <small className="admin-field-error">{form.errors.stock}</small>}</label>
         <label className="admin-field">Low-stock alert threshold<input type="number" min="0" step="1" value={form.data.low_stock_threshold} onChange={(event) => form.setData('low_stock_threshold', event.target.value)} /></label>
         {subcategories.length > 0 && <label className="admin-field">Category<select value={form.data.subcategory} onChange={(event) => form.setData('subcategory', event.target.value)}><option value="">Uncategorized</option>{subcategories.map((category) => <option key={category}>{category}</option>)}</select>{form.errors.subcategory && <small className="admin-field-error">{form.errors.subcategory}</small>}</label>}
-        {(canUsePromoTags ?? billingTier === 'paid') && <label className="admin-field admin-field--wide">Promo tag (optional)<input value={form.data.promo_tag} onChange={(event) => form.setData('promo_tag', event.target.value)} maxLength={40} placeholder="e.g. New, Limited offer" />{form.errors.promo_tag && <small className="admin-field-error">{form.errors.promo_tag}</small>}</label>}
+        {(canUsePromoTags ?? billingTier === 'paid') && (
+          <>
+            <label className="admin-field">Promo tag (optional)<input value={form.data.promo_tag} onChange={(event) => form.setData('promo_tag', event.target.value)} maxLength={40} placeholder="e.g. Flash Sale, New" />{form.errors.promo_tag && <small className="admin-field-error">{form.errors.promo_tag}</small>}</label>
+            <label className="admin-field">Flash sale price (₦, optional)<input type="number" min="0.01" step="0.01" value={form.data.promo_price} onChange={(event) => form.setData('promo_price', event.target.value)} placeholder="Must be below regular price" />{form.errors.promo_price && <small className="admin-field-error">{form.errors.promo_price}</small>}</label>
+            <label className="admin-field">Promo starts (optional)<input type="datetime-local" value={form.data.promo_starts_at} onChange={(event) => form.setData('promo_starts_at', event.target.value)} />{form.errors.promo_starts_at && <small className="admin-field-error">{form.errors.promo_starts_at}</small>}</label>
+            <label className="admin-field">Promo ends (auto-clears)<input type="datetime-local" value={form.data.promo_ends_at} onChange={(event) => form.setData('promo_ends_at', event.target.value)} />{form.errors.promo_ends_at && <small className="admin-field-error">{form.errors.promo_ends_at}</small>}</label>
+          </>
+        )}
         <div className="admin-field admin-field--wide">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
             <span>Variants (optional — sizes / colours)</span>
@@ -249,6 +267,58 @@ export default function Products({ activeStore, stores, products, search, status
         )}
         <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={form.data.is_active} onChange={(event) => form.setData('is_active', event.target.checked)} /><span><strong>Show this product in my store</strong><small>You can pause it later without deleting the listing.</small></span></label>
         <div className="admin-form-actions admin-field--wide"><button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button><button type="submit" className="admin-button admin-button--primary" disabled={form.processing}>{form.processing ? 'Saving…' : editing ? 'Save changes' : 'Add product'}</button></div>
+      </form>
+    </AccessibleDialog>
+
+    <AccessibleDialog
+      open={importModalOpen}
+      onClose={() => setImportModalOpen(false)}
+      ariaLabel="Import products from CSV"
+    >
+      <div className="admin-dialog-heading">
+        <div>
+          <span className="admin-eyebrow">BULK CATALOG IMPORT</span>
+          <h2>Import products via CSV</h2>
+        </div>
+        <button type="button" className="admin-dialog-close" onClick={() => setImportModalOpen(false)} aria-label="Close">×</button>
+      </div>
+      <p style={{ marginTop: 0, fontSize: 13.5, color: '#55665d' }}>
+        Upload a CSV file to create new products or update existing ones (matched by <code>slug</code>). Required columns: <code>name</code>, <code>price</code>.
+      </p>
+      <p style={{ marginTop: 0 }}>
+        <a className="text-link" href={`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/template.csv`}>
+          Download sample CSV template ↗
+        </a>
+      </p>
+      <form
+        className="admin-form-grid"
+        onSubmit={(e) => {
+          e.preventDefault();
+          importForm.post(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/import-csv`, {
+            forceFormData: true,
+            onSuccess: () => {
+              setImportModalOpen(false);
+              importForm.reset();
+            },
+          });
+        }}
+      >
+        <label className="admin-field admin-field--wide">
+          CSV file (max 2MB, up to 500 rows)
+          <input
+            type="file"
+            accept=".csv,text/csv,text/plain"
+            required
+            onChange={(e) => importForm.setData('csv_file', e.target.files?.[0] ?? null)}
+          />
+          {importForm.errors.csv_file && <small className="admin-field-error">{importForm.errors.csv_file}</small>}
+        </label>
+        <div className="admin-form-actions admin-field--wide">
+          <button type="button" className="admin-button admin-button--outline" onClick={() => setImportModalOpen(false)}>Cancel</button>
+          <button type="submit" className="admin-button admin-button--primary" disabled={importForm.processing || !importForm.data.csv_file}>
+            {importForm.processing ? 'Importing…' : 'Upload & import'}
+          </button>
+        </div>
       </form>
     </AccessibleDialog>
 
