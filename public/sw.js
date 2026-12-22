@@ -1,11 +1,11 @@
-const CACHE_NAME = 'campus-store-static-v2';
+const CACHE_NAME = 'campus-store-static-v3';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
   '/images/campus-store-logo.png',
   '/images/campus-store-favicon.png',
-  '/images/pwa-icon-192.png?v=2',
-  '/images/pwa-icon-512.png?v=2',
+  '/images/pwa-icon-192.png?v=3',
+  '/images/pwa-icon-512.png?v=3',
 ];
 
 self.addEventListener('install', (event) => {

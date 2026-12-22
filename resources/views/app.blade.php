@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#087451">
     <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="apple-touch-icon" sizes="192x192" href="/images/pwa-icon-192.png?v=2">
+    <link rel="apple-touch-icon" sizes="192x192" href="/images/pwa-icon-192.png?v=3">
     <link rel="icon" type="image/png" sizes="128x128" href="/images/campus-store-favicon.png">
     @isset($socialMeta)
         <title data-inertia="">{{ $socialMeta['title'] }}</title>

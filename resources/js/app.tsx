@@ -1,6 +1,7 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import GlobalSelectMenu from './Components/GlobalSelectMenu';
+import PwaBackButton from './Components/PwaBackButton';
 
 createInertiaApp({
   title: (title) => (title ? `${title} - Campus Store` : 'Campus Store - Campus Marketplace'),
@@ -13,6 +14,13 @@ if (typeof document !== 'undefined' && !document.getElementById('cu-select-menu-
   selectMenuMount.id = 'cu-select-menu-root';
   document.body.appendChild(selectMenuMount);
   createRoot(selectMenuMount).render(<GlobalSelectMenu />);
+}
+
+if (typeof document !== 'undefined' && !document.getElementById('cu-pwa-back-root')) {
+  const pwaBackMount = document.createElement('div');
+  pwaBackMount.id = 'cu-pwa-back-root';
+  document.body.appendChild(pwaBackMount);
+  createRoot(pwaBackMount).render(<PwaBackButton />);
 }
 
 if (
