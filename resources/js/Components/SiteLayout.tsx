@@ -5,6 +5,7 @@ import type { SharedProps } from '../types';
 import Icon from './Icon';
 import NotificationBell from './NotificationBell';
 import FooterSiteReview from './FooterSiteReview';
+import InstallAppButton from './InstallAppButton';
 import TestModeBanner from './TestModeBanner';
 import { useCampusCart } from '../lib/cart';
 import { elementCss, type ElementAppearance } from '../lib/storefrontElements';
@@ -485,6 +486,9 @@ export default function SiteLayout({ title, headerVariant, children, description
                 <Link className="button button-dark" href="/register" onClick={() => setMobileNavOpen(false)}>Sign up <span aria-hidden="true">↗</span></Link>
               </div>
             )}
+            <div className="nav-mobile-install">
+              <InstallAppButton variant="drawer" onAction={() => setMobileNavOpen(false)} />
+            </div>
           </nav>
         </>
       )}
@@ -703,6 +707,7 @@ export default function SiteLayout({ title, headerVariant, children, description
                 <span>Made for campus life at Covenant University, Ota, Ogun State.</span>
               </p>
               <div className="footer-trust-pills">
+                <InstallAppButton variant="footer" />
                 <span><Icon name="lock" size={12} /> Paystack Secured</span>
                 <span><Icon name="shield-check" size={12} /> Verified Campus Shops</span>
               </div>
