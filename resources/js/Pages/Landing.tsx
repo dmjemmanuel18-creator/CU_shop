@@ -1,5 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
-import type { MouseEvent } from 'react';
+import { Link, usePage } from '@inertiajs/react';
 import Icon from '../Components/Icon';
 import ProductArt from '../Components/ProductArt';
 import ProductCard from '../Components/ProductCard';
@@ -18,16 +17,8 @@ interface LandingProps {
 export default function Landing({ featuredStores, featuredProducts, trendingProducts = [] }: LandingProps) {
   const { auth } = usePage<SharedProps>().props;
   const user = auth.user;
-  const ownShopHref = user?.storeSlug ? storeHref(user.storeSlug) : null;
-  const startSellingHref = !user ? '/register' : ownShopHref ?? '/selling-options';
-  const openShopHref = !user ? '/register' : ownShopHref ?? '/stores/create';
-
-  function openShop(event: MouseEvent<Element>) {
-    if (user && !ownShopHref) {
-      event.preventDefault();
-      router.post('/selling-options', { choice: 'with_shop' });
-    }
-  }
+  const isSeller = user?.role === 'vendor';
+  const startSellingHref = !user ? '/register' : '/seller-plan';
 
   return (
     <SiteLayout title="Your campus, one marketplace" headerVariant="home">
@@ -39,7 +30,9 @@ export default function Landing({ featuredStores, featuredProducts, trendingProd
             <p className="hero-intro">Find the good stuff students make and sell. Shop campus businesses, discover individual finds, or open a store of your own.</p>
             <div className="hero-actions">
               <Link className="button button-dark" href="/explore"><Icon name="cart" size={17} />Explore marketplace</Link>
-              <Link className="button button-outline" href={startSellingHref}><Icon name="store" size={16} />{ownShopHref ? 'Go to your shop' : 'Start selling'}</Link>
+              {!isSeller && (
+                <Link className="button button-outline" href={startSellingHref}><Icon name="store" size={16} />Start selling</Link>
+              )}
             </div>
           </div>
 
@@ -129,7 +122,7 @@ export default function Landing({ featuredStores, featuredProducts, trendingProd
               <p className="deck-hint"><span aria-hidden="true">✳</span> Hover over a card to peek inside</p>
             </div>
           ) : (
-            <div className="empty-stores"><div className="empty-sparkle"><Icon name="store" size={24} /></div><h3>Your next favourite shop could be here.</h3><p>We’re getting campus sellers set up. Be one of the first to open a shop.</p><Link className="text-link text-link-icon" href={startSellingHref}><Icon name="store" size={14} />{ownShopHref ? 'Go to your shop' : 'Start selling'}</Link></div>
+            <div className="empty-stores"><div className="empty-sparkle"><Icon name="store" size={24} /></div><h3>Your next favourite shop could be here.</h3><p>We’re getting campus sellers set up. Be one of the first to open a shop.</p>{!isSeller && <Link className="text-link text-link-icon" href={startSellingHref}><Icon name="store" size={14} />Start selling</Link>}</div>
           )}
         </div>
       </section>
@@ -146,7 +139,9 @@ export default function Landing({ featuredStores, featuredProducts, trendingProd
         </div>
       </section>
 
-      <section className="seller-cta"><div className="section-shell seller-cta-inner"><div><span className="eyebrow">HAVE SOMETHING TO SELL?</span><h2>Make room for your idea.</h2><p>Set up a storefront and let the CU community find you.</p></div><Link className="button button-dark" href={openShopHref} onClick={openShop}><Icon name="store" size={16} />{ownShopHref ? 'Go to your shop' : 'Open your shop'}</Link></div></section>
+      {!isSeller && (
+        <section className="seller-cta"><div className="section-shell seller-cta-inner"><div><span className="eyebrow">HAVE SOMETHING TO SELL?</span><h2>Make room for your idea.</h2><p>Set up a storefront and let the CU community find you.</p></div><Link className="button button-dark" href={startSellingHref}><Icon name="store" size={16} />Open your shop</Link></div></section>
+      )}
     </SiteLayout>
   );
 }

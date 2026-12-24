@@ -22,7 +22,7 @@ class SellerPlanController extends Controller
     public function show(Request $request)
     {
         $user = $request->user();
-        abort_unless($user->role === 'vendor', 403);
+        abort_unless(in_array($user->role, ['vendor', 'customer'], true), 403);
 
         $source = $this->resolveSource($request, $user);
         $mode = $this->resolveMode($request, $source);
@@ -111,13 +111,17 @@ class SellerPlanController extends Controller
     public function choose(Request $request, PaystackService $paystack): RedirectResponse|Response
     {
         $user = $request->user();
-        abort_unless($user->role === 'vendor', 403);
+        abort_unless(in_array($user->role, ['vendor', 'customer'], true), 403);
 
         $validated = $request->validate([
             'tier' => ['required', Rule::in(['basic', 'pro', 'none', 'direct_free', 'direct_plus'])],
             'source' => ['nullable', Rule::in(['signup', 'seller-admin', 'sell'])],
             'store_slug' => ['nullable', 'string', 'max:60'],
         ]);
+
+        if ($user->role === 'customer' && $validated['tier'] !== 'none') {
+            $user->forceFill(['role' => 'vendor'])->save();
+        }
         $tier = $validated['tier'];
         $source = $validated['source'] ?? $this->resolveSource($request, $user);
         $storeSlug = filled($validated['store_slug'] ?? null)

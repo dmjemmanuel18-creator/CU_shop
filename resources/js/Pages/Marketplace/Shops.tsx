@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import CategoryScroller from '../../Components/CategoryScroller';
 import Icon from '../../Components/Icon';
 import ShopArtwork from '../../Components/ShopArtwork';
 import SiteLayout from '../../Components/SiteLayout';
-import type { StorePreview } from '../../types';
+import type { SharedProps, StorePreview } from '../../types';
 
 interface ShopsProps {
   shops: StorePreview[];
@@ -37,6 +37,9 @@ function shopsHref(search: string, category: string): string {
 }
 
 export default function Shops({ shops, pagination, categories, campusZones = [], categoryImages, search, selectedCategory, filters }: ShopsProps) {
+  const { auth } = usePage<SharedProps>().props;
+  const isSeller = auth.user?.role === 'vendor';
+  const startSellingHref = auth.user ? '/seller-plan' : '/register';
   const [query, setQuery] = useState(search);
   const [hall, setHall] = useState(filters?.hall ?? '');
   const [minRating, setMinRating] = useState(filters?.min_rating ?? '');
@@ -171,7 +174,9 @@ export default function Shops({ shops, pagination, categories, campusZones = [],
           </nav>
         )}
 
-        <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a Campus Store storefront and let campus find you.</p></div><Link className="button button-dark" href="/register"><Icon name="store" size={15} />Start selling</Link></div>
+        {!isSeller && (
+          <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a Campus Store storefront and let campus find you.</p></div><Link className="button button-dark" href={startSellingHref}><Icon name="store" size={15} />Start selling</Link></div>
+        )}
       </section>
       </div>
     </SiteLayout>

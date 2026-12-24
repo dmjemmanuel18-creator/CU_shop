@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import type { AnimationEvent, FormEvent, MouseEvent } from 'react';
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import CategoryScroller from '../../Components/CategoryScroller';
 import Icon from '../../Components/Icon';
 import ProductCard from '../../Components/ProductCard';
 import RecentlyViewedStrip from '../../Components/RecentlyViewedStrip';
 import ShopArtwork from '../../Components/ShopArtwork';
 import SiteLayout from '../../Components/SiteLayout';
-import type { ProductPreview, StorePreview } from '../../types';
+import type { ProductPreview, SharedProps, StorePreview } from '../../types';
 
 interface ExploreProps {
   stores: StorePreview[];
@@ -29,6 +29,9 @@ function exploreHref(search: string, category: string): string {
 }
 
 export default function Explore({ stores, products, trendingProducts = [], categories, campusZones = [], categoryImages, search, selectedCategory, filters }: ExploreProps) {
+  const { auth } = usePage<SharedProps>().props;
+  const isSeller = auth.user?.role === 'vendor';
+  const startSellingHref = auth.user ? '/seller-plan' : '/register';
   const [query, setQuery] = useState(search);
   const [hall, setHall] = useState(filters?.hall ?? '');
   const [sort, setSort] = useState(filters?.sort ?? 'featured');
@@ -163,7 +166,9 @@ export default function Explore({ stores, products, trendingProducts = [], categ
           )}
         </div>
 
-        <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a Campus Store storefront and let campus find you.</p></div><Link className="button button-dark" href="/register"><Icon name="store" size={15} />Start selling</Link></div>
+        {!isSeller && (
+          <div className="market-seller-banner"><div><span className="eyebrow">YOUR IDEA BELONGS HERE</span><h2>Have a shop of your own?</h2><p>Open a Campus Store storefront and let campus find you.</p></div><Link className="button button-dark" href={startSellingHref}><Icon name="store" size={15} />Start selling</Link></div>
+        )}
       </section>
       </div>
     </SiteLayout>
