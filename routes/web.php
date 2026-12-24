@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AdminCommerceController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminEngagementController;
 use App\Http\Controllers\Admin\AdminFinanceController;
+use App\Http\Controllers\Admin\AdminFreeTrialController;
 use App\Http\Controllers\Admin\AdminModerationController;
 use App\Http\Controllers\Admin\AdminOperationsController;
 use App\Http\Controllers\Admin\AdminPlanBenefitController;
@@ -124,6 +125,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/seller-plan', [SellerPlanController::class, 'show'])->name('seller-plan.show');
     Route::post('/seller-plan', [SellerPlanController::class, 'choose'])->name('seller-plan.choose');
+    Route::post('/seller-plan/claim-trial', [SellerPlanController::class, 'claimTrial'])->name('seller-plan.claim-trial');
 
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -348,6 +350,13 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::delete('/site-feedback/{siteReview}', [AdminSiteFeedbackController::class, 'destroy'])->name('site-feedback.destroy');
         Route::get('/referrals', [AdminReferralController::class, 'index'])->name('referrals');
         Route::post('/referrals/{referral}/reward', [AdminReferralController::class, 'grantReward'])->name('referrals.reward');
+        Route::get('/free-trials', [AdminFreeTrialController::class, 'index'])->name('free-trials');
+        Route::post('/free-trials', [AdminFreeTrialController::class, 'store'])->name('free-trials.store');
+        Route::put('/free-trials/{freeTrial}', [AdminFreeTrialController::class, 'update'])->name('free-trials.update');
+        Route::post('/free-trials/{freeTrial}/extend', [AdminFreeTrialController::class, 'extend'])->name('free-trials.extend');
+        Route::post('/free-trials/{freeTrial}/status', [AdminFreeTrialController::class, 'updateStatus'])->name('free-trials.status');
+        Route::delete('/free-trials/{freeTrial}', [AdminFreeTrialController::class, 'destroy'])->name('free-trials.destroy');
+        Route::post('/free-trial-redemptions/{redemption}/revoke', [AdminFreeTrialController::class, 'revokeRedemption'])->name('free-trial-redemptions.revoke');
         Route::post('/user-notifications', [AdminEngagementController::class, 'storeNotification'])->name('user-notifications.store');
         Route::put('/user-notifications/{notification}', [AdminEngagementController::class, 'updateNotification'])->name('user-notifications.update');
         Route::delete('/user-notifications/{notification}', [AdminEngagementController::class, 'destroyNotification'])->name('user-notifications.destroy');

@@ -16,7 +16,7 @@ export type AdminBadges = {
 
 type Props = PropsWithChildren<{
   title: string;
-  active: 'overview' | 'users' | 'stores' | 'verifications' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'coupons' | 'bookings' | 'categories' | 'engagement' | 'site-feedback' | 'referrals' | 'operations' | 'benefits' | 'audit' | 'security';
+  active: 'overview' | 'users' | 'stores' | 'verifications' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'coupons' | 'bookings' | 'categories' | 'engagement' | 'site-feedback' | 'referrals' | 'free-trials' | 'operations' | 'benefits' | 'audit' | 'security';
   badges: AdminBadges;
 }>;
 
@@ -126,6 +126,7 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
     { key: 'engagement', label: 'Notifications & activity', href: '/admin/engagement', icon: 'shopping-bag' as const, badge: 0 },
     { key: 'site-feedback', label: 'Site feedback', href: '/admin/site-feedback', icon: 'sparkles' as const, badge: 0 },
     { key: 'referrals', label: 'Referrals', href: '/admin/referrals', icon: 'user-plus' as const, badge: 0 },
+    { key: 'free-trials', label: 'Free trials', href: '/admin/free-trials', icon: 'clock' as const, badge: 0 },
     { key: 'operations', label: 'Subscriptions & mail', href: '/admin/operations', icon: 'message' as const, badge: badges.failedNotifications },
     { key: 'benefits', label: 'Plan benefits', href: '/admin/benefits', icon: 'settings' as const, badge: 0 },
     { key: 'security', label: 'Security & 2FA', href: '/admin/security', icon: 'lock' as const, badge: 0 },

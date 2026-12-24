@@ -5295,6 +5295,342 @@ details[open] > :not(summary) {
     }
 }
 
+/* 37. Admin Free Trials & SellerPlan Trial Offers */
+.trial-header-row {
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.trial-header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.trial-view-tabs {
+    display: inline-flex;
+    gap: 6px;
+    padding: 4px;
+    margin: 4px 0 18px;
+    border-radius: 12px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.trial-view-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.trial-view-tabs button.is-active {
+    background: #ffffff;
+    color: #065f46;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.trial-tag--scheduled {
+    background: #eff6ff !important;
+    color: #1d4ed8 !important;
+    border: 1px solid #bfdbfe !important;
+}
+
+.trial-plan-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.trial-plan-badge--basic {
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+
+.trial-plan-badge--pro {
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+}
+
+.trial-plan-badge--direct {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+}
+
+.trial-desc-line {
+    display: block;
+    color: #64748b;
+    margin-top: 2px;
+    max-width: 340px;
+}
+
+.trial-usage-cell {
+    display: grid;
+    gap: 2px;
+    min-width: 110px;
+}
+
+.trial-progress {
+    height: 6px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+    margin-top: 4px;
+}
+
+.trial-progress span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: #059669;
+    transition: width 0.25s ease;
+}
+
+.trial-days-left {
+    color: #065f46 !important;
+    font-weight: 700;
+}
+
+.trial-btn-danger {
+    background: #fff1f2 !important;
+    color: #be123c !important;
+    border: 1px solid #fecdd3 !important;
+}
+
+.trial-btn-danger:hover {
+    background: #ffe4e6 !important;
+}
+
+.trial-empty-state {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 10px;
+    padding: 40px 20px;
+    border-radius: 16px;
+    border: 1px dashed #cbd5e1;
+    background: #f8fafc;
+    color: #475569;
+}
+
+.trial-empty-state h3 {
+    margin: 0;
+    font-size: 16px;
+    color: #0f172a;
+}
+
+.trial-empty-state p {
+    margin: 0;
+    max-width: 420px;
+    font-size: 13px;
+}
+
+.trial-mode-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.trial-mode-switch button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.trial-mode-switch button.is-active {
+    background: #ecfdf5;
+    border-color: #059669;
+    color: #065f46;
+}
+
+.trial-preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.trial-preset-chips button {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.trial-preset-chips button.is-active {
+    background: #065f46;
+    border-color: #065f46;
+    color: #ffffff;
+}
+
+.trial-checkbox-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+}
+
+.trial-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+}
+
+.trial-form-errors {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #fff1f2;
+    border: 1px solid #fecdd3;
+    color: #9f1239;
+    font-size: 13px;
+}
+
+.trial-form-errors p {
+    margin: 2px 0;
+}
+
+.seller-trial-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    font-size: 13px;
+}
+
+.seller-trial-banner--active {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+}
+
+.seller-trial-banner div {
+    display: grid;
+    gap: 2px;
+}
+
+.seller-trial-offers {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.seller-trial-offer-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid #a7f3d0;
+    background: linear-gradient(135deg, #ecfdf5 0%, #f8fafc 100%);
+}
+
+.seller-trial-offer-card > div {
+    display: grid;
+    gap: 3px;
+}
+
+.seller-trial-offer-card strong {
+    font-size: 14px;
+    color: #0f172a;
+}
+
+.seller-trial-offer-card small {
+    font-size: 12px;
+    color: #475569;
+}
+
+.seller-trial-pill {
+    display: inline-flex;
+    width: fit-content;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #065f46;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.seller-trial-code-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.seller-trial-code-form input {
+    flex: 1 1 210px;
+    min-height: 38px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    font-size: 13px;
+    letter-spacing: 0.03em;
+}
+
+.seller-trial-code-error {
+    flex-basis: 100%;
+    margin: 0;
+    color: #be123c;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+@media (max-width: 640px) {
+    .trial-mode-switch {
+        grid-template-columns: 1fr;
+    }
+
+    .trial-header-actions {
+        width: 100%;
+    }
+
+    .trial-header-actions .admin-button {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
 
 
 

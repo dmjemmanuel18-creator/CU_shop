@@ -466,6 +466,8 @@ class SellerSubscriptionLifecycleService
                 'promo_ends_at' => null,
             ]);
 
+        $trialSummary = app(FreeTrialService::class)->processLifecycle();
+
         return [
             'grace_started' => $graceStarted,
             'shops_locked' => $shopsLocked,
@@ -475,6 +477,7 @@ class SellerSubscriptionLifecycleService
             'direct_verifications_expired' => $directVerificationsExpired,
             'verification_reminders_sent' => $verificationRemindersSent,
             'expired_promos_cleared' => $expiredPromosCleared,
+            ...$trialSummary,
         ];
     }
 

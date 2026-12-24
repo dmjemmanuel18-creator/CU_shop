@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FreeTrial;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\FreeTrialService;
 use App\Services\PaystackService;
 use App\Services\PlanBenefitService;
 use App\Services\SellerSubscriptionLifecycleService;
@@ -103,9 +105,51 @@ class SellerPlanController extends Controller
             'directPlusAvailable' => $paystack->isDirectPlusCheckoutAvailable(),
             'directFreeBenefits' => $benefits->summaryBulletsForDirectTier('free'),
             'directPlusBenefits' => $benefits->summaryBulletsForDirectTier('plus'),
+            'availableTrials' => app(FreeTrialService::class)->availableOffersForUser($user),
+            'activeTrial' => app(FreeTrialService::class)->activeRedemptionForUser($user),
             'source' => $source,
             'storeSlug' => $storeSlug,
         ]);
+    }
+
+    public function claimTrial(Request $request, FreeTrialService $trialService): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless(in_array($user->role, ['vendor', 'customer'], true), 403);
+
+        $validated = $request->validate([
+            'trial_id' => ['nullable', 'integer', 'exists:free_trials,id'],
+            'code' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $trial = null;
+        if (filled($validated['trial_id'] ?? null)) {
+            $trial = FreeTrial::find((int) $validated['trial_id']);
+        } elseif (filled($validated['code'] ?? null)) {
+            $normalizedCode = strtoupper(trim((string) $validated['code']));
+            $trial = FreeTrial::query()->where('code', $normalizedCode)->first();
+            if (! $trial) {
+                return back()->withErrors(['trial_code' => 'That free trial code was not found.']);
+            }
+        } else {
+            return back()->withErrors(['trial_code' => 'Enter a free trial code or select an available offer.']);
+        }
+
+        if (! $trial || ! $trial->isClaimableBy($user)) {
+            return back()->withErrors(['trial_code' => 'This free trial is expired, already claimed, maxed out, or not available for your account.']);
+        }
+
+        $redemption = $trialService->activateForUser($trial, $user);
+
+        if ($trial->plan_key === 'direct_plus') {
+            return redirect()->route('direct-admin.home')
+                ->with('status', "Your {$trial->planLabel()} free trial is active until {$redemption->ends_at->format('M j, Y g:i A')}!");
+        }
+
+        $request->session()->put('shop_setup_available', true);
+
+        return redirect()->route('stores.create')
+            ->with('status', "Your {$trial->planLabel()} free trial is active until {$redemption->ends_at->format('M j, Y g:i A')}! Set up your campus shop.");
     }
 
     public function choose(Request $request, PaystackService $paystack): RedirectResponse|Response

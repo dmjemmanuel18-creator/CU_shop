@@ -1,0 +1,474 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\FreeTrial;
+use App\Models\FreeTrialRedemption;
+use App\Models\User;
+use App\Services\AuditLogger;
+use App\Services\FreeTrialService;
+use App\Support\AdminContext;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class AdminFreeTrialController extends Controller
+{
+    public function index(Request $request, FreeTrialService $trialService): Response
+    {
+        $trialService->processLifecycle();
+
+        $search = trim((string) $request->query('q', ''));
+        $planFilter = trim((string) $request->query('plan', 'all'));
+        $typeFilter = trim((string) $request->query('type', 'all'));
+        $statusFilter = trim((string) $request->query('status', 'all'));
+
+        $query = FreeTrial::query()
+            ->with(['user:id,name,email,role', 'creator:id,name,email'])
+            ->withCount(['redemptions', 'redemptions as active_redemptions_count' => fn ($q) => $q->where('status', 'active')->where('ends_at', '>', now())])
+            ->latest();
+
+        if (in_array($planFilter, FreeTrial::PLAN_KEYS, true)) {
+            $query->where('plan_key', $planFilter);
+        } else {
+            $planFilter = 'all';
+        }
+
+        if (in_array($typeFilter, FreeTrial::TARGET_TYPES, true)) {
+            $query->where('target_type', $typeFilter);
+        } else {
+            $typeFilter = 'all';
+        }
+
+        if (in_array($statusFilter, FreeTrial::STATUSES, true)) {
+            $query->where('status', $statusFilter);
+        } else {
+            $statusFilter = 'all';
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('code', 'like', "%{$search}%")
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"));
+            });
+        }
+
+        $trials = $query
+            ->paginate(20, ['*'], 'trials_page')
+            ->withQueryString()
+            ->through(fn (FreeTrial $trial) => [
+                'id' => (int) $trial->id,
+                'name' => $trial->name,
+                'description' => $trial->description,
+                'planKey' => $trial->plan_key,
+                'planLabel' => $trial->planLabel(),
+                'targetType' => $trial->target_type,
+                'userId' => $trial->user_id ? (int) $trial->user_id : null,
+                'userName' => $trial->user?->name,
+                'userEmail' => $trial->user?->email,
+                'code' => $trial->code,
+                'eligibility' => $trial->eligibility,
+                'durationValue' => (int) $trial->duration_value,
+                'durationUnit' => $trial->duration_unit,
+                'durationLabel' => $trial->durationLabel(),
+                'startsAt' => $trial->starts_at?->toIso8601String(),
+                'startsAtInput' => $trial->starts_at?->format('Y-m-d\TH:i'),
+                'endsAt' => $trial->ends_at?->toIso8601String(),
+                'endsAtInput' => $trial->ends_at?->format('Y-m-d\TH:i'),
+                'maxUses' => $trial->max_uses,
+                'usedCount' => (int) $trial->used_count,
+                'redemptionsCount' => (int) $trial->redemptions_count,
+                'activeRedemptionsCount' => (int) $trial->active_redemptions_count,
+                'status' => $trial->status,
+                'effectiveStatus' => $trial->effectiveStatus(),
+                'autoApplyOnSignup' => (bool) $trial->auto_apply_on_signup,
+                'notifyUser' => (bool) $trial->notify_user,
+                'createdBy' => $trial->creator?->name ?? 'Admin',
+                'createdAt' => $trial->created_at?->toIso8601String(),
+            ]);
+
+        $redemptions = FreeTrialRedemption::query()
+            ->with(['trial:id,name,plan_key,code,target_type', 'user:id,name,email,role'])
+            ->latest('started_at')
+            ->paginate(15, ['*'], 'redemptions_page')
+            ->withQueryString()
+            ->through(fn (FreeTrialRedemption $r) => [
+                'id' => (int) $r->id,
+                'trialId' => (int) $r->free_trial_id,
+                'trialName' => $r->trial?->name ?? 'Deleted trial',
+                'trialCode' => $r->trial?->code,
+                'trialTargetType' => $r->trial?->target_type ?? 'campaign',
+                'userId' => (int) $r->user_id,
+                'userName' => $r->user?->name ?? 'Unknown',
+                'userEmail' => $r->user?->email ?? '',
+                'planKey' => $r->plan_key,
+                'planLabel' => FreeTrial::PLAN_LABELS[$r->plan_key] ?? $r->plan_key,
+                'startedAt' => $r->started_at->toIso8601String(),
+                'endsAt' => $r->ends_at->toIso8601String(),
+                'status' => $r->status,
+                'isActive' => $r->isActive(),
+                'daysRemaining' => $r->ends_at->isFuture()
+                    ? max(1, (int) ceil(now()->diffInSeconds($r->ends_at, false) / 86400))
+                    : 0,
+            ]);
+
+        $userOptions = User::query()
+            ->where('role', '!=', 'admin')
+            ->where('is_suspended', false)
+            ->orderBy('name')
+            ->limit(250)
+            ->get(['id', 'name', 'email', 'role', 'seller_tier', 'direct_tier'])
+            ->map(fn (User $u) => [
+                'id' => (int) $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'role' => $u->role,
+                'sellerTier' => $u->seller_tier ?: 'none',
+                'directTier' => $u->effectiveDirectTier(),
+            ])->values();
+
+        return Inertia::render('Admin/FreeTrials', [
+            'badges' => AdminContext::badges(),
+            'trials' => $trials,
+            'redemptions' => $redemptions,
+            'userOptions' => $userOptions,
+            'stats' => [
+                'total' => FreeTrial::count(),
+                'active' => FreeTrial::where('status', 'active')->count(),
+                'scheduled' => FreeTrial::where('status', 'scheduled')->count(),
+                'paused' => FreeTrial::where('status', 'paused')->count(),
+                'activeRedemptions' => FreeTrialRedemption::where('status', 'active')->where('ends_at', '>', now())->count(),
+                'totalRedemptions' => FreeTrialRedemption::count(),
+            ],
+            'filters' => [
+                'q' => $search,
+                'plan' => $planFilter,
+                'type' => $typeFilter,
+                'status' => $statusFilter,
+            ],
+        ]);
+    }
+
+    public function store(Request $request, FreeTrialService $trialService, AuditLogger $audit): RedirectResponse
+    {
+        if ($request->filled('code')) {
+            $request->merge(['code' => strtoupper(trim((string) $request->input('code')))]);
+        } else {
+            $request->merge(['code' => null]);
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'plan_key' => ['required', Rule::in(FreeTrial::PLAN_KEYS)],
+            'target_type' => ['required', Rule::in(FreeTrial::TARGET_TYPES)],
+            'user_id' => ['nullable', 'required_if:target_type,user', 'integer', 'exists:users,id'],
+            'code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('free_trials', 'code')],
+            'eligibility' => ['nullable', Rule::in(FreeTrial::ELIGIBILITY_OPTIONS)],
+            'duration_value' => ['required', 'integer', 'min:1', 'max:365'],
+            'duration_unit' => ['required', Rule::in(FreeTrial::DURATION_UNITS)],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date'],
+            'max_uses' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'auto_apply_on_signup' => ['sometimes', 'boolean'],
+            'notify_user' => ['sometimes', 'boolean'],
+            'reason' => ['nullable', 'string', 'min:3', 'max:500'],
+        ], [
+            'code.regex' => 'Promo codes may only contain uppercase letters, numbers, hyphens, and underscores.',
+            'user_id.required_if' => 'Select a user account for a direct user trial.',
+        ]);
+
+        $startsAt = filled($validated['starts_at'] ?? null)
+            ? Carbon::parse($validated['starts_at'])
+            : now();
+        $isScheduled = $startsAt->isFuture();
+
+        $endsAt = filled($validated['ends_at'] ?? null)
+            ? Carbon::parse($validated['ends_at'])
+            : ($validated['target_type'] === 'user' ? $this->computeEnd($startsAt, (int) $validated['duration_value'], $validated['duration_unit']) : null);
+
+        if ($endsAt !== null && $endsAt->lessThanOrEqualTo($startsAt)) {
+            throw ValidationException::withMessages([
+                'ends_at' => 'End date/time must be after the start date/time.',
+            ]);
+        }
+
+        $targetUser = null;
+        if ($validated['target_type'] === 'user') {
+            $targetUser = User::findOrFail((int) $validated['user_id']);
+            if ($targetUser->isAdmin()) {
+                throw ValidationException::withMessages([
+                    'user_id' => 'Cannot assign a free trial to an admin account.',
+                ]);
+            }
+        }
+
+        $trial = FreeTrial::create([
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'plan_key' => $validated['plan_key'],
+            'target_type' => $validated['target_type'],
+            'user_id' => $validated['target_type'] === 'user' ? $targetUser?->id : null,
+            'code' => $validated['target_type'] === 'campaign' ? ($validated['code'] ?? null) : null,
+            'eligibility' => $validated['target_type'] === 'campaign' ? ($validated['eligibility'] ?? 'all') : 'all',
+            'duration_value' => (int) $validated['duration_value'],
+            'duration_unit' => $validated['duration_unit'],
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'max_uses' => $validated['target_type'] === 'campaign' ? ($validated['max_uses'] ?? null) : 1,
+            'used_count' => 0,
+            'status' => $isScheduled ? 'scheduled' : 'active',
+            'auto_apply_on_signup' => $validated['target_type'] === 'campaign' && $request->boolean('auto_apply_on_signup'),
+            'notify_user' => $request->boolean('notify_user', true),
+            'created_by' => $request->user()->id,
+        ]);
+
+        if ($targetUser && ! $isScheduled) {
+            $trialService->activateForUser($trial, $targetUser, $startsAt, $endsAt);
+        }
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'free_trial.created',
+            targetType: 'free_trial',
+            targetId: (int) $trial->id,
+            reason: $validated['reason'] ?? "Created {$trial->planLabel()} free trial ({$trial->target_type}).",
+            before: [],
+            after: [
+                'name' => $trial->name,
+                'plan_key' => $trial->plan_key,
+                'target_type' => $trial->target_type,
+                'user_id' => $trial->user_id,
+                'code' => $trial->code,
+                'duration' => $trial->durationLabel(),
+                'starts_at' => $trial->starts_at?->toIso8601String(),
+                'ends_at' => $trial->ends_at?->toIso8601String(),
+                'status' => $trial->status,
+            ],
+            request: $request,
+        );
+
+        $msg = $targetUser
+            ? ($isScheduled
+                ? "Scheduled {$trial->planLabel()} free trial for {$targetUser->email} starting {$startsAt->format('M j, Y g:i A')}."
+                : "Activated {$trial->planLabel()} free trial for {$targetUser->email} until {$endsAt?->format('M j, Y g:i A')}.")
+            : "Created {$trial->planLabel()} free trial campaign \"{$trial->name}\".";
+
+        return back()->with('status', $msg);
+    }
+
+    public function update(Request $request, FreeTrial $freeTrial, FreeTrialService $trialService, AuditLogger $audit): RedirectResponse
+    {
+        if ($request->filled('code')) {
+            $request->merge(['code' => strtoupper(trim((string) $request->input('code')))]);
+        } else {
+            $request->merge(['code' => null]);
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'plan_key' => ['required', Rule::in(FreeTrial::PLAN_KEYS)],
+            'code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('free_trials', 'code')->ignore($freeTrial->id)],
+            'eligibility' => ['nullable', Rule::in(FreeTrial::ELIGIBILITY_OPTIONS)],
+            'duration_value' => ['required', 'integer', 'min:1', 'max:365'],
+            'duration_unit' => ['required', Rule::in(FreeTrial::DURATION_UNITS)],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date'],
+            'max_uses' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'status' => ['required', Rule::in(FreeTrial::STATUSES)],
+            'auto_apply_on_signup' => ['sometimes', 'boolean'],
+            'notify_user' => ['sometimes', 'boolean'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $startsAt = filled($validated['starts_at'] ?? null)
+            ? Carbon::parse($validated['starts_at'])
+            : $freeTrial->starts_at;
+        $endsAt = filled($validated['ends_at'] ?? null)
+            ? Carbon::parse($validated['ends_at'])
+            : $freeTrial->ends_at;
+
+        if ($startsAt && $endsAt && $endsAt->lessThanOrEqualTo($startsAt)) {
+            throw ValidationException::withMessages([
+                'ends_at' => 'End date/time must be after the start date/time.',
+            ]);
+        }
+
+        $before = $freeTrial->only(['name', 'plan_key', 'code', 'duration_value', 'duration_unit', 'starts_at', 'ends_at', 'max_uses', 'status']);
+
+        $freeTrial->update([
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'plan_key' => $validated['plan_key'],
+            'code' => $freeTrial->target_type === 'campaign' ? ($validated['code'] ?? null) : null,
+            'eligibility' => $freeTrial->target_type === 'campaign' ? ($validated['eligibility'] ?? 'all') : 'all',
+            'duration_value' => (int) $validated['duration_value'],
+            'duration_unit' => $validated['duration_unit'],
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'max_uses' => $freeTrial->target_type === 'campaign' ? ($validated['max_uses'] ?? null) : 1,
+            'status' => $validated['status'],
+            'auto_apply_on_signup' => $freeTrial->target_type === 'campaign' && $request->boolean('auto_apply_on_signup'),
+            'notify_user' => $request->boolean('notify_user', true),
+        ]);
+
+        if ($freeTrial->target_type === 'user' && $freeTrial->user) {
+            if ($validated['status'] === 'active' && $endsAt && $endsAt->isFuture()) {
+                $trialService->activateForUser($freeTrial->fresh(), $freeTrial->user, $startsAt ?? now(), $endsAt, false);
+            } elseif (in_array($validated['status'], ['ended', 'expired', 'paused'], true)) {
+                $trialService->revokeAllForTrial($freeTrial, $validated['status'] === 'expired' ? 'expired' : 'revoked');
+            }
+        }
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'free_trial.updated',
+            targetType: 'free_trial',
+            targetId: (int) $freeTrial->id,
+            reason: $validated['reason'],
+            before: $before,
+            after: $freeTrial->fresh()->only(['name', 'plan_key', 'code', 'duration_value', 'duration_unit', 'starts_at', 'ends_at', 'max_uses', 'status']),
+            request: $request,
+        );
+
+        return back()->with('status', "Free trial \"{$freeTrial->name}\" updated.");
+    }
+
+    public function extend(Request $request, FreeTrial $freeTrial, FreeTrialService $trialService, AuditLogger $audit): RedirectResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'integer', 'min:1', 'max:365'],
+            'unit' => ['required', Rule::in(FreeTrial::DURATION_UNITS)],
+            'reason' => ['nullable', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $base = $freeTrial->ends_at && $freeTrial->ends_at->isFuture()
+            ? $freeTrial->ends_at->copy()
+            : now();
+        $newEndsAt = $this->computeEnd($base, (int) $validated['amount'], $validated['unit']);
+        $beforeEnd = $freeTrial->ends_at?->toIso8601String();
+
+        $trialService->syncExtendedEndDate($freeTrial, $newEndsAt);
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'free_trial.extended',
+            targetType: 'free_trial',
+            targetId: (int) $freeTrial->id,
+            reason: $validated['reason'] ?? "Extended free trial by {$validated['amount']} {$validated['unit']}.",
+            before: ['ends_at' => $beforeEnd],
+            after: ['ends_at' => $newEndsAt->toIso8601String()],
+            request: $request,
+        );
+
+        return back()->with('status', "Extended \"{$freeTrial->name}\" until {$newEndsAt->format('M j, Y g:i A')}.");
+    }
+
+    public function updateStatus(Request $request, FreeTrial $freeTrial, FreeTrialService $trialService, AuditLogger $audit): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(['active', 'paused', 'ended'])],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $beforeStatus = $freeTrial->status;
+        $newStatus = $validated['status'];
+
+        $freeTrial->update(['status' => $newStatus]);
+
+        if ($newStatus === 'ended') {
+            $trialService->revokeAllForTrial($freeTrial, 'revoked');
+        } elseif ($newStatus === 'paused' && $freeTrial->target_type === 'user') {
+            $trialService->revokeAllForTrial($freeTrial, 'revoked');
+        } elseif ($newStatus === 'active' && $freeTrial->target_type === 'user' && $freeTrial->user) {
+            $end = $freeTrial->ends_at && $freeTrial->ends_at->isFuture()
+                ? $freeTrial->ends_at
+                : $freeTrial->computeEndsAt(now());
+            $freeTrial->update(['ends_at' => $end]);
+            $trialService->activateForUser($freeTrial->fresh(), $freeTrial->user, now(), $end, false);
+        }
+
+        $audit->log(
+            actor: $request->user(),
+            action: "free_trial.{$newStatus}",
+            targetType: 'free_trial',
+            targetId: (int) $freeTrial->id,
+            reason: $validated['reason'],
+            before: ['status' => $beforeStatus],
+            after: ['status' => $newStatus],
+            request: $request,
+        );
+
+        return back()->with('status', "Free trial \"{$freeTrial->name}\" is now {$newStatus}.");
+    }
+
+    public function destroy(Request $request, FreeTrial $freeTrial, FreeTrialService $trialService, AuditLogger $audit): RedirectResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $snapshot = $freeTrial->only(['id', 'name', 'plan_key', 'target_type', 'code', 'status']);
+        $trialService->revokeAllForTrial($freeTrial, 'revoked');
+        $freeTrial->delete();
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'free_trial.deleted',
+            targetType: 'free_trial',
+            targetId: (int) $snapshot['id'],
+            reason: $validated['reason'],
+            before: $snapshot,
+            after: [],
+            request: $request,
+        );
+
+        return back()->with('status', "Free trial \"{$snapshot['name']}\" deleted.");
+    }
+
+    public function revokeRedemption(
+        Request $request,
+        FreeTrialRedemption $redemption,
+        FreeTrialService $trialService,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $trialService->revokeRedemption($redemption, 'revoked');
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'free_trial_redemption.revoked',
+            targetType: 'free_trial_redemption',
+            targetId: (int) $redemption->id,
+            reason: $validated['reason'],
+            before: ['status' => 'active'],
+            after: ['status' => 'revoked'],
+            request: $request,
+        );
+
+        return back()->with('status', 'User trial access revoked.');
+    }
+
+    private function computeEnd(Carbon $start, int $value, string $unit): Carbon
+    {
+        $base = $start->copy();
+
+        return match ($unit) {
+            'hours' => $base->addHours($value),
+            'weeks' => $base->addWeeks($value),
+            'months' => $base->addMonths($value),
+            default => $base->addDays($value),
+        };
+    }
+}

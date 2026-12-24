@@ -36,6 +36,24 @@ type Props = {
   directPlusAvailable?: boolean;
   directFreeBenefits?: string[];
   directPlusBenefits?: string[];
+  availableTrials?: {
+    id: number;
+    name: string;
+    description: string | null;
+    planKey: 'basic' | 'pro' | 'direct_plus';
+    planLabel: string;
+    durationLabel: string;
+    endsAt: string | null;
+    spotsLeft: number | null;
+  }[];
+  activeTrial?: {
+    id: number;
+    trialName: string;
+    planKey: 'basic' | 'pro' | 'direct_plus';
+    planLabel: string;
+    endsAt: string;
+    daysRemaining: number;
+  } | null;
   source: 'signup' | 'seller-admin' | 'sell';
   storeSlug: string | null;
 };
@@ -72,6 +90,8 @@ export default function SellerPlan({
   directPlusAvailable = false,
   directFreeBenefits = [],
   directPlusBenefits = [],
+  availableTrials = [],
+  activeTrial = null,
   source,
   storeSlug,
 }: Props) {
@@ -81,8 +101,10 @@ export default function SellerPlan({
   const declineForm = useForm({ tier: 'none' as const, source, store_slug: storeSlug ?? '' });
   const directFreeForm = useForm({ tier: 'direct_free' as const, source, store_slug: '' });
   const directPlusForm = useForm({ tier: 'direct_plus' as const, source, store_slug: '' });
-  const processing = basicForm.processing || proForm.processing || declineForm.processing || directFreeForm.processing || directPlusForm.processing;
+  const claimTrialForm = useForm({ trial_id: '', code: '' });
+  const processing = basicForm.processing || proForm.processing || declineForm.processing || directFreeForm.processing || directPlusForm.processing || claimTrialForm.processing;
   const tierError = basicForm.errors.tier || proForm.errors.tier || declineForm.errors.tier || directFreeForm.errors.tier || directPlusForm.errors.tier;
+  const trialCodeError = (claimTrialForm.errors as Record<string, string | undefined>).trial_code;
 
   const choose = (tier: 'basic' | 'pro' | 'none' | 'direct_free' | 'direct_plus') => {
     const targetForm = tier === 'basic'
@@ -156,6 +178,70 @@ export default function SellerPlan({
                   <Icon name="box" size={14} /> Direct seller (Free &amp; Plus)
                 </button>
               </div>
+
+              {activeTrial && (
+                <div className="seller-trial-banner seller-trial-banner--active">
+                  <Icon name="clock" size={16} />
+                  <div>
+                    <strong>Active {activeTrial.planLabel} free trial</strong>
+                    <span>{activeTrial.trialName} · {activeTrial.daysRemaining} day{activeTrial.daysRemaining === 1 ? '' : 's'} remaining (ends {formatDate(activeTrial.endsAt)}).</span>
+                  </div>
+                </div>
+              )}
+
+              {!activeTrial && availableTrials.length > 0 && (
+                <div className="seller-trial-offers">
+                  {availableTrials.map((offer) => (
+                    <div key={offer.id} className="seller-trial-offer-card">
+                      <div>
+                        <span className="seller-trial-pill">{offer.durationLabel} free trial</span>
+                        <strong>{offer.name} · {offer.planLabel}</strong>
+                        <small>
+                          {offer.description ? `${offer.description} · ` : ''}
+                          {offer.spotsLeft !== null ? `${offer.spotsLeft} spot${offer.spotsLeft === 1 ? '' : 's'} left` : 'Limited-time offer'}
+                        </small>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={processing}
+                        onClick={() => {
+                          claimTrialForm.transform(() => ({ trial_id: String(offer.id), code: '' }));
+                          claimTrialForm.post('/seller-plan/claim-trial', { preserveScroll: true });
+                        }}
+                      >
+                        Start free trial
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {!activeTrial && (
+                <form
+                  className="seller-trial-code-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    claimTrialForm.transform((d) => ({ trial_id: '', code: d.code }));
+                    claimTrialForm.post('/seller-plan/claim-trial', {
+                      preserveScroll: true,
+                      onSuccess: () => claimTrialForm.reset('code'),
+                    });
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={claimTrialForm.data.code}
+                    onChange={(e) => claimTrialForm.setData('code', e.target.value.toUpperCase())}
+                    placeholder="Have a free trial code? Enter it here"
+                    aria-label="Free trial promo code"
+                  />
+                  <button type="submit" className="btn btn-outline btn-sm" disabled={processing || !claimTrialForm.data.code.trim()}>
+                    Apply code
+                  </button>
+                  {trialCodeError && <p className="seller-trial-code-error">{trialCodeError}</p>}
+                </form>
+              )}
 
               {isDirectMode ? (
                 <>
