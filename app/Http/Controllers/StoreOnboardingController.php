@@ -19,7 +19,7 @@ class StoreOnboardingController extends Controller
     public function create(Request $request, PaystackService $paystack)
     {
         $user = $request->user();
-        if ($user->role === 'vendor' && ! $user->hasActiveShopPlan()) {
+        if (in_array($user->role, ['vendor', 'customer'], true) && ! $user->hasActiveShopPlan()) {
             return redirect()->route('seller-plan.show', ['from' => 'signup']);
         }
         $draft = $user->stores()->where('status', 'draft')->latest()->first();

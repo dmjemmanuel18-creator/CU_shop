@@ -43,7 +43,7 @@ class SellingOptionsController extends Controller
             return redirect()->route('storefront.show', ['store' => $shop->slug]);
         }
 
-        if ($user->role !== 'vendor') {
+        if ($user->role === 'customer') {
             $user->forceFill(['role' => 'vendor'])->save();
         }
 

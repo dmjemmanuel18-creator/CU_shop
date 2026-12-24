@@ -464,11 +464,11 @@ class DirectAdminController extends Controller
             return null;
         }
 
-        if ($user->role !== 'vendor') {
+        if ($user->role !== 'vendor' && $user->role !== 'customer') {
             abort(403);
         }
 
-        if ($user->hasActiveDirectPlusPlan()) {
+        if ($user->role === 'vendor' && $user->hasActiveDirectPlusPlan()) {
             return null;
         }
 

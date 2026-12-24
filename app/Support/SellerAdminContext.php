@@ -38,7 +38,7 @@ class SellerAdminContext
             return $store;
         }
 
-        if ($user->role !== 'vendor') {
+        if ($user->role !== 'vendor' && $user->role !== 'customer') {
             abort(403);
         }
 

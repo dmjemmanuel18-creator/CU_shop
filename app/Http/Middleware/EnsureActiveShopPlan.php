@@ -31,11 +31,11 @@ class EnsureActiveShopPlan
             return $next($request);
         }
 
-        if ($user->role !== 'vendor') {
+        if ($user->role !== 'vendor' && $user->role !== 'customer') {
             abort(403);
         }
 
-        if ($user->hasActiveManagedShopAccess()) {
+        if ($user->role === 'vendor' && $user->hasActiveManagedShopAccess()) {
             return $next($request);
         }
 

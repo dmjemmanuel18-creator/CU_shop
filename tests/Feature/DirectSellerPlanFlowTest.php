@@ -497,7 +497,9 @@ class DirectSellerPlanFlowTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $this->actingAs($customer)->get('/direct-admin')->assertForbidden();
+        $this->actingAs($customer)
+            ->get('/direct-admin')
+            ->assertRedirect(route('seller-plan.show', ['mode' => 'direct', 'from' => 'sell']));
 
         $freeSeller = $this->verifiedUser([
             'name' => 'Direct Free Seller',
