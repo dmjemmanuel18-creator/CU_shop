@@ -110,7 +110,7 @@
 }
 
 .market-product-meta {
-    font-size: 11.5px;
+    font-size: 13px;
     color: #6b7870;
 }
 
@@ -216,7 +216,7 @@
 }
 
 .admin-filter-tabs button small {
-    font-size: 11px;
+    font-size: 13px;
     opacity: 0.78;
 }
 
@@ -271,7 +271,7 @@
     background: #f9fbfa;
     border-bottom: 1px solid #e6ece8;
     color: #64748b;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.08em;
 }
@@ -290,7 +290,7 @@
 }
 
 .admin-table td small {
-    font-size: 11.5px;
+    font-size: 13px;
     color: #6b7a8c;
 }
 
@@ -305,7 +305,7 @@
 .admin-tag {
     padding: 4px 10px;
     border-radius: 999px;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.01em;
 }
@@ -473,7 +473,7 @@
 .shopfront-reviews-bar-count {
     text-align: right;
     color: #64748b;
-    font-size: 11.5px;
+    font-size: 13px;
 }
 
 .shopfront-review-card {
@@ -559,7 +559,7 @@
     display: block;
     margin-bottom: 3px;
     color: #065f46;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -949,7 +949,7 @@
 .shop-editor-label-value {
     margin-left: auto;
     color: #84958c;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
 }
 
@@ -965,7 +965,7 @@
     background: #f4f8f5;
     color: #4b6357;
     font-family: Georgia, 'Times New Roman', serif;
-    font-size: 10px;
+    font-size: 12px;
     font-style: italic;
     font-weight: 700;
     line-height: 1;
@@ -1070,7 +1070,7 @@ h1.platform-topbar-title {
 .footer-context-eyebrow {
     display: inline-block;
     margin-bottom: 6px;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.14em;
     color: #c8e58d;
@@ -1161,13 +1161,13 @@ h1.platform-topbar-title {
     border: 1px solid rgba(23, 59, 50, 0.12);
     background: #ffffff;
     color: #364940;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 600;
 }
 
 .footer-col h3 {
     margin: 0 0 12px;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -1273,7 +1273,7 @@ h1.platform-topbar-title {
     border: 1px solid rgba(23, 59, 50, 0.18);
     background: #ffffff;
     color: #087451;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     line-height: 1;
 }
@@ -1306,7 +1306,7 @@ h1.platform-topbar-title {
     background: #ffffff;
     border: 1px solid rgba(23, 59, 50, 0.1);
     color: #41554b;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 600;
 }
 
@@ -1502,7 +1502,7 @@ h1.platform-topbar-title {
 .legal-toc-title {
     display: block;
     margin-bottom: 12px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -1531,7 +1531,7 @@ h1.platform-topbar-title {
 }
 
 .legal-toc-list a span:first-child {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     color: #087451;
     min-width: 18px;
@@ -1603,7 +1603,7 @@ h1.platform-topbar-title {
     border-radius: 999px;
     background: #e1f5ea;
     color: #065f46;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -1659,7 +1659,7 @@ h1.platform-topbar-title {
 .legal-article-num {
     display: inline-block;
     margin-bottom: 6px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -1963,7 +1963,7 @@ h1.platform-topbar-title {
 }
 
 .track-step-copy small {
-    font-size: 11.5px;
+    font-size: 13px;
     color: #617269;
 }
 
@@ -2000,7 +2000,7 @@ h1.platform-topbar-title {
 }
 
 .track-meta-tile span {
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -2350,7 +2350,7 @@ h1.platform-topbar-title {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     color: #273849;
 }
@@ -2358,7 +2358,7 @@ h1.platform-topbar-title {
 .shop-editor-contrast-summary {
     padding: 2px 7px;
     border-radius: 999px;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -2382,7 +2382,7 @@ h1.platform-topbar-title {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 11.5px;
+    font-size: 13px;
     color: #334155;
 }
 
@@ -2407,7 +2407,7 @@ h1.platform-topbar-title {
     border-radius: 5px;
     border: 1px solid rgba(15, 23, 42, 0.16);
     font-style: normal;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 800;
     flex-shrink: 0;
 }
@@ -2422,7 +2422,7 @@ h1.platform-topbar-title {
 .shop-editor-contrast-badge {
     padding: 2px 6px;
     border-radius: 6px;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -2448,7 +2448,7 @@ h1.platform-topbar-title {
     border: 1px solid #087451;
     background: #ffffff;
     color: #065f46;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
     transition: background-color 0.14s ease, color 0.14s ease;
@@ -2463,7 +2463,7 @@ h1.platform-topbar-title {
     margin: 0;
     padding-top: 6px;
     border-top: 1px solid rgba(180, 83, 9, 0.16);
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.45;
     color: #9a3412;
 }
@@ -2760,7 +2760,7 @@ input[type="checkbox"]:focus-visible {
 }
 
 .direct-admin-account-meta small {
-    font-size: 10px;
+    font-size: 12px;
     color: #9ca3af;
 }
 
@@ -2781,7 +2781,7 @@ input[type="checkbox"]:focus-visible {
 .direct-admin-submeta {
     display: block;
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: 13px;
     color: #64748b;
 }
 
@@ -2924,7 +2924,7 @@ input[type="checkbox"]:focus-visible {
     margin-top: 2px;
     border-bottom: 1px solid #f1f5f9;
     color: #64748b;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -3339,7 +3339,7 @@ details[open] > :not(summary) {
     height: 30px;
     padding: 0 10px;
     gap: 6px;
-    font-size: 11.5px;
+    font-size: 13px;
     border-radius: 8px;
 }
 
@@ -3373,7 +3373,7 @@ details[open] > :not(summary) {
 
 .admin-verification-media-head .admin-text-link {
     margin-top: 0;
-    font-size: 11.5px;
+    font-size: 13px;
 }
 
 .admin-verification-preview-img {
@@ -3441,7 +3441,7 @@ details[open] > :not(summary) {
 }
 
 .footer-review-eyebrow {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.13em;
     text-transform: uppercase;
@@ -3657,7 +3657,7 @@ details[open] > :not(summary) {
 }
 
 .footer-review-hint {
-    font-size: 11.5px;
+    font-size: 13px;
     color: #64748b;
 }
 
@@ -3886,7 +3886,7 @@ details[open] > :not(summary) {
     gap: 10px;
     margin: 2px 0;
     color: #64748b;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -3964,7 +3964,7 @@ details[open] > :not(summary) {
     border-radius: 999px;
     background: #e8f7ee;
     color: #087451;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     line-height: 1.4;
 }
@@ -4079,7 +4079,7 @@ details[open] > :not(summary) {
 
 .notif-bell-item-top time {
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 500;
     color: #64748b;
     padding-top: 2px;
@@ -4290,7 +4290,7 @@ details[open] > :not(summary) {
 }
 
 .admin-feedback-detail-grid dt {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -4448,7 +4448,7 @@ details[open] > :not(summary) {
 }
 
 .seller-contact-links-heading {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -4575,7 +4575,7 @@ details[open] > :not(summary) {
     border-radius: 999px;
     background: #fef3c7;
     color: #92400e;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.08em;
     white-space: nowrap;
@@ -4621,7 +4621,7 @@ details[open] > :not(summary) {
         flex-wrap: wrap;
         gap: 6px 8px;
         padding: 8px 0;
-        font-size: 11.5px;
+        font-size: 13px;
     }
 
     .test-mode-banner-inner p {
@@ -4819,7 +4819,7 @@ details[open] > :not(summary) {
     gap: 6px;
     padding: 3px 9px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.01em;
     width: fit-content;
@@ -5106,7 +5106,7 @@ details[open] > :not(summary) {
 
 .referral-share-box small {
     display: block;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -5502,7 +5502,7 @@ details[open] > :not(summary) {
     align-items: center;
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     line-height: 1.35;
     background: #eef4f0;
@@ -5549,7 +5549,7 @@ details[open] > :not(summary) {
     border: 0;
     background: transparent;
     color: #0b5d42;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 700;
     cursor: pointer;
     text-decoration: underline;
@@ -5575,7 +5575,7 @@ details[open] > :not(summary) {
 
 .trial-timing-row em {
     font-style: normal;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -5854,7 +5854,7 @@ details[open] > :not(summary) {
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.14);
     color: #ffffff;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -5913,7 +5913,7 @@ details[open] > :not(summary) {
     border-radius: 999px;
     background: var(--ink);
     color: var(--lime);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -5927,7 +5927,7 @@ details[open] > :not(summary) {
     background: #ffffff;
     border: 1px solid #d4e3d9;
     color: var(--ink);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -5938,7 +5938,7 @@ details[open] > :not(summary) {
     border-radius: 999px;
     background: #fef5d9;
     color: #8a4b08;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -5991,7 +5991,7 @@ details[open] > :not(summary) {
     border-radius: 999px;
     background: #e7f3ea;
     color: var(--ink);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -6270,7 +6270,7 @@ details[open] > :not(summary) {
     align-items: center;
     padding: 3px 10px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -6313,7 +6313,7 @@ details[open] > :not(summary) {
 }
 
 .sub-plan-meta-grid span {
-    font-size: 11.5px;
+    font-size: 13px;
     color: #6d7e75;
     font-weight: 600;
 }
@@ -6502,7 +6502,7 @@ details[open] > :not(summary) {
 }
 
 .trial-modal-section-title span {
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -6574,7 +6574,7 @@ details[open] > :not(summary) {
     border-radius: 999px;
     background: linear-gradient(135deg, #f3cf7a 0%, #d4a02c 100%);
     color: #1f1606;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -6685,7 +6685,7 @@ details[open] > :not(summary) {
     background: linear-gradient(135deg, rgba(243, 207, 122, 0.22) 0%, rgba(212, 160, 44, 0.2) 100%);
     border: 1px solid rgba(243, 207, 122, 0.68);
     color: #fde9a7;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -6760,7 +6760,7 @@ details[open] > :not(summary) {
     align-items: center;
     padding: 4px 11px;
     border-radius: 999px;
-    font-size: 11.2px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -6905,7 +6905,7 @@ details[open] > :not(summary) {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.11em;
     color: #f8dc8c;
@@ -6917,7 +6917,7 @@ details[open] > :not(summary) {
     border-radius: 999px;
     background: linear-gradient(135deg, rgba(246, 213, 122, 0.22) 0%, rgba(212, 160, 44, 0.16) 100%);
     border: 1px solid rgba(246, 213, 122, 0.45);
-    font-size: 10.6px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.02em;
     color: #fff6d6;
@@ -6946,7 +6946,7 @@ details[open] > :not(summary) {
 
 .promo-gold-ticket-code-wrap small,
 .promo-gold-ticket-open-row small {
-    font-size: 9.8px;
+    font-size: 11.5px;
     font-weight: 700;
     letter-spacing: 0.1em;
     color: rgba(254, 243, 199, 0.72);
@@ -7044,7 +7044,7 @@ details[open] > :not(summary) {
 }
 
 .promo-modal-deadline-left small {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -7061,7 +7061,7 @@ details[open] > :not(summary) {
     border-radius: 999px;
     background: #e7f4ec;
     color: var(--ink);
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 800;
     white-space: nowrap;
 }
@@ -7132,7 +7132,7 @@ details[open] > :not(summary) {
     .nav-promo-tag:not(.nav-promo-tag--drawer) {
         padding: 0 10px;
         min-height: 32px;
-        font-size: 11px;
+        font-size: 13px;
     }
 
     .promo-modal-backdrop {
@@ -7298,7 +7298,7 @@ textarea:disabled {
     background: rgba(243, 207, 122, 0.2);
     border: 1px solid rgba(243, 207, 122, 0.6);
     color: #fde9a7;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -7525,7 +7525,7 @@ textarea:disabled {
 }
 
 .redeem-plan-date small {
-    font-size: 11px;
+    font-size: 13px;
     color: #6b7d73;
 }
 
@@ -7628,7 +7628,7 @@ textarea:disabled {
     background: rgba(214, 238, 125, 0.16);
     border: 1px solid rgba(214, 238, 125, 0.45);
     color: var(--lime);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -7784,7 +7784,7 @@ textarea:disabled {
 
 .support-help-menu-title {
     padding: 2px 8px 10px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -7857,7 +7857,7 @@ textarea:disabled {
 }
 
 .support-menu-text small {
-    font-size: 11px;
+    font-size: 13px;
     color: #6f8077;
 }
 
@@ -7910,7 +7910,7 @@ textarea:disabled {
 
 .support-guide-audience {
     display: inline-block;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -8274,7 +8274,7 @@ textarea:disabled {
     border-radius: 999px;
     background: #fdf3d7;
     color: #7c4d0b;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 800;
 }
 
@@ -8283,7 +8283,7 @@ textarea:disabled {
     border-radius: 999px;
     background: #f2f6f3;
     color: #465b50;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 600;
 }
 

@@ -32,7 +32,7 @@
     background: rgba(255, 255, 255, .56);
     border-radius: 30px;
     color: #586b60;
-    font-size: 11.2px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: .025em
 }
@@ -83,13 +83,13 @@
     align-items: center;
     gap: 13px;
     color: #707d74;
-    font-size: 11.2px;
+    font-size: 13px;
     line-height: 1.55
 }
 
 .hero-note b {
     color: var(--ink);
-    font-size: 11.2px
+    font-size: 13px
 }
 
 .hero-visual {
@@ -107,7 +107,7 @@
     align-items: center;
     justify-content: space-between;
     color: #849087;
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 700;
     letter-spacing: .12em
 }
@@ -117,7 +117,7 @@
     align-items: center;
     gap: 7px;
     color: #67834d;
-    font-size: 9px
+    font-size: 11.5px
 }
 
 .visual-live i {
@@ -142,7 +142,7 @@
 }
 
 .visual-title-row p {
-    font-size: 11.2px;
+    font-size: 13px;
     color: #89948d;
     margin: 6px 0 0
 }
@@ -203,7 +203,7 @@
 }
 
 .hero-product-info span {
-    font-size: 7.8px;
+    font-size: 11px;
     color: #89938b;
     white-space: nowrap;
     overflow: hidden;
@@ -211,7 +211,7 @@
 }
 
 .hero-product-info b {
-    font-size: 10.1px;
+    font-size: 12px;
     line-height: 1.35;
     color: #354d42;
     margin: 4px 0 7px;
@@ -219,7 +219,7 @@
 }
 
 .hero-product-info strong {
-    font-size: 10.1px;
+    font-size: 12px;
     color: var(--ink)
 }
 
@@ -228,7 +228,7 @@
     margin-top: 13px;
     padding-top: 12px;
     letter-spacing: .04em;
-    font-size: 7.8px
+    font-size: 11px
 }
 
 .visual-sticker {
@@ -253,7 +253,7 @@
 }
 
 .visual-sticker small {
-    font-size: 6.7px;
+    font-size: 11px;
     letter-spacing: .1em;
     margin-top: 3px
 }
@@ -428,7 +428,7 @@
 }
 
 .how-steps article>span {
-    font-size: 10.1px;
+    font-size: 12px;
     color: #aeca79;
     letter-spacing: .1em
 }
@@ -593,7 +593,7 @@
     }
 
     .category-links a {
-        font-size: 11.2px
+        font-size: 13px
     }
 
     .category-links a span {
@@ -636,7 +636,7 @@
         top: -34px;
         width: 95px;
         height: 95px;
-        font-size: 9px
+        font-size: 11.5px
     }
 
     .how-stamp span {

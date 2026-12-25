@@ -6,7 +6,7 @@
 }
 
 .storefront-back {
-    font-size: 11.2px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--shopfront-muted, #687c6d)
 }
@@ -60,7 +60,7 @@
     background: var(--shopfront-accent-soft, #dfeacb);
     color: var(--shopfront-accent-shade, #54733f);
     font-family: var(--sans);
-    font-size: 9px;
+    font-size: 11.5px;
     letter-spacing: 0;
     font-weight: 700
 }
@@ -72,7 +72,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 14px;
-    font-size: 10.1px;
+    font-size: 12px;
     color: var(--shopfront-muted, #78877c)
 }
 
@@ -90,7 +90,7 @@
 }
 
 .storefront-meta>a {
-    font-size: 10.1px;
+    font-size: 12px;
     color: var(--shopfront-accent-shade, #315d3c);
     font-weight: 700
 }
@@ -117,7 +117,7 @@
     border-radius: 5px;
     background: var(--shopfront-accent-soft, #edf4e4);
     color: var(--shopfront-accent-shade, #47683c);
-    font-size: 10.1px;
+    font-size: 12px;
     font-weight: 700
 }
 
@@ -150,12 +150,12 @@
     }
 
     .storefront-verified {
-        font-size: 7.8px;
+        font-size: 11px;
         padding: 5px 7px
     }
 
     .storefront-branding p {
-        font-size: 11.2px
+        font-size: 13px
     }
 
     .storefront-meta {
@@ -209,7 +209,7 @@
 }
 
 .whatsapp-item-link .whatsapp-link-label {
-    font-size: 10.1px
+    font-size: 12px
 }
 
 .whatsapp-item-link>.site-icon {
@@ -241,7 +241,7 @@
     border-radius: 999px;
     background: var(--store-accent, var(--shopfront-accent, #059669));
     color: #fff;
-    font-size: 11.2px;
+    font-size: 13px;
     font-weight: 700
 }
 
@@ -263,7 +263,7 @@
     border-radius: 999px;
     background: color-mix(in srgb, var(--store-accent, var(--shopfront-accent, #059669)) 10%, var(--shopfront-surface, #fff));
     color: var(--store-accent, var(--shopfront-accent, #059669));
-    font-size: 9px
+    font-size: 11.5px
 }
 
 .storefront-socials a,
@@ -328,13 +328,13 @@
 
 .storefront-policies b {
     color: var(--text, var(--shopfront-text, #0f172a));
-    font-size: 11.2px
+    font-size: 13px
 }
 
 .storefront-policies p {
     margin: 5px 0 0;
     color: var(--muted-text, var(--shopfront-muted, #64748b));
-    font-size: 10.1px;
+    font-size: 12px;
     line-height: 1.5
 }
 
@@ -438,7 +438,7 @@
     border-radius: 999px;
     background: var(--shopfront-accent-soft, #effaf4);
     color: var(--shopfront-accent-deep, #047857);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700
 }
 
@@ -556,7 +556,7 @@
 }
 
 .shopfront-brand .brand-copy small {
-    font-size: 6px
+    font-size: 11px
 }
 
 .shopfront-announcement {
@@ -641,7 +641,7 @@
     border-radius: 999px;
     background: rgba(15, 23, 42, .28);
     color: white;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: .1em;
     backdrop-filter: blur(10px)
@@ -649,7 +649,7 @@
 
 .shopfront-cover-verified {
     letter-spacing: 0;
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-cover-verified .site-icon {
@@ -697,7 +697,7 @@
     flex-wrap: wrap;
     gap: 9px;
     color: var(--shopfront-muted, #64748b);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700
 }
 
@@ -752,14 +752,14 @@
     border-radius: 999px;
     background: color-mix(in srgb, var(--shopfront-accent, #059669) 7%, var(--shopfront-surface, #fff));
     color: var(--shopfront-accent-shade, #047857);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700
 }
 
 .shopfront-category-chips button {
     margin-top: 10px;
     font: inherit;
-    font-size: 10px;
+    font-size: 12px;
     cursor: pointer;
     transition: background .16s ease, color .16s ease, border-color .16s ease
 }
@@ -858,7 +858,7 @@
 
 .shopfront-fact small {
     color: var(--shopfront-muted, #94a3b8);
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 800;
     letter-spacing: .1em
 }
@@ -877,7 +877,7 @@
 
 .shopfront-fact>div>span {
     color: var(--shopfront-muted, #64748b);
-    font-size: 10px
+    font-size: 12px
 }
 
 .shopfront-content {
@@ -907,7 +907,7 @@
 
 .shopfront-section-kicker {
     color: var(--shopfront-accent-shade, #047857);
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 800;
     letter-spacing: .14em
 }
@@ -948,7 +948,7 @@
 .shopfront-product-count small {
     color: var(--shopfront-muted, #64748b);
     font-family: var(--sans);
-    font-size: 8px;
+    font-size: 11px;
     font-weight: 700
 }
 
@@ -1006,7 +1006,7 @@
     border-radius: 999px;
     background: var(--shopfront-accent, #059669);
     color: #fff;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700
 }
 
@@ -1071,7 +1071,7 @@
     border-radius: 999px;
     background: rgba(255, 255, 255, .91);
     color: var(--shopfront-muted, #64748b);
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 800;
     backdrop-filter: blur(8px)
 }
@@ -1108,7 +1108,7 @@
 
 .shopfront-product-category {
     color: var(--shopfront-accent-shade, #047857);
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 800;
     letter-spacing: .1em;
     text-transform: uppercase
@@ -1132,7 +1132,7 @@
     overflow: hidden;
     margin: 6px 0 0;
     color: var(--shopfront-muted, #64748b);
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.5;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -1156,7 +1156,7 @@
 
 .shopfront-product-bottom span {
     color: var(--shopfront-muted, #94a3b8);
-    font-size: 9px;
+    font-size: 11.5px;
     text-align: right
 }
 
@@ -1172,7 +1172,7 @@
     border-radius: 9px;
     background: color-mix(in srgb, var(--shopfront-accent, #059669) 6%, var(--shopfront-surface, #fff));
     color: var(--shopfront-accent-shade, #047857);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     transition: background .18s ease, color .18s ease
 }
@@ -1243,7 +1243,7 @@
     background: var(--shopfront-surface, #fff);
     color: var(--shopfront-text, #334155);
     font: inherit;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     cursor: pointer
 }
@@ -1269,7 +1269,7 @@
 .shopfront-side-card>p {
     margin: 7px 0 0;
     color: var(--shopfront-muted, #64748b);
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.6
 }
 
@@ -1295,7 +1295,7 @@
     border-radius: 9px;
     background: var(--shopfront-surface, #fff);
     color: var(--shopfront-text, #334155);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     transition: border-color .18s ease, color .18s ease, transform .18s ease
 }
@@ -1315,7 +1315,7 @@
 .shopfront-muted-note {
     margin: 10px 0 0;
     color: var(--shopfront-muted, #94a3b8);
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.6
 }
 
@@ -1325,7 +1325,7 @@
     gap: 9px;
     margin-top: 14px;
     color: var(--shopfront-accent-shade, #047857);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-location-line>span {
@@ -1351,12 +1351,12 @@
     justify-content: space-between;
     gap: 12px;
     color: var(--shopfront-muted, #64748b);
-    font-size: 10px
+    font-size: 12px
 }
 
 .shopfront-delivery-zones b {
     color: var(--shopfront-text, #1e293b);
-    font-size: 10px
+    font-size: 12px
 }
 
 .shopfront-hours-heading {
@@ -1371,7 +1371,7 @@
     border-radius: 999px;
     background: var(--shopfront-background, #f1f5f9);
     color: var(--shopfront-muted, #64748b);
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 800;
     white-space: nowrap
 }
@@ -1394,7 +1394,7 @@
     padding: 8px 7px;
     border-radius: 7px;
     color: var(--shopfront-muted, #64748b);
-    font-size: 10px
+    font-size: 12px
 }
 
 .shopfront-hours-list>div.is-today {
@@ -1405,7 +1405,7 @@
 
 .shopfront-hours-list b {
     color: var(--shopfront-text, #334155);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     text-align: right
 }
@@ -1422,13 +1422,13 @@
 
 .shopfront-policy-card>div>b {
     color: var(--shopfront-text, #334155);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-policy-card>div>p {
     margin: 5px 0 0;
     color: var(--shopfront-muted, #64748b);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.6
 }
 
@@ -1451,7 +1451,7 @@
 .shopfront-bottom-cta p {
     margin: 5px 0 0;
     color: var(--shopfront-muted, #64748b);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-bottom-cta .button {
@@ -1460,7 +1460,7 @@
     padding: 0 15px;
     border-radius: 999px;
     background: var(--shopfront-accent, #059669);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-catalog-actions {
@@ -1479,7 +1479,7 @@
     border-radius: 999px;
     background: var(--shopfront-accent, #059669);
     color: #fff;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
     transition: transform .18s ease, background .18s ease
@@ -1547,7 +1547,7 @@
     align-items: center;
     gap: 12px;
     color: var(--shopfront-text, #0f172a);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-checkout-item>div:first-child {
@@ -1557,7 +1557,7 @@
 
 .shopfront-checkout-item>div:first-child span {
     color: var(--shopfront-muted, #64748b);
-    font-size: 9px
+    font-size: 11.5px
 }
 
 .shopfront-quantity-control {
@@ -1607,7 +1607,7 @@
     display: grid;
     gap: 6px;
     color: var(--shopfront-text, #334155);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700
 }
 
@@ -1623,7 +1623,7 @@
     background: var(--shopfront-surface, #fff);
     color: var(--shopfront-text, #0f172a);
     font: inherit;
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-checkout-fields input:not([type=checkbox]):not([type=radio]):focus,
@@ -1652,7 +1652,7 @@
     padding: 0;
     margin-bottom: 8px;
     color: var(--shopfront-text, #334155);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800
 }
 
@@ -1686,12 +1686,12 @@
     display: grid;
     gap: 3px;
     color: var(--shopfront-text, #0f172a);
-    font-size: 10px
+    font-size: 12px
 }
 
 .shopfront-checkout-options>label small {
     color: var(--shopfront-muted, #64748b);
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 500
 }
 
@@ -1710,7 +1710,7 @@
     border-radius: 999px;
     background: var(--shopfront-surface, #fff);
     color: var(--shopfront-text, #334155);
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 700;
     cursor: pointer
 }
@@ -1719,7 +1719,7 @@
     display: flex;
     justify-content: space-between;
     color: var(--shopfront-muted, #64748b);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-checkout-total.is-grand-total {
@@ -1735,7 +1735,7 @@
     min-height: 48px;
     border-radius: 999px;
     background: var(--shopfront-accent, #059669);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-checkout-submit:disabled {
@@ -1749,7 +1749,7 @@
     border-radius: 9px;
     background: #fff1f2;
     color: #be123c;
-    font-size: 10px
+    font-size: 12px
 }
 
 .shopfront-checkout-result {
@@ -1782,7 +1782,7 @@
     max-width: 560px;
     margin: 0;
     color: var(--shopfront-muted, #64748b);
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.6
 }
 
@@ -1814,7 +1814,7 @@
 .shopfront-checkout-result-actions .button {
     min-height: 42px;
     border-radius: 999px;
-    font-size: 10px
+    font-size: 12px
 }
 
 @media(max-width:760px) {
@@ -1835,7 +1835,7 @@
         min-height: 35px;
         gap: 5px;
         padding: 0 9px;
-        font-size: 8px
+        font-size: 11px
     }
 
     .shopfront-checkout-fields {
@@ -1921,7 +1921,7 @@
     justify-content: space-between;
     gap: 15px;
     color: var(--shopfront-muted, #64748b);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-order-confirmation-row b {
@@ -2005,7 +2005,7 @@
     }
 
     .shopfront-order-confirmation-row {
-        font-size: 10px
+        font-size: 12px
     }
 }
 
@@ -2034,13 +2034,13 @@
 
     .shopfront-search input {
         height: 38px;
-        font-size: 11px
+        font-size: 13px
     }
 
     .shopfront-search>span {
         height: 40px;
         padding: 0 15px;
-        font-size: 10px
+        font-size: 12px
     }
 
     .shopfront-identity {
@@ -2128,11 +2128,11 @@
         min-height: 29px;
         gap: 5px;
         padding: 0 8px;
-        font-size: 8px
+        font-size: 11px
     }
 
     .shopfront-cover-verified {
-        font-size: 9px
+        font-size: 11.5px
     }
 
     .shopfront-identity {
@@ -2149,7 +2149,7 @@
 
     .shopfront-eyebrow-row {
         gap: 6px;
-        font-size: 9px
+        font-size: 11.5px
     }
 
     .shopfront-identity h1 {
@@ -2161,13 +2161,13 @@
     }
 
     .shopfront-description {
-        font-size: 11px
+        font-size: 13px
     }
 
     .shopfront-hero-actions .button {
         min-height: 41px;
         padding: 0 8px;
-        font-size: 10px
+        font-size: 12px
     }
 
     .shopfront-facts {
@@ -2192,15 +2192,15 @@
     }
 
     .shopfront-fact small {
-        font-size: 7px
+        font-size: 11px
     }
 
     .shopfront-fact b {
-        font-size: 10px
+        font-size: 12px
     }
 
     .shopfront-fact>div>span {
-        font-size: 8px
+        font-size: 11px
     }
 
     .shopfront-content {
@@ -2217,7 +2217,7 @@
     }
 
     .shopfront-catalog-heading p {
-        font-size: 10px
+        font-size: 12px
     }
 
     .shopfront-product-count {
@@ -2259,7 +2259,7 @@
     }
 
     .shopfront-product-bottom span {
-        font-size: 8px;
+        font-size: 11px;
         text-align: left
     }
 
@@ -2267,7 +2267,7 @@
         min-height: 34px;
         margin-top: 8px;
         padding: 0 7px;
-        font-size: 9px
+        font-size: 11.5px
     }
 
     .shopfront-sidebar {
@@ -2299,7 +2299,7 @@
     overflow: hidden;
     margin-bottom: 25px;
     color: var(--shopfront-muted, #94a3b8);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-product-breadcrumb a {
@@ -2359,7 +2359,7 @@
     border-radius: 999px;
     background: rgba(255, 255, 255, .92);
     color: var(--shopfront-muted, #64748b);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     backdrop-filter: blur(8px)
 }
@@ -2441,7 +2441,7 @@
 
 .shopfront-product-seller small {
     color: var(--shopfront-muted, #94a3b8);
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .09em
@@ -2456,7 +2456,7 @@
 
 .shopfront-product-verified {
     color: var(--shopfront-accent-shade, #047857);
-    font-size: 10px
+    font-size: 12px
 }
 
 .shopfront-product-detail-purchase {
@@ -2533,7 +2533,7 @@
     align-items: center;
     gap: 7px;
     color: var(--shopfront-accent-shade, #047857);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800
 }
 
@@ -2567,7 +2567,7 @@
     align-items: center;
     gap: 10px;
     color: var(--shopfront-muted, #64748b);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-product-detail-notes svg {
@@ -3064,7 +3064,7 @@
     border-radius: 8px;
     background: repeating-linear-gradient(135deg, #f8fafc, #f8fafc 8px, #eef2f4 8px, #eef2f4 16px);
     color: var(--shopfront-muted, #64748b);
-    font-size: 10px
+    font-size: 12px
 }
 
 .shopfront-builder-section--space-compact .shopfront-custom-spacer {
@@ -3172,7 +3172,7 @@
     min-height: 50px;
     border-top: 1px solid var(--shopfront-border, #e2e8f0);
     color: var(--shopfront-muted, #64748b);
-    font-size: 11px
+    font-size: 13px
 }
 
 .shopfront-footer-bottom p {

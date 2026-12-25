@@ -153,7 +153,7 @@
     background: #059669;
     color: #fff;
     padding: 0 22px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     cursor: pointer
 }
@@ -183,7 +183,7 @@
 }
 
 .result-count {
-    font-size: 11.2px;
+    font-size: 13px;
     color: #849087;
     padding-bottom: 3px
 }
@@ -234,7 +234,7 @@
     border: 1px solid #e1e6db;
     border-radius: 30px;
     padding: 8px 12px;
-    font-size: 10.1px;
+    font-size: 12px;
     color: #69766c;
     background: #fff
 }
@@ -305,7 +305,7 @@
     gap: 8px;
     margin: 12px 2px 5px;
     color: #899389;
-    font-size: 9px
+    font-size: 11.5px
 }
 
 .market-product-meta>a {
@@ -342,7 +342,7 @@
 }
 
 .market-price-row span {
-    font-size: 9px;
+    font-size: 11.5px;
     color: #879189
 }
 
@@ -382,7 +382,7 @@
 
 .market-empty .button {
     min-height: 42px;
-    font-size: 11.2px
+    font-size: 13px
 }
 
 .market-seller-banner {
@@ -405,14 +405,14 @@
 }
 
 .market-seller-banner p {
-    font-size: 11.2px;
+    font-size: 13px;
     color: #79867a;
     margin: 0
 }
 
 .market-seller-banner .button {
     min-height: 43px;
-    font-size: 11.2px
+    font-size: 13px
 }
 
 @media(max-width:1000px) {
@@ -441,11 +441,11 @@
         margin-top: 21px
     }
     .market-search input {
-        font-size: 11px
+        font-size: 13px
     }
     .market-search button {
         padding: 0 15px;
-        font-size: 10px
+        font-size: 12px
     }
     .market-page {
         padding-top: 34px;
@@ -483,13 +483,13 @@
         font-size: 12.3px
     }
     .market-product-meta {
-        font-size: 7.8px
+        font-size: 11px
     }
     .market-price-row b {
         font-size: 13.4px
     }
     .market-price-row span {
-        font-size: 7.8px
+        font-size: 11px
     }
     .market-seller-banner {
         align-items: flex-start;
@@ -531,13 +531,13 @@
         padding: 73px 10px 12px
     }
     .market-shop-card .shop-card-category, .market-shop-card .shop-card-item-count, .market-shop-card .shop-card-link {
-        font-size: 8px
+        font-size: 11px
     }
     .market-shop-card .shop-card-details h3 {
         font-size: 15px
     }
     .market-shop-card .shop-card-details p {
-        font-size: 9px
+        font-size: 11.5px
     }
 }
 
@@ -578,7 +578,7 @@
     gap: 8px;
     margin: -4px 0 0;
     color: #798275;
-    font-size: 11.2px
+    font-size: 13px
 }
 
 .deck-hint span {
@@ -732,7 +732,7 @@
     align-items: center;
     gap: 8px;
     color: rgba(255, 255, 255, .78);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: .14em
 }
@@ -770,7 +770,7 @@
     border-radius: 999px;
     background: rgba(255, 255, 255, .14);
     color: white;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     transition: background .18s ease, transform .18s ease
 }
@@ -786,7 +786,7 @@
     left: clamp(28px, 5vw, 70px);
     color: rgba(255, 255, 255, .93);
     font-family: var(--display);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     letter-spacing: .08em
 }
@@ -852,7 +852,7 @@
     bottom: 21px;
     color: rgba(255, 255, 255, .86);
     font-family: var(--display);
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 800;
     letter-spacing: .16em;
     line-height: 1.5;
@@ -966,12 +966,12 @@
     }
     .market-search input {
         height: 38px;
-        font-size: 11px
+        font-size: 13px
     }
     .market-search button {
         height: 40px;
         padding: 0 15px;
-        font-size: 10px
+        font-size: 12px
     }
     .catalog-promo-section {
         padding-top: 18px
@@ -990,7 +990,7 @@
         font-size: clamp(25px, 5.2vw, 37px)
     }
     .catalog-promo-copy p {
-        font-size: 11px
+        font-size: 13px
     }
     .catalog-promo-count {
         bottom: 20px;
@@ -1033,7 +1033,7 @@
     }
     .catalog-promo-eyebrow {
         gap: 5px;
-        font-size: 8px;
+        font-size: 11px;
         letter-spacing: .09em
     }
     .catalog-promo-eyebrow .site-icon {
@@ -1046,7 +1046,7 @@
     }
     .catalog-promo-copy p {
         margin-top: 9px;
-        font-size: 10px;
+        font-size: 12px;
         line-height: 1.5
     }
     .catalog-promo-cta {
@@ -1054,7 +1054,7 @@
         gap: 7px;
         padding: 0 11px;
         margin-top: 17px;
-        font-size: 9px
+        font-size: 11.5px
     }
     .catalog-promo-art {
         clip-path: polygon(25% 0, 100% 0, 100% 100%, 0 100%)
@@ -1079,7 +1079,7 @@
     .catalog-promo-art-label {
         right: 11px;
         bottom: 16px;
-        font-size: 7px
+        font-size: 11px
     }
     .catalog-promo-spark {
         top: 20px;
@@ -1178,7 +1178,7 @@
     border-radius: 999px;
     background: #059669;
     color: white;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     cursor: pointer;
     transition: background-color .18s ease, transform .18s ease
@@ -1226,7 +1226,7 @@
     .catalog-products-page .market-product-add-to-cart {
         min-height: 37px;
         margin: 0 11px 11px;
-        font-size: 10px
+        font-size: 12px
     }
 }
 
@@ -1284,7 +1284,7 @@
     border: 0;
     background: transparent;
     color: #334155;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     line-height: 1.35;
     text-align: center;
@@ -1357,7 +1357,7 @@
     border-radius: 999px;
     background: #fff;
     color: #64748b;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     cursor: pointer
 }
@@ -1409,7 +1409,7 @@
     align-items: center;
     gap: 6px;
     color: #047857;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800
 }
 
@@ -1458,7 +1458,7 @@
 
 .campus-cart-item-info>span {
     color: #64748b;
-    font-size: 10px
+    font-size: 12px
 }
 
 .campus-cart-item-quantity {
@@ -1492,7 +1492,7 @@
 .campus-cart-item-quantity span {
     min-width: 14px;
     color: #0f172a;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     text-align: center
 }
@@ -1520,7 +1520,7 @@
     display: grid;
     gap: 4px;
     color: #64748b;
-    font-size: 10px
+    font-size: 12px
 }
 
 .campus-cart-shop-footer>span b {
@@ -1532,12 +1532,12 @@
     min-height: 40px;
     gap: 8px;
     padding: 0 16px;
-    font-size: 10px
+    font-size: 12px
 }
 
 .campus-cart-shop-footer>p {
     color: #b45309;
-    font-size: 10px
+    font-size: 12px
 }
 
 .campus-cart-summary {
@@ -1554,7 +1554,7 @@
     margin-top: 16px;
     border-top: 1px solid #e2e8f0;
     color: #64748b;
-    font-size: 11px
+    font-size: 13px
 }
 
 .campus-cart-summary>div b {
@@ -1565,7 +1565,7 @@
 .campus-cart-summary>p {
     margin: 0;
     color: #94a3b8;
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.6
 }
 
@@ -1703,7 +1703,7 @@
         flex-basis: 82px;
         gap: 7px;
         padding: 8px 6px 9px;
-        font-size: 9px
+        font-size: 11.5px
     }
     .catalog-category-image {
         width: 62px;
