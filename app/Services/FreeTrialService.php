@@ -224,6 +224,91 @@ class FreeTrialService
     }
 
     /**
+     * Active site-wide promo banner offers (one Open offer + one Promo-Code offer).
+     * Automatically hides everything if the user already has an active free trial redemption,
+     * and excludes any specific campaign the user already redeemed or is ineligible for.
+     *
+     * @return array{openOffer: array<string, mixed>|null, promoCodeOffer: array<string, mixed>|null}
+     */
+    public function activeSiteBannerOffers(?User $user): array
+    {
+        if ($user !== null) {
+            $hasActiveTrial = FreeTrialRedemption::query()
+                ->where('user_id', $user->id)
+                ->where('status', 'active')
+                ->where('ends_at', '>', now())
+                ->exists();
+
+            if ($hasActiveTrial) {
+                return ['openOffer' => null, 'promoCodeOffer' => null];
+            }
+        }
+
+        $redeemedIds = $user !== null
+            ? FreeTrialRedemption::query()
+                ->where('user_id', $user->id)
+                ->pluck('free_trial_id')
+                ->map(fn ($id) => (int) $id)
+                ->all()
+            : [];
+
+        $campaigns = FreeTrial::query()
+            ->where('target_type', 'campaign')
+            ->where('status', 'active')
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->where(fn ($q) => $q->whereNull('max_uses')->orWhereColumn('used_count', '<', 'max_uses'))
+            ->orderByDesc('auto_apply_on_signup')
+            ->orderByRaw('CASE WHEN ends_at IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('ends_at')
+            ->get()
+            ->filter(function (FreeTrial $trial) use ($user, $redeemedIds): bool {
+                if (in_array((int) $trial->id, $redeemedIds, true)) {
+                    return false;
+                }
+
+                if ($user === null) {
+                    return in_array($trial->eligibility, ['all', 'customers'], true);
+                }
+
+                if ($trial->eligibility === 'customers' && $user->role !== 'customer') {
+                    return false;
+                }
+
+                if ($trial->eligibility === 'existing_vendors' && $user->role !== 'vendor') {
+                    return false;
+                }
+
+                return true;
+            });
+
+        $format = fn (?FreeTrial $trial) => $trial ? [
+            'id' => (int) $trial->id,
+            'kind' => filled($trial->code) ? 'promo_code' : 'open',
+            'name' => $trial->name,
+            'description' => $trial->description,
+            'planKey' => $trial->plan_key,
+            'planLabel' => $trial->planLabel(),
+            'durationLabel' => $trial->durationLabel(),
+            'code' => $trial->code,
+            'startsAt' => $trial->starts_at?->toIso8601String(),
+            'endsAt' => $trial->ends_at?->toIso8601String(),
+            'maxUses' => $trial->max_uses,
+            'usedCount' => (int) $trial->used_count,
+            'spotsLeft' => $trial->max_uses !== null ? max(0, $trial->max_uses - $trial->used_count) : null,
+            'claimUrl' => $trial->plan_key === 'direct_plus' ? '/seller-plan?mode=direct' : '/seller-plan',
+        ] : null;
+
+        $open = $campaigns->first(fn (FreeTrial $t) => blank($t->code));
+        $promo = $campaigns->first(fn (FreeTrial $t) => filled($t->code));
+
+        return [
+            'openOffer' => $format($open),
+            'promoCodeOffer' => $format($promo),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function activeRedemptionForUser(User $user): ?array

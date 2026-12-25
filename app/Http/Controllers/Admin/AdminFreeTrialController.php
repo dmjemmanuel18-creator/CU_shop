@@ -210,6 +210,13 @@ class AdminFreeTrialController extends Controller
             }
         }
 
+        $hasBothDates = filled($validated['starts_at'] ?? null) && filled($validated['ends_at'] ?? null);
+        $durationValue = (int) $validated['duration_value'];
+        $durationUnit = (string) $validated['duration_unit'];
+        if ($hasBothDates && $endsAt !== null) {
+            [$durationValue, $durationUnit] = $this->deriveDurationFromWindow($startsAt, $endsAt);
+        }
+
         $trial = FreeTrial::create([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
@@ -218,8 +225,8 @@ class AdminFreeTrialController extends Controller
             'user_id' => $validated['target_type'] === 'user' ? $targetUser?->id : null,
             'code' => $validated['target_type'] === 'campaign' ? ($validated['code'] ?? null) : null,
             'eligibility' => $validated['target_type'] === 'campaign' ? ($validated['eligibility'] ?? 'all') : 'all',
-            'duration_value' => (int) $validated['duration_value'],
-            'duration_unit' => $validated['duration_unit'],
+            'duration_value' => $durationValue,
+            'duration_unit' => $durationUnit,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
             'max_uses' => $validated['target_type'] === 'campaign' ? ($validated['max_uses'] ?? null) : 1,
@@ -304,14 +311,21 @@ class AdminFreeTrialController extends Controller
 
         $before = $freeTrial->only(['name', 'plan_key', 'code', 'duration_value', 'duration_unit', 'starts_at', 'ends_at', 'max_uses', 'status']);
 
+        $hasBothDates = filled($validated['starts_at'] ?? null) && filled($validated['ends_at'] ?? null);
+        $durationValue = (int) $validated['duration_value'];
+        $durationUnit = (string) $validated['duration_unit'];
+        if ($hasBothDates && $startsAt && $endsAt) {
+            [$durationValue, $durationUnit] = $this->deriveDurationFromWindow($startsAt, $endsAt);
+        }
+
         $freeTrial->update([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
             'plan_key' => $validated['plan_key'],
             'code' => $freeTrial->target_type === 'campaign' ? ($validated['code'] ?? null) : null,
             'eligibility' => $freeTrial->target_type === 'campaign' ? ($validated['eligibility'] ?? 'all') : 'all',
-            'duration_value' => (int) $validated['duration_value'],
-            'duration_unit' => $validated['duration_unit'],
+            'duration_value' => $durationValue,
+            'duration_unit' => $durationUnit,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
             'max_uses' => $freeTrial->target_type === 'campaign' ? ($validated['max_uses'] ?? null) : 1,
@@ -470,5 +484,28 @@ class AdminFreeTrialController extends Controller
             'months' => $base->addMonths($value),
             default => $base->addDays($value),
         };
+    }
+
+    /**
+     * @return array{0: int, 1: string}
+     */
+    private function deriveDurationFromWindow(Carbon $start, Carbon $end): array
+    {
+        $hours = max(1, (int) round($start->diffInMinutes($end, true) / 60));
+
+        if ($hours < 24 || $hours % 24 !== 0) {
+            return [min(365, $hours), 'hours'];
+        }
+
+        $days = (int) ($hours / 24);
+        if ($days >= 30 && $days % 30 === 0) {
+            return [min(365, (int) ($days / 30)), 'months'];
+        }
+
+        if ($days >= 7 && $days % 7 === 0) {
+            return [min(365, (int) ($days / 7)), 'weeks'];
+        }
+
+        return [min(365, $days), 'days'];
     }
 }

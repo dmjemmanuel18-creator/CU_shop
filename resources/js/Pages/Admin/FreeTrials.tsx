@@ -118,6 +118,29 @@ function formatDateTime(iso: string | null) {
   });
 }
 
+function deriveDurationFromDates(startsAt: string, endsAt: string): { value: string; unit: DurationUnit } | null {
+  if (!startsAt || !endsAt) return null;
+  const startMs = new Date(startsAt).getTime();
+  const endMs = new Date(endsAt).getTime();
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) return null;
+
+  const hours = Math.max(1, Math.round((endMs - startMs) / (1000 * 60 * 60)));
+  if (hours < 24 || hours % 24 !== 0) {
+    return { value: String(Math.min(365, hours)), unit: 'hours' };
+  }
+
+  const days = Math.round(hours / 24);
+  if (days >= 30 && days % 30 === 0) {
+    return { value: String(Math.min(365, Math.round(days / 30))), unit: 'months' };
+  }
+
+  if (days >= 7 && days % 7 === 0) {
+    return { value: String(Math.min(365, Math.round(days / 7))), unit: 'weeks' };
+  }
+
+  return { value: String(Math.min(365, days)), unit: 'days' };
+}
+
 function statusTagClass(status: string) {
   if (status === 'active') return 'admin-tag admin-tag--live';
   if (status === 'scheduled') return 'admin-tag trial-tag--scheduled';
@@ -746,7 +769,15 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
             <input
               type="datetime-local"
               value={createForm.data.starts_at}
-              onChange={(e) => createForm.setData('starts_at', e.target.value)}
+              onChange={(e) => {
+                const nextStart = e.target.value;
+                const derived = deriveDurationFromDates(nextStart, createForm.data.ends_at);
+                createForm.setData((prev) => ({
+                  ...prev,
+                  starts_at: nextStart,
+                  ...(derived ? { duration_value: derived.value, duration_unit: derived.unit } : {}),
+                }));
+              }}
             />
           </label>
 
@@ -755,8 +786,21 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
             <input
               type="datetime-local"
               value={createForm.data.ends_at}
-              onChange={(e) => createForm.setData('ends_at', e.target.value)}
+              onChange={(e) => {
+                const nextEnd = e.target.value;
+                const derived = deriveDurationFromDates(createForm.data.starts_at, nextEnd);
+                createForm.setData((prev) => ({
+                  ...prev,
+                  ends_at: nextEnd,
+                  ...(derived ? { duration_value: derived.value, duration_unit: derived.unit } : {}),
+                }));
+              }}
             />
+            {createForm.data.starts_at && createForm.data.ends_at && (
+              <small style={{ color: '#0b5d42', fontWeight: 600 }}>
+                Duration auto-calculated from start &amp; end dates.
+              </small>
+            )}
           </label>
 
           {createForm.data.target_type === 'campaign' && (
@@ -940,7 +984,15 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
             <input
               type="datetime-local"
               value={editForm.data.starts_at}
-              onChange={(e) => editForm.setData('starts_at', e.target.value)}
+              onChange={(e) => {
+                const nextStart = e.target.value;
+                const derived = deriveDurationFromDates(nextStart, editForm.data.ends_at);
+                editForm.setData((prev) => ({
+                  ...prev,
+                  starts_at: nextStart,
+                  ...(derived ? { duration_value: derived.value, duration_unit: derived.unit } : {}),
+                }));
+              }}
             />
           </label>
 
@@ -949,8 +1001,21 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
             <input
               type="datetime-local"
               value={editForm.data.ends_at}
-              onChange={(e) => editForm.setData('ends_at', e.target.value)}
+              onChange={(e) => {
+                const nextEnd = e.target.value;
+                const derived = deriveDurationFromDates(editForm.data.starts_at, nextEnd);
+                editForm.setData((prev) => ({
+                  ...prev,
+                  ends_at: nextEnd,
+                  ...(derived ? { duration_value: derived.value, duration_unit: derived.unit } : {}),
+                }));
+              }}
             />
+            {editForm.data.starts_at && editForm.data.ends_at && (
+              <small style={{ color: '#0b5d42', fontWeight: 600 }}>
+                Duration auto-calculated from start &amp; end dates.
+              </small>
+            )}
           </label>
 
           <label className="admin-field admin-field--wide">

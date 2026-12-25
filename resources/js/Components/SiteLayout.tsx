@@ -6,6 +6,7 @@ import Icon from './Icon';
 import NotificationBell from './NotificationBell';
 import FooterSiteReview from './FooterSiteReview';
 import InstallAppButton from './InstallAppButton';
+import PromoTrialBanner, { PromoOfferHeaderTag, usePromoTrialBanner } from './PromoTrialBanner';
 import TestModeBanner from './TestModeBanner';
 import { useCampusCart } from '../lib/cart';
 import { elementCss, type ElementAppearance } from '../lib/storefrontElements';
@@ -42,11 +43,15 @@ export function Brand({ footer = false, compact = false, className = '' }: { foo
 
 export default function SiteLayout({ title, headerVariant, children, description, ogTitle, ogImage, ogUrl, themeStyle, storefrontChrome }: SiteLayoutProps) {
   const page = usePage<SharedProps>();
-  const { auth, flash } = page.props;
+  const { auth, flash, promoTrialBanners } = page.props;
   const pathname = (page.url || '/').split('?')[0].split('#')[0] || '/';
   const { count: cartCount } = useCampusCart();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const promoBanner = usePromoTrialBanner(
+    promoTrialBanners,
+    Boolean(storefrontChrome?.editorMode || headerVariant === 'auth'),
+  );
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
@@ -264,6 +269,12 @@ export default function SiteLayout({ title, headerVariant, children, description
             </>}
           </nav>}
           <div className="nav-actions">
+            {promoBanner.showHeaderTag && (
+              <PromoOfferHeaderTag
+                onClick={promoBanner.openBanner}
+                offerCount={promoBanner.offerCount}
+              />
+            )}
             <NotificationBell />
             {headerVariant === 'storefront' && <Link className="storefront-shell-back" href="/shops"><Icon name="arrow-left" size={15} />All shops</Link>}
             {headerVariant !== 'cart' && <Link className="nav-cart" href="/cart" aria-label={`Cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : ''}`}>
@@ -487,10 +498,28 @@ export default function SiteLayout({ title, headerVariant, children, description
               </div>
             )}
             <div className="nav-mobile-install">
+              {promoBanner.showHeaderTag && (
+                <PromoOfferHeaderTag
+                  variant="drawer"
+                  offerCount={promoBanner.offerCount}
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    promoBanner.openBanner();
+                  }}
+                />
+              )}
               <InstallAppButton variant="drawer" onAction={() => setMobileNavOpen(false)} />
             </div>
           </nav>
         </>
+      )}
+      {promoBanner.isBannerOpen && (
+        <PromoTrialBanner
+          openOffer={promoBanner.openOffer}
+          promoCodeOffer={promoBanner.promoCodeOffer}
+          isAuthenticated={Boolean(auth.user)}
+          onClose={promoBanner.closeBanner}
+        />
       )}
       {flash.status && <div className="flash-message" role="status">{flash.status}</div>}
       <main id="main-content" tabIndex={-1}>{children}</main>

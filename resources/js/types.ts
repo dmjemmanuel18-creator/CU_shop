@@ -39,6 +39,23 @@ export interface ProvisionedCredentialsFlash {
   loginUrl: string;
 }
 
+export interface PromoTrialBannerOffer {
+  id: number;
+  kind: 'open' | 'promo_code';
+  name: string;
+  description: string | null;
+  planKey: 'basic' | 'pro' | 'direct_plus';
+  planLabel: string;
+  durationLabel: string;
+  code: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  maxUses: number | null;
+  usedCount: number;
+  spotsLeft: number | null;
+  claimUrl: string;
+}
+
 export interface SharedProps extends InertiaPageProps {
   appName: string;
   auth: { user: UserSummary | null };
@@ -49,6 +66,10 @@ export interface SharedProps extends InertiaPageProps {
     provisionedCredentials?: ProvisionedCredentialsFlash | null;
   };
   siteReviewSummary?: { count: number; average: number };
+  promoTrialBanners?: {
+    openOffer: PromoTrialBannerOffer | null;
+    promoCodeOffer: PromoTrialBannerOffer | null;
+  };
   paystackTestMode?: boolean;
   errors?: Record<string, string | string[]>;
 }

@@ -101,7 +101,10 @@ export default function SellerPlan({
   const declineForm = useForm({ tier: 'none' as const, source, store_slug: storeSlug ?? '' });
   const directFreeForm = useForm({ tier: 'direct_free' as const, source, store_slug: '' });
   const directPlusForm = useForm({ tier: 'direct_plus' as const, source, store_slug: '' });
-  const claimTrialForm = useForm({ trial_id: '', code: '' });
+  const initialPromoCode = typeof window !== 'undefined'
+    ? (new URLSearchParams(window.location.search).get('code') ?? '').toUpperCase()
+    : '';
+  const claimTrialForm = useForm({ trial_id: '', code: initialPromoCode });
   const processing = basicForm.processing || proForm.processing || declineForm.processing || directFreeForm.processing || directPlusForm.processing || claimTrialForm.processing;
   const tierError = basicForm.errors.tier || proForm.errors.tier || declineForm.errors.tier || directFreeForm.errors.tier || directPlusForm.errors.tier;
   const trialCodeError = (claimTrialForm.errors as Record<string, string | undefined>).trial_code;

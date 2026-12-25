@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\SiteReview;
 use App\Models\UserNotification;
+use App\Services\FreeTrialService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
@@ -120,6 +121,9 @@ class HandleInertiaRequests extends Middleware
                     ];
                 })()
                 : ['count' => 0, 'average' => 0],
+            'promoTrialBanners' => fn () => Schema::hasTable('free_trials')
+                ? app(FreeTrialService::class)->activeSiteBannerOffers($user)
+                : ['openOffer' => null, 'promoCodeOffer' => null],
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
                 'provisionedCredentials' => fn () => $request->session()->get('provisionedCredentials'),
