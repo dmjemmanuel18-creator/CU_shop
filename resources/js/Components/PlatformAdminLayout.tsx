@@ -12,11 +12,12 @@ export type AdminBadges = {
   openRefunds: number;
   openDisputes: number;
   failedNotifications: number;
+  openSupportTickets?: number;
 };
 
 type Props = PropsWithChildren<{
   title: string;
-  active: 'overview' | 'users' | 'stores' | 'verifications' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'coupons' | 'bookings' | 'categories' | 'engagement' | 'site-feedback' | 'referrals' | 'free-trials' | 'operations' | 'benefits' | 'audit' | 'security';
+  active: 'overview' | 'users' | 'stores' | 'verifications' | 'catalog' | 'orders' | 'disputes' | 'moderation' | 'coupons' | 'bookings' | 'categories' | 'engagement' | 'site-feedback' | 'support' | 'referrals' | 'free-trials' | 'operations' | 'benefits' | 'audit' | 'security';
   badges: AdminBadges;
 }>;
 
@@ -125,6 +126,7 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
     { key: 'categories', label: 'Categories & art', href: '/admin/categories', icon: 'image' as const, badge: 0 },
     { key: 'engagement', label: 'Notifications & activity', href: '/admin/engagement', icon: 'shopping-bag' as const, badge: 0 },
     { key: 'site-feedback', label: 'Site feedback', href: '/admin/site-feedback', icon: 'sparkles' as const, badge: 0 },
+    { key: 'support', label: 'Support inbox', href: '/admin/support', icon: 'message' as const, badge: badges.openSupportTickets ?? 0 },
     { key: 'referrals', label: 'Referrals', href: '/admin/referrals', icon: 'user-plus' as const, badge: 0 },
     { key: 'free-trials', label: 'Free trials', href: '/admin/free-trials', icon: 'clock' as const, badge: 0 },
     { key: 'operations', label: 'Subscriptions & mail', href: '/admin/operations', icon: 'message' as const, badge: badges.failedNotifications },

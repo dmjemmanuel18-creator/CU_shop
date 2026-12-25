@@ -319,6 +319,10 @@ export default function SiteLayout({ title, headerVariant, children, description
                       <Icon name="wallet" size={15} />
                       <span>Redeem promo code</span>
                     </Link>
+                    <Link className="nav-account-item" href="/support" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                      <Icon name="message" size={15} />
+                      <span>Help &amp; Support</span>
+                    </Link>
                     {isPublicPage && auth.user.role === 'vendor' && (
                       auth.user.storeSlug ? (
                         <>
@@ -445,6 +449,7 @@ export default function SiteLayout({ title, headerVariant, children, description
                 <Link href="/shops" onClick={() => setMobileNavOpen(false)}>All shops</Link>
               </>}
               <Link href="/track-order" onClick={() => setMobileNavOpen(false)}>Track an order</Link>
+              <Link href="/support" onClick={() => setMobileNavOpen(false)}>Help &amp; Support</Link>
               <Link href="/cart" onClick={() => setMobileNavOpen(false)}>
                 <span>Cart{cartCount > 0 ? ` (${cartCount > 99 ? '99+' : cartCount})` : ''}</span>
               </Link>
@@ -609,6 +614,7 @@ export default function SiteLayout({ title, headerVariant, children, description
                     <Link href="/sell">Direct listings</Link>
                   </>
                 )}
+                <Link className={isActivePath('/support') ? 'is-current' : undefined} aria-current={isActivePath('/support') ? 'page' : undefined} href="/support">Help &amp; Support</Link>
                 <Link className={isActivePath('/terms') ? 'is-current' : undefined} aria-current={isActivePath('/terms') ? 'page' : undefined} href="/terms">Terms</Link>
                 <Link className={isActivePath('/privacy') ? 'is-current' : undefined} aria-current={isActivePath('/privacy') ? 'page' : undefined} href="/privacy">Privacy</Link>
                 <Link className={isActivePath('/refund-policy') ? 'is-current' : undefined} aria-current={isActivePath('/refund-policy') ? 'page' : undefined} href="/refund-policy">Refund policy</Link>
@@ -720,6 +726,7 @@ export default function SiteLayout({ title, headerVariant, children, description
               <div className="footer-col">
                 <h3>Policies &amp; Trust</h3>
                 <ul>
+                  <li><Link className={isActivePath('/support') ? 'is-current' : undefined} aria-current={isActivePath('/support') ? 'page' : undefined} href="/support">Help Center &amp; Support</Link></li>
                   <li><Link className={isActivePath('/terms') ? 'is-current' : undefined} aria-current={isActivePath('/terms') ? 'page' : undefined} href="/terms">Terms of Service</Link></li>
                   <li><Link className={isActivePath('/privacy') ? 'is-current' : undefined} aria-current={isActivePath('/privacy') ? 'page' : undefined} href="/privacy">Privacy Policy</Link></li>
                   <li><Link className={isActivePath('/refund-policy') ? 'is-current' : undefined} aria-current={isActivePath('/refund-policy') ? 'page' : undefined} href="/refund-policy">Refund &amp; Dispute Policy</Link></li>

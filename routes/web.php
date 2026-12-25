@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\AdminReferralController;
 use App\Http\Controllers\Admin\AdminSecurityController;
 use App\Http\Controllers\Admin\AdminSiteFeedbackController;
 use App\Http\Controllers\Admin\AdminStoreController;
+use App\Http\Controllers\Admin\AdminSupportController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AdminVerificationController;
 use App\Http\Controllers\Auth\AuthController;
@@ -57,6 +58,7 @@ use App\Http\Controllers\StandaloneSellingController;
 use App\Http\Controllers\StorefrontController;
 use App\Http\Controllers\StoreOnboardingController;
 use App\Http\Controllers\SubscriptionController;
+use App\Http\Controllers\SupportController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [LandingController::class, 'index'])->name('home');
@@ -80,6 +82,10 @@ Route::post('/stock-alerts', [StockAlertController::class, 'store'])
 Route::get('/terms', [LegalController::class, 'terms'])->name('legal.terms');
 Route::get('/privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
 Route::get('/refund-policy', [LegalController::class, 'refundPolicy'])->name('legal.refund-policy');
+Route::get('/support', [SupportController::class, 'show'])->name('support.show');
+Route::post('/support', [SupportController::class, 'store'])
+    ->middleware('throttle:6,1')
+    ->name('support.store');
 Route::get('/track-order', [BuyerOrderController::class, 'showTrack'])->name('orders.track.form');
 Route::post('/track-order', [BuyerOrderController::class, 'track'])
     ->middleware('throttle:10,1')
@@ -355,6 +361,9 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::get('/site-feedback', [AdminSiteFeedbackController::class, 'index'])->name('site-feedback');
         Route::put('/site-feedback/{siteReview}', [AdminSiteFeedbackController::class, 'updateStatus'])->name('site-feedback.update');
         Route::delete('/site-feedback/{siteReview}', [AdminSiteFeedbackController::class, 'destroy'])->name('site-feedback.destroy');
+        Route::get('/support', [AdminSupportController::class, 'index'])->name('support');
+        Route::put('/support/{supportMessage}', [AdminSupportController::class, 'update'])->name('support.update');
+        Route::delete('/support/{supportMessage}', [AdminSupportController::class, 'destroy'])->name('support.destroy');
         Route::get('/referrals', [AdminReferralController::class, 'index'])->name('referrals');
         Route::post('/referrals/{referral}/reward', [AdminReferralController::class, 'grantReward'])->name('referrals.reward');
         Route::get('/free-trials', [AdminFreeTrialController::class, 'index'])->name('free-trials');
