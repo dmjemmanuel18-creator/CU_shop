@@ -9,7 +9,7 @@ type Customer = { name: string; phone: string; email: string | null; whatsAppUrl
 type PaginationLink = { url: string | null; label: string; active: boolean };
 type PaginatedCustomers = { data: Customer[]; links: PaginationLink[]; current_page: number; last_page: number; total: number };
 type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; customers: PaginatedCustomers; repeatCustomers: number; search: string };
-const dateFormat = (date: string | null) => date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(date)) : '—';
+const dateFormat = (date: string | null) => date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(date)) : '-';
 
 export default function Customers({ activeStore, stores, customers, repeatCustomers, search }: Props) {
   const [query, setQuery] = useState(search);

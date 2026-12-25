@@ -243,7 +243,7 @@ export default function AdminLayout({ title, active, stores, activeStore, subscr
                 <Icon name="lock" size={17} />
                 <div>
                   <strong>
-                    Missed payment — {subscriptionGrace.daysRemaining} {subscriptionGrace.daysRemaining === 1 ? 'day' : 'days'} remaining before your shop is locked
+                    Missed payment - {subscriptionGrace.daysRemaining} {subscriptionGrace.daysRemaining === 1 ? 'day' : 'days'} remaining before your shop is locked
                   </strong>
                   <p>
                     Your shop has been reverted to the <b>Basic tier</b>{formattedGraceDate ? ` until ${formattedGraceDate}` : ' for 7 days'}.

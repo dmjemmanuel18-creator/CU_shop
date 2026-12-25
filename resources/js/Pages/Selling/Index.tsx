@@ -514,7 +514,7 @@ export default function SellingIndex({
                 <Icon name="lock" size={17} />
                 <div>
                   <strong>
-                    Missed Direct Plus payment — {directGrace.daysRemaining} {directGrace.daysRemaining === 1 ? 'day' : 'days'} remaining before reverting to Free
+                    Missed Direct Plus payment - {directGrace.daysRemaining} {directGrace.daysRemaining === 1 ? 'day' : 'days'} remaining before reverting to Free
                   </strong>
                   <p>
                     Your Direct Plus benefits stay active
@@ -536,13 +536,13 @@ export default function SellingIndex({
                 <div>
                   <strong>
                     {lockedStores.length === 1
-                      ? `${lockedStores[0].name} is locked — your products remain purchasable individually`
-                      : 'Your shops are locked — your products remain purchasable individually'}
+                      ? `${lockedStores[0].name} is locked - your products remain purchasable individually`
+                      : 'Your shops are locked - your products remain purchasable individually'}
                   </strong>
                   <p>
                     Because the 7-day subscription grace period ended, your storefront is hidden from buyers, while all active products from your shop continue selling below as individual listings . Renew your plan anytime to unlock your shop
                     {lockedStores.some((s) => s.hasArchivedProDesign)
-                      ? ' — renewing Pro also restores all of your custom Store Editor designs.'
+                      ? ' - renewing Pro also restores all of your custom Store Editor designs.'
                       : '.'}
                   </p>
                 </div>
@@ -904,7 +904,7 @@ export default function SellingIndex({
                   <p>
                     Current status: <strong style={{ textTransform: 'capitalize' }}>{verification?.status ?? (directPlan?.verificationStatus ?? 'unverified')}</strong>
                     {verification?.verified && <span className="shopfront-product-verified"> · Verified badge active</span>}
-                    {verification?.note ? ` — ${verification.note}` : ''}
+                    {verification?.note ? ` - ${verification.note}` : ''}
                   </p>
                 </div>
               </div>
@@ -950,7 +950,7 @@ export default function SellingIndex({
                     <p style={{ marginBottom: 12, fontSize: 13 }}>
                       Latest request ({verification.latestRequest.method.replace('_', ' ')}):{' '}
                       <strong style={{ textTransform: 'capitalize' }}>{verification.latestRequest.status}</strong>
-                      {verification.latestRequest.reviewNote ? ` — ${verification.latestRequest.reviewNote}` : ''}
+                      {verification.latestRequest.reviewNote ? ` - ${verification.latestRequest.reviewNote}` : ''}
                     </p>
                   )}
 
@@ -1231,7 +1231,7 @@ export default function SellingIndex({
                             <small>{booking.timeSlot}</small>
                           </td>
                           <td>
-                            <span>{booking.locationNote || '—'}</span>
+                            <span>{booking.locationNote || '-'}</span>
                             {booking.customRequirements && <small>{booking.customRequirements}</small>}
                           </td>
                           <td className="is-right">
@@ -1400,7 +1400,7 @@ export default function SellingIndex({
 
           <div className="admin-field admin-field--wide">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <span>Variants (optional — sizes / colours)</span>
+              <span>Variants (optional - sizes / colours)</span>
               <button
                 type="button"
                 className="admin-text-link"

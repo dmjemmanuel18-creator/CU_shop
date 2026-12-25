@@ -324,7 +324,7 @@ export default function Stores({
                     {store.latestVerification && (
                       <small style={{ display: 'block', marginTop: 4 }}>
                         {store.latestVerification.method === 'student_email'
-                          ? `Student email: ${store.latestVerification.studentEmail ?? '—'}`
+                          ? `Student email: ${store.latestVerification.studentEmail ?? '-'}`
                           : `Document: ${store.latestVerification.documentType ?? 'student_id'}`}
                         {store.latestVerification.hasDocument && (
                           <> · <a href={`/admin/verification-requests/${store.latestVerification.id}/document/document`} target="_blank" rel="noreferrer">View doc</a></>

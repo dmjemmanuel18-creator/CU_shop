@@ -170,7 +170,7 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
         <h2>Shop verification</h2>
         <p>
           Current status: <strong style={{ textTransform: 'capitalize' }}>{verification.status}</strong>
-          {verification.note ? ` — ${verification.note}` : ''}
+          {verification.note ? ` - ${verification.note}` : ''}
         </p>
 
         {(verification.isExpired || verification.status === 'expired') && (
@@ -216,7 +216,7 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
               <p style={{ marginBottom: 12, fontSize: 13 }}>
                 Latest request ({verification.latestRequest.method.replace('_', ' ')}):{' '}
                 <strong>{verification.latestRequest.status}</strong>
-                {verification.latestRequest.reviewNote ? ` — ${verification.latestRequest.reviewNote}` : ''}
+                {verification.latestRequest.reviewNote ? ` - ${verification.latestRequest.reviewNote}` : ''}
               </p>
             )}
 

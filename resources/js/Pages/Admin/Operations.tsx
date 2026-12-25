@@ -177,7 +177,7 @@ export default function Operations({ badges, subscriptions, notifications, vendo
                 <tr key={sub.id}>
                   <td><strong>{sub.name}</strong><small>{sub.email}</small></td>
                   <td><span className="admin-tag">{sub.sellerTier}</span></td>
-                  <td>{sub.subscriptionStatus || '—'}</td>
+                  <td>{sub.subscriptionStatus || '-'}</td>
                   <td>
                     <span className={`admin-tag${sub.directTier === 'plus' ? ' admin-tag--live' : ''}`}>
                       {sub.directTier === 'plus' ? 'Direct Plus' : 'Direct Free'}
@@ -187,7 +187,7 @@ export default function Operations({ badges, subscriptions, notifications, vendo
                       {sub.directSubscriptionStatus ? sub.directSubscriptionStatus.replaceAll('_', ' ') : (sub.directTier === 'plus' ? 'active' : 'free')}
                     </small>
                   </td>
-                  <td>{sub.nextPaymentAt ? new Date(sub.nextPaymentAt).toLocaleDateString('en-NG') : (sub.directNextPaymentAt ? new Date(sub.directNextPaymentAt).toLocaleDateString('en-NG') : '—')}</td>
+                  <td>{sub.nextPaymentAt ? new Date(sub.nextPaymentAt).toLocaleDateString('en-NG') : (sub.directNextPaymentAt ? new Date(sub.directNextPaymentAt).toLocaleDateString('en-NG') : '-')}</td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
                       <button type="button" className="admin-button admin-button--outline" aria-label={`Edit direct tier for ${sub.name}`} onClick={() => openDirectSubscriptionModal(sub.id)}>Direct tier</button>
@@ -233,7 +233,7 @@ export default function Operations({ badges, subscriptions, notifications, vendo
               {notifications.data.map((log) => (
                 <tr key={log.id}>
                   <td><strong>{log.recipient}</strong><small>{log.channel}</small></td>
-                  <td><strong>{log.eventType}</strong><small>{log.subject || '—'}{log.errorMessage ? ` · ${log.errorMessage}` : ''}</small></td>
+                  <td><strong>{log.eventType}</strong><small>{log.subject || '-'}{log.errorMessage ? ` · ${log.errorMessage}` : ''}</small></td>
                   <td><span className={`admin-tag ${log.status === 'sent' ? 'admin-tag--live' : log.status === 'failed' ? 'admin-tag--cancelled' : 'admin-tag--pending'}`}>{log.status}</span></td>
                   <td>{log.attempts}</td>
                   <td className="is-right">

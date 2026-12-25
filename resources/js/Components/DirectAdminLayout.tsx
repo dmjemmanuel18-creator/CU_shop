@@ -223,7 +223,7 @@ export default function DirectAdminLayout({ title, active, workspace, actions, c
                 <Icon name="lock" size={17} />
                 <div>
                   <strong>
-                    Missed payment — {workspace.grace.daysRemaining} {workspace.grace.daysRemaining === 1 ? 'day' : 'days'} remaining before reverting to Free
+                    Missed payment - {workspace.grace.daysRemaining} {workspace.grace.daysRemaining === 1 ? 'day' : 'days'} remaining before reverting to Free
                   </strong>
                   <p>
                     Your Direct Plus features remain active{formattedGraceDate ? ` until ${formattedGraceDate}` : ' for 7 days'}. Renew before the grace window ends to avoid reverting to Direct Free.

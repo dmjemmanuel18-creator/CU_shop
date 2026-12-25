@@ -101,7 +101,7 @@ class Phase1QuickWinsTest extends TestCase
                 ->count()
         );
 
-        // Running again immediately is idempotent — no duplicate reminders.
+        // Running again immediately is idempotent - no duplicate reminders.
         $second = $service->processExpirations();
         $this->assertSame(0, $second['verification_reminders_sent']);
 

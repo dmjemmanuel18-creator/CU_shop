@@ -132,7 +132,7 @@ export default function Bookings({ badges, bookings, search, statusFilter, servi
                 <tr key={b.id}>
                   <td><strong>{b.productName}</strong><small>{b.storeName}</small></td>
                   <td><strong>{b.buyerName}</strong><small>{b.buyerPhone}</small></td>
-                  <td><strong>{b.scheduledDate} · {b.timeSlot}</strong><small>{b.locationNote || '—'}</small></td>
+                  <td><strong>{b.scheduledDate} · {b.timeSlot}</strong><small>{b.locationNote || '-'}</small></td>
                   <td><span className="admin-tag">{b.status}</span></td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>

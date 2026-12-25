@@ -616,7 +616,7 @@ class NotificationDispatcher
             subject: $headline,
             headline: $headline,
             lines: [
-                "Good news — {$itemLabel} has been restocked on Campus Store.",
+                "Good news - {$itemLabel} has been restocked on Campus Store.",
                 'Grab yours before it sells out again.',
             ],
             actionLabel: 'View Item',

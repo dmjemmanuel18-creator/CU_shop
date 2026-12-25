@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Payout Statement — {{ $store->name }}</title>
+    <title>Payout Statement - {{ $store->name }}</title>
     <style>
         body { margin: 0; padding: 32px 16px; background: #f8fafc; color: #0f172a; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
         .sheet { max-width: 820px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 28px; }
@@ -58,7 +58,7 @@
                 @forelse ($ledger as $row)
                     <tr>
                         <td>#{{ $row['orderNumber'] }}</td>
-                        <td>{{ $row['paymentReference'] ?? '—' }}</td>
+                        <td>{{ $row['paymentReference'] ?? '-' }}</td>
                         <td>{{ str_replace('_', ' ', $row['paymentStatus']) }}</td>
                         <td class="num">₦{{ number_format((float) $row['grossTotal'], 2) }}</td>
                         <td class="num">₦{{ number_format((float) $row['sellerCommission'], 2) }}</td>
@@ -88,7 +88,7 @@
                         <tr>
                             <td>{{ $batch['settlementId'] }}</td>
                             <td>{{ $batch['status'] }}</td>
-                            <td>{{ $batch['settlementDate'] ?? '—' }}</td>
+                            <td>{{ $batch['settlementDate'] ?? '-' }}</td>
                             <td class="num">₦{{ number_format((float) $batch['totalAmount'], 2) }}</td>
                             <td class="num">₦{{ number_format((float) $batch['totalFees'], 2) }}</td>
                         </tr>

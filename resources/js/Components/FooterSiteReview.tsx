@@ -128,7 +128,7 @@ export default function FooterSiteReview({ variant = 'full', pagePath }: FooterS
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  aria-label={`${star} star${star === 1 ? '' : 's'} — ${RATING_LABELS[star]}`}
+                  aria-label={`${star} star${star === 1 ? '' : 's'} - ${RATING_LABELS[star]}`}
                   className={`footer-review-star${active ? ' is-filled' : ''}`}
                   onMouseEnter={() => setHoveredRating(star)}
                   onFocus={() => setHoveredRating(star)}

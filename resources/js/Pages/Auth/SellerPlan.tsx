@@ -145,7 +145,7 @@ export default function SellerPlan({
               {isDirectMode ? (
                 <>
                   <h1>Sell directly,<br />at your own pace.</h1>
-                  <p>List individual items on the Campus Marketplace without opening a storefront — start on Free or upgrade to Plus for unlimited items, lower commission, and verification.</p>
+                  <p>List individual items on the Campus Marketplace without opening a storefront - start on Free or upgrade to Plus for unlimited items, lower commission, and verification.</p>
                 </>
               ) : (
                 <>
@@ -318,7 +318,7 @@ export default function SellerPlan({
                       <Icon name="lock" size={17} />
                       <div>
                         <strong>
-                          Missed Direct Plus payment — {directGraceDaysRemaining || 7} {(directGraceDaysRemaining || 7) === 1 ? 'day' : 'days'} left before reverting to Free
+                          Missed Direct Plus payment - {directGraceDaysRemaining || 7} {(directGraceDaysRemaining || 7) === 1 ? 'day' : 'days'} left before reverting to Free
                         </strong>
                         <p>
                           Your Direct Plus payment window passed, so your unlimited listings, {formatPercent(directPlusCommissionPercentage)}% split commission, and verified badge stay active
@@ -355,7 +355,7 @@ export default function SellerPlan({
                           'Individual listing links only (seller profile page on Plus)',
                           'Earn a commission-free week with referrals',
                           'Commission-free contact checkout (WhatsApp / phone)',
-                          'No monthly fee — upgrade to Direct Plus or a shop anytime',
+                          'No monthly fee - upgrade to Direct Plus or a shop anytime',
                         ]).map((item, idx) => <li key={idx}>{item}</li>)}
                       </ul>
                       <button
@@ -458,7 +458,7 @@ export default function SellerPlan({
                       <Icon name="lock" size={17} />
                       <div>
                         <strong>
-                          Missed payment — {graceDaysRemaining || 7} {(graceDaysRemaining || 7) === 1 ? 'day' : 'days'} left before shop access is locked
+                          Missed payment - {graceDaysRemaining || 7} {(graceDaysRemaining || 7) === 1 ? 'day' : 'days'} left before shop access is locked
                         </strong>
                         <p>
                           Your {previousTier === 'pro' ? 'Pro' : 'Basic'} payment window passed, so your shop is temporarily running on the <b>Basic tier</b>
@@ -480,7 +480,7 @@ export default function SellerPlan({
                         <p>
                           Your 7-day subscription grace period ended. Your storefront is hidden on the marketplace, while all of your active products remain purchasable as individual items (manageable under{' '}
                           <Link className="text-link" href="/sell">Direct listings</Link>). Renew a Basic or Pro plan below to immediately unlock your shop
-                          {hasArchivedProDesign ? ' — renewing Pro also restores all of your saved custom Store Editor designs and promo tags.' : '.'}
+                          {hasArchivedProDesign ? ' - renewing Pro also restores all of your saved custom Store Editor designs and promo tags.' : '.'}
                         </p>
                       </div>
                     </div>

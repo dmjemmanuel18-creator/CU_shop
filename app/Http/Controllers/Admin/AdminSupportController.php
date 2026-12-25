@@ -130,7 +130,7 @@ class AdminSupportController extends Controller
                     $body = implode("\n", [
                         "Hi {$supportMessage->name},",
                         '',
-                        "Our Campus Store support team replied to your request ({$supportMessage->reference_code} — {$supportMessage->subject}):",
+                        "Our Campus Store support team replied to your request ({$supportMessage->reference_code} - {$supportMessage->subject}):",
                         '',
                         $replyText,
                         '',

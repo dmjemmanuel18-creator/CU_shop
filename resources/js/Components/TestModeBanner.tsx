@@ -34,7 +34,7 @@ export default function TestModeBanner() {
       <div className="test-mode-banner-inner">
         <span className="test-mode-badge">BETA · TEST MODE</span>
         <p>
-          Payments are running in <strong>Paystack test mode</strong> — no real money is charged. Use Paystack’s test checkout options to try orders and plans.
+          Payments are running in <strong>Paystack test mode</strong> - no real money is charged. Use Paystack’s test checkout options to try orders and plans.
         </p>
         <button
           type="button"

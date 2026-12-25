@@ -158,7 +158,7 @@ export default function DisputesRefunds({ badges, refunds, disputes, search, ref
                 <tr key={refund.id}>
                   <td><strong>#{refund.orderNumber}</strong><small>{refund.paymentStatus}</small></td>
                   <td><strong>{refund.storeName}</strong><small>{refund.buyerName}</small></td>
-                  <td><strong>{refund.reason}</strong><small>{refund.details || refund.reviewNote || '—'}</small></td>
+                  <td><strong>{refund.reason}</strong><small>{refund.details || refund.reviewNote || '-'}</small></td>
                   <td><span className={`admin-tag admin-tag--${refund.status}`}>{refund.status}</span></td>
                   <td className="is-right">
                     <strong>{formatNaira(refund.amount)}</strong>

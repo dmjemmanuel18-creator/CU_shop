@@ -260,7 +260,7 @@ const SECTION_TITLES: Record<Props['section'], string> = {
 };
 
 function shortDate(date: string | null) {
-  return date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(date)) : '—';
+  return date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(date)) : '-';
 }
 
 export default function Workspace({
@@ -991,7 +991,7 @@ export default function Workspace({
                           <small>{booking.timeSlot}</small>
                         </td>
                         <td>
-                          <span>{booking.locationNote || '—'}</span>
+                          <span>{booking.locationNote || '-'}</span>
                           {booking.customRequirements && <small>{booking.customRequirements}</small>}
                         </td>
                         <td className="is-right">
@@ -1100,7 +1100,7 @@ export default function Workspace({
             <p>
               Status: <strong className="direct-admin-cap">{verification.status}</strong>
               {verification.verified && <span className="shopfront-product-verified"> · Verified</span>}
-              {verification.note ? ` — ${verification.note}` : ''}
+              {verification.note ? ` - ${verification.note}` : ''}
             </p>
 
             {(verification.isExpired || verification.status === 'expired') && (
@@ -1130,7 +1130,7 @@ export default function Workspace({
               <p className="direct-admin-verify-meta">
                 Latest request ({verification.latestRequest.method.replace('_', ' ')}):{' '}
                 <strong className="direct-admin-cap">{verification.latestRequest.status}</strong>
-                {verification.latestRequest.reviewNote ? ` — ${verification.latestRequest.reviewNote}` : ''}
+                {verification.latestRequest.reviewNote ? ` - ${verification.latestRequest.reviewNote}` : ''}
               </p>
             )}
 
@@ -1304,7 +1304,7 @@ export default function Workspace({
                   <div className="seller-listing-notice direct-admin-notice">
                     <span>
                       <strong>{sellerSettings.bankName || 'Connected bank'} (···{sellerSettings.payoutAccountLastFour || '****'})</strong>
-                      <small>{sellerSettings.payoutAccountName || 'Payout account active'} — leave bank fields blank to keep this account.</small>
+                      <small>{sellerSettings.payoutAccountName || 'Payout account active'} - leave bank fields blank to keep this account.</small>
                     </span>
                   </div>
                 )}

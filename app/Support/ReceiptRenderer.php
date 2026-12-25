@@ -49,7 +49,7 @@ class ReceiptRenderer
             : '';
 
         $html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            . '<title>Receipt ' . e($order->order_number) . ' — ' . e($sellerName) . '</title>'
+            . '<title>Receipt ' . e($order->order_number) . ' - ' . e($sellerName) . '</title>'
             . '<style>'
             . 'body{margin:0;padding:32px 16px;background:#f8fafc;color:#0f172a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}'
             . '.receipt{max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;}'

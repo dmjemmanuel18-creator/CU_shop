@@ -99,7 +99,7 @@ export default function Overview({ badges, kpis, recentAuditLogs }: Props) {
                   <td><strong>{log.action}</strong></td>
                   <td>{log.targetType} #{log.targetId}</td>
                   <td>{log.actorName}</td>
-                  <td>{log.reason || '—'}</td>
+                  <td>{log.reason || '-'}</td>
                 </tr>
               ))}
             </tbody>

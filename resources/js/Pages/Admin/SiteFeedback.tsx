@@ -45,9 +45,9 @@ type Props = {
 };
 
 function formatDate(iso: string | null): string {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return '-';
   return d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
@@ -146,7 +146,7 @@ export default function SiteFeedback({
           <div className="admin-stat-icon"><Icon name="sparkles" size={18} /></div>
           <span className="admin-stat-label">Average rating</span>
           <strong className="admin-feedback-avg">
-            {stats.published > 0 ? `${stats.average.toFixed(1)} ★` : '—'}
+            {stats.published > 0 ? `${stats.average.toFixed(1)} ★` : '-'}
           </strong>
         </article>
       </section>
@@ -265,7 +265,7 @@ export default function SiteFeedback({
                     )}
                   </td>
                   <td>
-                    <small className="admin-feedback-page">{row.pageUrl || '—'}</small>
+                    <small className="admin-feedback-page">{row.pageUrl || '-'}</small>
                   </td>
                   <td>
                     <span className={`admin-tag ${row.status === 'published' ? 'admin-tag--live' : 'admin-tag--draft'}`}>
@@ -337,9 +337,9 @@ export default function SiteFeedback({
               </div>
               <p className="admin-feedback-detail-body">{selected.message}</p>
               <dl className="admin-feedback-detail-grid">
-                <div><dt>Email</dt><dd>{selected.reviewerEmail || '—'}</dd></div>
+                <div><dt>Email</dt><dd>{selected.reviewerEmail || '-'}</dd></div>
                 <div><dt>Account</dt><dd>{selected.userRole ? `Registered (${selected.userRole})` : 'Guest'}</dd></div>
-                <div><dt>Page URL</dt><dd>{selected.pageUrl || '—'}</dd></div>
+                <div><dt>Page URL</dt><dd>{selected.pageUrl || '-'}</dd></div>
                 <div><dt>Submitted</dt><dd>{formatDate(selected.createdAt)}</dd></div>
               </dl>
               <form onSubmit={submitReply} className="admin-form-grid" style={{ marginTop: 14 }}>

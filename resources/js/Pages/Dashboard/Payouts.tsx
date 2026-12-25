@@ -142,7 +142,7 @@ export default function Payouts({ activeStore, stores, summary, ledger, settleme
                   <tr key={row.id}>
                     <td>
                       <strong>#{row.orderNumber}</strong>
-                      <small>{row.paymentReference || '—'}</small>
+                      <small>{row.paymentReference || '-'}</small>
                     </td>
                     <td><span className={`admin-tag admin-tag--${row.paymentStatus}`}>{row.paymentStatus.replaceAll('_', ' ')}</span></td>
                     <td>{formatNaira(row.grossTotal)}</td>
@@ -183,7 +183,7 @@ export default function Payouts({ activeStore, stores, summary, ledger, settleme
                   <tr key={batch.id}>
                     <td>
                       <strong>#{batch.settlementId}</strong>
-                      <small>{batch.settlementDate ? new Date(batch.settlementDate).toLocaleDateString('en-NG') : '—'}</small>
+                      <small>{batch.settlementDate ? new Date(batch.settlementDate).toLocaleDateString('en-NG') : '-'}</small>
                     </td>
                     <td><span className="admin-tag admin-tag--live">{batch.status}</span></td>
                     <td>{formatNaira(batch.totalProcessed)}</td>
@@ -221,9 +221,9 @@ export default function Payouts({ activeStore, stores, summary, ledger, settleme
                 {chargebacks.map((item) => (
                   <tr key={item.id}>
                     <td><strong>{item.disputeId}</strong></td>
-                    <td>{item.paymentReference || '—'}</td>
+                    <td>{item.paymentReference || '-'}</td>
                     <td><span className="admin-tag admin-tag--pending">{item.status}</span></td>
-                    <td>{item.reason || '—'}</td>
+                    <td>{item.reason || '-'}</td>
                     <td className="is-right"><strong>{formatNaira(item.amount)}</strong></td>
                   </tr>
                 ))}

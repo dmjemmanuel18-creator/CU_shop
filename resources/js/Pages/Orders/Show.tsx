@@ -194,11 +194,11 @@ export default function Show({ order }: Props) {
                   ))}
                 </select>
                 <select value={reviewForm.data.rating} onChange={(e) => reviewForm.setData('rating', e.target.value)}>
-                  <option value="5">5 stars — Excellent</option>
-                  <option value="4">4 stars — Good</option>
-                  <option value="3">3 stars — Okay</option>
-                  <option value="2">2 stars — Poor</option>
-                  <option value="1">1 star — Very poor</option>
+                  <option value="5">5 stars - Excellent</option>
+                  <option value="4">4 stars - Good</option>
+                  <option value="3">3 stars - Okay</option>
+                  <option value="2">2 stars - Poor</option>
+                  <option value="1">1 star - Very poor</option>
                 </select>
                 <input value={reviewForm.data.title} onChange={(e) => reviewForm.setData('title', e.target.value)} placeholder="Short headline (optional)" />
                 <textarea rows={2} value={reviewForm.data.body} onChange={(e) => reviewForm.setData('body', e.target.value)} placeholder="Share how pickup/delivery and quality went" />

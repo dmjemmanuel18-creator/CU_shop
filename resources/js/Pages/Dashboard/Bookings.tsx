@@ -87,11 +87,11 @@ export default function Bookings({ activeStore, stores, bookings, statusFilter }
                       <small>{booking.buyerPhone}</small>
                     </td>
                     <td>
-                      <strong>{booking.scheduledDate ?? '—'}</strong>
+                      <strong>{booking.scheduledDate ?? '-'}</strong>
                       <small>{booking.timeSlot}</small>
                     </td>
                     <td>
-                      <small>{booking.locationNote || '—'}</small>
+                      <small>{booking.locationNote || '-'}</small>
                       {booking.customRequirements && <small style={{ display: 'block' }}>{booking.customRequirements}</small>}
                     </td>
                     <td><span className={`admin-tag admin-tag--${booking.status}`}>{booking.status}</span></td>

@@ -54,9 +54,9 @@ export default function RefundPolicy() {
         <h2>Opening an Order Dispute</h2>
         <p>If you and a seller cannot resolve a delivery delay, missing item, or quality issue directly, you can open a formal Order Dispute from the Order Detail page:</p>
         <ul>
-          <li><strong>Step 1 — Report the issue:</strong> Select a clear reason and describe what happened. The seller is notified immediately.</li>
-          <li><strong>Step 2 — Seller response:</strong> The seller can respond with delivery proof, replacement options, or refund agreement.</li>
-          <li><strong>Step 3 — Admin resolution:</strong> Platform administrators review the dispute, chat history, and fulfillment logs to issue a binding resolution.</li>
+          <li><strong>Step 1 - Report the issue:</strong> Select a clear reason and describe what happened. The seller is notified immediately.</li>
+          <li><strong>Step 2 - Seller response:</strong> The seller can respond with delivery proof, replacement options, or refund agreement.</li>
+          <li><strong>Step 3 - Admin resolution:</strong> Platform administrators review the dispute, chat history, and fulfillment logs to issue a binding resolution.</li>
         </ul>
       </article>
 

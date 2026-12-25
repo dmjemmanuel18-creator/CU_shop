@@ -131,7 +131,7 @@ export default function Engagement({ badges, userNotifications, favorites, cartI
               {userNotifications.data.map((n) => (
                 <tr key={n.id}>
                   <td><strong>{n.userName}</strong><small>{n.userEmail}</small></td>
-                  <td><strong>{n.title}</strong><small>{n.body || '—'}</small></td>
+                  <td><strong>{n.title}</strong><small>{n.body || '-'}</small></td>
                   <td><span className={`admin-tag ${n.isRead ? 'admin-tag--live' : 'admin-tag--pending'}`}>{n.isRead ? 'Read' : 'Unread'}</span></td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>

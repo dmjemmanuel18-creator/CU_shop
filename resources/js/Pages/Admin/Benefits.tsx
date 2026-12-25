@@ -189,8 +189,8 @@ export default function Benefits({ badges, benefits, benefitOptions, overrides, 
                     <small><code>{benefit.key}</code>{benefit.description ? ` · ${benefit.description}` : ''}</small>
                   </td>
                   <td>{benefit.valueType}</td>
-                  <td><code>{benefit.freeValue || '—'}</code></td>
-                  <td><code>{benefit.paidValue || '—'}</code></td>
+                  <td><code>{benefit.freeValue || '-'}</code></td>
+                  <td><code>{benefit.paidValue || '-'}</code></td>
                   <td>
                     <span className={`admin-tag ${benefit.isActive ? 'admin-tag--live' : 'admin-tag--draft'}`}>
                       {benefit.isActive ? 'Active' : 'Inactive'}

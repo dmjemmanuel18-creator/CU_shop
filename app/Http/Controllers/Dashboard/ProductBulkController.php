@@ -188,7 +188,7 @@ class ProductBulkController extends Controller
                     $updated++;
                 } else {
                     if ($limit !== null && $currentCount >= $limit) {
-                        $errors[] = "Row {$rowNumber} ({$name}): skipped — plan listing limit ({$limit}) reached. Upgrade to Pro for unlimited imports.";
+                        $errors[] = "Row {$rowNumber} ({$name}): skipped - plan listing limit ({$limit}) reached. Upgrade to Pro for unlimited imports.";
                         continue;
                     }
 

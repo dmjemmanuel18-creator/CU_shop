@@ -60,7 +60,7 @@ class SellerSubscriptionLifecycleService
             UserNotification::create([
                 'user_id' => $user->id,
                 'type' => 'subscription_grace_warning',
-                'title' => 'Missed payment — 7-day Basic grace period active',
+                'title' => 'Missed payment - 7-day Basic grace period active',
                 'body' => sprintf(
                     'Your %s subscription payment window passed. Custom Store Editor styling has been archived and your shop is temporarily on Basic until %s. Renew within 7 days to avoid losing shop access.',
                     $previousTier === 'paid' ? 'Pro' : 'Basic',
@@ -114,7 +114,7 @@ class SellerSubscriptionLifecycleService
                 UserNotification::create([
                     'user_id' => $user->id,
                     'type' => 'shop_locked',
-                    'title' => 'Your shop is now locked — items remain live individually',
+                    'title' => 'Your shop is now locked - items remain live individually',
                     'body' => 'Your 7-day subscription grace period ended. Your storefront is hidden from buyers, while your active products remain purchasable as individual listings. Renew anytime to unlock your shop and restore saved styling.',
                     'action_url' => '/seller-plan?from=seller-admin',
                 ]);
@@ -189,7 +189,7 @@ class SellerSubscriptionLifecycleService
             UserNotification::create([
                 'user_id' => $user->id,
                 'type' => 'direct_subscription_grace_warning',
-                'title' => 'Missed Direct Plus payment — 7-day grace period active',
+                'title' => 'Missed Direct Plus payment - 7-day grace period active',
                 'body' => sprintf(
                     'Your Direct Plus payment window passed. Your unlimited listings, lower commission, and verified badge stay active until %s. Renew within 7 days to avoid reverting to Direct Free.',
                     $graceEndsAt->format('M j, Y'),
@@ -229,7 +229,7 @@ class SellerSubscriptionLifecycleService
                 UserNotification::create([
                     'user_id' => $user->id,
                     'type' => 'direct_plan_expired',
-                    'title' => 'Direct Plus expired — reverted to Direct Free',
+                    'title' => 'Direct Plus expired - reverted to Direct Free',
                     'body' => 'Your 7-day Direct Plus grace period ended. Your existing listings remain live, Paystack orders now use the Direct Free commission rate, and any verified badge is paused until you renew Direct Plus.',
                     'action_url' => '/seller-plan?mode=direct&from=sell',
                 ]);

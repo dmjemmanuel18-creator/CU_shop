@@ -11,7 +11,7 @@ const TOC: LegalTocItem[] = [
 
 const HIGHLIGHTS = [
   { title: 'Minimal campus data', detail: 'We collect only the details needed to fulfill orders, verify student sellers, and keep accounts secure.' },
-  { title: 'Paystack handles cards', detail: 'Campus Store never stores your full card number or CVV — all card/bank payments run on Paystack.' },
+  { title: 'Paystack handles cards', detail: 'Campus Store never stores your full card number or CVV - all card/bank payments run on Paystack.' },
   { title: 'You control alerts', detail: 'Toggle Gmail, WhatsApp, and Telegram notifications anytime from your account profile.' },
 ];
 
@@ -54,7 +54,7 @@ export default function Privacy() {
       <article className="legal-article" id="payments-security">
         <span className="legal-article-num">Section 03</span>
         <h2>Payments &amp; Financial Data</h2>
-        <p>All online card, bank transfer, and USSD transactions are processed directly by <strong>Paystack</strong>. Campus Store stores only transaction references, payment statuses, split fee breakdowns, and seller subaccount codes needed for order confirmation, receipts, and payout reconciliation — never raw payment card numbers or PINs.</p>
+        <p>All online card, bank transfer, and USSD transactions are processed directly by <strong>Paystack</strong>. Campus Store stores only transaction references, payment statuses, split fee breakdowns, and seller subaccount codes needed for order confirmation, receipts, and payout reconciliation - never raw payment card numbers or PINs.</p>
       </article>
 
       <article className="legal-article" id="notifications-channels">

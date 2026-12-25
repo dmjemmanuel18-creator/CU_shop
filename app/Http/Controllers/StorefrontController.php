@@ -618,7 +618,7 @@ class StorefrontController extends Controller
 
                     if ($variant->stock < $qty) {
                         throw ValidationException::withMessages([
-                            'variant_quantities' => "Not enough stock for {$product->name} ({$variant->name}) — only {$variant->stock} left.",
+                            'variant_quantities' => "Not enough stock for {$product->name} ({$variant->name}) - only {$variant->stock} left.",
                         ]);
                     }
 

@@ -206,7 +206,7 @@ export default function Products({ activeStore, stores, products, search, status
         )}
         <div className="admin-field admin-field--wide">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span>Variants (optional — sizes / colours)</span>
+            <span>Variants (optional - sizes / colours)</span>
             <button type="button" className="admin-text-link" onClick={() => form.setData('variants', [...form.data.variants, { name: '', size: '', color: '', price: '', stock: '5', low_stock_threshold: '3' }])}>+ Add variant</button>
           </div>
           {form.data.variants.map((variant, idx) => (

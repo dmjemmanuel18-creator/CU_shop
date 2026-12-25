@@ -385,7 +385,7 @@ class CampusMarketplaceTest extends TestCase
         $this->withoutVite()
             ->get('/cu-tees')
             ->assertOk()
-            ->assertSee('property="og:title" content="CU Tees &amp; Hoodies — Campus Store"', false)
+            ->assertSee('property="og:title" content="CU Tees &amp; Hoodies - Campus Store"', false)
             ->assertSee('property="og:description" content="Campus wear and everyday gear."', false)
             ->assertSee('property="og:image" content="https://cdn.example.test/cu-tees-banner.jpg"', false)
             ->assertSee('property="og:url" content="http://localhost/cu-tees"', false);

@@ -56,8 +56,8 @@ export default function AuditLogs({ badges, logs, actionFilter }: Props) {
                   <td><strong>{log.action}</strong><small>{log.ipAddress || 'CLI'}</small></td>
                   <td>{log.targetType} #{log.targetId}</td>
                   <td><strong>{log.actorName}</strong><small>{log.actorEmail}</small></td>
-                  <td>{log.reason || '—'}</td>
-                  <td>{log.createdAt ? new Date(log.createdAt).toLocaleString('en-NG') : '—'}</td>
+                  <td>{log.reason || '-'}</td>
+                  <td>{log.createdAt ? new Date(log.createdAt).toLocaleString('en-NG') : '-'}</td>
                 </tr>
               ))}
             </tbody>

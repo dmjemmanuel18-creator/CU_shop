@@ -347,7 +347,7 @@ class PlanBenefitService
             'Individual listing links only (seller profile page on Plus)',
             'Earn a commission-free week with referrals',
             'Commission-free contact checkout (WhatsApp / phone)',
-            'No monthly fee — upgrade to Direct Plus or a shop anytime',
+            'No monthly fee - upgrade to Direct Plus or a shop anytime',
         ];
     }
 

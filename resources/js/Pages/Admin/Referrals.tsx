@@ -105,7 +105,7 @@ export default function Referrals({ badges, referrals, topAmbassadors, stats, se
                       <strong>{amb.name}</strong>
                       <small>{amb.email}</small>
                     </td>
-                    <td><code>{amb.code || '—'}</code></td>
+                    <td><code>{amb.code || '-'}</code></td>
                     <td><strong>{amb.totalReferrals}</strong></td>
                     <td><strong>{amb.rewardedReferrals}</strong></td>
                     <td>
@@ -116,7 +116,7 @@ export default function Referrals({ badges, referrals, topAmbassadors, stats, se
                           Fee-free until {new Date(amb.commissionFreeUntil).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
                         </span>
                       ) : (
-                        <span className="admin-muted-note">—</span>
+                        <span className="admin-muted-note">-</span>
                       )}
                     </td>
                   </tr>

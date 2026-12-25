@@ -189,7 +189,7 @@ export default function Inventory({ activeStore, stores, filter, search, items, 
                               <input
                                 type="number"
                                 min={0}
-                                aria-label={`Stock for ${item.name} — ${variant.name}`}
+                                aria-label={`Stock for ${item.name} - ${variant.name}`}
                                 value={vState.stock}
                                 onChange={(e) => setVariantStock((prev) => ({ ...prev, [variant.id]: { ...vState, stock: Number(e.target.value) } }))}
                                 className="admin-inventory-input"
@@ -199,7 +199,7 @@ export default function Inventory({ activeStore, stores, filter, search, items, 
                               <input
                                 type="number"
                                 min={0}
-                                aria-label={`Low-stock threshold for ${item.name} — ${variant.name}`}
+                                aria-label={`Low-stock threshold for ${item.name} - ${variant.name}`}
                                 value={vState.threshold}
                                 onChange={(e) => setVariantStock((prev) => ({ ...prev, [variant.id]: { ...vState, threshold: Number(e.target.value) } }))}
                                 className="admin-inventory-input"

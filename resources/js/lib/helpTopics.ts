@@ -42,7 +42,7 @@ export const HELP_MODULES: HelpModule[] = [
     ],
     faqs: [
       {
-        q: 'I signed up as a regular buyer — can I start selling later?',
+        q: 'I signed up as a regular buyer - can I start selling later?',
         a: 'Yes! You do not need a new account. Tap Start Selling anywhere on the site, pick a selling plan, and your account switches to a seller account automatically.',
       },
       {
@@ -84,7 +84,7 @@ export const HELP_MODULES: HelpModule[] = [
       },
       {
         q: 'How can I contact a seller before buying?',
-        a: 'Open any shop or product page and tap the seller’s contact buttons. You will see every social platform the seller added — WhatsApp, Telegram, Snapchat, or Instagram.',
+        a: 'Open any shop or product page and tap the seller’s contact buttons. You will see every social platform the seller added - WhatsApp, Telegram, Snapchat, or Instagram.',
       },
     ],
   },
@@ -154,7 +154,7 @@ export const HELP_MODULES: HelpModule[] = [
       },
       {
         q: 'Can I track an order without logging in?',
-        a: 'Yes — open Track an Order and enter your order number along with the email address or phone number used for the order.',
+        a: 'Yes - open Track an Order and enter your order number along with the email address or phone number used for the order.',
       },
     ],
   },
@@ -212,7 +212,7 @@ export const HELP_MODULES: HelpModule[] = [
     faqs: [
       {
         q: 'What happens to my products if my shop plan expires?',
-        a: 'After the 7-day grace period, your storefront is paused until you renew — but your active products stay visible as individual marketplace listings so you do not lose sales.',
+        a: 'After the 7-day grace period, your storefront is paused until you renew - but your active products stay visible as individual marketplace listings so you do not lose sales.',
       },
       {
         q: 'Can I upgrade from Basic to Pro (or Direct Free to Direct Plus) anytime?',
@@ -249,7 +249,7 @@ export const HELP_MODULES: HelpModule[] = [
       },
       {
         q: 'Can I pause a product without deleting it?',
-        a: 'Yes — toggle any product off to hide it temporarily from shoppers while keeping all its photos and details saved.',
+        a: 'Yes - toggle any product off to hide it temporarily from shoppers while keeping all its photos and details saved.',
       },
     ],
   },
@@ -272,13 +272,13 @@ export const HELP_MODULES: HelpModule[] = [
       },
       {
         title: 'Share your personal seller page (Direct Plus)',
-        detail: 'Direct Plus sellers get a dedicated profile link listing all their active items and every contact channel they added — great for Instagram bios and WhatsApp broadcasts.',
+        detail: 'Direct Plus sellers get a dedicated profile link listing all their active items and every contact channel they added - great for Instagram bios and WhatsApp broadcasts.',
       },
     ],
     faqs: [
       {
         q: 'Do buyers see all my contact options on my Direct Seller page?',
-        a: 'Yes — WhatsApp, Telegram, Snapchat, and Instagram buttons appear automatically for every handle you add in your settings.',
+        a: 'Yes - WhatsApp, Telegram, Snapchat, and Instagram buttons appear automatically for every handle you add in your settings.',
       },
     ],
   },
@@ -316,7 +316,7 @@ export const HELP_MODULES: HelpModule[] = [
     shortTitle: 'Verification',
     audience: 'Sellers',
     icon: 'shield-check',
-    summary: 'Build instant trust with shoppers by earning the Verified badge — proving you are a real Covenant University student seller.',
+    summary: 'Build instant trust with shoppers by earning the Verified badge - proving you are a real Covenant University student seller.',
     steps: [
       {
         title: 'Submit your student details',
@@ -390,7 +390,7 @@ export const HELP_MODULES: HelpModule[] = [
       },
       {
         title: 'Enjoy rewards up to 3 times',
-        detail: 'Regular buyers and Direct Free sellers receive a commission-free week; paid plan members receive 50% off their next subscription payment — earnable up to 3 separate times!',
+        detail: 'Regular buyers and Direct Free sellers receive a commission-free week; paid plan members receive 50% off their next subscription payment - earnable up to 3 separate times!',
       },
     ],
     faqs: [
@@ -425,7 +425,7 @@ export const HELP_MODULES: HelpModule[] = [
     faqs: [
       {
         q: 'Does installing the app take up a lot of phone storage?',
-        a: 'Not at all — it is super lightweight, opens full-screen without browser clutter, and updates automatically whenever we improve the site.',
+        a: 'Not at all - it is super lightweight, opens full-screen without browser clutter, and updates automatically whenever we improve the site.',
       },
     ],
   },

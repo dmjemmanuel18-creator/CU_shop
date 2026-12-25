@@ -176,7 +176,7 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
               {reports.data.map((report) => (
                 <tr key={report.id}>
                   <td><strong>{report.reportableType} #{report.reportableId}</strong></td>
-                  <td><strong>{report.reason}</strong><small>{report.details || report.resolutionNote || '—'}</small></td>
+                  <td><strong>{report.reason}</strong><small>{report.details || report.resolutionNote || '-'}</small></td>
                   <td>{report.reporterName}</td>
                   <td><span className={`admin-tag ${report.status === 'open' ? 'admin-tag--pending' : 'admin-tag--live'}`}>{report.status}</span></td>
                   <td className="is-right">

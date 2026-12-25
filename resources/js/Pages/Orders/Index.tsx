@@ -156,7 +156,7 @@ export default function Index({ orders, bookings = [], search, statusFilter }: P
                     </div>
                     <span className={`admin-tag admin-tag--${booking.status}`}>{booking.status}</span>
                   </div>
-                  <p style={{ margin: '8px 0 0' }}>{booking.scheduledDate ?? '—'} · {booking.timeSlot}</p>
+                  <p style={{ margin: '8px 0 0' }}>{booking.scheduledDate ?? '-'} · {booking.timeSlot}</p>
                   {booking.sellerNote && <small style={{ display: 'block', marginTop: 6 }}>Seller note: {booking.sellerNote}</small>}
                 </article>
               ))}

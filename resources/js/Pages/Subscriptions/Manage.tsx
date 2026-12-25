@@ -23,9 +23,9 @@ type Props = {
 };
 
 function formatDate(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return '-';
   return d.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
@@ -188,7 +188,7 @@ export default function Manage({ plans }: Props) {
                       </button>
                     ) : (
                       <span className="sub-cancelled-note">
-                        <Icon name="check" size={14} /> Auto-renewal is already off — access remains active until {formatDate(plan.renewsAt)}
+                        <Icon name="check" size={14} /> Auto-renewal is already off - access remains active until {formatDate(plan.renewsAt)}
                       </span>
                     )}
                   </div>

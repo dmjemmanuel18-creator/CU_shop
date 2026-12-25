@@ -45,7 +45,7 @@ class InventoryController extends Controller
                     $lowStockItems[] = [
                         'productId' => (int) $product->id,
                         'variantId' => (int) $variant->id,
-                        'name' => "{$product->name} — {$variant->name}",
+                        'name' => "{$product->name} - {$variant->name}",
                         'stock' => (int) $variant->stock,
                         'threshold' => (int) $variant->low_stock_threshold,
                     ];

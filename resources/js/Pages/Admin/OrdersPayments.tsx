@@ -216,7 +216,7 @@ export default function OrdersPayments({ badges, orders, reconciliation, search,
                   <td><strong>#{order.orderNumber}</strong><small>{order.itemsCount} items · {order.status.replaceAll('_', ' ')}</small></td>
                   <td>{order.storeName}</td>
                   <td><strong>{order.buyerName}</strong><small>{order.buyerPhone}</small></td>
-                  <td><span className={`admin-tag admin-tag--${order.paymentStatus}`}>{order.paymentStatus.replaceAll('_', ' ')}</span><small>{order.paymentReference || order.paymentMethod || '—'}</small></td>
+                  <td><span className={`admin-tag admin-tag--${order.paymentStatus}`}>{order.paymentStatus.replaceAll('_', ' ')}</span><small>{order.paymentReference || order.paymentMethod || '-'}</small></td>
                   <td className="is-right">
                     <strong>{formatNaira(order.amountPaid)}</strong>
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end', marginTop: 6 }}>

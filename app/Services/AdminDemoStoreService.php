@@ -49,7 +49,7 @@ class AdminDemoStoreService
                 'muted_text_color' => '#55645c',
                 'border_color' => '#dde5df',
                 'layout_style' => 'grid',
-                'announcement_banner' => 'Demo preview — visible only to Platform Admins.',
+                'announcement_banner' => 'Demo preview - visible only to Platform Admins.',
                 'campus_zone' => Store::CAMPUS_ZONES[0],
                 'pickup_location' => 'Daniel Hall Courtyard (Demo)',
                 'delivery_zones' => [

@@ -62,7 +62,7 @@ export default function Terms() {
         <h2>Pricing, Checkout &amp; Commissions</h2>
         <p>All prices across Campus Store are displayed in Nigerian Naira (₦ NGN). Buyers may check out online through Paystack (when enabled by the seller) or via supported contact checkout channels (WhatsApp, Telegram, Instagram, or Snapchat).</p>
         <ul>
-          <li>Online Paystack orders include the applicable platform split commission — the buyer share is clearly itemized as VAT prior to checkout and printed on your downloadable receipt, while the seller share is deducted from settlement payouts.</li>
+          <li>Online Paystack orders include the applicable platform split commission - the buyer share is clearly itemized as VAT prior to checkout and printed on your downloadable receipt, while the seller share is deducted from settlement payouts.</li>
           <li>Unpaid Paystack checkout sessions automatically expire if not completed, releasing reserved stock back to the seller.</li>
         </ul>
       </article>

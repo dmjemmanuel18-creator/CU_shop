@@ -128,7 +128,7 @@ export default function SupportIndex({ supportEmail, categories, contactChannels
               </span>
               <h1>How can we help you today?</h1>
               <p>
-                Browse simple, everyday-English guides for every part of Campus Store — or send a message straight to our support team whenever you need a hand.
+                Browse simple, everyday-English guides for every part of Campus Store - or send a message straight to our support team whenever you need a hand.
               </p>
 
               <div className="support-search-row">
@@ -165,7 +165,7 @@ export default function SupportIndex({ supportEmail, categories, contactChannels
               <div>
                 <span className="eyebrow">EVERY SECTION EXPLAINED SIMPLY</span>
                 <h2>Interactive Help Menu</h2>
-                <p>Pick any section of the site below to see how it works step by step — no confusing technical terms.</p>
+                <p>Pick any section of the site below to see how it works step by step - no confusing technical terms.</p>
               </div>
               <div className="support-audience-tabs" role="tablist" aria-label="Filter guides by who they are for">
                 {(['All', 'Everyone', 'Buyers', 'Sellers'] as const).map((tab) => (
@@ -317,7 +317,7 @@ export default function SupportIndex({ supportEmail, categories, contactChannels
                 <span className="eyebrow">STILL NEED HELP?</span>
                 <h2>Send us a message</h2>
                 <p>
-                  Didn’t find what you needed in the guides? Drop us a message here — our support team reads every request and replies through your email or preferred social handle.
+                  Didn’t find what you needed in the guides? Drop us a message here - our support team reads every request and replies through your email or preferred social handle.
                 </p>
 
                 <div className="support-info-cards">

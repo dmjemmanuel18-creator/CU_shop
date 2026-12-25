@@ -118,7 +118,7 @@ export default function ReviewsSection({
       <div className="shopfront-reviews-summary-card">
         <div className="shopfront-reviews-score">
           <div className="shopfront-reviews-score-number">
-            <strong>{count > 0 ? average.toFixed(1) : '—'}</strong>
+            <strong>{count > 0 ? average.toFixed(1) : '-'}</strong>
             <span className="shopfront-reviews-stars-lg" data-rating={averageTone || undefined} aria-hidden="true">
               {'★'.repeat(Math.round(average))}{'☆'.repeat(Math.max(0, 5 - Math.round(average)))}
             </span>

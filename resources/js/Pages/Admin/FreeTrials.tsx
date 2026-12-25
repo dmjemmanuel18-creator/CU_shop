@@ -110,9 +110,9 @@ const DURATION_PRESETS: { label: string; value: number; unit: DurationUnit }[] =
 ];
 
 function formatDateTime(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return '—';
+  if (Number.isNaN(parsed.getTime())) return '-';
   return parsed.toLocaleString('en-NG', {
     month: 'short',
     day: 'numeric',
@@ -362,7 +362,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
           <div>
             <span className="admin-eyebrow">PLAN TRIAL MANAGEMENT</span>
             <h2>Free trials &amp; timed access</h2>
-            <p>Create timed free trials for Shop Basic, Shop Pro, or Direct Plus — assign directly to users or run claimable campaigns with promo codes and expiry controls.</p>
+            <p>Create timed free trials for Shop Basic, Shop Pro, or Direct Plus - assign directly to users or run claimable campaigns with promo codes and expiry controls.</p>
           </div>
           <div className="trial-header-actions">
             <button type="button" className="admin-button admin-button--outline" onClick={() => openCreate('user')}>
@@ -685,7 +685,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                               Revoke
                             </button>
                           ) : (
-                            <span style={{ fontSize: 12, color: '#64748b' }}>—</span>
+                            <span style={{ fontSize: 12, color: '#64748b' }}>-</span>
                           )}
                         </td>
                       </tr>
@@ -776,7 +776,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
               >
                 {filteredUsers.map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.name} — {u.email} ({u.role})
+                    {u.name} - {u.email} ({u.role})
                   </option>
                 ))}
               </select>

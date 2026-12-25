@@ -54,7 +54,7 @@ export default function Landing({ featuredStores, featuredProducts, trendingProd
                 </>
               )}
             </div>
-            <div className="visual-bottomline"><span>From campus people, for campus people</span><span>01 — 04</span></div>
+            <div className="visual-bottomline"><span>From campus people, for campus people</span><span>01 - 04</span></div>
             <span className="visual-sticker" aria-hidden="true">CU<br /><small>LOCAL</small></span>
           </div>
         </div>

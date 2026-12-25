@@ -34,7 +34,7 @@ interface SiteLayoutProps extends PropsWithChildren {
 
 export function Brand({ footer = false, compact = false, className = '' }: { footer?: boolean; compact?: boolean; className?: string }) {
   return (
-    <Link className={`brand${footer ? ' brand-footer' : ''}${compact ? ' brand-compact' : ''}${className ? ` ${className}` : ''}`} href="/" aria-label="Campus Store — Campus Marketplace home">
+    <Link className={`brand${footer ? ' brand-footer' : ''}${compact ? ' brand-compact' : ''}${className ? ` ${className}` : ''}`} href="/" aria-label="Campus Store - Campus Marketplace home">
       <img className="brand-logo" src="/images/campus-store-logo.png" alt="" />
       <span className="brand-copy"><strong>Campus Store</strong><small>Campus Marketplace</small></span>
     </Link>
@@ -212,7 +212,7 @@ export default function SiteLayout({ title, headerVariant, children, description
         <meta head-key="application-name" name="application-name" content="Campus Store" />
         <meta head-key="og-site-name" property="og:site_name" content="Campus Marketplace" />
         <meta head-key="og-type" property="og:type" content="website" />
-        <meta head-key="og-title" property="og:title" content={ogTitle ?? `${title} — Campus Store`} />
+        <meta head-key="og-title" property="og:title" content={ogTitle ?? `${title} - Campus Store`} />
         <meta head-key="og-description" property="og:description" content={description ?? 'Campus Store is the Campus Marketplace for student-run shops and campus finds at Covenant University, Ota, Ogun State.'} />
         <meta head-key="og-image" property="og:image" content={ogImage ?? '/images/campus-store-logo.png'} />
         {ogUrl && <meta head-key="og-url" property="og:url" content={ogUrl} />}

@@ -12,7 +12,7 @@ type Props = {
 };
 
 function shortDate(date: string | null) {
-  return date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(date)) : '—';
+  return date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(date)) : '-';
 }
 
 export default function Home({ activeStore, stores, setup, stats, recentOrders }: Props) {

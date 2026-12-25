@@ -54,9 +54,9 @@ type Props = {
 };
 
 function formatDate(iso: string | null): string {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return '-';
   return d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
@@ -267,7 +267,7 @@ export default function Verifications({
                   </td>
                   <td>
                     <span className="direct-admin-cap">{vr.method.replaceAll('_', ' ')}</span>
-                    <small>{vr.method === 'student_email' ? (vr.studentEmail || '—') : (vr.documentTypeLabel || 'Student document')}</small>
+                    <small>{vr.method === 'student_email' ? (vr.studentEmail || '-') : (vr.documentTypeLabel || 'Student document')}</small>
                   </td>
                   <td>
                     {vr.method === 'document' ? (
