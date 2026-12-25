@@ -179,6 +179,15 @@ export default function SellerPlan({
                 </button>
               </div>
 
+              {(planSelected || inGracePeriod || directPlusActive || directInGracePeriod) && (
+                <div className="seller-trial-banner" style={{ background: '#f8fafc', border: '1px solid #cbd5e1', color: '#334155', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>Need to stop auto-renewal or cancel your current paid plan?</span>
+                  <Link className="text-link" href="/subscriptions" style={{ whiteSpace: 'nowrap', fontWeight: 700 }}>
+                    Manage / cancel →
+                  </Link>
+                </div>
+              )}
+
               {activeTrial && (
                 <div className="seller-trial-banner seller-trial-banner--active">
                   <Icon name="clock" size={16} />

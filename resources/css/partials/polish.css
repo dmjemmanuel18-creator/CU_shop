@@ -5631,6 +5631,144 @@ details[open] > :not(summary) {
     }
 }
 
+/* 38. Self-Serve Subscription Management (/subscriptions) */
+.sub-manage-shell {
+    max-width: 820px;
+}
+
+.sub-empty-card {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 10px;
+    padding: 44px 24px;
+    border-radius: 16px;
+    border: 1px dashed #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+}
+
+.sub-empty-card h2 {
+    margin: 0;
+    font-size: 18px;
+    color: #0f172a;
+}
+
+.sub-empty-card p {
+    margin: 0 0 6px;
+    font-size: 14px;
+}
+
+.sub-plan-list {
+    display: grid;
+    gap: 16px;
+}
+
+.sub-plan-card {
+    padding: 22px 24px;
+    border-radius: 16px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    display: grid;
+    gap: 14px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.sub-plan-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.sub-plan-head h2 {
+    margin: 6px 0 2px;
+    font-size: 20px;
+    color: #0f172a;
+}
+
+.sub-plan-price {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #065f46;
+}
+
+.sub-plan-date {
+    text-align: right;
+    display: grid;
+    gap: 2px;
+}
+
+.sub-plan-date small {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.sub-plan-date strong {
+    font-size: 14px;
+    color: #0f172a;
+}
+
+.sub-status-pill {
+    display: inline-flex;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+}
+
+.sub-status-pill.is-trial {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+}
+
+.sub-status-pill.is-muted {
+    background: #f1f5f9;
+    color: #475569;
+    border-color: #cbd5e1;
+}
+
+.sub-plan-desc {
+    margin: 0;
+    font-size: 14px;
+    color: #475569;
+    line-height: 1.5;
+}
+
+.sub-plan-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.sub-btn-danger {
+    background: #fff1f2 !important;
+    color: #be123c !important;
+    border: 1px solid #fecdd3 !important;
+}
+
+.sub-btn-danger:hover {
+    background: #ffe4e6 !important;
+}
+
+.sub-cancelled-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #065f46;
+}
+
 
 
 

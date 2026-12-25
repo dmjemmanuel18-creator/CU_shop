@@ -424,6 +424,19 @@ class PaystackService
         return $this->client()->get('/dispute/' . rawurlencode($disputeId))->throw()->json('data', []);
     }
 
+    public function fetchSubscription(string $subscriptionCode): array
+    {
+        return $this->client()->get('/subscription/' . rawurlencode($subscriptionCode))->throw()->json('data', []);
+    }
+
+    public function disableSubscription(string $subscriptionCode, string $emailToken): array
+    {
+        return $this->client()->post('/subscription/disable', [
+            'code' => $subscriptionCode,
+            'token' => $emailToken,
+        ])->throw()->json('data', []);
+    }
+
     private function client(): PendingRequest
     {
         if (! $this->isConfigured()) {

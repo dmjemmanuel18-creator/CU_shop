@@ -55,6 +55,7 @@ use App\Http\Controllers\StandaloneItemController;
 use App\Http\Controllers\StandaloneSellingController;
 use App\Http\Controllers\StorefrontController;
 use App\Http\Controllers\StoreOnboardingController;
+use App\Http\Controllers\SubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [LandingController::class, 'index'])->name('home');
@@ -126,6 +127,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/seller-plan', [SellerPlanController::class, 'show'])->name('seller-plan.show');
     Route::post('/seller-plan', [SellerPlanController::class, 'choose'])->name('seller-plan.choose');
     Route::post('/seller-plan/claim-trial', [SellerPlanController::class, 'claimTrial'])->name('seller-plan.claim-trial');
+
+    Route::get('/subscriptions', [SubscriptionController::class, 'show'])->name('subscriptions.show');
+    Route::post('/subscriptions/cancel', [SubscriptionController::class, 'cancel'])->name('subscriptions.cancel');
 
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
