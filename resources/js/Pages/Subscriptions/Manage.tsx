@@ -32,13 +32,16 @@ function formatDate(iso: string | null) {
 function statusLabel(plan: PlanItem) {
   if (plan.isTrial) return 'Free trial';
   if (plan.isGracePeriod) return 'Grace period';
-  if (plan.status === 'non_renewing') return 'Cancelling (non-renewing)';
+  if (plan.status === 'non_renewing') return 'Auto-renewal off';
   return 'Active';
 }
 
 export default function Manage({ plans }: Props) {
   const [confirmPlan, setConfirmPlan] = useState<PlanItem | null>(null);
   const cancelForm = useForm({ plan_type: '' as '' | 'shop' | 'direct', reason: '' });
+
+  const autoRenewCount = plans.filter((p) => !p.isTrial && p.status === 'active').length;
+  const trialCount = plans.filter((p) => p.isTrial).length;
 
   function openCancel(plan: PlanItem) {
     setConfirmPlan(plan);
@@ -59,49 +62,113 @@ export default function Manage({ plans }: Props) {
     <SiteLayout title="Manage subscriptions" headerVariant="profile">
       <section className="account-page">
         <div className="account-shell sub-manage-shell">
-          <header className="account-heading">
+          <Link className="sub-back-link" href="/profile">
+            <Icon name="arrow-left" size={14} /> Back to profile
+          </Link>
+
+          <header className="account-heading sub-manage-header">
             <div>
               <span className="eyebrow">BILLING &amp; PLANS</span>
               <h1>Manage subscriptions</h1>
-              <p>Review or cancel any active paid plan (Shop Basic, Shop Pro, or Direct Plus). Direct Free has no subscription to cancel.</p>
+              <p>Review renewal dates, switch tiers, or cancel auto-renewal for Shop Basic, Shop Pro, and Direct Plus. Direct Free never bills and needs no cancellation.</p>
             </div>
-            <Link className="button button-outline" href="/seller-plan">
-              View plans
+            <Link className="button button-outline button-small" href="/seller-plan">
+              Compare plans <Icon name="arrow-right" size={14} />
             </Link>
           </header>
 
+          <div className="account-overview-stats sub-overview-stats">
+            <article>
+              <span>Active paid plans</span>
+              <strong>{plans.length}</strong>
+            </article>
+            <article>
+              <span>Auto-renewing</span>
+              <strong>{autoRenewCount}</strong>
+            </article>
+            <article>
+              <span>Active free trials</span>
+              <strong>{trialCount}</strong>
+            </article>
+          </div>
+
           {plans.length === 0 ? (
             <div className="sub-empty-card">
-              <Icon name="wallet" size={28} />
+              <span className="sub-empty-icon" aria-hidden="true">
+                <Icon name="wallet" size={26} />
+              </span>
               <h2>No active paid subscriptions</h2>
-              <p>You are currently not subscribed to Shop Basic, Shop Pro, or Direct Plus.</p>
-              <Link className="button button-dark" href="/seller-plan">
-                Explore seller plans
-              </Link>
+              <p>You don&apos;t have an active Shop Basic, Shop Pro, or Direct Plus subscription right now.</p>
+              <div className="sub-empty-actions">
+                <Link className="button button-dark button-small" href="/seller-plan">
+                  Explore seller plans <Icon name="arrow-right" size={14} />
+                </Link>
+                <Link className="button button-outline button-small" href="/profile">
+                  Return to profile
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="sub-plan-list">
               {plans.map((plan) => (
-                <article key={plan.type} className="sub-plan-card">
+                <article
+                  key={plan.type}
+                  className={`sub-plan-card${plan.isTrial ? ' sub-plan-card--trial' : ''}${plan.status === 'non_renewing' ? ' sub-plan-card--ending' : ''}`}
+                >
                   <div className="sub-plan-head">
-                    <div>
-                      <span className={`sub-status-pill${plan.status === 'non_renewing' ? ' is-muted' : plan.isTrial ? ' is-trial' : ''}`}>
-                        {statusLabel(plan)}
+                    <div className="sub-plan-identity">
+                      <span className="sub-plan-icon" aria-hidden="true">
+                        <Icon name={plan.type === 'direct' ? 'sparkles' : 'store'} size={20} />
                       </span>
-                      <h2>{plan.name}</h2>
-                      <p className="sub-plan-price">
-                        {plan.isTrial ? '₦0 (Trial)' : `${formatNaira(plan.price)} / month`}
-                      </p>
+                      <div>
+                        <div className="sub-plan-title-row">
+                          <h2>{plan.name}</h2>
+                          <span className={`sub-status-pill${plan.status === 'non_renewing' ? ' is-muted' : plan.isTrial ? ' is-trial' : plan.isGracePeriod ? ' is-grace' : ''}`}>
+                            {statusLabel(plan)}
+                          </span>
+                        </div>
+                        <span className="sub-plan-category">
+                          {plan.type === 'direct' ? 'Direct Seller Subscription' : 'Campus Shop Subscription'}
+                        </span>
+                      </div>
                     </div>
-                    <div className="sub-plan-date">
-                      <small>{plan.status === 'non_renewing' ? 'Access ends' : plan.isTrial ? 'Trial ends' : plan.isGracePeriod ? 'Grace ends' : 'Next renewal'}</small>
-                      <strong>{formatDate(plan.renewsAt)}</strong>
+                    <div className="sub-plan-price-box">
+                      <strong>{plan.isTrial ? '₦0' : formatNaira(plan.price)}</strong>
+                      <small>{plan.isTrial ? 'Free trial' : 'per month'}</small>
                     </div>
                   </div>
-                  <p className="sub-plan-desc">{plan.description}</p>
+
+                  <div className="sub-plan-meta-grid">
+                    <div>
+                      <span>Billing status</span>
+                      <strong>{statusLabel(plan)}</strong>
+                    </div>
+                    <div>
+                      <span>
+                        {plan.status === 'non_renewing'
+                          ? 'Access ends on'
+                          : plan.isTrial
+                            ? 'Trial expires on'
+                            : plan.isGracePeriod
+                              ? 'Grace window ends'
+                              : 'Next billing date'}
+                      </span>
+                      <strong>{formatDate(plan.renewsAt)}</strong>
+                    </div>
+                    <div>
+                      <span>Auto-renewal</span>
+                      <strong>{plan.isTrial ? 'None (trial)' : plan.status === 'non_renewing' ? 'Turned off' : 'Enabled'}</strong>
+                    </div>
+                  </div>
+
+                  <p className="sub-plan-desc">
+                    <Icon name={plan.isTrial ? 'clock' : 'shield-check'} size={15} />
+                    <span>{plan.description}</span>
+                  </p>
+
                   <div className="sub-plan-actions">
                     <Link
-                      className="button button-outline"
+                      className="button button-outline button-small"
                       href={plan.type === 'direct' ? '/seller-plan?mode=direct' : '/seller-plan'}
                     >
                       Change plan
@@ -109,14 +176,14 @@ export default function Manage({ plans }: Props) {
                     {plan.canCancel ? (
                       <button
                         type="button"
-                        className="button sub-btn-danger"
+                        className="button button-small sub-btn-danger"
                         onClick={() => openCancel(plan)}
                       >
                         {plan.isTrial ? 'End free trial' : 'Cancel subscription'}
                       </button>
                     ) : (
                       <span className="sub-cancelled-note">
-                        <Icon name="check" size={14} /> Auto-renewal is already off
+                        <Icon name="check" size={14} /> Auto-renewal is already off — access remains active until {formatDate(plan.renewsAt)}
                       </span>
                     )}
                   </div>
@@ -131,28 +198,35 @@ export default function Manage({ plans }: Props) {
         <div className="admin-dialog-heading">
           <div>
             <span className="admin-eyebrow">CONFIRM CANCELLATION</span>
-            <h2>{confirmPlan?.isTrial ? `End ${confirmPlan.name} trial?` : `Cancel ${confirmPlan?.name}?`}</h2>
+            <h2>{confirmPlan?.isTrial ? `End ${confirmPlan.name} trial?` : `Cancel ${confirmPlan?.name ?? ''}?`}</h2>
           </div>
           <button type="button" className="admin-dialog-close" onClick={() => setConfirmPlan(null)} aria-label="Close">×</button>
         </div>
-        <p className="platform-modal-desc">
-          {confirmPlan?.isTrial
-            ? `Your ${confirmPlan.name} free trial will end immediately.`
-            : `Automatic monthly renewal for ${confirmPlan?.name ?? ''} will be stopped. You keep full access until ${formatDate(confirmPlan?.renewsAt ?? null)}.`}
-        </p>
-        <form onSubmit={submitCancel} className="admin-form-grid">
-          <label className="admin-field admin-field--wide">
-            Reason (optional)
+
+        <div className="sub-dialog-notice">
+          <Icon name={confirmPlan?.isTrial ? 'clock' : 'shield-check'} size={16} />
+          <p>
+            {confirmPlan?.isTrial
+              ? `Ending your ${confirmPlan.name} free trial removes trial benefits immediately.`
+              : `Auto-renewal for ${confirmPlan?.name ?? ''} will stop right away. You keep full paid access until ${formatDate(confirmPlan?.renewsAt ?? null)}.`}
+          </p>
+        </div>
+
+        <form onSubmit={submitCancel} className="sub-dialog-form">
+          <label className="sub-dialog-field">
+            <span>Reason for cancelling <small>(optional)</small></span>
             <textarea
               rows={3}
               value={cancelForm.data.reason}
               onChange={(e) => cancelForm.setData('reason', e.target.value)}
-              placeholder="Tell us why you're cancelling (optional)..."
+              placeholder="Share quick feedback so we can improve Campus Store..."
             />
           </label>
-          <div className="admin-form-actions admin-field--wide">
-            <button type="button" className="button button-outline" onClick={() => setConfirmPlan(null)}>Keep plan</button>
-            <button type="submit" className="button sub-btn-danger" disabled={cancelForm.processing}>
+          <div className="sub-dialog-actions">
+            <button type="button" className="button button-outline button-small" onClick={() => setConfirmPlan(null)}>
+              Keep plan
+            </button>
+            <button type="submit" className="button button-small sub-btn-danger" disabled={cancelForm.processing}>
               {cancelForm.processing ? 'Cancelling…' : (confirmPlan?.isTrial ? 'End trial now' : 'Confirm cancellation')}
             </button>
           </div>

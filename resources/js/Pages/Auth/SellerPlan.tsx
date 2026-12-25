@@ -180,76 +180,120 @@ export default function SellerPlan({
               </div>
 
               {(planSelected || inGracePeriod || directPlusActive || directInGracePeriod) && (
-                <div className="seller-trial-banner" style={{ background: '#f8fafc', border: '1px solid #cbd5e1', color: '#334155', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>Need to stop auto-renewal or cancel your current paid plan?</span>
-                  <Link className="text-link" href="/subscriptions" style={{ whiteSpace: 'nowrap', fontWeight: 700 }}>
-                    Manage / cancel →
+                <div className="seller-sub-manage-bar">
+                  <div className="seller-sub-manage-copy">
+                    <span className="seller-sub-manage-icon" aria-hidden="true">
+                      <Icon name="wallet" size={16} />
+                    </span>
+                    <div>
+                      <strong>Active paid subscription</strong>
+                      <span>Stop auto-renewal or review billing dates anytime.</span>
+                    </div>
+                  </div>
+                  <Link className="button button-outline button-small seller-sub-manage-btn" href="/subscriptions">
+                    Manage / cancel <Icon name="arrow-right" size={14} />
                   </Link>
                 </div>
               )}
 
               {activeTrial && (
                 <div className="seller-trial-banner seller-trial-banner--active">
-                  <Icon name="clock" size={16} />
-                  <div>
-                    <strong>Active {activeTrial.planLabel} free trial</strong>
-                    <span>{activeTrial.trialName} · {activeTrial.daysRemaining} day{activeTrial.daysRemaining === 1 ? '' : 's'} remaining (ends {formatDate(activeTrial.endsAt)}).</span>
+                  <span className="seller-trial-icon" aria-hidden="true">
+                    <Icon name="clock" size={18} />
+                  </span>
+                  <div className="seller-trial-banner-copy">
+                    <div className="seller-trial-banner-head">
+                      <span className="seller-trial-pill">Active free trial</span>
+                      <span className="seller-trial-days-chip">
+                        {activeTrial.daysRemaining} day{activeTrial.daysRemaining === 1 ? '' : 's'} left
+                      </span>
+                    </div>
+                    <strong>{activeTrial.planLabel} · {activeTrial.trialName}</strong>
+                    <span>Full plan access is unlocked until {formatDate(activeTrial.endsAt)}.</span>
                   </div>
                 </div>
               )}
 
               {!activeTrial && availableTrials.length > 0 && (
-                <div className="seller-trial-offers">
+                <div className="seller-trial-offers" aria-label="Available free trials">
                   {availableTrials.map((offer) => (
-                    <div key={offer.id} className="seller-trial-offer-card">
-                      <div>
-                        <span className="seller-trial-pill">{offer.durationLabel} free trial</span>
-                        <strong>{offer.name} · {offer.planLabel}</strong>
-                        <small>
-                          {offer.description ? `${offer.description} · ` : ''}
-                          {offer.spotsLeft !== null ? `${offer.spotsLeft} spot${offer.spotsLeft === 1 ? '' : 's'} left` : 'Limited-time offer'}
-                        </small>
+                    <article key={offer.id} className="seller-trial-offer-card">
+                      <div className="seller-trial-offer-body">
+                        <div className="seller-trial-offer-meta">
+                          <span className="seller-trial-pill">
+                            <Icon name="sparkles" size={12} /> {offer.durationLabel} free trial
+                          </span>
+                          <span className="seller-trial-plan-chip">{offer.planLabel}</span>
+                          {offer.spotsLeft !== null && (
+                            <span className="seller-trial-spots-chip">
+                              {offer.spotsLeft} spot{offer.spotsLeft === 1 ? '' : 's'} left
+                            </span>
+                          )}
+                        </div>
+                        <strong>{offer.name}</strong>
+                        <p>
+                          {offer.description
+                            ? offer.description
+                            : `Try ${offer.planLabel} free for ${offer.durationLabel} with zero upfront payment.`}
+                        </p>
                       </div>
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
+                        className="button button-dark button-small seller-trial-cta"
                         disabled={processing}
                         onClick={() => {
                           claimTrialForm.transform(() => ({ trial_id: String(offer.id), code: '' }));
                           claimTrialForm.post('/seller-plan/claim-trial', { preserveScroll: true });
                         }}
                       >
-                        Start free trial
+                        {claimTrialForm.processing ? 'Activating…' : 'Start free trial'}
+                        <Icon name="arrow-right" size={14} />
                       </button>
-                    </div>
+                    </article>
                   ))}
                 </div>
               )}
 
               {!activeTrial && (
-                <form
-                  className="seller-trial-code-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    claimTrialForm.transform((d) => ({ trial_id: '', code: d.code }));
-                    claimTrialForm.post('/seller-plan/claim-trial', {
-                      preserveScroll: true,
-                      onSuccess: () => claimTrialForm.reset('code'),
-                    });
-                  }}
-                >
-                  <input
-                    type="text"
-                    value={claimTrialForm.data.code}
-                    onChange={(e) => claimTrialForm.setData('code', e.target.value.toUpperCase())}
-                    placeholder="Have a free trial code? Enter it here"
-                    aria-label="Free trial promo code"
-                  />
-                  <button type="submit" className="btn btn-outline btn-sm" disabled={processing || !claimTrialForm.data.code.trim()}>
-                    Apply code
-                  </button>
-                  {trialCodeError && <p className="seller-trial-code-error">{trialCodeError}</p>}
-                </form>
+                <div className="seller-trial-code-card">
+                  <div className="seller-trial-code-head">
+                    <span className="seller-trial-code-badge">
+                      <Icon name="sparkles" size={13} /> Promo code
+                    </span>
+                    <small>Have a Campus Store free trial code? Redeem it for instant plan access.</small>
+                  </div>
+                  <form
+                    className="seller-trial-code-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      claimTrialForm.transform((d) => ({ trial_id: '', code: d.code }));
+                      claimTrialForm.post('/seller-plan/claim-trial', {
+                        preserveScroll: true,
+                        onSuccess: () => claimTrialForm.reset('code'),
+                      });
+                    }}
+                  >
+                    <input
+                      type="text"
+                      value={claimTrialForm.data.code}
+                      onChange={(e) => claimTrialForm.setData('code', e.target.value.toUpperCase())}
+                      placeholder="e.g. LAUNCHPRO14"
+                      aria-label="Free trial promo code"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                    />
+                    <button
+                      type="submit"
+                      className="button button-dark button-small seller-trial-code-submit"
+                      disabled={processing || !claimTrialForm.data.code.trim()}
+                    >
+                      {claimTrialForm.processing ? 'Applying…' : 'Apply code'}
+                    </button>
+                  </form>
+                  {trialCodeError && (
+                    <p className="seller-trial-code-error" role="alert">{trialCodeError}</p>
+                  )}
+                </div>
               )}
 
               {isDirectMode ? (
