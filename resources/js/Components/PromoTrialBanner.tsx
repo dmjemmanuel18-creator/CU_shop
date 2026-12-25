@@ -302,8 +302,6 @@ export default function PromoTrialBanner({
               <Icon name={activeOffer.planKey === 'direct_plus' ? 'sparkles' : 'store'} size={24} />
             </div>
 
-            <span className="promo-modal-campaign-name">{activeOffer.name}</span>
-
             {hasBoth && (
               <div className="promo-modal-switcher" role="tablist" aria-label="Available trial offers">
                 <button
