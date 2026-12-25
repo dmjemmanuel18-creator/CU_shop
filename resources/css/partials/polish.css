@@ -6880,17 +6880,17 @@ details[open] > :not(summary) {
     z-index: 1;
     display: grid;
     gap: 20px;
-    overflow: hidden;
 }
 
 .promo-gold-ticket-inner::after {
     content: '';
     position: absolute;
-    inset: -20px auto -20px 0;
-    width: 34%;
-    background: linear-gradient(90deg, transparent, rgba(255, 243, 196, 0.13), transparent);
+    inset: -60px auto -60px 0;
+    width: 36%;
+    background: linear-gradient(90deg, transparent, rgba(255, 243, 196, 0.14), transparent);
     animation: promoTicketSheen 6s ease-in-out infinite;
     pointer-events: none;
+    z-index: 2;
 }
 
 .promo-gold-ticket-top {
