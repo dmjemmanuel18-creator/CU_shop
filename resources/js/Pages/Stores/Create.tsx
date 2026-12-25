@@ -3,6 +3,7 @@ import type { CSSProperties, KeyboardEvent } from 'react';
 import { useEffect, useState } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout from '../../Components/SiteLayout';
+import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../../lib/phoneInput';
 import { formatNaira } from '../../lib/format';
 
 interface DailyHours {
@@ -426,7 +427,7 @@ export default function Create({
               {stage === 2 && <div className="shop-wizard-fields">
                 <p className="shop-form-hint">Add at least one way for buyers to reach you. WhatsApp, Telegram, Snapchat, and Instagram are all accepted.</p>
                 <div className="shop-form-two-col">
-                  <div><label htmlFor="shop-whatsapp">WhatsApp number <small>(optional)</small></label><input id="shop-whatsapp" type="tel" value={form.data.whatsapp_number} onChange={(event) => form.setData('whatsapp_number', event.target.value)} placeholder="+234 800 000 0000" />{form.errors.whatsapp_number && <small className="field-error">{form.errors.whatsapp_number}</small>}</div>
+                  <div><label htmlFor="shop-whatsapp">WhatsApp number <small>(optional)</small></label><input id="shop-whatsapp" name="whatsapp_number" {...PHONE_INPUT_PROPS} value={form.data.whatsapp_number} onChange={(event) => form.setData('whatsapp_number', sanitizePhoneInput(event.target.value))} placeholder="+234 800 000 0000" maxLength={24} />{form.errors.whatsapp_number && <small className="field-error">{form.errors.whatsapp_number}</small>}</div>
                   <div><label htmlFor="shop-telegram">Telegram handle <small>(optional)</small></label><input id="shop-telegram" value={form.data.telegram_handle} onChange={(event) => form.setData('telegram_handle', event.target.value)} placeholder="@yourshop" /></div>
                   <div><label htmlFor="shop-snapchat">Snapchat username <small>(optional)</small></label><input id="shop-snapchat" value={form.data.snapchat_handle} onChange={(event) => form.setData('snapchat_handle', event.target.value)} placeholder="yourshop" /></div>
                   <div><label htmlFor="shop-instagram">Instagram handle <small>(optional)</small></label><input id="shop-instagram" value={form.data.instagram_handle} onChange={(event) => form.setData('instagram_handle', event.target.value)} placeholder="@yourshop" /></div>

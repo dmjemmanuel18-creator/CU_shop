@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Icon from './Icon';
 import SocialContactInput, { formatSocialContactNote } from './SocialContactInput';
+import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../lib/phoneInput';
 import type { SocialContactChannel } from './SellerContactLinks';
 import { formatNaira, formatPercent } from '../lib/format';
 import type { SharedProps } from '../types';
@@ -301,7 +302,7 @@ export default function StorefrontCheckout({
         <form className="shopfront-checkout-form" onSubmit={submitOrder}>
           <div className="shopfront-checkout-fields">
             <label>Full name<input value={buyerName} aria-invalid={Boolean(fieldErrors.buyer_name)} aria-describedby={fieldErrors.buyer_name ? 'checkout-buyer-name-error' : undefined} onChange={(event) => setBuyerName(event.target.value)} required maxLength={120} autoComplete="name" />{fieldErrors.buyer_name && <small id="checkout-buyer-name-error" className="shopfront-checkout-error" role="alert">{fieldErrors.buyer_name}</small>}</label>
-            <label>Phone number<input type="tel" value={buyerPhone} aria-invalid={Boolean(fieldErrors.buyer_phone)} aria-describedby={fieldErrors.buyer_phone ? 'checkout-buyer-phone-error' : undefined} onChange={(event) => setBuyerPhone(event.target.value)} required maxLength={30} autoComplete="tel" />{fieldErrors.buyer_phone && <small id="checkout-buyer-phone-error" className="shopfront-checkout-error" role="alert">{fieldErrors.buyer_phone}</small>}</label>
+            <label>Phone number<input name="buyer_phone" {...PHONE_INPUT_PROPS} value={buyerPhone} aria-invalid={Boolean(fieldErrors.buyer_phone)} aria-describedby={fieldErrors.buyer_phone ? 'checkout-buyer-phone-error' : undefined} onChange={(event) => setBuyerPhone(sanitizePhoneInput(event.target.value))} required maxLength={24} />{fieldErrors.buyer_phone && <small id="checkout-buyer-phone-error" className="shopfront-checkout-error" role="alert">{fieldErrors.buyer_phone}</small>}</label>
             {paymentMethod === 'paystack' && <label>Email for payment receipt<input type="email" value={buyerEmail} aria-invalid={Boolean(fieldErrors.buyer_email)} aria-describedby={fieldErrors.buyer_email ? 'checkout-buyer-email-error' : undefined} onChange={(event) => setBuyerEmail(event.target.value)} required maxLength={255} autoComplete="email" />{fieldErrors.buyer_email && <small id="checkout-buyer-email-error" className="shopfront-checkout-error" role="alert">{fieldErrors.buyer_email}</small>}</label>}
           </div>
 

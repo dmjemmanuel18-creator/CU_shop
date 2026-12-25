@@ -2,6 +2,7 @@ import { Link, router, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import Icon from '../../Components/Icon';
+import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../../lib/phoneInput';
 import PaginationControls from '../../Components/PaginationControls';
 import ShareQrCard from '../../Components/ShareQrCard';
 import AccessibleDialog from '../../Components/AccessibleDialog';
@@ -755,11 +756,12 @@ export default function SellingIndex({
                 <label>
                   Phone number
                   <input
-                    type="tel"
+                    name="phone"
+                    {...PHONE_INPUT_PROPS}
                     value={settingsForm.data.phone}
-                    onChange={(e) => settingsForm.setData('phone', e.target.value)}
+                    onChange={(e) => settingsForm.setData('phone', sanitizePhoneInput(e.target.value))}
                     placeholder="+234 800 000 0000"
-                    maxLength={30}
+                    maxLength={24}
                   />
                   {settingsForm.errors.phone && <small className="account-field-error">{settingsForm.errors.phone}</small>}
                 </label>
@@ -767,11 +769,12 @@ export default function SellingIndex({
                 <label>
                   WhatsApp number
                   <input
-                    type="tel"
+                    name="whatsapp_number"
+                    {...PHONE_INPUT_PROPS}
                     value={settingsForm.data.whatsapp_number}
-                    onChange={(e) => settingsForm.setData('whatsapp_number', e.target.value)}
+                    onChange={(e) => settingsForm.setData('whatsapp_number', sanitizePhoneInput(e.target.value))}
                     placeholder="+234 800 000 0000"
-                    maxLength={30}
+                    maxLength={24}
                   />
                   {settingsForm.errors.whatsapp_number && <small className="account-field-error">{settingsForm.errors.whatsapp_number}</small>}
                 </label>

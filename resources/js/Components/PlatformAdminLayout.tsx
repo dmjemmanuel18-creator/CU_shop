@@ -13,6 +13,7 @@ export type AdminBadges = {
   openDisputes: number;
   failedNotifications: number;
   openSupportTickets?: number;
+  unseen?: Record<string, number>;
 };
 
 type Props = PropsWithChildren<{
@@ -109,30 +110,32 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
     };
   }, [mobileOpen]);
 
+  const unseenFor = (key: string) => badges.unseen?.[key] ?? 0;
+
   const navItems = [
     { key: 'overview', label: 'Overview', href: '/admin', icon: 'home' as const, badge: 0 },
-    { key: 'users', label: 'Users', href: '/admin/users', icon: 'users' as const, badge: 0 },
-    { key: 'stores', label: 'Stores & logins', href: '/admin/stores', icon: 'store' as const, badge: 0 },
-    { key: 'verifications', label: 'Verifications', href: '/admin/verifications', icon: 'shield-check' as const, badge: badges.pendingVerifications },
-    { key: 'catalog', label: 'Catalog & products', href: '/admin/catalog', icon: 'box' as const, badge: 0 },
-    { key: 'orders', label: 'Orders & payouts', href: '/admin/orders', icon: 'wallet' as const, badge: 0 },
-    { key: 'disputes', label: 'Refunds & disputes', href: '/admin/disputes', icon: 'bag' as const, badge: badges.openRefunds + badges.openDisputes },
-    { key: 'moderation', label: 'Reports & reviews', href: '/admin/moderation', icon: 'message' as const, badge: badges.openReports },
+    { key: 'users', label: 'Users', href: '/admin/users', icon: 'users' as const, badge: unseenFor('users') },
+    { key: 'stores', label: 'Stores & logins', href: '/admin/stores', icon: 'store' as const, badge: unseenFor('stores') },
+    { key: 'verifications', label: 'Verifications', href: '/admin/verifications', icon: 'shield-check' as const, badge: Math.max(badges.pendingVerifications, unseenFor('verifications')) },
+    { key: 'catalog', label: 'Catalog & products', href: '/admin/catalog', icon: 'box' as const, badge: unseenFor('catalog') },
+    { key: 'orders', label: 'Orders & payouts', href: '/admin/orders', icon: 'wallet' as const, badge: unseenFor('orders') },
+    { key: 'disputes', label: 'Refunds & disputes', href: '/admin/disputes', icon: 'bag' as const, badge: Math.max(badges.openRefunds + badges.openDisputes, unseenFor('disputes')) },
+    { key: 'moderation', label: 'Reports & reviews', href: '/admin/moderation', icon: 'message' as const, badge: Math.max(badges.openReports, unseenFor('moderation')) },
   ];
 
   const toolItems = [
-    { key: 'coupons', label: 'Coupons', href: '/admin/coupons', icon: 'sparkles' as const, badge: 0 },
-    { key: 'bookings', label: 'Service bookings', href: '/admin/bookings', icon: 'package' as const, badge: 0 },
-    { key: 'categories', label: 'Categories & art', href: '/admin/categories', icon: 'image' as const, badge: 0 },
-    { key: 'engagement', label: 'Notifications & activity', href: '/admin/engagement', icon: 'shopping-bag' as const, badge: 0 },
-    { key: 'site-feedback', label: 'Site feedback', href: '/admin/site-feedback', icon: 'sparkles' as const, badge: 0 },
-    { key: 'support', label: 'Support inbox', href: '/admin/support', icon: 'message' as const, badge: badges.openSupportTickets ?? 0 },
-    { key: 'referrals', label: 'Referrals', href: '/admin/referrals', icon: 'user-plus' as const, badge: 0 },
-    { key: 'free-trials', label: 'Free trials', href: '/admin/free-trials', icon: 'clock' as const, badge: 0 },
-    { key: 'operations', label: 'Subscriptions & mail', href: '/admin/operations', icon: 'message' as const, badge: badges.failedNotifications },
-    { key: 'benefits', label: 'Plan benefits', href: '/admin/benefits', icon: 'settings' as const, badge: 0 },
+    { key: 'coupons', label: 'Coupons', href: '/admin/coupons', icon: 'sparkles' as const, badge: unseenFor('coupons') },
+    { key: 'bookings', label: 'Service bookings', href: '/admin/bookings', icon: 'package' as const, badge: unseenFor('bookings') },
+    { key: 'categories', label: 'Categories & art', href: '/admin/categories', icon: 'image' as const, badge: unseenFor('categories') },
+    { key: 'engagement', label: 'Notifications & activity', href: '/admin/engagement', icon: 'shopping-bag' as const, badge: unseenFor('engagement') },
+    { key: 'site-feedback', label: 'Site feedback', href: '/admin/site-feedback', icon: 'sparkles' as const, badge: unseenFor('site-feedback') },
+    { key: 'support', label: 'Support inbox', href: '/admin/support', icon: 'message' as const, badge: Math.max(badges.openSupportTickets ?? 0, unseenFor('support')) },
+    { key: 'referrals', label: 'Referrals', href: '/admin/referrals', icon: 'user-plus' as const, badge: unseenFor('referrals') },
+    { key: 'free-trials', label: 'Free trials', href: '/admin/free-trials', icon: 'clock' as const, badge: unseenFor('free-trials') },
+    { key: 'operations', label: 'Subscriptions & mail', href: '/admin/operations', icon: 'message' as const, badge: Math.max(badges.failedNotifications, unseenFor('operations')) },
+    { key: 'benefits', label: 'Plan benefits', href: '/admin/benefits', icon: 'settings' as const, badge: unseenFor('benefits') },
     { key: 'security', label: 'Security & 2FA', href: '/admin/security', icon: 'lock' as const, badge: 0 },
-    { key: 'audit', label: 'Audit logs', href: '/admin/audit-logs', icon: 'chart' as const, badge: 0 },
+    { key: 'audit', label: 'Audit logs', href: '/admin/audit-logs', icon: 'chart' as const, badge: unseenFor('audit') },
   ];
 
   const errorList = Object.values(errors ?? {}).flat();

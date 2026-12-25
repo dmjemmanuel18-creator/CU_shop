@@ -26,9 +26,13 @@ type ReviewRow = {
   title: string | null;
   body: string | null;
   sellerReply: string | null;
+  adminReply?: string | null;
+  adminRepliedBy?: string | null;
+  adminRepliedAt?: string | null;
   status: string;
   moderationReason: string | null;
   authorName: string;
+  authorEmail?: string | null;
   storeName: string;
   productName: string | null;
 };
@@ -55,6 +59,26 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
   const [editingReport, setEditingReport] = useState<ReportRow | null>(null);
   const [reviewCrudOpen, setReviewCrudOpen] = useState(false);
   const [editingReview, setEditingReview] = useState<ReviewRow | null>(null);
+  const [replyingReview, setReplyingReview] = useState<ReviewRow | null>(null);
+  const reviewReplyForm = useForm({ admin_reply: '', send_email: true });
+
+  function openReviewReply(review: ReviewRow) {
+    setReplyingReview(review);
+    reviewReplyForm.clearErrors();
+    reviewReplyForm.setData({
+      admin_reply: review.adminReply ?? '',
+      send_email: true,
+    });
+  }
+
+  function submitReviewReply(event: FormEvent) {
+    event.preventDefault();
+    if (!replyingReview) return;
+    reviewReplyForm.post(`/admin/reviews/${replyingReview.id}/reply`, {
+      preserveScroll: true,
+      onSuccess: () => setReplyingReview(null),
+    });
+  }
 
   const reportForm = useForm({
     reportable_type: 'store',
@@ -224,12 +248,28 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
             <tbody>
               {reviews.data.map((review) => (
                 <tr key={review.id}>
-                  <td><strong>{review.title || review.authorName}</strong><small>{review.body || 'No comment'}</small></td>
+                  <td>
+                    <strong>{review.title || review.authorName}</strong>
+                    <small>{review.body || 'No comment'}</small>
+                    {review.adminReply && (
+                      <small style={{ display: 'block', marginTop: 4, color: '#0b5d42', fontWeight: 600 }}>
+                        Admin reply{review.adminRepliedBy ? ` (${review.adminRepliedBy})` : ''}: {review.adminReply}
+                      </small>
+                    )}
+                  </td>
                   <td><strong>{review.storeName}</strong><small>{review.productName || 'Store review'}</small></td>
                   <td>{'★'.repeat(review.rating)}</td>
                   <td><span className={`admin-tag ${review.status === 'hidden' ? 'admin-tag--cancelled' : 'admin-tag--live'}`}>{review.status}</span>{review.moderationReason && <small>{review.moderationReason}</small>}</td>
                   <td className="is-right">
-                    <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
+                    <div className="platform-inline-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="admin-button admin-button--primary"
+                        aria-label={`Reply to review #${review.id} by ${review.authorName}`}
+                        onClick={() => openReviewReply(review)}
+                      >
+                        {review.adminReply ? 'Edit reply' : 'Reply'}
+                      </button>
                       {review.status === 'published' ? (
                         <button type="button" className="admin-button admin-button--outline" aria-label={`Hide review #${review.id} by ${review.authorName}`} onClick={() => setReviewModal({ review, status: 'hidden' })}>Hide</button>
                       ) : (
@@ -294,6 +334,57 @@ export default function Moderation({ badges, reports, reviews, search, reportSta
           <div className="admin-form-actions admin-field--wide">
             <button type="button" className="admin-button admin-button--outline" onClick={() => setReportCrudOpen(false)}>Cancel</button>
             <button type="submit" className="admin-button admin-button--primary" disabled={reportForm.processing}>Save report</button>
+          </div>
+        </form>
+      </AccessibleDialog>
+
+      <AccessibleDialog
+        open={Boolean(replyingReview)}
+        onClose={() => setReplyingReview(null)}
+        ariaLabel="Reply to review"
+      >
+        <div className="admin-dialog-heading">
+          <div>
+            <span className="admin-eyebrow">ADMIN REVIEW REPLY</span>
+            <h2>Reply to {replyingReview?.authorName ?? 'reviewer'}</h2>
+          </div>
+          <button type="button" className="admin-dialog-close" onClick={() => setReplyingReview(null)} aria-label="Close">×</button>
+        </div>
+        {replyingReview && (
+          <div style={{ padding: '10px 12px', borderRadius: 10, background: '#f6faf7', border: '1px solid #dfe7e1', marginBottom: 12, fontSize: 13 }}>
+            <strong>{replyingReview.storeName}{replyingReview.productName ? ` · ${replyingReview.productName}` : ''}</strong>
+            <p style={{ margin: '4px 0 0', color: '#45554e' }}>{replyingReview.body || replyingReview.title || 'No review text'}</p>
+          </div>
+        )}
+        <form onSubmit={submitReviewReply} className="admin-form-grid">
+          <label className="admin-field admin-field--wide">
+            Admin reply
+            <textarea
+              rows={3}
+              required
+              minLength={2}
+              value={reviewReplyForm.data.admin_reply}
+              onChange={(e) => reviewReplyForm.setData('admin_reply', e.target.value)}
+              placeholder="Write your response to this review..."
+            />
+          </label>
+          {replyingReview?.authorEmail && (
+            <div className="admin-field admin-field--wide">
+              <label className="trial-checkbox">
+                <input
+                  type="checkbox"
+                  checked={reviewReplyForm.data.send_email}
+                  onChange={(e) => reviewReplyForm.setData('send_email', e.target.checked)}
+                />
+                <span>Also email this reply to {replyingReview.authorEmail}</span>
+              </label>
+            </div>
+          )}
+          <div className="admin-form-actions admin-field--wide">
+            <button type="button" className="admin-button admin-button--outline" onClick={() => setReplyingReview(null)}>Cancel</button>
+            <button type="submit" className="admin-button admin-button--primary" disabled={reviewReplyForm.processing}>
+              {reviewReplyForm.processing ? 'Sending…' : 'Send reply'}
+            </button>
           </div>
         </form>
       </AccessibleDialog>

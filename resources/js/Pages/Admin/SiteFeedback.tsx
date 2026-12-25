@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { router } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import PlatformAdminLayout, { type AdminBadges } from '../../Components/PlatformAdminLayout';
 import AccessibleDialog from '../../Components/AccessibleDialog';
 import PaginationControls from '../../Components/PaginationControls';
@@ -17,6 +17,9 @@ type SiteFeedbackRow = {
   message: string;
   pageUrl: string | null;
   status: 'published' | 'hidden' | string;
+  adminReply?: string | null;
+  repliedBy?: string | null;
+  repliedAt?: string | null;
   createdAt: string | null;
 };
 
@@ -68,6 +71,25 @@ export default function SiteFeedback({
 }: Props) {
   const [query, setQuery] = useState(search);
   const [selected, setSelected] = useState<SiteFeedbackRow | null>(null);
+  const replyForm = useForm({ admin_reply: '', send_email: true });
+
+  function openFeedback(row: SiteFeedbackRow) {
+    setSelected(row);
+    replyForm.clearErrors();
+    replyForm.setData({
+      admin_reply: row.adminReply ?? '',
+      send_email: true,
+    });
+  }
+
+  function submitReply(event: FormEvent) {
+    event.preventDefault();
+    if (!selected) return;
+    replyForm.post(`/admin/site-feedback/${selected.id}/reply`, {
+      preserveScroll: true,
+      onSuccess: () => setSelected(null),
+    });
+  }
 
   const avgTone = stats.published > 0 ? clampRating(stats.average) : undefined;
 
@@ -236,6 +258,11 @@ export default function SiteFeedback({
                   </td>
                   <td className="admin-feedback-message-cell">
                     <p>{row.message}</p>
+                    {row.adminReply && (
+                      <small style={{ display: 'block', marginTop: 4, color: '#0b5d42', fontWeight: 600 }}>
+                        Replied{row.repliedBy ? ` by ${row.repliedBy}` : ''}: {row.adminReply}
+                      </small>
+                    )}
                   </td>
                   <td>
                     <small className="admin-feedback-page">{row.pageUrl || '—'}</small>
@@ -250,11 +277,11 @@ export default function SiteFeedback({
                     <div className="platform-inline-actions admin-table-actions">
                       <button
                         type="button"
-                        className="admin-button admin-button--outline"
-                        aria-label={`View feedback #${row.id} from ${row.reviewerName}`}
-                        onClick={() => setSelected(row)}
+                        className="admin-button admin-button--primary"
+                        aria-label={`View and reply to feedback #${row.id} from ${row.reviewerName}`}
+                        onClick={() => openFeedback(row)}
                       >
-                        View
+                        {row.adminReply ? 'View / Edit reply' : 'Reply'}
                       </button>
                       <button
                         type="button"
@@ -315,12 +342,40 @@ export default function SiteFeedback({
                 <div><dt>Page URL</dt><dd>{selected.pageUrl || '—'}</dd></div>
                 <div><dt>Submitted</dt><dd>{formatDate(selected.createdAt)}</dd></div>
               </dl>
-              <div className="admin-form-actions">
-                <button type="button" className="admin-button admin-button--outline" onClick={() => deleteReview(selected)}>Delete</button>
-                <button type="button" className="admin-button admin-button--primary" onClick={() => toggleStatus(selected)}>
-                  {selected.status === 'published' ? 'Hide from summary' : 'Publish to summary'}
-                </button>
-              </div>
+              <form onSubmit={submitReply} className="admin-form-grid" style={{ marginTop: 14 }}>
+                <label className="admin-field admin-field--wide">
+                  Admin reply
+                  <textarea
+                    rows={3}
+                    required
+                    minLength={2}
+                    value={replyForm.data.admin_reply}
+                    onChange={(e) => replyForm.setData('admin_reply', e.target.value)}
+                    placeholder="Write a reply to this feedback..."
+                  />
+                </label>
+                {selected.reviewerEmail && (
+                  <div className="admin-field admin-field--wide">
+                    <label className="trial-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={replyForm.data.send_email}
+                        onChange={(e) => replyForm.setData('send_email', e.target.checked)}
+                      />
+                      <span>Also email this reply to {selected.reviewerEmail}</span>
+                    </label>
+                  </div>
+                )}
+                <div className="admin-form-actions admin-field--wide">
+                  <button type="button" className="admin-button admin-button--outline" onClick={() => deleteReview(selected)}>Delete</button>
+                  <button type="button" className="admin-button admin-button--outline" onClick={() => toggleStatus(selected)}>
+                    {selected.status === 'published' ? 'Hide' : 'Publish'}
+                  </button>
+                  <button type="submit" className="admin-button admin-button--primary" disabled={replyForm.processing}>
+                    {replyForm.processing ? 'Sending…' : 'Send reply'}
+                  </button>
+                </div>
+              </form>
             </div>
           </>
         )}

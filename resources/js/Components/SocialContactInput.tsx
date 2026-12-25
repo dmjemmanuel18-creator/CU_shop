@@ -1,4 +1,5 @@
 import type { SocialContactChannel } from './SellerContactLinks';
+import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../lib/phoneInput';
 
 export const SOCIAL_CONTACT_OPTIONS: {
   key: SocialContactChannel;
@@ -41,6 +42,7 @@ export default function SocialContactInput({
   error,
 }: SocialContactInputProps) {
   const selected = SOCIAL_CONTACT_OPTIONS.find((item) => item.key === channel) ?? SOCIAL_CONTACT_OPTIONS[0];
+  const isWhatsapp = selected.key === 'whatsapp';
 
   return (
     <div className="social-contact-picker">
@@ -52,7 +54,13 @@ export default function SocialContactInput({
           id={`${idPrefix}-channel`}
           aria-label="Choose contact method"
           value={channel}
-          onChange={(event) => onChannelChange(event.target.value as SocialContactChannel)}
+          onChange={(event) => {
+            const next = event.target.value as SocialContactChannel;
+            onChannelChange(next);
+            if (next === 'whatsapp') {
+              onValueChange(sanitizePhoneInput(value));
+            }
+          }}
         >
           {SOCIAL_CONTACT_OPTIONS.map((option) => (
             <option key={option.key} value={option.key}>{option.label}</option>
@@ -60,12 +68,12 @@ export default function SocialContactInput({
         </select>
         <input
           id={`${idPrefix}-handle`}
-          type={selected.inputType}
+          name={isWhatsapp ? 'whatsapp_number' : `${selected.key}_handle`}
+          {...(isWhatsapp ? PHONE_INPUT_PROPS : { type: 'text', autoComplete: 'off' })}
           value={value}
-          onChange={(event) => onValueChange(event.target.value)}
+          onChange={(event) => onValueChange(isWhatsapp ? sanitizePhoneInput(event.target.value) : event.target.value)}
           placeholder={selected.placeholder}
-          maxLength={80}
-          autoComplete={selected.key === 'whatsapp' ? 'tel' : 'off'}
+          maxLength={isWhatsapp ? 24 : 80}
         />
       </div>
       {error && <small className="field-error" role="alert">{error}</small>}

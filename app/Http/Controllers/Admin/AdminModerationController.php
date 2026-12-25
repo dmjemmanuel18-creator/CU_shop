@@ -8,14 +8,17 @@ use App\Models\Product;
 use App\Models\Review;
 use App\Models\Store;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Services\AuditLogger;
 use App\Services\NotificationDispatcher;
 use App\Support\AdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class AdminModerationController extends Controller
 {
@@ -68,7 +71,7 @@ class AdminModerationController extends Controller
             ]);
 
         $reviewQuery = Review::query()
-            ->with(['user:id,name', 'store:id,name,slug', 'product:id,name'])
+            ->with(['user:id,name,email', 'store:id,name,slug', 'product:id,name', 'adminReplier:id,name'])
             ->latest();
 
         if (in_array($reviewStatus, ['published', 'hidden', 'flagged'], true)) {
@@ -105,9 +108,13 @@ class AdminModerationController extends Controller
                 'title' => $review->title,
                 'body' => $review->body,
                 'sellerReply' => $review->seller_reply,
+                'adminReply' => $review->admin_reply,
+                'adminRepliedBy' => $review->adminReplier?->name,
+                'adminRepliedAt' => $review->admin_replied_at?->toIso8601String(),
                 'status' => $review->status,
                 'moderationReason' => $review->moderation_reason,
                 'authorName' => $review->user?->name ?? 'Buyer',
+                'authorEmail' => $review->user?->email,
                 'storeName' => $review->store?->name ?? 'Standalone item',
                 'productName' => $review->product?->name,
                 'createdAt' => $review->created_at?->toIso8601String(),
@@ -405,5 +412,70 @@ class AdminModerationController extends Controller
         $notifications->notifyReviewStatusChanged($review->fresh() ?? $review);
 
         return back()->with('status', "Review #{$review->id} marked {$validated['status']}.");
+    }
+
+    public function replyReview(Request $request, Review $review, AuditLogger $audit): RedirectResponse
+    {
+        $validated = $request->validate([
+            'admin_reply' => ['required', 'string', 'min:2', 'max:2000'],
+            'send_email' => ['sometimes', 'boolean'],
+        ]);
+
+        $before = ['admin_reply' => $review->admin_reply];
+        $replyText = trim($validated['admin_reply']);
+
+        $review->update([
+            'admin_reply' => $replyText,
+            'admin_replied_by' => $request->user()->id,
+            'admin_replied_at' => now(),
+        ]);
+
+        $review->loadMissing(['user:id,name,email', 'store:id,name,slug', 'product:id,name']);
+
+        if ($review->user_id) {
+            UserNotification::create([
+                'user_id' => $review->user_id,
+                'type' => 'review_admin_replied',
+                'title' => 'Campus Store replied to your review',
+                'body' => str($replyText)->limit(180)->toString(),
+                'action_url' => $review->store ? '/' . $review->store->slug : '/orders',
+            ]);
+        }
+
+        if ($review->user?->email && $request->boolean('send_email', true)) {
+            try {
+                $targetLabel = $review->product?->name ?? $review->store?->name ?? 'your recent review';
+                $body = implode("\n", [
+                    "Hi {$review->user->name},",
+                    '',
+                    "Campus Store admin replied to your review on {$targetLabel}:",
+                    '',
+                    $replyText,
+                    '',
+                    'Warm regards,',
+                    'Campus Store Team',
+                ]);
+
+                Mail::raw($body, function ($mail) use ($review): void {
+                    $mail->to($review->user->email, $review->user->name)
+                        ->subject('Campus Store replied to your review');
+                });
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'review.admin_replied',
+            targetType: 'review',
+            targetId: (int) $review->id,
+            reason: "Admin replied to review #{$review->id}.",
+            before: $before,
+            after: ['admin_reply' => $replyText],
+            request: $request,
+        );
+
+        return back()->with('status', "Reply sent for review #{$review->id}.");
     }
 }

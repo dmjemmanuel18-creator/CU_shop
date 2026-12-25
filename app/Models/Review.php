@@ -18,6 +18,9 @@ class Review extends Model
         'body',
         'seller_reply',
         'seller_replied_at',
+        'admin_reply',
+        'admin_replied_by',
+        'admin_replied_at',
         'status',
         'moderated_by',
         'moderation_reason',
@@ -28,6 +31,7 @@ class Review extends Model
         return [
             'rating' => 'integer',
             'seller_replied_at' => 'datetime',
+            'admin_replied_at' => 'datetime',
         ];
     }
 
@@ -59,6 +63,11 @@ class Review extends Model
     public function moderator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'moderated_by');
+    }
+
+    public function adminReplier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'admin_replied_by');
     }
 
     public function isVerifiedPurchase(): bool

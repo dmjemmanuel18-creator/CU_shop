@@ -341,6 +341,7 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::put('/reviews/{review}', [AdminModerationController::class, 'updateReview'])->name('reviews.update');
         Route::delete('/reviews/{review}', [AdminModerationController::class, 'destroyReview'])->name('reviews.destroy');
         Route::post('/reviews/{review}/moderate', [AdminModerationController::class, 'moderateReview'])->name('reviews.moderate');
+        Route::post('/reviews/{review}/reply', [AdminModerationController::class, 'replyReview'])->name('reviews.reply');
 
         Route::get('/coupons', [AdminCommerceController::class, 'coupons'])->name('coupons');
         Route::post('/coupons', [AdminCommerceController::class, 'storeCoupon'])->name('coupons.store');
@@ -360,6 +361,7 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::get('/engagement', [AdminEngagementController::class, 'index'])->name('engagement');
         Route::get('/site-feedback', [AdminSiteFeedbackController::class, 'index'])->name('site-feedback');
         Route::put('/site-feedback/{siteReview}', [AdminSiteFeedbackController::class, 'updateStatus'])->name('site-feedback.update');
+        Route::post('/site-feedback/{siteReview}/reply', [AdminSiteFeedbackController::class, 'reply'])->name('site-feedback.reply');
         Route::delete('/site-feedback/{siteReview}', [AdminSiteFeedbackController::class, 'destroy'])->name('site-feedback.destroy');
         Route::get('/support', [AdminSupportController::class, 'index'])->name('support');
         Route::put('/support/{supportMessage}', [AdminSupportController::class, 'update'])->name('support.update');

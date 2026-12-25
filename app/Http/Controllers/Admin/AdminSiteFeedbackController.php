@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SiteReview;
+use App\Models\UserNotification;
 use App\Services\AuditLogger;
 use App\Support\AdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class AdminSiteFeedbackController extends Controller
 {
@@ -22,7 +25,7 @@ class AdminSiteFeedbackController extends Controller
         $rating = in_array($ratingRaw, ['1', '2', '3', '4', '5'], true) ? (int) $ratingRaw : null;
 
         $query = SiteReview::query()
-            ->with('user:id,name,email,role')
+            ->with(['user:id,name,email,role', 'replier:id,name'])
             ->latest();
 
         if (in_array($status, ['published', 'hidden'], true)) {
@@ -58,6 +61,9 @@ class AdminSiteFeedbackController extends Controller
                 'message' => $review->message,
                 'pageUrl' => $review->page_url,
                 'status' => $review->status,
+                'adminReply' => $review->admin_reply,
+                'repliedBy' => $review->replier?->name,
+                'repliedAt' => $review->replied_at?->toIso8601String(),
                 'createdAt' => $review->created_at?->toIso8601String(),
             ]);
 
@@ -120,6 +126,70 @@ class AdminSiteFeedbackController extends Controller
         );
 
         return back()->with('status', "Site feedback #{$siteReview->id} marked as {$siteReview->status}.");
+    }
+
+    public function reply(Request $request, SiteReview $siteReview, AuditLogger $audit): RedirectResponse
+    {
+        $validated = $request->validate([
+            'admin_reply' => ['required', 'string', 'min:2', 'max:2000'],
+            'send_email' => ['sometimes', 'boolean'],
+        ]);
+
+        $before = ['admin_reply' => $siteReview->admin_reply];
+        $replyText = trim($validated['admin_reply']);
+
+        $siteReview->update([
+            'admin_reply' => $replyText,
+            'replied_by' => $request->user()->id,
+            'replied_at' => now(),
+        ]);
+
+        if ($siteReview->user_id) {
+            UserNotification::create([
+                'user_id' => $siteReview->user_id,
+                'type' => 'site_feedback_replied',
+                'title' => 'Campus Store replied to your feedback',
+                'body' => str($replyText)->limit(180)->toString(),
+                'action_url' => '/support',
+            ]);
+        }
+
+        $recipientEmail = $siteReview->reviewer_email ?: $siteReview->user?->email;
+        $recipientName = $siteReview->reviewer_name ?: ($siteReview->user?->name ?? 'Campus Store User');
+        if ($recipientEmail && $request->boolean('send_email', true)) {
+            try {
+                $body = implode("\n", [
+                    "Hi {$recipientName},",
+                    '',
+                    'Thank you for sharing your feedback with Campus Store. Here is a reply from our team:',
+                    '',
+                    $replyText,
+                    '',
+                    'Warm regards,',
+                    'Campus Store Team',
+                ]);
+
+                Mail::raw($body, function ($mail) use ($recipientEmail, $recipientName): void {
+                    $mail->to($recipientEmail, $recipientName)
+                        ->subject('Campus Store replied to your feedback');
+                });
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        $audit->log(
+            actor: $request->user(),
+            action: 'site_review.replied',
+            targetType: 'site_review',
+            targetId: (int) $siteReview->id,
+            reason: "Replied to site feedback #{$siteReview->id}.",
+            before: $before,
+            after: ['admin_reply' => $replyText],
+            request: $request,
+        );
+
+        return back()->with('status', "Reply sent for site feedback #{$siteReview->id}.");
     }
 
     public function destroy(Request $request, SiteReview $siteReview, AuditLogger $audit): RedirectResponse

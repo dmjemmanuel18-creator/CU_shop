@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import Icon from '../../Components/Icon';
 import PasswordInput from '../../Components/PasswordInput';
 import SocialContactInput from '../../Components/SocialContactInput';
+import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../../lib/phoneInput';
 import type { SocialContactChannel } from '../../Components/SellerContactLinks';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
 import { formatPercent } from '../../lib/format';
@@ -562,14 +563,14 @@ export default function Register({ campusZones, checkoutRedirect = false, referr
                       <input
                         id="phone"
                         name="phone"
-                        type="tel"
+                        {...PHONE_INPUT_PROPS}
                         value={form.data.phone}
                         onChange={(event) => {
                           if (form.errors.phone) form.clearErrors('phone');
-                          form.setData('phone', event.target.value);
+                          form.setData('phone', sanitizePhoneInput(event.target.value));
                         }}
                         placeholder="0800 000 0000"
-                        autoComplete="tel"
+                        maxLength={24}
                         aria-invalid={Boolean(errors.phone)}
                         aria-describedby={errors.phone ? 'register-phone-error' : undefined}
                       />

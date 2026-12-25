@@ -7,6 +7,7 @@ import ProductCard from '../../Components/ProductCard';
 import ReviewsSection, { type StorefrontReviewItem } from '../../Components/ReviewsSection';
 import SellerContactLinks, { type SocialContactChannel } from '../../Components/SellerContactLinks';
 import SocialContactInput, { formatSocialContactNote } from '../../Components/SocialContactInput';
+import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../../lib/phoneInput';
 import type { CheckoutContactMethod } from '../../Components/StorefrontCheckout';
 import SiteLayout from '../../Components/SiteLayout';
 import { checkoutHref, formatNaira, formatPercent } from '../../lib/format';
@@ -423,7 +424,7 @@ export default function ProductDetail({
                   <h3>Book a time slot{product.serviceDurationMinutes ? ` (${product.serviceDurationMinutes} mins)` : ''}</h3>
                   <div className="shopfront-booking-grid">
                     <input value={bookingName} onChange={(e) => setBookingName(e.target.value)} placeholder="Your name" required />
-                    <input type="tel" value={bookingPhone} onChange={(e) => setBookingPhone(e.target.value)} placeholder="Phone number" required />
+                    <input name="buyer_phone" {...PHONE_INPUT_PROPS} value={bookingPhone} onChange={(e) => setBookingPhone(sanitizePhoneInput(e.target.value))} placeholder="Phone number" maxLength={24} required />
                     <input type="date" value={bookingDate} onChange={(e) => setBookingDate(e.target.value)} required />
                     <select value={bookingSlot} onChange={(e) => setBookingSlot(e.target.value)}>
                       <option value="09:00 AM">09:00 AM</option>

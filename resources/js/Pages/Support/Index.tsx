@@ -4,6 +4,7 @@ import { Link, useForm, usePage } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import SiteLayout from '../../Components/SiteLayout';
 import { HELP_MODULES } from '../../lib/helpTopics';
+import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../../lib/phoneInput';
 import type { SharedProps } from '../../types';
 
 type OptionItem = { key: string; label: string };
@@ -375,7 +376,14 @@ export default function SupportIndex({ supportEmail, categories, contactChannels
                     How should we reach you?
                     <select
                       value={form.data.contact_channel}
-                      onChange={(e) => form.setData('contact_channel', e.target.value)}
+                      onChange={(e) => {
+                        const nextChannel = e.target.value;
+                        form.setData((prev) => ({
+                          ...prev,
+                          contact_channel: nextChannel,
+                          contact_handle: nextChannel === 'whatsapp' ? sanitizePhoneInput(prev.contact_handle) : prev.contact_handle,
+                        }));
+                      }}
                     >
                       {contactChannels.map((ch) => (
                         <option key={ch.key} value={ch.key}>{ch.label}</option>
@@ -386,10 +394,15 @@ export default function SupportIndex({ supportEmail, categories, contactChannels
                   <label className="support-field">
                     {form.data.contact_channel === 'email' ? 'Extra contact note (optional)' : 'Your handle or number (optional)'}
                     <input
+                      name={form.data.contact_channel === 'whatsapp' ? 'whatsapp_number' : 'contact_handle'}
+                      {...(form.data.contact_channel === 'whatsapp' ? PHONE_INPUT_PROPS : { type: 'text', autoComplete: 'off' })}
                       value={form.data.contact_handle}
-                      onChange={(e) => form.setData('contact_handle', e.target.value)}
+                      onChange={(e) => form.setData(
+                        'contact_handle',
+                        form.data.contact_channel === 'whatsapp' ? sanitizePhoneInput(e.target.value) : e.target.value,
+                      )}
                       placeholder={CONTACT_PLACEHOLDERS[form.data.contact_channel] ?? 'Handle or phone number'}
-                      maxLength={120}
+                      maxLength={form.data.contact_channel === 'whatsapp' ? 24 : 120}
                     />
                   </label>
 
