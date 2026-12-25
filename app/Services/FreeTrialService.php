@@ -15,6 +15,25 @@ class FreeTrialService
         private readonly SellerSubscriptionLifecycleService $lifecycle,
     ) {}
 
+    public function isAlreadyOnTrialPlan(FreeTrial $trial, User $user): bool
+    {
+        if ($trial->plan_key === 'direct_plus') {
+            return $user->hasActiveDirectPlusPlan()
+                && ! $user->isInDirectGracePeriod()
+                && $user->direct_paystack_subscription_next_payment_at?->isFuture();
+        }
+
+        if ($trial->plan_key === 'pro') {
+            return $user->hasActiveProPlan()
+                && ! $user->isInSubscriptionGracePeriod()
+                && $user->paystack_subscription_next_payment_at?->isFuture();
+        }
+
+        return $user->hasActiveBasicPlan()
+            && ! $user->isInSubscriptionGracePeriod()
+            && $user->paystack_subscription_next_payment_at?->isFuture();
+    }
+
     public function activateForUser(
         FreeTrial $trial,
         User $user,
@@ -23,19 +42,38 @@ class FreeTrialService
         bool $incrementUsage = true,
     ): FreeTrialRedemption {
         return DB::transaction(function () use ($trial, $user, $startsAt, $endsAt, $incrementUsage): FreeTrialRedemption {
-            $start = ($startsAt ?? now())->copy();
-            $end = ($endsAt ?? $trial->computeEndsAt($start))->copy();
+            $alreadyOnPlan = $endsAt === null && $this->isAlreadyOnTrialPlan($trial, $user);
 
             if ($user->role === 'customer') {
                 $user->forceFill(['role' => 'vendor'])->save();
             }
 
-            $trialCode = $trial->subscriptionCode();
-            if ($trial->plan_key === 'direct_plus') {
-                $this->lifecycle->activateDirectPlusPlan($user, $trialCode, $end);
+            if ($alreadyOnPlan) {
+                if ($trial->plan_key === 'direct_plus') {
+                    $baseDate = $user->direct_paystack_subscription_next_payment_at->copy();
+                    $end = $trial->computeEndsAt($baseDate);
+                    $user->forceFill([
+                        'direct_paystack_subscription_next_payment_at' => $end,
+                    ])->save();
+                    $start = $baseDate;
+                } else {
+                    $baseDate = $user->paystack_subscription_next_payment_at->copy();
+                    $end = $trial->computeEndsAt($baseDate);
+                    $user->forceFill([
+                        'paystack_subscription_next_payment_at' => $end,
+                    ])->save();
+                    $start = $baseDate;
+                }
             } else {
-                $tier = $trial->plan_key === 'pro' ? 'paid' : 'basic';
-                $this->lifecycle->activatePlan($user, $tier, $trialCode, $end);
+                $start = ($startsAt ?? now())->copy();
+                $end = ($endsAt ?? $trial->computeEndsAt($start))->copy();
+                $trialCode = $trial->subscriptionCode();
+                if ($trial->plan_key === 'direct_plus') {
+                    $this->lifecycle->activateDirectPlusPlan($user, $trialCode, $end);
+                } else {
+                    $tier = $trial->plan_key === 'pro' ? 'paid' : 'basic';
+                    $this->lifecycle->activatePlan($user, $tier, $trialCode, $end);
+                }
             }
 
             $existing = FreeTrialRedemption::query()
@@ -61,20 +99,30 @@ class FreeTrialService
             }
 
             if ($trial->notify_user) {
-                $actionUrl = $trial->plan_key === 'direct_plus'
-                    ? '/direct-admin'
-                    : '/seller-plan?from=signup';
+                $actionUrl = $alreadyOnPlan
+                    ? '/subscriptions'
+                    : ($trial->plan_key === 'direct_plus' ? '/direct-admin' : '/seller-plan?from=signup');
 
                 UserNotification::create([
                     'user_id' => $user->id,
                     'type' => 'free_trial_activated',
-                    'title' => sprintf('%s free trial activated', $trial->planLabel()),
-                    'body' => sprintf(
-                        'Your free trial "%s" for %s is now active and expires on %s.',
-                        $trial->name,
-                        $trial->planLabel(),
-                        $end->format('M j, Y g:i A'),
-                    ),
+                    'title' => $alreadyOnPlan
+                        ? sprintf('%s credit applied to your next payment', $trial->planLabel())
+                        : sprintf('%s free trial activated', $trial->planLabel()),
+                    'body' => $alreadyOnPlan
+                        ? sprintf(
+                            'Your "%s" promo (%s) was applied to your active %s plan. Your next billing date is now %s.',
+                            $trial->name,
+                            $trial->durationLabel(),
+                            $trial->planLabel(),
+                            $end->format('M j, Y g:i A'),
+                        )
+                        : sprintf(
+                            'Your free trial "%s" for %s is now active and expires on %s.',
+                            $trial->name,
+                            $trial->planLabel(),
+                            $end->format('M j, Y g:i A'),
+                        ),
                     'action_url' => $actionUrl,
                 ]);
             }
@@ -287,6 +335,10 @@ class FreeTrialService
             'kind' => filled($trial->code) ? 'promo_code' : 'open',
             'name' => $trial->name,
             'description' => $trial->description,
+            'modalBadge' => $trial->modal_badge,
+            'modalHeadline' => $trial->modal_headline,
+            'modalCtaLabel' => $trial->modal_cta_label,
+            'modalFooterNote' => $trial->modal_footer_note,
             'planKey' => $trial->plan_key,
             'planLabel' => $trial->planLabel(),
             'durationLabel' => $trial->durationLabel(),

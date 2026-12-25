@@ -52,6 +52,10 @@ class PromoTrialBannerTest extends TestCase
         $codeTrial = FreeTrial::create([
             'name' => 'Direct Plus Code Deal',
             'description' => 'Enter code for 14 days free',
+            'modal_badge' => 'Launch Founder Pass',
+            'modal_headline' => 'Enjoy 14 Days Free on Direct Plus',
+            'modal_cta_label' => 'Unlock Founder Pass',
+            'modal_footer_note' => 'No upfront billing · Cancel anytime',
             'plan_key' => 'direct_plus',
             'target_type' => 'campaign',
             'code' => 'PLUS14',
@@ -92,6 +96,10 @@ class PromoTrialBannerTest extends TestCase
                 ->where('promoTrialBanners.promoCodeOffer.id', $codeTrial->id)
                 ->where('promoTrialBanners.promoCodeOffer.kind', 'promo_code')
                 ->where('promoTrialBanners.promoCodeOffer.code', 'PLUS14')
+                ->where('promoTrialBanners.promoCodeOffer.modalBadge', 'Launch Founder Pass')
+                ->where('promoTrialBanners.promoCodeOffer.modalHeadline', 'Enjoy 14 Days Free on Direct Plus')
+                ->where('promoTrialBanners.promoCodeOffer.modalCtaLabel', 'Unlock Founder Pass')
+                ->where('promoTrialBanners.promoCodeOffer.modalFooterNote', 'No upfront billing · Cancel anytime')
                 ->whereNot('promoTrialBanners.promoCodeOffer.endsAt', null)
             );
 

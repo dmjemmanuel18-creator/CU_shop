@@ -315,6 +315,10 @@ export default function SiteLayout({ title, headerVariant, children, description
                       <Icon name="sparkles" size={15} />
                       <span>Favorites</span>
                     </Link>
+                    <Link className="nav-account-item" href="/redeem-code" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                      <Icon name="wallet" size={15} />
+                      <span>Redeem promo code</span>
+                    </Link>
                     {isPublicPage && auth.user.role === 'vendor' && (
                       auth.user.storeSlug ? (
                         <>
@@ -453,6 +457,7 @@ export default function SiteLayout({ title, headerVariant, children, description
                   <Link href="/profile" onClick={() => setMobileNavOpen(false)}>Profile</Link>
                   <Link href="/orders" onClick={() => setMobileNavOpen(false)}>My orders</Link>
                   <Link href="/favorites" onClick={() => setMobileNavOpen(false)}>Favorites</Link>
+                  <Link href="/redeem-code" onClick={() => setMobileNavOpen(false)}>Redeem promo code</Link>
                   <Link href="/notifications" onClick={() => setMobileNavOpen(false)}>Notifications</Link>
                   {isPublicPage && auth.user.role === 'vendor' && (
                     auth.user.storeSlug ? (

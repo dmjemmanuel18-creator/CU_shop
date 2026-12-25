@@ -45,6 +45,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderMessageController;
 use App\Http\Controllers\PaystackController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RedeemCodeController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SellerPlanController;
@@ -130,6 +131,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/subscriptions', [SubscriptionController::class, 'show'])->name('subscriptions.show');
     Route::post('/subscriptions/cancel', [SubscriptionController::class, 'cancel'])->name('subscriptions.cancel');
+    Route::get('/redeem-code', [RedeemCodeController::class, 'show'])->name('redeem-code.show');
+    Route::post('/redeem-code', [RedeemCodeController::class, 'redeem'])->name('redeem-code.store');
 
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');

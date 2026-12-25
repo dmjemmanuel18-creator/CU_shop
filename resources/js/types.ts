@@ -44,6 +44,10 @@ export interface PromoTrialBannerOffer {
   kind: 'open' | 'promo_code';
   name: string;
   description: string | null;
+  modalBadge: string | null;
+  modalHeadline: string | null;
+  modalCtaLabel: string | null;
+  modalFooterNote: string | null;
   planKey: 'basic' | 'pro' | 'direct_plus';
   planLabel: string;
   durationLabel: string;

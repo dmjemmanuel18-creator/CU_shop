@@ -139,10 +139,21 @@ class SellerPlanController extends Controller
             return back()->withErrors(['trial_code' => 'This free trial is expired, already claimed, maxed out, or not available for your account.']);
         }
 
+        $alreadyOnPlan = $trialService->isAlreadyOnTrialPlan($trial, $user);
         $redemption = $trialService->activateForUser($trial, $user);
+
+        if ($alreadyOnPlan) {
+            return redirect()->route('subscriptions.show')
+                ->with('status', "Applied {$trial->durationLabel()} free credit to your active {$trial->planLabel()} plan! Your next payment is now pushed to {$redemption->ends_at->format('M j, Y g:i A')}.");
+        }
 
         if ($trial->plan_key === 'direct_plus') {
             return redirect()->route('direct-admin.home')
+                ->with('status', "Your {$trial->planLabel()} free trial is active until {$redemption->ends_at->format('M j, Y g:i A')}!");
+        }
+
+        if ($user->stores()->where('is_demo', false)->exists()) {
+            return redirect()->route('seller-admin.home')
                 ->with('status', "Your {$trial->planLabel()} free trial is active until {$redemption->ends_at->format('M j, Y g:i A')}!");
         }
 

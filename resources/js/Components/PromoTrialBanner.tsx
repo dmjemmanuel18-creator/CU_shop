@@ -10,7 +10,7 @@ type PromoTrialBannersProp = {
 
 // Module-level session memory so Inertia SPA navigations treat subsequent pages in the
 // same browser session as "already shown once", while React StrictMode double-mounts on
-// the very first page visit keep the banner open.
+// the very first page visit keep the popup open.
 let initialVisitSignature: string | null = null;
 let initialVisitPathname: string | null = null;
 
@@ -50,7 +50,6 @@ export function usePromoTrialBanner(
         return;
       }
 
-      // Same first page mount (e.g., StrictMode re-run) before the user closed it or navigated away.
       if (
         stored === 'seen'
         && initialVisitSignature === signature
@@ -60,10 +59,8 @@ export function usePromoTrialBanner(
         return;
       }
 
-      // Already seen earlier in this browser session or explicitly closed.
       setIsBannerOpen(false);
     } catch {
-      // Fallback if sessionStorage is unavailable (e.g., restricted private mode)
       setIsBannerOpen(false);
     }
   }, [hasAnyOffer, signature, storageKey]);
@@ -151,50 +148,42 @@ export function PromoOfferHeaderTag({
   );
 }
 
-function OpenOfferGraphic() {
+function ModalHeroArt() {
   return (
-    <svg className="promo-card-art" viewBox="0 0 220 160" fill="none" aria-hidden="true">
+    <svg className="promo-modal-hero-art" viewBox="0 0 460 190" fill="none" aria-hidden="true">
       <defs>
-        <radialGradient id="promoOpenGlow" cx="72%" cy="28%" r="65%">
-          <stop offset="0%" stopColor="#d6ee7d" stopOpacity="0.34" />
-          <stop offset="60%" stopColor="#2dd4bf" stopOpacity="0.1" />
+        <radialGradient id="promoHeroGoldGlow" cx="50%" cy="15%" r="72%">
+          <stop offset="0%" stopColor="#f3cf7a" stopOpacity="0.34" />
+          <stop offset="55%" stopColor="#d6ee7d" stopOpacity="0.12" />
           <stop offset="100%" stopColor="#102b25" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect width="220" height="160" fill="url(#promoOpenGlow)" />
-      <g stroke="#d6ee7d" strokeOpacity="0.18" strokeWidth="1">
-        <circle cx="170" cy="48" r="34" />
-        <circle cx="170" cy="48" r="56" strokeDasharray="4 5" />
-        <circle cx="170" cy="48" r="82" strokeOpacity="0.1" />
+      <rect width="460" height="190" fill="url(#promoHeroGoldGlow)" />
+      <g stroke="#e8c36a" strokeOpacity="0.2" strokeWidth="1">
+        <circle cx="230" cy="72" r="54" />
+        <circle cx="230" cy="72" r="88" strokeDasharray="4 6" />
+        <circle cx="230" cy="72" r="126" strokeOpacity="0.11" />
       </g>
-      <path d="M170 28l4.5 14 14.5 4.5-14.5 4.5-4.5 14-4.5-14-14.5-4.5 14.5-4.5L170 28Z" fill="#d6ee7d" fillOpacity="0.24" stroke="#d6ee7d" strokeOpacity="0.65" strokeWidth="1.2" />
-      <path d="M126 106l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5 2.5-7Z" fill="#d6ee7d" fillOpacity="0.4" />
-      <circle cx="195" cy="112" r="3.5" fill="#d6ee7d" fillOpacity="0.5" />
+      <path d="M74 44l3 9 9 3-9 3-3 9-3-9-9-3 9-3 3-9Z" fill="#f3cf7a" fillOpacity="0.48" />
+      <path d="M388 38l3.5 10.5L402 52l-10.5 3.5L388 66l-3.5-10.5L374 52l10.5-3.5L388 38Z" fill="#d6ee7d" fillOpacity="0.45" />
+      <circle cx="96" cy="136" r="3" fill="#f3cf7a" fillOpacity="0.45" />
+      <circle cx="366" cy="132" r="2.5" fill="#d6ee7d" fillOpacity="0.5" />
     </svg>
   );
 }
 
-function PromoCodeGraphic() {
+function GoldTicketArt() {
   return (
-    <svg className="promo-card-art" viewBox="0 0 220 160" fill="none" aria-hidden="true">
-      <defs>
-        <radialGradient id="promoCodeGlow" cx="75%" cy="32%" r="65%">
-          <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.3" />
-          <stop offset="60%" stopColor="#f59e0b" stopOpacity="0.09" />
-          <stop offset="100%" stopColor="#1c160d" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="220" height="160" fill="url(#promoCodeGlow)" />
-      <g transform="translate(122 24) rotate(11)">
-        <rect x="0" y="0" width="84" height="50" rx="10" fill="#fbbf24" fillOpacity="0.1" stroke="#fbbf24" strokeOpacity="0.42" strokeWidth="1.2" />
-        <line x1="24" y1="4" x2="24" y2="46" stroke="#fbbf24" strokeOpacity="0.35" strokeWidth="1.2" strokeDasharray="3 3" />
-        <circle cx="0" cy="25" r="5" fill="#1c160d" />
-        <circle cx="84" cy="25" r="5" fill="#1c160d" />
-        <rect x="33" y="16" width="38" height="5" rx="2.5" fill="#fde68a" fillOpacity="0.48" />
-        <rect x="33" y="27" width="26" height="4" rx="2" fill="#fde68a" fillOpacity="0.28" />
+    <svg className="promo-gold-ticket-art" viewBox="0 0 140 90" fill="none" aria-hidden="true">
+      <g transform="translate(46 10) rotate(12)">
+        <rect x="0" y="0" width="76" height="44" rx="8" fill="#f6d57a" fillOpacity="0.11" stroke="#f6d57a" strokeOpacity="0.42" strokeWidth="1.2" />
+        <line x1="22" y1="4" x2="22" y2="40" stroke="#f6d57a" strokeOpacity="0.38" strokeWidth="1.1" strokeDasharray="3 3" />
+        <circle cx="0" cy="22" r="4.5" fill="#21180b" />
+        <circle cx="76" cy="22" r="4.5" fill="#21180b" />
+        <rect x="30" y="14" width="34" height="4.5" rx="2" fill="#fde68a" fillOpacity="0.5" />
+        <rect x="30" y="24" width="22" height="3.5" rx="1.8" fill="#fde68a" fillOpacity="0.28" />
       </g>
-      <path d="M138 106l3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Z" fill="#fde68a" fillOpacity="0.4" />
-      <circle cx="188" cy="116" r="3" fill="#fbbf24" fillOpacity="0.55" />
+      <path d="M22 60l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5 2.5-7Z" fill="#fde68a" fillOpacity="0.45" />
     </svg>
   );
 }
@@ -212,6 +201,15 @@ export default function PromoTrialBanner({
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [copiedCode, setCopiedCode] = useState(false);
+  const [activeKind, setActiveKind] = useState<'open' | 'promo_code'>(() => (openOffer ? 'open' : 'promo_code'));
+
+  useEffect(() => {
+    if (activeKind === 'open' && !openOffer && promoCodeOffer) {
+      setActiveKind('promo_code');
+    } else if (activeKind === 'promo_code' && !promoCodeOffer && openOffer) {
+      setActiveKind('open');
+    }
+  }, [activeKind, openOffer, promoCodeOffer]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
@@ -219,16 +217,39 @@ export default function PromoTrialBanner({
   }, []);
 
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [onClose]);
 
-  if (!openOffer && !promoCodeOffer) return null;
+  const activeOffer = activeKind === 'open'
+    ? (openOffer ?? promoCodeOffer)
+    : (promoCodeOffer ?? openOffer);
 
-  const isDual = Boolean(openOffer && promoCodeOffer);
+  if (!activeOffer) return null;
+
+  const hasBoth = Boolean(openOffer && promoCodeOffer);
+  const isPromoCode = activeOffer.kind === 'promo_code';
+
+  const badgeText = activeOffer.modalBadge
+    || (isPromoCode ? 'Promo-Code Free Trial' : 'Open Free Trial');
+  const headlineText = activeOffer.modalHeadline
+    || `${activeOffer.durationLabel} Free ${activeOffer.planLabel}`;
+  const descriptionText = activeOffer.description
+    || (isPromoCode
+      ? `Apply this gold launch pass on the Seller Plans page to unlock ${activeOffer.planLabel} free for ${activeOffer.durationLabel}.`
+      : `Claim ${activeOffer.durationLabel} of ${activeOffer.planLabel} at ₦0 upfront with zero promo code needed.`);
+  const ctaText = !isAuthenticated
+    ? 'Sign up to claim offer now'
+    : (activeOffer.modalCtaLabel || (isPromoCode ? 'Redeem promo code' : 'Claim free trial'));
+  const footerNote = activeOffer.modalFooterNote || 'No upfront charge · Cancel anytime from Manage Subscriptions';
 
   function copyCode(code: string) {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -243,180 +264,179 @@ export default function PromoTrialBanner({
       return '/register';
     }
     if (offer.code) {
-      const separator = offer.claimUrl.includes('?') ? '&' : '?';
-      return `${offer.claimUrl}${separator}code=${encodeURIComponent(offer.code)}`;
+      return `/redeem-code?code=${encodeURIComponent(offer.code)}`;
     }
-    return offer.claimUrl;
+    return '/redeem-code';
   }
 
   return (
-    <section
-      className="promo-banner-region"
-      aria-label="Active free trial promotions"
+    <div
+      className="promo-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="promo-modal-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
-      <div className={`promo-banner-shell${isDual ? ' is-dual' : ''}`}>
-        <div className="promo-banner-topbar">
-          <div className="promo-banner-topbar-label">
-            <span className="promo-live-dot" aria-hidden="true" />
-            <span>
-              {isDual
-                ? '2 limited-time Campus Store free trials are open right now'
-                : openOffer
-                  ? 'Limited-time open free trial is live on Campus Store'
-                  : 'Limited-time promo-code free trial is live on Campus Store'}
-            </span>
-          </div>
+      <div className="promo-modal-card">
+        <div className="promo-modal-hero">
+          <ModalHeroArt />
           <button
             type="button"
-            className="promo-banner-close"
+            className="promo-modal-close"
             onClick={onClose}
-            aria-label="Close promotion banner"
-            title="Minimize to header tag"
+            aria-label="Close promotion modal"
+            title="Close (minimizes to header tag)"
           >
-            <span>Dismiss</span>
-            <Icon name="close" size={14} />
+            <Icon name="close" size={16} />
           </button>
+
+          <div className="promo-modal-hero-inner">
+            <span className="promo-modal-badge">
+              <Icon name="sparkles" size={12} />
+              <span>{badgeText}</span>
+            </span>
+
+            <div className="promo-modal-emblem" aria-hidden="true">
+              <Icon name={activeOffer.planKey === 'direct_plus' ? 'sparkles' : 'store'} size={24} />
+            </div>
+
+            <span className="promo-modal-campaign-name">{activeOffer.name}</span>
+
+            {hasBoth && (
+              <div className="promo-modal-switcher" role="tablist" aria-label="Available trial offers">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeKind === 'open'}
+                  className={activeKind === 'open' ? 'is-active' : ''}
+                  onClick={() => {
+                    setCopiedCode(false);
+                    setActiveKind('open');
+                  }}
+                >
+                  Open Offer
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeKind === 'promo_code'}
+                  className={activeKind === 'promo_code' ? 'is-active' : ''}
+                  onClick={() => {
+                    setCopiedCode(false);
+                    setActiveKind('promo_code');
+                  }}
+                >
+                  Promo Code
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className={`promo-cards-grid${isDual ? ' is-dual' : ''}`}>
-          {openOffer && (
-            <article className="promo-card promo-card--open">
-              <OpenOfferGraphic />
-              <div className="promo-card-inner">
-                <div className="promo-card-top">
-                  <span className="promo-pill promo-pill--open">
-                    <Icon name="sparkles" size={12} /> Open free trial
-                  </span>
-                  <span className="promo-plan-tag">{openOffer.planLabel}</span>
-                  {openOffer.spotsLeft !== null && (
-                    <span className="promo-spots-tag">
-                      {openOffer.spotsLeft} spot{openOffer.spotsLeft === 1 ? '' : 's'} left
+        <div className="promo-modal-body">
+          <div className="promo-modal-meta-row">
+            <span className="promo-modal-chip promo-modal-chip--plan">{activeOffer.planLabel}</span>
+            <span className="promo-modal-chip promo-modal-chip--gold">{activeOffer.durationLabel} free</span>
+            {activeOffer.spotsLeft !== null && (
+              <span className="promo-modal-chip promo-modal-chip--spots">
+                {activeOffer.spotsLeft} spot{activeOffer.spotsLeft === 1 ? '' : 's'} left
+              </span>
+            )}
+          </div>
+
+          <h2 id="promo-modal-title" className="promo-modal-headline">
+            {headlineText}
+          </h2>
+
+          <p className="promo-modal-desc">
+            {descriptionText}
+          </p>
+
+          {/* Signature Gold Ticket */}
+          <div className="promo-gold-ticket">
+            <GoldTicketArt />
+            <div className="promo-gold-ticket-inner">
+              {isPromoCode && activeOffer.code ? (
+                <>
+                  <div className="promo-gold-ticket-top">
+                    <span className="promo-gold-ticket-label">
+                      <Icon name="wallet" size={12} /> GOLD PROMO PASS
                     </span>
-                  )}
-                </div>
-
-                <div className="promo-card-body">
-                  <div className="promo-emblem promo-emblem--open" aria-hidden="true">
-                    <Icon name={openOffer.planKey === 'direct_plus' ? 'sparkles' : 'store'} size={22} />
+                    <span className="promo-gold-ticket-plan">{activeOffer.planLabel}</span>
                   </div>
-                  <div className="promo-copy">
-                    <span className="promo-offer-eyebrow">{openOffer.name}</span>
-                    <h3>
-                      {openOffer.durationLabel} free {openOffer.planLabel}
-                    </h3>
-                    <p>
-                      {openOffer.description
-                        ? openOffer.description
-                        : `Unlock full ${openOffer.planLabel} features at ₦0 upfront with no code required.`}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="promo-card-footer">
-                  <div className="promo-deadline-box">
-                    <Icon name="clock" size={14} />
-                    <div>
-                      <small>{openOffer.endsAt ? 'Offer ends' : 'Availability'}</small>
-                      <strong>{formatEndDate(openOffer.endsAt)}</strong>
-                    </div>
-                    {openOffer.endsAt && (
-                      <span className="promo-countdown-chip">
-                        {computeCountdown(openOffer.endsAt, nowMs)}
-                      </span>
-                    )}
-                  </div>
-
-                  <Link
-                    href={resolveClaimHref(openOffer)}
-                    className="promo-cta promo-cta--open"
-                    onClick={onClose}
-                  >
-                    {isAuthenticated ? 'Claim free trial' : 'Sign up to claim offer now'}
-                    <Icon name="arrow-right" size={15} />
-                  </Link>
-                </div>
-              </div>
-            </article>
-          )}
-
-          {promoCodeOffer && (
-            <article className="promo-card promo-card--code">
-              <PromoCodeGraphic />
-              <div className="promo-card-inner">
-                <div className="promo-card-top">
-                  <span className="promo-pill promo-pill--code">
-                    <Icon name="wallet" size={12} /> Promo-code offer
-                  </span>
-                  <span className="promo-plan-tag promo-plan-tag--code">{promoCodeOffer.planLabel}</span>
-                  {promoCodeOffer.spotsLeft !== null && (
-                    <span className="promo-spots-tag promo-spots-tag--code">
-                      {promoCodeOffer.spotsLeft} spot{promoCodeOffer.spotsLeft === 1 ? '' : 's'} left
-                    </span>
-                  )}
-                </div>
-
-                <div className="promo-card-body">
-                  <div className="promo-emblem promo-emblem--code" aria-hidden="true">
-                    <Icon name="sparkles" size={22} />
-                  </div>
-                  <div className="promo-copy">
-                    <span className="promo-offer-eyebrow promo-offer-eyebrow--code">{promoCodeOffer.name}</span>
-                    <h3>
-                      {promoCodeOffer.durationLabel} free {promoCodeOffer.planLabel} with code
-                    </h3>
-                    <p>
-                      {promoCodeOffer.description
-                        ? promoCodeOffer.description
-                        : `Apply the promo code on the seller plans page for instant ${promoCodeOffer.planLabel} access.`}
-                    </p>
-                  </div>
-                </div>
-
-                {promoCodeOffer.code && (
-                  <div className="promo-voucher-strip">
-                    <div className="promo-voucher-code">
-                      <small>PROMO CODE</small>
-                      <code>{promoCodeOffer.code}</code>
+                  <div className="promo-gold-ticket-divider" aria-hidden="true" />
+                  <div className="promo-gold-ticket-code-row">
+                    <div className="promo-gold-ticket-code-wrap">
+                      <small>ENTER CODE AT CHECKOUT</small>
+                      <code>{activeOffer.code}</code>
                     </div>
                     <button
                       type="button"
-                      className={`promo-copy-btn${copiedCode ? ' is-copied' : ''}`}
-                      onClick={() => copyCode(promoCodeOffer.code!)}
+                      className={`promo-gold-copy-btn${copiedCode ? ' is-copied' : ''}`}
+                      onClick={() => copyCode(activeOffer.code!)}
                     >
                       <Icon name={copiedCode ? 'check' : 'copy'} size={13} />
                       <span>{copiedCode ? 'Copied!' : 'Copy code'}</span>
                     </button>
                   </div>
-                )}
-
-                <div className="promo-card-footer">
-                  <div className="promo-deadline-box promo-deadline-box--code">
-                    <Icon name="clock" size={14} />
-                    <div>
-                      <small>{promoCodeOffer.endsAt ? 'Code expires' : 'Availability'}</small>
-                      <strong>{formatEndDate(promoCodeOffer.endsAt)}</strong>
-                    </div>
-                    {promoCodeOffer.endsAt && (
-                      <span className="promo-countdown-chip promo-countdown-chip--code">
-                        {computeCountdown(promoCodeOffer.endsAt, nowMs)}
-                      </span>
-                    )}
+                </>
+              ) : (
+                <>
+                  <div className="promo-gold-ticket-top">
+                    <span className="promo-gold-ticket-label">
+                      <Icon name="sparkles" size={12} /> GOLD OPEN PASS
+                    </span>
+                    <span className="promo-gold-ticket-plan">{activeOffer.planLabel}</span>
                   </div>
+                  <div className="promo-gold-ticket-divider" aria-hidden="true" />
+                  <div className="promo-gold-ticket-open-row">
+                    <div>
+                      <small>INSTANT ACTIVATION</small>
+                      <strong>No promo code required</strong>
+                    </div>
+                    <span className="promo-gold-value-pill">₦0 upfront</span>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
 
-                  <Link
-                    href={resolveClaimHref(promoCodeOffer)}
-                    className="promo-cta promo-cta--code"
-                    onClick={onClose}
-                  >
-                    {isAuthenticated ? 'Redeem code' : 'Sign up to claim offer now'}
-                    <Icon name="arrow-right" size={15} />
-                  </Link>
-                </div>
+          {/* End Date & Live Countdown */}
+          <div className="promo-modal-deadline">
+            <div className="promo-modal-deadline-left">
+              <span className="promo-modal-deadline-icon" aria-hidden="true">
+                <Icon name="clock" size={15} />
+              </span>
+              <div>
+                <small>{activeOffer.endsAt ? (isPromoCode ? 'Promo code expires' : 'Offer ends') : 'Availability'}</small>
+                <strong>{formatEndDate(activeOffer.endsAt)}</strong>
               </div>
-            </article>
-          )}
+            </div>
+            {activeOffer.endsAt && (
+              <span className="promo-modal-countdown">
+                {computeCountdown(activeOffer.endsAt, nowMs)}
+              </span>
+            )}
+          </div>
+
+          <Link
+            href={resolveClaimHref(activeOffer)}
+            className="promo-modal-cta"
+            onClick={onClose}
+          >
+            <span>{ctaText}</span>
+            <Icon name="arrow-right" size={16} />
+          </Link>
+
+          <p className="promo-modal-footnote">{footerNote}</p>
+
+          <button type="button" className="promo-modal-later" onClick={onClose}>
+            Maybe later
+          </button>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

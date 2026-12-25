@@ -67,6 +67,10 @@ class AdminFreeTrialController extends Controller
                 'id' => (int) $trial->id,
                 'name' => $trial->name,
                 'description' => $trial->description,
+                'modalBadge' => $trial->modal_badge,
+                'modalHeadline' => $trial->modal_headline,
+                'modalCtaLabel' => $trial->modal_cta_label,
+                'modalFooterNote' => $trial->modal_footer_note,
                 'planKey' => $trial->plan_key,
                 'planLabel' => $trial->planLabel(),
                 'targetType' => $trial->target_type,
@@ -167,13 +171,17 @@ class AdminFreeTrialController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'modal_badge' => ['nullable', 'string', 'max:80'],
+            'modal_headline' => ['nullable', 'string', 'max:160'],
+            'modal_cta_label' => ['nullable', 'string', 'max:80'],
+            'modal_footer_note' => ['nullable', 'string', 'max:200'],
             'plan_key' => ['required', Rule::in(FreeTrial::PLAN_KEYS)],
             'target_type' => ['required', Rule::in(FreeTrial::TARGET_TYPES)],
             'user_id' => ['nullable', 'required_if:target_type,user', 'integer', 'exists:users,id'],
             'code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('free_trials', 'code')],
             'eligibility' => ['nullable', Rule::in(FreeTrial::ELIGIBILITY_OPTIONS)],
-            'duration_value' => ['required', 'integer', 'min:1', 'max:365'],
-            'duration_unit' => ['required', Rule::in(FreeTrial::DURATION_UNITS)],
+            'duration_value' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'duration_unit' => ['nullable', Rule::in(FreeTrial::DURATION_UNITS)],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date'],
             'max_uses' => ['nullable', 'integer', 'min:1', 'max:100000'],
@@ -211,15 +219,19 @@ class AdminFreeTrialController extends Controller
         }
 
         $hasBothDates = filled($validated['starts_at'] ?? null) && filled($validated['ends_at'] ?? null);
-        $durationValue = (int) $validated['duration_value'];
-        $durationUnit = (string) $validated['duration_unit'];
-        if ($hasBothDates && $endsAt !== null) {
+        $durationValue = (int) ($validated['duration_value'] ?? 14);
+        $durationUnit = (string) ($validated['duration_unit'] ?? 'days');
+        if ($hasBothDates && $endsAt !== null && (! filled($validated['duration_value'] ?? null))) {
             [$durationValue, $durationUnit] = $this->deriveDurationFromWindow($startsAt, $endsAt);
         }
 
         $trial = FreeTrial::create([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
+            'modal_badge' => filled($validated['modal_badge'] ?? null) ? trim((string) $validated['modal_badge']) : null,
+            'modal_headline' => filled($validated['modal_headline'] ?? null) ? trim((string) $validated['modal_headline']) : null,
+            'modal_cta_label' => filled($validated['modal_cta_label'] ?? null) ? trim((string) $validated['modal_cta_label']) : null,
+            'modal_footer_note' => filled($validated['modal_footer_note'] ?? null) ? trim((string) $validated['modal_footer_note']) : null,
             'plan_key' => $validated['plan_key'],
             'target_type' => $validated['target_type'],
             'user_id' => $validated['target_type'] === 'user' ? $targetUser?->id : null,
@@ -282,6 +294,10 @@ class AdminFreeTrialController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'modal_badge' => ['nullable', 'string', 'max:80'],
+            'modal_headline' => ['nullable', 'string', 'max:160'],
+            'modal_cta_label' => ['nullable', 'string', 'max:80'],
+            'modal_footer_note' => ['nullable', 'string', 'max:200'],
             'plan_key' => ['required', Rule::in(FreeTrial::PLAN_KEYS)],
             'code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('free_trials', 'code')->ignore($freeTrial->id)],
             'eligibility' => ['nullable', Rule::in(FreeTrial::ELIGIBILITY_OPTIONS)],
@@ -311,16 +327,16 @@ class AdminFreeTrialController extends Controller
 
         $before = $freeTrial->only(['name', 'plan_key', 'code', 'duration_value', 'duration_unit', 'starts_at', 'ends_at', 'max_uses', 'status']);
 
-        $hasBothDates = filled($validated['starts_at'] ?? null) && filled($validated['ends_at'] ?? null);
         $durationValue = (int) $validated['duration_value'];
         $durationUnit = (string) $validated['duration_unit'];
-        if ($hasBothDates && $startsAt && $endsAt) {
-            [$durationValue, $durationUnit] = $this->deriveDurationFromWindow($startsAt, $endsAt);
-        }
 
         $freeTrial->update([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
+            'modal_badge' => filled($validated['modal_badge'] ?? null) ? trim((string) $validated['modal_badge']) : null,
+            'modal_headline' => filled($validated['modal_headline'] ?? null) ? trim((string) $validated['modal_headline']) : null,
+            'modal_cta_label' => filled($validated['modal_cta_label'] ?? null) ? trim((string) $validated['modal_cta_label']) : null,
+            'modal_footer_note' => filled($validated['modal_footer_note'] ?? null) ? trim((string) $validated['modal_footer_note']) : null,
             'plan_key' => $validated['plan_key'],
             'code' => $freeTrial->target_type === 'campaign' ? ($validated['code'] ?? null) : null,
             'eligibility' => $freeTrial->target_type === 'campaign' ? ($validated['eligibility'] ?? 'all') : 'all',
@@ -493,17 +509,22 @@ class AdminFreeTrialController extends Controller
     {
         $hours = max(1, (int) round($start->diffInMinutes($end, true) / 60));
 
-        if ($hours < 24 || $hours % 24 !== 0) {
-            return [min(365, $hours), 'hours'];
+        if ($hours < 48) {
+            return [$hours, 'hours'];
         }
 
-        $days = (int) ($hours / 24);
-        if ($days >= 30 && $days % 30 === 0) {
-            return [min(365, (int) ($days / 30)), 'months'];
+        $days = max(1, (int) round($hours / 24));
+        if ($days >= 28 && $days <= 31) {
+            return [1, 'months'];
         }
-
-        if ($days >= 7 && $days % 7 === 0) {
-            return [min(365, (int) ($days / 7)), 'weeks'];
+        if ($days >= 58 && $days <= 62) {
+            return [2, 'months'];
+        }
+        if ($days >= 88 && $days <= 93) {
+            return [3, 'months'];
+        }
+        if ($days >= 7 && $days < 28 && $days % 7 === 0) {
+            return [(int) ($days / 7), 'weeks'];
         }
 
         return [min(365, $days), 'days'];

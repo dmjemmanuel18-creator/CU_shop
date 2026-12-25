@@ -28,6 +28,10 @@ class FreeTrial extends Model
     protected $fillable = [
         'name',
         'description',
+        'modal_badge',
+        'modal_headline',
+        'modal_cta_label',
+        'modal_footer_note',
         'plan_key',
         'target_type',
         'user_id',

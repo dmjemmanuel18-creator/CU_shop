@@ -16,6 +16,10 @@ type FreeTrialRow = {
   id: number;
   name: string;
   description: string | null;
+  modalBadge: string | null;
+  modalHeadline: string | null;
+  modalCtaLabel: string | null;
+  modalFooterNote: string | null;
   planKey: PlanKey;
   planLabel: string;
   targetType: TargetType;
@@ -125,17 +129,22 @@ function deriveDurationFromDates(startsAt: string, endsAt: string): { value: str
   if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) return null;
 
   const hours = Math.max(1, Math.round((endMs - startMs) / (1000 * 60 * 60)));
-  if (hours < 24 || hours % 24 !== 0) {
-    return { value: String(Math.min(365, hours)), unit: 'hours' };
+  if (hours < 48) {
+    return { value: String(hours), unit: 'hours' };
   }
 
-  const days = Math.round(hours / 24);
-  if (days >= 30 && days % 30 === 0) {
-    return { value: String(Math.min(365, Math.round(days / 30))), unit: 'months' };
+  const days = Math.max(1, Math.round(hours / 24));
+  if (days >= 28 && days <= 31) {
+    return { value: '1', unit: 'months' };
   }
-
-  if (days >= 7 && days % 7 === 0) {
-    return { value: String(Math.min(365, Math.round(days / 7))), unit: 'weeks' };
+  if (days >= 58 && days <= 62) {
+    return { value: '2', unit: 'months' };
+  }
+  if (days >= 88 && days <= 93) {
+    return { value: '3', unit: 'months' };
+  }
+  if (days >= 7 && days < 28 && days % 7 === 0) {
+    return { value: String(Math.round(days / 7)), unit: 'weeks' };
   }
 
   return { value: String(Math.min(365, days)), unit: 'days' };
@@ -173,6 +182,10 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
   const createForm = useForm({
     name: '',
     description: '',
+    modal_badge: '',
+    modal_headline: '',
+    modal_cta_label: '',
+    modal_footer_note: '',
     plan_key: 'pro' as PlanKey,
     target_type: 'campaign' as TargetType,
     user_id: String(userOptions[0]?.id ?? ''),
@@ -191,6 +204,10 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
   const editForm = useForm({
     name: '',
     description: '',
+    modal_badge: '',
+    modal_headline: '',
+    modal_cta_label: '',
+    modal_footer_note: '',
     plan_key: 'pro' as PlanKey,
     code: '',
     eligibility: 'all' as 'all' | 'customers' | 'existing_vendors',
@@ -233,6 +250,10 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
     createForm.setData({
       name: '',
       description: '',
+      modal_badge: '',
+      modal_headline: '',
+      modal_cta_label: '',
+      modal_footer_note: '',
       plan_key: 'pro',
       target_type: defaultType,
       user_id: String(userOptions[0]?.id ?? ''),
@@ -265,6 +286,10 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
     editForm.setData({
       name: trial.name,
       description: trial.description ?? '',
+      modal_badge: trial.modalBadge ?? '',
+      modal_headline: trial.modalHeadline ?? '',
+      modal_cta_label: trial.modalCtaLabel ?? '',
+      modal_footer_note: trial.modalFooterNote ?? '',
       plan_key: trial.planKey,
       code: trial.code ?? '',
       eligibility: trial.eligibility,
@@ -883,14 +908,58 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
           )}
 
           <label className="admin-field admin-field--wide">
-            Description / internal note (optional)
+            Description / modal details (optional)
             <textarea
               rows={2}
               value={createForm.data.description}
               onChange={(e) => createForm.setData('description', e.target.value)}
-              placeholder="Shown on plan cards for open campaigns or kept as an admin note."
+              placeholder="Displayed inside the popup modal and plan offer cards."
             />
           </label>
+
+          {createForm.data.target_type === 'campaign' && (
+            <>
+              <div className="admin-field admin-field--wide trial-modal-section-title">
+                <span>Popup modal display details (optional overrides)</span>
+              </div>
+              <label className="admin-field">
+                Modal top badge
+                <input
+                  value={createForm.data.modal_badge}
+                  onChange={(e) => createForm.setData('modal_badge', e.target.value)}
+                  placeholder="e.g. Platform Launch Offer"
+                  maxLength={80}
+                />
+              </label>
+              <label className="admin-field">
+                Modal CTA button text (logged-in)
+                <input
+                  value={createForm.data.modal_cta_label}
+                  onChange={(e) => createForm.setData('modal_cta_label', e.target.value)}
+                  placeholder="e.g. Claim free launch access"
+                  maxLength={80}
+                />
+              </label>
+              <label className="admin-field admin-field--wide">
+                Modal headline
+                <input
+                  value={createForm.data.modal_headline}
+                  onChange={(e) => createForm.setData('modal_headline', e.target.value)}
+                  placeholder="Leave blank to use duration + plan (e.g. 14 days Free Shop Pro)"
+                  maxLength={160}
+                />
+              </label>
+              <label className="admin-field admin-field--wide">
+                Modal footer reassurance note
+                <input
+                  value={createForm.data.modal_footer_note}
+                  onChange={(e) => createForm.setData('modal_footer_note', e.target.value)}
+                  placeholder="e.g. No upfront charge · Cancel anytime"
+                  maxLength={200}
+                />
+              </label>
+            </>
+          )}
 
           <div className="admin-field admin-field--wide trial-checkbox-row">
             {createForm.data.target_type === 'campaign' && (
@@ -1084,13 +1153,57 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
           </label>
 
           <label className="admin-field admin-field--wide">
-            Description
+            Description / modal details
             <textarea
               rows={2}
               value={editForm.data.description}
               onChange={(e) => editForm.setData('description', e.target.value)}
             />
           </label>
+
+          {editing?.targetType === 'campaign' && (
+            <>
+              <div className="admin-field admin-field--wide trial-modal-section-title">
+                <span>Popup modal display details (optional overrides)</span>
+              </div>
+              <label className="admin-field">
+                Modal top badge
+                <input
+                  value={editForm.data.modal_badge}
+                  onChange={(e) => editForm.setData('modal_badge', e.target.value)}
+                  placeholder="e.g. Platform Launch Offer"
+                  maxLength={80}
+                />
+              </label>
+              <label className="admin-field">
+                Modal CTA button text (logged-in)
+                <input
+                  value={editForm.data.modal_cta_label}
+                  onChange={(e) => editForm.setData('modal_cta_label', e.target.value)}
+                  placeholder="e.g. Claim free launch access"
+                  maxLength={80}
+                />
+              </label>
+              <label className="admin-field admin-field--wide">
+                Modal headline
+                <input
+                  value={editForm.data.modal_headline}
+                  onChange={(e) => editForm.setData('modal_headline', e.target.value)}
+                  placeholder="Leave blank to use duration + plan (e.g. 14 days Free Shop Pro)"
+                  maxLength={160}
+                />
+              </label>
+              <label className="admin-field admin-field--wide">
+                Modal footer reassurance note
+                <input
+                  value={editForm.data.modal_footer_note}
+                  onChange={(e) => editForm.setData('modal_footer_note', e.target.value)}
+                  placeholder="e.g. No upfront charge · Cancel anytime"
+                  maxLength={200}
+                />
+              </label>
+            </>
+          )}
 
           <div className="admin-field admin-field--wide trial-checkbox-row">
             {editing?.targetType === 'campaign' && (

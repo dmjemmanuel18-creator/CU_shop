@@ -72,9 +72,14 @@ export default function Manage({ plans }: Props) {
               <h1>Manage subscriptions</h1>
               <p>Review renewal dates, switch tiers, or cancel auto-renewal for Shop Basic, Shop Pro, and Direct Plus. Direct Free never bills and needs no cancellation.</p>
             </div>
-            <Link className="button button-outline button-small" href="/seller-plan">
-              Compare plans <Icon name="arrow-right" size={14} />
-            </Link>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Link className="button button-outline button-small" href="/redeem-code">
+                <Icon name="sparkles" size={14} /> Redeem code
+              </Link>
+              <Link className="button button-outline button-small" href="/seller-plan">
+                Compare plans <Icon name="arrow-right" size={14} />
+              </Link>
+            </div>
           </header>
 
           <div className="account-overview-stats sub-overview-stats">
