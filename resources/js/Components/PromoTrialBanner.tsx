@@ -331,7 +331,7 @@ export default function PromoTrialBanner({
                     className="promo-cta promo-cta--open"
                     onClick={onClose}
                   >
-                    {isAuthenticated ? 'Claim free trial' : 'Sign up & claim'}
+                    {isAuthenticated ? 'Claim free trial' : 'Sign up to claim offer now'}
                     <Icon name="arrow-right" size={15} />
                   </Link>
                 </div>
@@ -408,7 +408,7 @@ export default function PromoTrialBanner({
                     className="promo-cta promo-cta--code"
                     onClick={onClose}
                   >
-                    {isAuthenticated ? 'Redeem code' : 'Sign up & redeem'}
+                    {isAuthenticated ? 'Redeem code' : 'Sign up to claim offer now'}
                     <Icon name="arrow-right" size={15} />
                   </Link>
                 </div>

@@ -164,6 +164,11 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
   const [deleting, setDeleting] = useState<FreeTrialRow | null>(null);
   const [revoking, setRevoking] = useState<RedemptionRow | null>(null);
   const [userSearch, setUserSearch] = useState('');
+  const [expandedDescIds, setExpandedDescIds] = useState<number[]>([]);
+
+  function toggleDesc(id: number) {
+    setExpandedDescIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  }
 
   const createForm = useForm({
     name: '',
@@ -429,17 +434,17 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                 </button>
               </div>
             ) : (
-              <div className="admin-table-wrap">
-                <table className="admin-table">
+              <div className="admin-table-wrap trial-table-wrap">
+                <table className="admin-table trial-table">
                   <caption className="sr-only">Configured free trials</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Trial</th>
-                      <th scope="col">Plan</th>
-                      <th scope="col">Duration &amp; timing</th>
-                      <th scope="col">Usage</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" className="is-right">Actions</th>
+                      <th scope="col" className="trial-col-main">Trial</th>
+                      <th scope="col" className="trial-col-plan">Plan</th>
+                      <th scope="col" className="trial-col-timing">Duration &amp; timing</th>
+                      <th scope="col" className="trial-col-usage">Usage</th>
+                      <th scope="col" className="trial-col-status">Status</th>
+                      <th scope="col" className="trial-col-actions is-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -447,33 +452,73 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                       const pct = trial.maxUses && trial.maxUses > 0
                         ? Math.min(100, Math.round((trial.usedCount / trial.maxUses) * 100))
                         : null;
+                      const isExpanded = expandedDescIds.includes(trial.id);
+                      const isLongDesc = Boolean(trial.description && trial.description.length > 95);
                       return (
                         <tr key={trial.id}>
-                          <td>
-                            <strong>{trial.name}</strong>
-                            <small>
-                              {trial.targetType === 'user' ? (
-                                <>Direct grant · {trial.userName ?? 'Unknown'} ({trial.userEmail ?? '—'})</>
-                              ) : (
-                                <>
-                                  Campaign · {trial.code ? <code>{trial.code}</code> : <span>Open offer</span>}
-                                  {' · '}
-                                  {trial.eligibility === 'all' ? 'All users' : trial.eligibility === 'customers' ? 'Customers only' : 'Existing vendors'}
-                                  {trial.autoApplyOnSignup && !trial.code ? ' · Highlighted' : ''}
-                                </>
+                          <td className="trial-col-main">
+                            <div className="trial-cell-main">
+                              <strong className="trial-cell-title">{trial.name}</strong>
+                              <div className="trial-meta-chips">
+                                {trial.targetType === 'user' ? (
+                                  <>
+                                    <span className="trial-chip">Direct grant</span>
+                                    <span className="trial-chip trial-chip--muted" title={trial.userEmail ?? ''}>
+                                      {trial.userName ?? 'Unknown'}{trial.userEmail ? ` · ${trial.userEmail}` : ''}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="trial-chip">Campaign</span>
+                                    {trial.code ? (
+                                      <code className="trial-chip trial-chip--code">{trial.code}</code>
+                                    ) : (
+                                      <span className="trial-chip trial-chip--open">Open offer</span>
+                                    )}
+                                    <span className="trial-chip trial-chip--muted">
+                                      {trial.eligibility === 'all' ? 'All users' : trial.eligibility === 'customers' ? 'Customers only' : 'Existing vendors'}
+                                    </span>
+                                    {trial.autoApplyOnSignup && !trial.code && (
+                                      <span className="trial-chip trial-chip--accent">Highlighted</span>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                              {trial.description && (
+                                <div className="trial-desc-wrap">
+                                  <p className={`trial-desc-line${isExpanded ? ' is-expanded' : ''}`}>
+                                    {trial.description}
+                                  </p>
+                                  {isLongDesc && (
+                                    <button
+                                      type="button"
+                                      className="trial-desc-toggle"
+                                      onClick={() => toggleDesc(trial.id)}
+                                    >
+                                      {isExpanded ? 'Show less' : 'Show more'}
+                                    </button>
+                                  )}
+                                </div>
                               )}
-                            </small>
-                            {trial.description && <small className="trial-desc-line">{trial.description}</small>}
+                            </div>
                           </td>
-                          <td>
+                          <td className="trial-col-plan">
                             <span className={planTagClass(trial.planKey)}>{trial.planLabel}</span>
                           </td>
-                          <td>
-                            <strong>{trial.durationLabel}</strong>
-                            <small>Starts: {formatDateTime(trial.startsAt)}</small>
-                            <small>Ends: {trial.endsAt ? formatDateTime(trial.endsAt) : 'No cutoff'}</small>
+                          <td className="trial-col-timing">
+                            <div className="trial-timing-cell">
+                              <strong>{trial.durationLabel}</strong>
+                              <span className="trial-timing-row">
+                                <em>Starts</em>
+                                <span>{formatDateTime(trial.startsAt)}</span>
+                              </span>
+                              <span className="trial-timing-row">
+                                <em>Ends</em>
+                                <span>{trial.endsAt ? formatDateTime(trial.endsAt) : 'No cutoff'}</span>
+                              </span>
+                            </div>
                           </td>
-                          <td>
+                          <td className="trial-col-usage">
                             <div className="trial-usage-cell">
                               <strong>
                                 {trial.usedCount}
@@ -487,13 +532,13 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                               )}
                             </div>
                           </td>
-                          <td>
+                          <td className="trial-col-status">
                             <span className={statusTagClass(trial.effectiveStatus)}>
                               {trial.effectiveStatus}
                             </span>
                           </td>
-                          <td className="is-right">
-                            <div className="platform-inline-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                          <td className="trial-col-actions is-right">
+                            <div className="trial-row-actions">
                               <button type="button" className="admin-button admin-button--outline" onClick={() => openEdit(trial)}>
                                 Edit
                               </button>
@@ -554,42 +599,62 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                 <p>When you grant a user trial or a seller claims a campaign, it will appear here with exact expiry timing.</p>
               </div>
             ) : (
-              <div className="admin-table-wrap">
-                <table className="admin-table">
+              <div className="admin-table-wrap trial-table-wrap">
+                <table className="admin-table trial-table trial-table--redemptions">
                   <caption className="sr-only">Free trial redemptions</caption>
                   <thead>
                     <tr>
-                      <th scope="col">User</th>
-                      <th scope="col">Trial</th>
-                      <th scope="col">Plan</th>
-                      <th scope="col">Window</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" className="is-right">Action</th>
+                      <th scope="col" className="trial-col-user">User</th>
+                      <th scope="col" className="trial-col-main">Trial</th>
+                      <th scope="col" className="trial-col-plan">Plan</th>
+                      <th scope="col" className="trial-col-timing">Window</th>
+                      <th scope="col" className="trial-col-status">Status</th>
+                      <th scope="col" className="trial-col-actions is-right">Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {redemptions.data.map((r) => (
                       <tr key={r.id}>
-                        <td>
-                          <strong>{r.userName}</strong>
-                          <small>{r.userEmail}</small>
+                        <td className="trial-col-user">
+                          <div className="trial-cell-main">
+                            <strong className="trial-cell-title">{r.userName}</strong>
+                            <small className="trial-email-wrap">{r.userEmail}</small>
+                          </div>
                         </td>
-                        <td>
-                          <strong>{r.trialName}</strong>
-                          <small>{r.trialCode ? <code>{r.trialCode}</code> : (r.trialTargetType === 'user' ? 'Direct grant' : 'Open offer')}</small>
+                        <td className="trial-col-main">
+                          <div className="trial-cell-main">
+                            <strong className="trial-cell-title">{r.trialName}</strong>
+                            <div className="trial-meta-chips">
+                              {r.trialCode ? (
+                                <code className="trial-chip trial-chip--code">{r.trialCode}</code>
+                              ) : (
+                                <span className="trial-chip trial-chip--open">
+                                  {r.trialTargetType === 'user' ? 'Direct grant' : 'Open offer'}
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </td>
-                        <td><span className={planTagClass(r.planKey)}>{r.planLabel}</span></td>
-                        <td>
-                          <small>Start: {formatDateTime(r.startedAt)}</small>
-                          <small>End: {formatDateTime(r.endsAt)}</small>
-                          {r.isActive && <small className="trial-days-left">{r.daysRemaining} day{r.daysRemaining === 1 ? '' : 's'} left</small>}
+                        <td className="trial-col-plan"><span className={planTagClass(r.planKey)}>{r.planLabel}</span></td>
+                        <td className="trial-col-timing">
+                          <div className="trial-timing-cell">
+                            <span className="trial-timing-row">
+                              <em>Start</em>
+                              <span>{formatDateTime(r.startedAt)}</span>
+                            </span>
+                            <span className="trial-timing-row">
+                              <em>End</em>
+                              <span>{formatDateTime(r.endsAt)}</span>
+                            </span>
+                            {r.isActive && <small className="trial-days-left">{r.daysRemaining} day{r.daysRemaining === 1 ? '' : 's'} left</small>}
+                          </div>
                         </td>
-                        <td>
+                        <td className="trial-col-status">
                           <span className={statusTagClass(r.isActive ? 'active' : r.status)}>
                             {r.isActive ? 'active' : r.status}
                           </span>
                         </td>
-                        <td className="is-right">
+                        <td className="trial-col-actions is-right">
                           {r.isActive ? (
                             <button type="button" className="admin-button trial-btn-danger" onClick={() => setRevoking(r)}>
                               Revoke

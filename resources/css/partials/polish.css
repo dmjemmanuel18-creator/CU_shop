@@ -5379,10 +5379,222 @@ details[open] > :not(summary) {
 }
 
 .trial-desc-line {
+    margin: 0;
+    color: #5b6d63;
+    font-size: 12.4px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.trial-desc-line.is-expanded {
     display: block;
-    color: #64756c;
-    margin-top: 2px;
-    max-width: 340px;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+}
+
+.trial-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 14px;
+    border: 1px solid #e2e9e4;
+}
+
+.trial-table {
+    width: 100%;
+    min-width: 980px;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.trial-table--redemptions {
+    min-width: 860px;
+}
+
+.trial-table th,
+.trial-table td {
+    vertical-align: top;
+    padding: 14px 14px;
+}
+
+.trial-table th {
+    white-space: nowrap;
+    background: #f6faf7;
+    border-bottom: 1px solid #dfe7e1;
+}
+
+.trial-table tbody tr td {
+    border-bottom: 1px solid #edf2ee;
+}
+
+.trial-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.trial-col-main {
+    min-width: 280px;
+    max-width: 380px;
+}
+
+.trial-col-user {
+    min-width: 200px;
+    max-width: 260px;
+}
+
+.trial-col-plan {
+    width: 120px;
+    white-space: nowrap;
+}
+
+.trial-col-timing {
+    min-width: 205px;
+    white-space: nowrap;
+}
+
+.trial-col-usage {
+    min-width: 135px;
+    white-space: nowrap;
+}
+
+.trial-col-status {
+    width: 108px;
+    white-space: nowrap;
+}
+
+.trial-col-actions {
+    width: 225px;
+    min-width: 210px;
+}
+
+.trial-cell-main {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+}
+
+.trial-cell-title {
+    font-size: 13.8px;
+    line-height: 1.35;
+    color: var(--ink-deep);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.trial-email-wrap {
+    color: #5d6f65;
+    font-size: 12.2px;
+    overflow-wrap: anywhere;
+}
+
+.trial-meta-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+}
+
+.trial-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+    background: #eef4f0;
+    color: var(--ink);
+    border: 1px solid #d9e4dc;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.trial-chip--muted {
+    background: #f8faf9;
+    color: #5a6c62;
+    font-weight: 600;
+}
+
+.trial-chip--open {
+    background: #e7f6ee;
+    color: #0b5d42;
+    border-color: #b7e4c7;
+}
+
+.trial-chip--code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: #fef5d9;
+    color: #8a4b08;
+    border-color: #f4d27a;
+    letter-spacing: 0.04em;
+}
+
+.trial-chip--accent {
+    background: #173b32;
+    color: var(--lime);
+    border-color: #173b32;
+}
+
+.trial-desc-wrap {
+    display: grid;
+    gap: 3px;
+    justify-items: start;
+}
+
+.trial-desc-toggle {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #0b5d42;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.trial-desc-toggle:hover {
+    color: var(--ink-deep);
+}
+
+.trial-timing-cell {
+    display: grid;
+    gap: 4px;
+}
+
+.trial-timing-row {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    font-size: 12px;
+    color: #42554b;
+}
+
+.trial-timing-row em {
+    font-style: normal;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #7b8c82;
+    min-width: 40px;
+}
+
+.trial-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.trial-row-actions .admin-button {
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+    white-space: nowrap;
 }
 
 .trial-usage-cell {
@@ -6849,6 +7061,86 @@ details[open] > :not(summary) {
     .nav-promo-tag::after {
         animation: none !important;
     }
+}
+
+/* 40. Global Cross-Device Form Control Normalization (Override Native OS / iOS Safari Styling) */
+:root {
+    color-scheme: light;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+select,
+textarea {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-clip: padding-box;
+    font-family: inherit;
+}
+
+/* Remove iOS/Safari rounded search chrome and clear button bevels */
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-results-button,
+input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    display: none;
+}
+
+/* Single consistent custom chevron for all <select> elements (prevents dual OS + custom arrows) */
+select:not([multiple]):not([size]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2345554e' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 12px center !important;
+    background-size: 15px 15px !important;
+    padding-right: 36px !important;
+    cursor: pointer;
+}
+
+select::-ms-expand {
+    display: none;
+}
+
+/* Consistent date/time inputs on iOS Safari & macOS */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] {
+    min-height: 40px;
+    line-height: 1.25;
+}
+
+input[type="date"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value {
+    text-align: left;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+    opacity: 0.65;
+    cursor: pointer;
+    padding: 2px;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+}
+
+/* Ensure checkboxes/radios keep clean consistent accent color without OS tint drift */
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--ink);
+}
+
+/* Prevent iOS tap highlight flash & inner grey highlight on disabled fields */
+input:disabled,
+select:disabled,
+textarea:disabled {
+    opacity: 0.65;
+    -webkit-text-fill-color: currentColor;
 }
 
 
