@@ -338,7 +338,6 @@ export default function PromoTrialBanner({
         <div className="promo-modal-body">
           <div className="promo-modal-meta-row">
             <span className="promo-modal-chip promo-modal-chip--plan">{activeOffer.planLabel}</span>
-            <span className="promo-modal-chip promo-modal-chip--gold">{activeOffer.durationLabel} free</span>
             {activeOffer.spotsLeft !== null && (
               <span className="promo-modal-chip promo-modal-chip--spots">
                 {activeOffer.spotsLeft} spot{activeOffer.spotsLeft === 1 ? '' : 's'} left
