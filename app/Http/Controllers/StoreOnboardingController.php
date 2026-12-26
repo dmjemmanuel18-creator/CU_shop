@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Store;
 use App\Services\ImageUploadService;
 use App\Services\PaystackService;
+use App\Services\SellerSubscriptionLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,6 +85,21 @@ class StoreOnboardingController extends Controller
                 'bankName' => $draft->bank_name,
                 'payoutAccountName' => $draft->account_name,
                 'payoutAccountLastFour' => $draft->account_number ? substr($draft->account_number, -4) : null,
+            ] : null,
+            'prefillDefaults' => $draft === null ? [
+                'whatsappNumber' => $user->whatsapp_number ?: $user->phone,
+                'telegramHandle' => $user->telegram_handle,
+                'snapchatHandle' => $user->snapchat_handle,
+                'instagramHandle' => $user->instagram_handle,
+                'campusZone' => $this->campusHall($user->campus_zone),
+                'pickupLocation' => $this->campusHall($user->pickup_location),
+                'offersPickup' => (bool) $user->offers_pickup,
+                'matricNumber' => $user->student_id,
+                'acceptsOnlinePayment' => (bool) $user->accepts_online_payment,
+                'bankCode' => $user->bank_code,
+                'bankName' => $user->bank_name,
+                'payoutAccountName' => $user->account_name,
+                'payoutAccountLastFour' => $user->account_number ? substr($user->account_number, -4) : null,
             ] : null,
         ]);
     }
@@ -229,13 +245,13 @@ class StoreOnboardingController extends Controller
 
         $status = $validated['status'] ?? 'active';
         $acceptsOnlinePayment = $request->boolean('accepts_online_payment');
-        $bankCode = $validated['bank_code'] ?? $draft?->bank_code;
+        $bankCode = $validated['bank_code'] ?? $draft?->bank_code ?? $user->bank_code;
         $accountNumber = filled($validated['account_number'] ?? null)
             ? $validated['account_number']
-            : $draft?->account_number;
-        $bankName = $draft?->bank_name;
-        $accountName = $draft?->account_name;
-        $subaccountCode = $draft?->paystack_subaccount_code;
+            : ($draft?->account_number ?: $user->account_number);
+        $bankName = $draft?->bank_name ?: $user->bank_name;
+        $accountName = $draft?->account_name ?: $user->account_name;
+        $subaccountCode = $draft?->paystack_subaccount_code ?: $user->paystack_subaccount_code;
 
         if ($status === 'active' && $acceptsOnlinePayment) {
             if (! $paystack->isConfigured()) {
@@ -352,6 +368,9 @@ class StoreOnboardingController extends Controller
         } else {
             $store = $request->user()->stores()->create($storeData);
         }
+
+        app(SellerSubscriptionLifecycleService::class)->syncSharedDetailsFromUserToStore($user, $store);
+        $store = $store->fresh();
 
         if ($status === 'draft') {
             $request->session()->put('shop_setup_available', true);

@@ -17,6 +17,7 @@ type OpenOfferItem = {
   planKey: 'basic' | 'pro' | 'direct_plus';
   planLabel: string;
   durationLabel: string;
+  claimDeadlineAt?: string | null;
   endsAt: string | null;
   spotsLeft: number | null;
 };
@@ -205,6 +206,13 @@ export default function RedeemCode({ prefillCode, isAdmin, activePlans, availabl
                             ? offer.description
                             : `Get ${offer.durationLabel} free on ${offer.planLabel}.`}
                         </p>
+                        {(offer.claimDeadlineAt || offer.endsAt) && (
+                          <small className="seller-trial-dates">
+                            {offer.claimDeadlineAt ? `Claim by ${formatDate(offer.claimDeadlineAt)}` : ''}
+                            {offer.claimDeadlineAt && offer.endsAt ? ' · ' : ''}
+                            {offer.endsAt ? `Promo ends ${formatDate(offer.endsAt)}` : ''}
+                          </small>
+                        )}
                       </div>
                       <button
                         type="button"

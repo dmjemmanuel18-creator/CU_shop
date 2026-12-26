@@ -165,7 +165,7 @@
 }
 
 .admin-section-heading p,
-.admin-settings-section-body > p {
+.admin-settings-section-body>p {
     font-size: 13.5px;
     color: #64748b;
 }
@@ -916,6 +916,7 @@
 }
 
 @media (max-width: 640px) {
+
     .admin-pagination,
     .account-pagination {
         justify-content: center;
@@ -933,9 +934,9 @@
 
 /* 10. Store editor style property info tooltips */
 .shop-editor-label-row,
-.shop-editor-field > span.shop-editor-label-row,
-.shop-editor-color-field > span.shop-editor-label-row,
-.admin-field > span.shop-editor-label-row {
+.shop-editor-field>span.shop-editor-label-row,
+.shop-editor-color-field>span.shop-editor-label-row,
+.admin-field>span.shop-editor-label-row {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -2228,7 +2229,7 @@ h1.platform-topbar-title {
 .admin-empty-compact,
 .admin-checkbox-field small,
 .admin-theme-color small,
-.admin-preview-label > span:last-child,
+.admin-preview-label>span:last-child,
 .shop-editor-info-tip {
     color: var(--a11y-muted-slate);
 }
@@ -2267,10 +2268,10 @@ h1.platform-topbar-title {
 .admin-chart-column small,
 .admin-rank-number,
 .admin-ranking-copy small,
-.admin-low-stock-list > div > span:last-child,
+.admin-low-stock-list>div>span:last-child,
 .admin-theme-color small,
-.auth-note-card div > span,
-.register-perks > div > span,
+.auth-note-card div>span,
+.register-perks>div>span,
 .register-perks small,
 .shop-editor-field label {
     font-size: max(11px, 0.72rem);
@@ -2285,10 +2286,10 @@ h1.platform-topbar-title {
 .admin-status-select,
 .admin-muted-note,
 .admin-ranking-copy strong,
-.admin-ranking-row > strong,
+.admin-ranking-row>strong,
 .admin-empty-compact,
 .admin-low-stock-list strong,
-.admin-preview-label > span:last-child,
+.admin-preview-label>span:last-child,
 .auth-note-card b,
 .register-perks b,
 .account-form-grid input:not([type=checkbox]):not([type=radio]),
@@ -2393,7 +2394,7 @@ h1.platform-topbar-title {
     min-width: 0;
 }
 
-.shop-editor-contrast-label > span {
+.shop-editor-contrast-label>span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2657,7 +2658,7 @@ input[type="checkbox"]:focus-visible {
     cursor: pointer;
 }
 
-.admin-checkbox-field > input[type="checkbox"] {
+.admin-checkbox-field>input[type="checkbox"] {
     margin-top: 2px;
 }
 
@@ -2832,6 +2833,7 @@ input[type="checkbox"]:focus-visible {
         opacity: 0;
         transform: translateY(-6px) scale(0.975);
     }
+
     to {
         opacity: 1;
         transform: translateY(0) scale(1);
@@ -2843,6 +2845,7 @@ input[type="checkbox"]:focus-visible {
         opacity: 0;
         transform: translateY(6px) scale(0.975);
     }
+
     to {
         opacity: 1;
         transform: translateY(0) scale(1);
@@ -2854,6 +2857,7 @@ input[type="checkbox"]:focus-visible {
         opacity: 0;
         transform: translateY(-4px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -2865,6 +2869,7 @@ input[type="checkbox"]:focus-visible {
         opacity: 0;
         transform: translateY(calc(-100% + 5px)) scale(0.98);
     }
+
     to {
         opacity: 1;
         transform: translateY(-100%) scale(1);
@@ -3097,12 +3102,12 @@ select:not([data-native-select="true"]):not([multiple])[data-cu-select-open="tru
     color: var(--ink, #173b32);
 }
 
-.shop-editor-sticker-menu > div button {
+.shop-editor-sticker-menu>div button {
     border-radius: 9px;
     transition: background-color 0.14s ease;
 }
 
-.shop-editor-sticker-menu > div button:hover {
+.shop-editor-sticker-menu>div button:hover {
     background: #f1f5f9;
 }
 
@@ -3137,18 +3142,19 @@ select:not([data-native-select="true"]):not([multiple])[data-cu-select-open="tru
 }
 
 /* Expandable disclosure lists / cards ease-in */
-details[open] > :not(summary) {
+details[open]> :not(summary) {
     animation: cuDisclosureEaseIn 0.2s ease-in both;
 }
 
 @media (prefers-reduced-motion: reduce) {
+
     .nav-account-menu,
     .cu-select-menu,
     .notif-bell-menu,
     .shop-editor-add-menu,
     .shop-editor-sticker-menu,
     .shop-editor-info-popover,
-    details[open] > :not(summary) {
+    details[open]> :not(summary) {
         animation: none !important;
     }
 }
@@ -3228,7 +3234,7 @@ details[open] > :not(summary) {
     flex-shrink: 0;
 }
 
-.admin-table td.is-right > strong + .platform-inline-actions {
+.admin-table td.is-right>strong+.platform-inline-actions {
     margin-top: 8px;
 }
 
@@ -3250,12 +3256,12 @@ details[open] > :not(summary) {
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
-.admin-table td.is-right .admin-button + .admin-button {
+.admin-table td.is-right .admin-button+.admin-button {
     margin-left: 6px;
 }
 
-.admin-table td.is-right .platform-inline-actions .admin-button + .admin-button,
-.admin-table td.is-right .admin-table-actions .admin-button + .admin-button {
+.admin-table td.is-right .platform-inline-actions .admin-button+.admin-button,
+.admin-table td.is-right .admin-table-actions .admin-button+.admin-button {
     margin-left: 0;
 }
 
@@ -3315,7 +3321,7 @@ details[open] > :not(summary) {
 }
 
 /* Ensure subtle visual separation on stacked cell amounts above actions */
-.admin-table td.is-right > strong {
+.admin-table td.is-right>strong {
     display: inline-block;
     color: #162235;
     font-size: 13.5px;
@@ -4522,13 +4528,13 @@ details[open] > :not(summary) {
     gap: 6px;
 }
 
-.social-contact-picker > label {
+.social-contact-picker>label {
     font-size: 12.5px;
     font-weight: 700;
     color: #1f332c;
 }
 
-.social-contact-picker > label span {
+.social-contact-picker>label span {
     font-weight: 500;
     color: #64748b;
 }
@@ -5538,6 +5544,12 @@ details[open] > :not(summary) {
     border-color: #173b32;
 }
 
+.trial-chip--closed {
+    background: #fef2f2;
+    color: #991b1b;
+    border-color: #fecaca;
+}
+
 .trial-desc-wrap {
     display: grid;
     gap: 3px;
@@ -5778,7 +5790,7 @@ details[open] > :not(summary) {
     color: var(--ink);
 }
 
-.seller-sub-manage-copy > div {
+.seller-sub-manage-copy>div {
     display: grid;
     gap: 2px;
 }
@@ -5865,7 +5877,7 @@ details[open] > :not(summary) {
     color: #ffffff;
 }
 
-.seller-trial-banner-copy > span {
+.seller-trial-banner-copy>span {
     font-size: 12.5px;
     color: rgba(243, 249, 245, 0.84);
 }
@@ -6307,7 +6319,7 @@ details[open] > :not(summary) {
     border: 1px solid #e6eee9;
 }
 
-.sub-plan-meta-grid > div {
+.sub-plan-meta-grid>div {
     display: grid;
     gap: 3px;
 }
@@ -6460,6 +6472,7 @@ details[open] > :not(summary) {
     from {
         opacity: 0;
     }
+
     to {
         opacity: 1;
     }
@@ -6470,6 +6483,7 @@ details[open] > :not(summary) {
         opacity: 0;
         transform: translateY(16px) scale(0.96);
     }
+
     to {
         opacity: 1;
         transform: translateY(0) scale(1);
@@ -6477,10 +6491,13 @@ details[open] > :not(summary) {
 }
 
 @keyframes promoLivePulse {
-    0%, 100% {
+
+    0%,
+    100% {
         transform: scale(1);
         box-shadow: 0 0 0 0 rgba(243, 207, 122, 0.72);
     }
+
     60% {
         transform: scale(1.08);
         box-shadow: 0 0 0 7px rgba(243, 207, 122, 0);
@@ -6491,6 +6508,7 @@ details[open] > :not(summary) {
     0% {
         transform: translateX(-140%) skewX(-18deg);
     }
+
     100% {
         transform: translateX(260%) skewX(-18deg);
     }
@@ -6808,7 +6826,9 @@ details[open] > :not(summary) {
     0% {
         transform: translateX(-160%) skewX(-22deg);
     }
-    45%, 100% {
+
+    45%,
+    100% {
         transform: translateX(300%) skewX(-22deg);
     }
 }
@@ -6826,13 +6846,11 @@ details[open] > :not(summary) {
     background:
         radial-gradient(circle at 88% 10%, rgba(253, 230, 138, 0.3), transparent 46%),
         radial-gradient(circle at 12% 100%, rgba(212, 160, 44, 0.2), transparent 52%),
-        repeating-linear-gradient(
-            135deg,
+        repeating-linear-gradient(135deg,
             rgba(255, 248, 220, 0.025) 0px,
             rgba(255, 248, 220, 0.025) 2px,
             transparent 2px,
-            transparent 7px
-        ),
+            transparent 7px),
         linear-gradient(145deg, #241908 0%, #3a2a10 48%, #1a1206 100%);
     border: 1.5px solid #e6c267;
     box-shadow:
@@ -6943,7 +6961,7 @@ details[open] > :not(summary) {
 }
 
 .promo-gold-ticket-code-wrap,
-.promo-gold-ticket-open-row > div {
+.promo-gold-ticket-open-row>div {
     display: grid;
     gap: 3px;
 }
@@ -7014,15 +7032,42 @@ details[open] > :not(summary) {
 /* Deadline Bar (Cream + Subtle Gold Trim) */
 .promo-modal-deadline {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 8px;
     padding: 11px 14px;
     border-radius: 13px;
     background: #ffffff;
     border: 1px solid #e6dcc0;
     text-align: left;
+}
+
+.promo-modal-deadline-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.promo-modal-deadline-sub {
+    padding-top: 8px;
+    border-top: 1px dashed #e6dcc0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #54665d;
+}
+
+.promo-modal-deadline-sub strong {
+    color: var(--ink-deep);
+}
+
+.seller-trial-dates {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #54665d;
 }
 
 .promo-modal-deadline-left {
@@ -7042,7 +7087,7 @@ details[open] > :not(summary) {
     flex: 0 0 auto;
 }
 
-.promo-modal-deadline-left > div {
+.promo-modal-deadline-left>div {
     display: grid;
     gap: 1px;
 }
@@ -7167,6 +7212,7 @@ details[open] > :not(summary) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
     .promo-modal-backdrop,
     .promo-modal-card,
     .nav-promo-dot,
@@ -7446,7 +7492,7 @@ textarea:disabled {
     gap: 10px;
 }
 
-.redeem-how-strip > div {
+.redeem-how-strip>div {
     display: flex;
     align-items: flex-start;
     gap: 10px;
@@ -7515,7 +7561,7 @@ textarea:disabled {
     box-shadow: 0 4px 14px rgba(23, 56, 41, 0.05);
 }
 
-.redeem-plan-pill-card > div {
+.redeem-plan-pill-card>div {
     display: grid;
     gap: 5px;
 }
@@ -7552,7 +7598,7 @@ textarea:disabled {
     border: 1px solid #e3ebe6;
 }
 
-.redeem-history-row > div {
+.redeem-history-row>div {
     display: grid;
     gap: 3px;
 }
@@ -7572,6 +7618,7 @@ textarea:disabled {
 }
 
 @media (max-width: 640px) {
+
     .redeem-hero-crest,
     .redeem-hero-body {
         padding: 18px;
@@ -8116,7 +8163,7 @@ textarea:disabled {
     color: var(--ink-deep);
 }
 
-.support-contact-info > p {
+.support-contact-info>p {
     margin: 0;
     font-size: 14px;
     line-height: 1.6;
@@ -8192,7 +8239,7 @@ textarea:disabled {
     color: var(--ink-deep);
 }
 
-.support-field > span {
+.support-field>span {
     font-weight: 500;
     color: #77877e;
 }
@@ -8267,7 +8314,7 @@ textarea:disabled {
     flex-wrap: wrap;
 }
 
-.support-ticket-top > div {
+.support-ticket-top>div {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -8335,6 +8382,7 @@ textarea:disabled {
 }
 
 @media (max-width: 920px) {
+
     .support-help-grid,
     .support-contact-grid {
         grid-template-columns: 1fr;
@@ -8383,21 +8431,3 @@ textarea:disabled {
         width: 100%;
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

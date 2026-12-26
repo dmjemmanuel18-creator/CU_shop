@@ -84,6 +84,9 @@ class AdminFreeTrialController extends Controller
                 'durationLabel' => $trial->durationLabel(),
                 'startsAt' => $trial->starts_at?->toIso8601String(),
                 'startsAtInput' => $trial->starts_at?->format('Y-m-d\TH:i'),
+                'claimDeadlineAt' => $trial->claim_deadline_at?->toIso8601String(),
+                'claimDeadlineAtInput' => $trial->claim_deadline_at?->format('Y-m-d\TH:i'),
+                'claimDeadlinePassed' => $trial->hasClaimDeadlinePassed(),
                 'endsAt' => $trial->ends_at?->toIso8601String(),
                 'endsAtInput' => $trial->ends_at?->format('Y-m-d\TH:i'),
                 'maxUses' => $trial->max_uses,
@@ -183,6 +186,7 @@ class AdminFreeTrialController extends Controller
             'duration_value' => ['nullable', 'integer', 'min:1', 'max:365'],
             'duration_unit' => ['nullable', Rule::in(FreeTrial::DURATION_UNITS)],
             'starts_at' => ['nullable', 'date'],
+            'claim_deadline_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date'],
             'max_uses' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'auto_apply_on_signup' => ['sometimes', 'boolean'],
@@ -198,6 +202,10 @@ class AdminFreeTrialController extends Controller
             : now();
         $isScheduled = $startsAt->isFuture();
 
+        $claimDeadlineAt = $validated['target_type'] === 'campaign' && filled($validated['claim_deadline_at'] ?? null)
+            ? Carbon::parse($validated['claim_deadline_at'])
+            : null;
+
         $endsAt = filled($validated['ends_at'] ?? null)
             ? Carbon::parse($validated['ends_at'])
             : ($validated['target_type'] === 'user' ? $this->computeEnd($startsAt, (int) $validated['duration_value'], $validated['duration_unit']) : null);
@@ -205,6 +213,18 @@ class AdminFreeTrialController extends Controller
         if ($endsAt !== null && $endsAt->lessThanOrEqualTo($startsAt)) {
             throw ValidationException::withMessages([
                 'ends_at' => 'End date/time must be after the start date/time.',
+            ]);
+        }
+
+        if ($claimDeadlineAt !== null && $claimDeadlineAt->lessThanOrEqualTo($startsAt)) {
+            throw ValidationException::withMessages([
+                'claim_deadline_at' => 'Eligibility cutoff must be after the start date/time.',
+            ]);
+        }
+
+        if ($claimDeadlineAt !== null && $endsAt !== null && $claimDeadlineAt->greaterThan($endsAt)) {
+            throw ValidationException::withMessages([
+                'claim_deadline_at' => 'Eligibility cutoff must be on or before the promo end date/time.',
             ]);
         }
 
@@ -240,6 +260,7 @@ class AdminFreeTrialController extends Controller
             'duration_value' => $durationValue,
             'duration_unit' => $durationUnit,
             'starts_at' => $startsAt,
+            'claim_deadline_at' => $claimDeadlineAt,
             'ends_at' => $endsAt,
             'max_uses' => $validated['target_type'] === 'campaign' ? ($validated['max_uses'] ?? null) : 1,
             'used_count' => 0,
@@ -268,6 +289,7 @@ class AdminFreeTrialController extends Controller
                 'code' => $trial->code,
                 'duration' => $trial->durationLabel(),
                 'starts_at' => $trial->starts_at?->toIso8601String(),
+                'claim_deadline_at' => $trial->claim_deadline_at?->toIso8601String(),
                 'ends_at' => $trial->ends_at?->toIso8601String(),
                 'status' => $trial->status,
             ],
@@ -304,6 +326,7 @@ class AdminFreeTrialController extends Controller
             'duration_value' => ['required', 'integer', 'min:1', 'max:365'],
             'duration_unit' => ['required', Rule::in(FreeTrial::DURATION_UNITS)],
             'starts_at' => ['nullable', 'date'],
+            'claim_deadline_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date'],
             'max_uses' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'status' => ['required', Rule::in(FreeTrial::STATUSES)],
@@ -315,6 +338,11 @@ class AdminFreeTrialController extends Controller
         $startsAt = filled($validated['starts_at'] ?? null)
             ? Carbon::parse($validated['starts_at'])
             : $freeTrial->starts_at;
+        $claimDeadlineAt = $freeTrial->target_type === 'campaign'
+            ? (filled($validated['claim_deadline_at'] ?? null)
+                ? Carbon::parse($validated['claim_deadline_at'])
+                : null)
+            : null;
         $endsAt = filled($validated['ends_at'] ?? null)
             ? Carbon::parse($validated['ends_at'])
             : $freeTrial->ends_at;
@@ -325,7 +353,19 @@ class AdminFreeTrialController extends Controller
             ]);
         }
 
-        $before = $freeTrial->only(['name', 'plan_key', 'code', 'duration_value', 'duration_unit', 'starts_at', 'ends_at', 'max_uses', 'status']);
+        if ($claimDeadlineAt !== null && $startsAt && $claimDeadlineAt->lessThanOrEqualTo($startsAt)) {
+            throw ValidationException::withMessages([
+                'claim_deadline_at' => 'Eligibility cutoff must be after the start date/time.',
+            ]);
+        }
+
+        if ($claimDeadlineAt !== null && $endsAt && $claimDeadlineAt->greaterThan($endsAt)) {
+            throw ValidationException::withMessages([
+                'claim_deadline_at' => 'Eligibility cutoff must be on or before the promo end date/time.',
+            ]);
+        }
+
+        $before = $freeTrial->only(['name', 'plan_key', 'code', 'duration_value', 'duration_unit', 'starts_at', 'claim_deadline_at', 'ends_at', 'max_uses', 'status']);
 
         $durationValue = (int) $validated['duration_value'];
         $durationUnit = (string) $validated['duration_unit'];
@@ -343,6 +383,7 @@ class AdminFreeTrialController extends Controller
             'duration_value' => $durationValue,
             'duration_unit' => $durationUnit,
             'starts_at' => $startsAt,
+            'claim_deadline_at' => $claimDeadlineAt,
             'ends_at' => $endsAt,
             'max_uses' => $freeTrial->target_type === 'campaign' ? ($validated['max_uses'] ?? null) : 1,
             'status' => $validated['status'],
@@ -365,7 +406,7 @@ class AdminFreeTrialController extends Controller
             targetId: (int) $freeTrial->id,
             reason: $validated['reason'],
             before: $before,
-            after: $freeTrial->fresh()->only(['name', 'plan_key', 'code', 'duration_value', 'duration_unit', 'starts_at', 'ends_at', 'max_uses', 'status']),
+            after: $freeTrial->fresh()->only(['name', 'plan_key', 'code', 'duration_value', 'duration_unit', 'starts_at', 'claim_deadline_at', 'ends_at', 'max_uses', 'status']),
             request: $request,
         );
 

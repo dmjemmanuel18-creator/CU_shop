@@ -53,6 +53,7 @@ export interface PromoTrialBannerOffer {
   durationLabel: string;
   code: string | null;
   startsAt: string | null;
+  claimDeadlineAt?: string | null;
   endsAt: string | null;
   maxUses: number | null;
   usedCount: number;

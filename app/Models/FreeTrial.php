@@ -40,6 +40,7 @@ class FreeTrial extends Model
         'duration_value',
         'duration_unit',
         'starts_at',
+        'claim_deadline_at',
         'ends_at',
         'max_uses',
         'used_count',
@@ -56,6 +57,7 @@ class FreeTrial extends Model
             'max_uses' => 'integer',
             'used_count' => 'integer',
             'starts_at' => 'datetime',
+            'claim_deadline_at' => 'datetime',
             'ends_at' => 'datetime',
             'auto_apply_on_signup' => 'boolean',
             'notify_user' => 'boolean',
@@ -129,6 +131,28 @@ class FreeTrial extends Model
         return 'TRIAL-' . $this->id;
     }
 
+    public function hasClaimDeadlinePassed(): bool
+    {
+        return $this->claim_deadline_at !== null && $this->claim_deadline_at->isPast();
+    }
+
+    public function isClaimWindowOpen(): bool
+    {
+        if ($this->starts_at !== null && $this->starts_at->isFuture()) {
+            return false;
+        }
+
+        if ($this->claim_deadline_at !== null && $this->claim_deadline_at->isPast()) {
+            return false;
+        }
+
+        if ($this->ends_at !== null && $this->ends_at->isPast()) {
+            return false;
+        }
+
+        return true;
+    }
+
     public function isClaimableBy(User $user): bool
     {
         if ($this->target_type !== 'campaign') {
@@ -136,6 +160,10 @@ class FreeTrial extends Model
         }
 
         if ($this->effectiveStatus() !== 'active') {
+            return false;
+        }
+
+        if (! $this->isClaimWindowOpen()) {
             return false;
         }
 

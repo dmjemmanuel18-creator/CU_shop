@@ -96,6 +96,12 @@ class RedeemCodeController extends Controller
             return back()->withErrors(['code' => 'Enter a promo code or choose an available open offer.']);
         }
 
+        if ($trial && $trial->hasClaimDeadlinePassed()) {
+            return back()->withErrors([
+                'code' => 'The claim deadline for this promo offer has passed. Users who claimed before the cutoff keep access until the promo end date.',
+            ]);
+        }
+
         if (! $trial || ! $trial->isClaimableBy($user)) {
             return back()->withErrors([
                 'code' => 'This promo offer is expired, already claimed by your account, maxed out, or not eligible for your account type.',

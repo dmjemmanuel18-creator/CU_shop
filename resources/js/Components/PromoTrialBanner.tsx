@@ -17,7 +17,7 @@ let initialVisitPathname: string | null = null;
 function buildOfferSignature(banners: PromoTrialBannersProp): string {
   const open = banners?.openOffer;
   const code = banners?.promoCodeOffer;
-  return `${open?.id ?? 0}:${open?.endsAt ?? ''}|${code?.id ?? 0}:${code?.endsAt ?? ''}`;
+  return `${open?.id ?? 0}:${open?.claimDeadlineAt ?? ''}:${open?.endsAt ?? ''}|${code?.id ?? 0}:${code?.claimDeadlineAt ?? ''}:${code?.endsAt ?? ''}`;
 }
 
 export function usePromoTrialBanner(
@@ -400,21 +400,32 @@ export default function PromoTrialBanner({
             </div>
           </div>
 
-          {/* End Date & Live Countdown */}
-          <div className="promo-modal-deadline">
-            <div className="promo-modal-deadline-left">
-              <span className="promo-modal-deadline-icon" aria-hidden="true">
-                <Icon name="clock" size={15} />
-              </span>
-              <div>
-                <small>{activeOffer.endsAt ? (isPromoCode ? 'Promo code expires' : 'Offer ends') : 'Availability'}</small>
-                <strong>{formatEndDate(activeOffer.endsAt)}</strong>
+          {/* Claim Cutoff / End Date & Live Countdown */}
+          <div className={`promo-modal-deadline${activeOffer.claimDeadlineAt ? ' promo-modal-deadline--split' : ''}`}>
+            <div className="promo-modal-deadline-row">
+              <div className="promo-modal-deadline-left">
+                <span className="promo-modal-deadline-icon" aria-hidden="true">
+                  <Icon name="clock" size={15} />
+                </span>
+                <div>
+                  <small>
+                    {activeOffer.claimDeadlineAt
+                      ? 'Last date to claim'
+                      : (activeOffer.endsAt ? (isPromoCode ? 'Promo code expires' : 'Offer ends') : 'Availability')}
+                  </small>
+                  <strong>{formatEndDate(activeOffer.claimDeadlineAt ?? activeOffer.endsAt)}</strong>
+                </div>
               </div>
+              {(activeOffer.claimDeadlineAt || activeOffer.endsAt) && (
+                <span className="promo-modal-countdown">
+                  {computeCountdown(activeOffer.claimDeadlineAt ?? activeOffer.endsAt, nowMs)}
+                </span>
+              )}
             </div>
-            {activeOffer.endsAt && (
-              <span className="promo-modal-countdown">
-                {computeCountdown(activeOffer.endsAt, nowMs)}
-              </span>
+            {activeOffer.claimDeadlineAt && activeOffer.endsAt && (
+              <div className="promo-modal-deadline-sub">
+                <span>Promo runs until <strong>{formatEndDate(activeOffer.endsAt)}</strong> - claim before the cutoff to keep it till then.</span>
+              </div>
             )}
           </div>
 

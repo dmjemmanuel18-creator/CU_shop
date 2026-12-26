@@ -33,6 +33,9 @@ type FreeTrialRow = {
   durationLabel: string;
   startsAt: string | null;
   startsAtInput: string | null;
+  claimDeadlineAt: string | null;
+  claimDeadlineAtInput: string | null;
+  claimDeadlinePassed: boolean;
   endsAt: string | null;
   endsAtInput: string | null;
   maxUses: number | null;
@@ -194,6 +197,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
     duration_value: '14',
     duration_unit: 'days' as DurationUnit,
     starts_at: '',
+    claim_deadline_at: '',
     ends_at: '',
     max_uses: '',
     auto_apply_on_signup: true,
@@ -214,6 +218,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
     duration_value: '14',
     duration_unit: 'days' as DurationUnit,
     starts_at: '',
+    claim_deadline_at: '',
     ends_at: '',
     max_uses: '',
     status: 'active' as TrialStatus,
@@ -262,6 +267,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
       duration_value: '14',
       duration_unit: 'days',
       starts_at: '',
+      claim_deadline_at: '',
       ends_at: '',
       max_uses: '',
       auto_apply_on_signup: defaultType === 'campaign',
@@ -296,6 +302,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
       duration_value: String(trial.durationValue),
       duration_unit: trial.durationUnit,
       starts_at: trial.startsAtInput ?? '',
+      claim_deadline_at: trial.claimDeadlineAtInput ?? '',
       ends_at: trial.endsAtInput ?? '',
       max_uses: trial.maxUses !== null ? String(trial.maxUses) : '',
       status: trial.status,
@@ -506,6 +513,9 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                                     {trial.autoApplyOnSignup && !trial.code && (
                                       <span className="trial-chip trial-chip--accent">Highlighted</span>
                                     )}
+                                    {trial.claimDeadlinePassed && trial.effectiveStatus === 'active' && (
+                                      <span className="trial-chip trial-chip--closed">Claims closed</span>
+                                    )}
                                   </>
                                 )}
                               </div>
@@ -537,6 +547,12 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                                 <em>Starts</em>
                                 <span>{formatDateTime(trial.startsAt)}</span>
                               </span>
+                              {trial.claimDeadlineAt && (
+                                <span className="trial-timing-row">
+                                  <em>Claim by</em>
+                                  <span>{formatDateTime(trial.claimDeadlineAt)}</span>
+                                </span>
+                              )}
                               <span className="trial-timing-row">
                                 <em>Ends</em>
                                 <span>{trial.endsAt ? formatDateTime(trial.endsAt) : 'No cutoff'}</span>
@@ -872,7 +888,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
           </label>
 
           <label className="admin-field">
-            {createForm.data.target_type === 'user' ? 'Custom end date & time (optional)' : 'Campaign cutoff date & time (optional)'}
+            {createForm.data.target_type === 'user' ? 'Custom end date & time (optional)' : 'Promo end date & time (optional)'}
             <input
               type="datetime-local"
               value={createForm.data.ends_at}
@@ -892,6 +908,20 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
               </small>
             )}
           </label>
+
+          {createForm.data.target_type === 'campaign' && (
+            <label className="admin-field admin-field--wide">
+              Eligibility cutoff / Last date to claim (optional)
+              <input
+                type="datetime-local"
+                value={createForm.data.claim_deadline_at}
+                onChange={(e) => createForm.setData('claim_deadline_at', e.target.value)}
+              />
+              <small style={{ color: '#5a6c62' }}>
+                After this date, new users can no longer see or claim this promo - users already on it keep access until the promo end date.
+              </small>
+            </label>
+          )}
 
           {createForm.data.target_type === 'campaign' && (
             <label className="admin-field">
@@ -1131,7 +1161,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
           </label>
 
           <label className="admin-field">
-            End date &amp; time
+            {editing?.targetType === 'campaign' ? 'Promo end date & time' : 'End date & time'}
             <input
               type="datetime-local"
               value={editForm.data.ends_at}
@@ -1151,6 +1181,20 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
               </small>
             )}
           </label>
+
+          {editing?.targetType === 'campaign' && (
+            <label className="admin-field admin-field--wide">
+              Eligibility cutoff / Last date to claim (optional)
+              <input
+                type="datetime-local"
+                value={editForm.data.claim_deadline_at}
+                onChange={(e) => editForm.setData('claim_deadline_at', e.target.value)}
+              />
+              <small style={{ color: '#5a6c62' }}>
+                After this date, new users can no longer see or claim this promo - users already on it keep access until the promo end date.
+              </small>
+            </label>
+          )}
 
           <label className="admin-field admin-field--wide">
             Description / modal details

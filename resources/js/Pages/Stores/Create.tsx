@@ -55,6 +55,22 @@ interface DraftStore {
   payoutAccountLastFour: string | null;
 }
 
+interface PrefillDefaults {
+  whatsappNumber: string | null;
+  telegramHandle: string | null;
+  snapchatHandle: string | null;
+  instagramHandle: string | null;
+  campusZone: string | null;
+  pickupLocation: string | null;
+  offersPickup: boolean;
+  matricNumber: string | null;
+  acceptsOnlinePayment: boolean;
+  bankCode: string | null;
+  bankName: string | null;
+  payoutAccountName: string | null;
+  payoutAccountLastFour: string | null;
+}
+
 interface CreateStoreProps {
   storeCategories: string[];
   businessTypes: Record<string, string>;
@@ -64,6 +80,7 @@ interface CreateStoreProps {
   prepTimes: string[];
   bannerStyles: Record<string, string>;
   draftStore: DraftStore | null;
+  prefillDefaults?: PrefillDefaults | null;
   paystackAvailable: boolean;
   paystackBanks: { name: string; code: string }[];
   platformCommissionPercentage: number;
@@ -94,6 +111,7 @@ export default function Create({
   prepTimes,
   bannerStyles,
   draftStore,
+  prefillDefaults = null,
   paystackAvailable,
   paystackBanks,
   platformCommissionPercentage,
@@ -130,23 +148,23 @@ export default function Create({
     banner_style: proPlan ? draftStore?.bannerStyle ?? 'emerald' : 'emerald',
     layout_style: proPlan ? draftStore?.layoutStyle ?? 'grid' : 'grid',
     announcement_banner: proPlan ? draftStore?.announcementBanner ?? '' : '',
-    whatsapp_number: draftStore?.whatsappNumber ?? '',
-    telegram_handle: draftStore?.telegramHandle ?? '',
-    snapchat_handle: draftStore?.snapchatHandle ?? '',
-    instagram_handle: draftStore?.instagramHandle ?? '',
-    campus_zone: draftStore?.campusZone ?? '',
-    pickup_location: draftStore?.pickupLocation ?? '',
+    whatsapp_number: draftStore?.whatsappNumber ?? prefillDefaults?.whatsappNumber ?? '',
+    telegram_handle: draftStore?.telegramHandle ?? prefillDefaults?.telegramHandle ?? '',
+    snapchat_handle: draftStore?.snapchatHandle ?? prefillDefaults?.snapchatHandle ?? '',
+    instagram_handle: draftStore?.instagramHandle ?? prefillDefaults?.instagramHandle ?? '',
+    campus_zone: draftStore?.campusZone ?? prefillDefaults?.campusZone ?? '',
+    pickup_location: draftStore?.pickupLocation ?? prefillDefaults?.pickupLocation ?? '',
     delivery_zones: draftStore?.deliveryZones ?? [] as DeliveryZone[],
-    offers_pickup: draftStore?.offersPickup ?? true,
+    offers_pickup: draftStore?.offersPickup ?? (prefillDefaults ? prefillDefaults.offersPickup : true),
     offers_delivery: draftStore?.offersDelivery ?? true,
     prep_or_delivery_time: draftStore?.prepOrDeliveryTime ?? '',
     operating_hours: { ...blankHours(), ...(draftStore?.operatingHours ?? {}) },
     return_policy: draftStore?.returnPolicy ?? '',
     order_instructions: draftStore?.orderInstructions ?? '',
-    matric_number: draftStore?.matricNumber ?? '',
+    matric_number: draftStore?.matricNumber ?? prefillDefaults?.matricNumber ?? '',
     hall_of_residence: draftStore?.hallOfResidence ?? '',
-    accepts_online_payment: draftStore?.acceptsOnlinePayment ?? false,
-    bank_code: draftStore?.bankCode ?? '',
+    accepts_online_payment: draftStore?.acceptsOnlinePayment ?? prefillDefaults?.acceptsOnlinePayment ?? false,
+    bank_code: draftStore?.bankCode ?? prefillDefaults?.bankCode ?? '',
     account_number: '',
   });
 

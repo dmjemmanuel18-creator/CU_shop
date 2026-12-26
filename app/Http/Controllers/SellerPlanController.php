@@ -135,6 +135,10 @@ class SellerPlanController extends Controller
             return back()->withErrors(['trial_code' => 'Enter a free trial code or select an available offer.']);
         }
 
+        if ($trial && $trial->hasClaimDeadlinePassed()) {
+            return back()->withErrors(['trial_code' => 'The claim deadline for this promo offer has passed. Users who claimed before the cutoff keep access until the promo end date.']);
+        }
+
         if (! $trial || ! $trial->isClaimableBy($user)) {
             return back()->withErrors(['trial_code' => 'This free trial is expired, already claimed, maxed out, or not available for your account.']);
         }
@@ -206,7 +210,15 @@ class SellerPlanController extends Controller
                     ->with('status', 'Your Direct Plus subscription remains active until its paid-through date.');
             }
 
-            if (! $user->isInDirectGracePeriod()) {
+            $lifecycle = app(SellerSubscriptionLifecycleService::class);
+            $lifecycle->syncSharedDetailsFromStoresToUser($user);
+
+            if ($user->direct_tier === 'plus') {
+                $lifecycle->expireDirectPlusToFree(
+                    $user,
+                    $user->isInDirectGracePeriod() ? 'cancelled' : 'expired',
+                );
+            } else {
                 $user->forceFill([
                     'direct_tier' => 'free',
                     'direct_paystack_pending_plan_reference' => null,

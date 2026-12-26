@@ -66,7 +66,11 @@ class FreeTrialService
                 }
             } else {
                 $start = ($startsAt ?? now())->copy();
-                $end = ($endsAt ?? $trial->computeEndsAt($start))->copy();
+                $useCampaignEndDate = $endsAt === null
+                    && $trial->target_type === 'campaign'
+                    && $trial->ends_at !== null
+                    && $trial->ends_at->isFuture();
+                $end = ($endsAt ?? ($useCampaignEndDate ? $trial->ends_at : $trial->computeEndsAt($start)))->copy();
                 $trialCode = $trial->subscriptionCode();
                 if ($trial->plan_key === 'direct_plus') {
                     $this->lifecycle->activateDirectPlusPlan($user, $trialCode, $end);
@@ -254,6 +258,7 @@ class FreeTrialService
             ->where('status', 'active')
             ->whereNull('code')
             ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('claim_deadline_at')->orWhere('claim_deadline_at', '>', now()))
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
             ->orderByDesc('auto_apply_on_signup')
             ->orderBy('ends_at')
@@ -266,6 +271,7 @@ class FreeTrialService
                 'planKey' => $trial->plan_key,
                 'planLabel' => $trial->planLabel(),
                 'durationLabel' => $trial->durationLabel(),
+                'claimDeadlineAt' => $trial->claim_deadline_at?->toIso8601String(),
                 'endsAt' => $trial->ends_at?->toIso8601String(),
                 'spotsLeft' => $trial->max_uses !== null ? max(0, $trial->max_uses - $trial->used_count) : null,
             ])->values()->all();
@@ -304,6 +310,7 @@ class FreeTrialService
             ->where('target_type', 'campaign')
             ->where('status', 'active')
             ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('claim_deadline_at')->orWhere('claim_deadline_at', '>', now()))
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
             ->where(fn ($q) => $q->whereNull('max_uses')->orWhereColumn('used_count', '<', 'max_uses'))
             ->orderByDesc('auto_apply_on_signup')
@@ -344,6 +351,7 @@ class FreeTrialService
             'durationLabel' => $trial->durationLabel(),
             'code' => $trial->code,
             'startsAt' => $trial->starts_at?->toIso8601String(),
+            'claimDeadlineAt' => $trial->claim_deadline_at?->toIso8601String(),
             'endsAt' => $trial->ends_at?->toIso8601String(),
             'maxUses' => $trial->max_uses,
             'usedCount' => (int) $trial->used_count,

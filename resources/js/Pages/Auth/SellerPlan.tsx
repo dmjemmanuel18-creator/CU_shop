@@ -43,6 +43,7 @@ type Props = {
     planKey: 'basic' | 'pro' | 'direct_plus';
     planLabel: string;
     durationLabel: string;
+    claimDeadlineAt?: string | null;
     endsAt: string | null;
     spotsLeft: number | null;
   }[];
@@ -239,6 +240,17 @@ export default function SellerPlan({
                             ? offer.description
                             : `Try ${offer.planLabel} free for ${offer.durationLabel} with zero upfront payment.`}
                         </p>
+                        {(offer.claimDeadlineAt || offer.endsAt) && (
+                          <small className="seller-trial-dates">
+                            {offer.claimDeadlineAt
+                              ? `Claim by ${new Date(offer.claimDeadlineAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })}`
+                              : ''}
+                            {offer.claimDeadlineAt && offer.endsAt ? ' · ' : ''}
+                            {offer.endsAt
+                              ? `Promo ends ${new Date(offer.endsAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })}`
+                              : ''}
+                          </small>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -464,8 +476,8 @@ export default function SellerPlan({
                           Your {previousTier === 'pro' ? 'Pro' : 'Basic'} payment window passed, so your shop is temporarily running on the <b>Basic tier</b>
                           {formattedGraceEnd ? ` until ${formattedGraceEnd}` : ' for 7 days'}.
                           {hasArchivedProDesign
-                            ? ' Custom Store Editor styling has been archived (your logos, banners, images, and Basic accent color remain intact) and returns automatically when you renew Pro.'
-                            : ' Your logos, banners, images, and Basic accent color remain intact.'}{' '}
+                            ? ' Pro-only features (custom Store Editor styling, promo tags/flash sales, pre-orders, and verified badge) have been archived - shared details like your logos, banners, images, products, contacts, and Basic accent color remain intact and return automatically when you switch back to Pro.'
+                            : ' Your logos, banners, images, products, contacts, and Basic accent color remain intact.'}{' '}
                           Renew below before the grace period ends to prevent your shop from being locked.
                         </p>
                       </div>
@@ -480,7 +492,7 @@ export default function SellerPlan({
                         <p>
                           Your 7-day subscription grace period ended. Your storefront is hidden on the marketplace, while all of your active products remain purchasable as individual items (manageable under{' '}
                           <Link className="text-link" href="/sell">Direct listings</Link>). Renew a Basic or Pro plan below to immediately unlock your shop
-                          {hasArchivedProDesign ? ' - renewing Pro also restores all of your saved custom Store Editor designs and promo tags.' : '.'}
+                          {hasArchivedProDesign ? ' - renewing Pro also restores your archived Store Editor designs, promo tags, pre-orders, and verified badge.' : '.'}
                         </p>
                       </div>
                     </div>
