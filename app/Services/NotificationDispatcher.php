@@ -544,7 +544,7 @@ class NotificationDispatcher
             return;
         }
 
-        $expiresOn = $store->verification_expires_at?->format('M j, Y') ?? now()->addDays($daysRemaining)->format('M j, Y');
+        $expiresOn = $store->verification_expires_at?->format('d/m/Y') ?? now()->addDays($daysRemaining)->format('d/m/Y');
         $headline = "Your verification for {$store->name} expires in {$daysRemaining} days.";
 
         $this->dispatchMail(
@@ -569,7 +569,7 @@ class NotificationDispatcher
             return;
         }
 
-        $expiresOn = $seller->direct_verification_expires_at?->format('M j, Y') ?? now()->addDays($daysRemaining)->format('M j, Y');
+        $expiresOn = $seller->direct_verification_expires_at?->format('d/m/Y') ?? now()->addDays($daysRemaining)->format('d/m/Y');
         $headline = "Your direct seller verification expires in {$daysRemaining} days.";
 
         $this->dispatchMail(
@@ -724,7 +724,7 @@ class NotificationDispatcher
     {
         $booking->loadMissing(['store.user', 'seller', 'product', 'user']);
         $seller = $booking->store?->user ?? $booking->seller;
-        $dateStr = $booking->scheduled_date?->format('M j, Y') ?? '';
+        $dateStr = $booking->scheduled_date?->format('d/m/Y') ?? '';
         $serviceName = $booking->product?->name ?? 'service';
 
         if ($seller) {
@@ -795,7 +795,7 @@ class NotificationDispatcher
         }
 
         $booking->loadMissing(['store', 'seller', 'product', 'user']);
-        $dateStr = $booking->scheduled_date?->format('M j, Y') ?? '';
+        $dateStr = $booking->scheduled_date?->format('d/m/Y') ?? '';
         $recipientEmail = $booking->buyer_email ?: $booking->user?->email;
         $serviceName = $booking->product?->name ?? 'service';
         $providerName = $booking->store?->name ?? $booking->seller?->name ?? 'Seller';

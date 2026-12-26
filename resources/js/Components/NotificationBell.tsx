@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/format';
 import { useEffect, useRef, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import type { SharedProps } from '../types';
@@ -15,7 +16,7 @@ function formatRelativeTime(iso: string | null | undefined): string {
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays === 1) return 'Yesterday';
   if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString('en-NG', { day: 'numeric', month: 'short' });
+  return formatDate(date);
 }
 
 export default function NotificationBell() {

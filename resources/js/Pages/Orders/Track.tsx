@@ -2,7 +2,7 @@ import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout from '../../Components/SiteLayout';
-import { formatNaira } from '../../lib/format';
+import { formatDateTime, formatNaira } from '../../lib/format';
 import type { SharedProps } from '../../types';
 
 type Props = {
@@ -205,7 +205,7 @@ export default function Track({ searched, order }: Props) {
                   </h2>
                   {order.createdAt && (
                     <p className="track-result-date">
-                      Placed on {new Date(order.createdAt).toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      Placed on {formatDateTime(order.createdAt)}
                     </p>
                   )}
                 </div>

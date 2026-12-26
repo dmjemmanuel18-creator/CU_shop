@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../lib/format';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
@@ -112,18 +113,7 @@ const DURATION_PRESETS: { label: string; value: number; unit: DurationUnit }[] =
   { label: '90 days', value: 90, unit: 'days' },
 ];
 
-function formatDateTime(iso: string | null) {
-  if (!iso) return '-';
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return '-';
-  return parsed.toLocaleString('en-NG', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
+
 
 function deriveDurationFromDates(startsAt: string, endsAt: string): { value: string; unit: DurationUnit } | null {
   if (!startsAt || !endsAt) return null;

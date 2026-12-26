@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
-import { formatNaira } from '../../lib/format';
+import { formatDate, formatNaira } from '../../lib/format';
 
 type Props = {
   activeStore: ActiveAdminStore;
@@ -12,7 +12,7 @@ type Props = {
 };
 
 function shortDate(date: string | null) {
-  return date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(date)) : '-';
+  return formatDate(date);
 }
 
 export default function Home({ activeStore, stores, setup, stats, recentOrders }: Props) {

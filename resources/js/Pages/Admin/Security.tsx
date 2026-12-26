@@ -1,3 +1,4 @@
+import { formatDate } from '../../lib/format';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router } from '@inertiajs/react';
@@ -48,7 +49,7 @@ export default function Security({
             <h2>Two-factor authentication (TOTP)</h2>
             <p>
               {twoFactorEnabled
-                ? `Enabled${confirmedAt ? ` since ${new Date(confirmedAt).toLocaleDateString('en-NG')}` : ''}. ${remainingRecoveryCodes} single-use recovery code(s) available.`
+                ? `Enabled${confirmedAt ? ` since ${formatDate(confirmedAt)}` : ''}. ${remainingRecoveryCodes} single-use recovery code(s) available.`
                 : 'Protect this administrator account with any authenticator app (Google Authenticator, 1Password, Authy).'}
             </p>
           </div>

@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
-import { formatNaira } from '../../lib/format';
+import { formatDate, formatNaira } from '../../lib/format';
 
 type SettlementRow = {
   id: number;
@@ -183,7 +183,7 @@ export default function Payouts({ activeStore, stores, summary, ledger, settleme
                   <tr key={batch.id}>
                     <td>
                       <strong>#{batch.settlementId}</strong>
-                      <small>{batch.settlementDate ? new Date(batch.settlementDate).toLocaleDateString('en-NG') : '-'}</small>
+                      <small>{formatDate(batch.settlementDate)}</small>
                     </td>
                     <td><span className="admin-tag admin-tag--live">{batch.status}</span></td>
                     <td>{formatNaira(batch.totalProcessed)}</td>

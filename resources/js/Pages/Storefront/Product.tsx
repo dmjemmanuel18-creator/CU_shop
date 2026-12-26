@@ -10,7 +10,7 @@ import SocialContactInput, { formatSocialContactNote } from '../../Components/So
 import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../../lib/phoneInput';
 import type { CheckoutContactMethod } from '../../Components/StorefrontCheckout';
 import SiteLayout from '../../Components/SiteLayout';
-import { checkoutHref, formatNaira, formatPercent } from '../../lib/format';
+import { checkoutHref, formatDate, formatNaira, formatPercent } from '../../lib/format';
 import { useCampusCart } from '../../lib/cart';
 import { recordRecentlyViewed } from '../../lib/recentlyViewed';
 import type { ProductPreview, ProductSpecification, ProductVariantPreview, SharedProps } from '../../types';
@@ -262,7 +262,7 @@ export default function ProductDetail({
               <span className="shopfront-section-kicker">{product.subcategory || store.category}</span>
               {product.isPreorder && (
                 <span className="promo-tag">
-                  Pre-order{product.preorderDate ? ` · Available ${new Date(`${product.preorderDate}T00:00:00`).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                  Pre-order{product.preorderDate ? ` · Available ${formatDate(product.preorderDate)}` : ''}
                 </span>
               )}
               {product.promoTag && <span className="promo-tag">{product.promoTag}</span>}

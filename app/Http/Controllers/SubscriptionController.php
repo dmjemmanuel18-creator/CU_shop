@@ -141,7 +141,7 @@ class SubscriptionController extends Controller
                 'body' => sprintf(
                     'Your %s subscription will not renew automatically. You keep full access until %s.%s',
                     $planLabel,
-                    $paidThrough ? $paidThrough->format('M j, Y') : 'the end of your billing cycle',
+                    $paidThrough ? $paidThrough->format('d/m/Y') : 'the end of your billing cycle',
                     $reason !== '' ? " Reason: {$reason}" : '',
                 ),
                 'action_url' => '/subscriptions',
@@ -151,7 +151,7 @@ class SubscriptionController extends Controller
                 Auth::setUser($user->fresh());
             }
 
-            return back()->with('status', "Your {$planLabel} subscription has been cancelled. You keep access until " . ($paidThrough ? $paidThrough->format('M j, Y') : 'the end of your billing period') . '.');
+            return back()->with('status', "Your {$planLabel} subscription has been cancelled. You keep access until " . ($paidThrough ? $paidThrough->format('d/m/Y') : 'the end of your billing period') . '.');
         }
 
         // Direct Plus
@@ -209,7 +209,7 @@ class SubscriptionController extends Controller
             'title' => 'Direct Plus auto-renewal cancelled',
             'body' => sprintf(
                 'Your Direct Plus subscription will not renew automatically. You keep Plus benefits until %s, then revert to Direct Free.%s',
-                $paidThrough ? $paidThrough->format('M j, Y') : 'the end of your billing cycle',
+                $paidThrough ? $paidThrough->format('d/m/Y') : 'the end of your billing cycle',
                 $reason !== '' ? " Reason: {$reason}" : '',
             ),
             'action_url' => '/subscriptions',
@@ -219,6 +219,6 @@ class SubscriptionController extends Controller
             Auth::setUser($user->fresh());
         }
 
-        return back()->with('status', 'Your Direct Plus subscription has been cancelled. You keep Plus benefits until ' . ($paidThrough ? $paidThrough->format('M j, Y') : 'the end of your billing period') . '.');
+        return back()->with('status', 'Your Direct Plus subscription has been cancelled. You keep Plus benefits until ' . ($paidThrough ? $paidThrough->format('d/m/Y') : 'the end of your billing period') . '.');
     }
 }

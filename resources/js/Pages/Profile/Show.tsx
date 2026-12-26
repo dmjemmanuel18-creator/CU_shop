@@ -3,7 +3,7 @@ import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout from '../../Components/SiteLayout';
-import { formatNaira } from '../../lib/format';
+import { formatDate, formatNaira } from '../../lib/format';
 import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../../lib/phoneInput';
 
 type ProfileData = {
@@ -129,7 +129,7 @@ export default function Show({ profile, orders, shops, campusZones, referral }: 
                     <span>
                       {referral.nextSubscriptionDiscountPercent > 0
                         ? `Active reward: ${referral.nextSubscriptionDiscountPercent}% off your next subscription checkout.`
-                        : `Active reward: Commission-free week active until ${new Date(referral.commissionFreeUntil as string).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}.`}
+                        : `Active reward: Commission-free week active until ${formatDate(referral.commissionFreeUntil as string)}.`}
                     </span>
                   </div>
                 )}
@@ -200,7 +200,7 @@ export default function Show({ profile, orders, shops, campusZones, referral }: 
             </section>
 
             <section className="account-panel account-activity-panel" id="activity"><div className="account-panel-heading"><span className="account-panel-icon"><Icon name="bag" size={18} /></span><div><h2>Order activity</h2><p>Orders placed while signed in are listed here.</p></div></div>
-              {orders.data.length > 0 ? <div className="account-order-list">{orders.data.map((order) => <article className="account-order-card" key={order.id}><div className="account-order-top"><div><span className="account-order-number">{order.orderNumber}</span><strong>{order.storeActive && order.storeSlug ? <Link href={`/${encodeURIComponent(order.storeSlug)}`}>{order.storeName}</Link> : order.storeName}</strong></div><span className={`account-order-status account-order-status--${order.status}`}>{readableStatus(order.status)}</span></div><div className="account-order-meta"><span>{order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Date unavailable'}</span><span>{readableStatus(order.paymentStatus || order.paymentMethod)}</span></div><div className="account-order-bottom"><span>{order.items.map((item) => `${item.quantity}× ${item.name}`).join(' · ')}</span><strong>{formatNaira(order.total)}</strong></div>{order.storeActive && order.storeSlug && <Link className="account-order-link" href={`/${encodeURIComponent(order.storeSlug)}/orders/${encodeURIComponent(order.orderNumber)}`}>View order details <Icon name="arrow-right" size={14} /></Link>}</article>)}</div> : <div className="account-empty-activity"><span><Icon name="bag" size={20} /></span><b>No orders to show yet</b><p>Your signed-in orders will appear here after checkout.</p><Link href="/explore">Explore campus shops <Icon name="arrow-right" size={14} /></Link></div>}
+              {orders.data.length > 0 ? <div className="account-order-list">{orders.data.map((order) => <article className="account-order-card" key={order.id}><div className="account-order-top"><div><span className="account-order-number">{order.orderNumber}</span><strong>{order.storeActive && order.storeSlug ? <Link href={`/${encodeURIComponent(order.storeSlug)}`}>{order.storeName}</Link> : order.storeName}</strong></div><span className={`account-order-status account-order-status--${order.status}`}>{readableStatus(order.status)}</span></div><div className="account-order-meta"><span>{order.createdAt ? formatDate(order.createdAt) : 'Date unavailable'}</span><span>{readableStatus(order.paymentStatus || order.paymentMethod)}</span></div><div className="account-order-bottom"><span>{order.items.map((item) => `${item.quantity}× ${item.name}`).join(' · ')}</span><strong>{formatNaira(order.total)}</strong></div>{order.storeActive && order.storeSlug && <Link className="account-order-link" href={`/${encodeURIComponent(order.storeSlug)}/orders/${encodeURIComponent(order.orderNumber)}`}>View order details <Icon name="arrow-right" size={14} /></Link>}</article>)}</div> : <div className="account-empty-activity"><span><Icon name="bag" size={20} /></span><b>No orders to show yet</b><p>Your signed-in orders will appear here after checkout.</p><Link href="/explore">Explore campus shops <Icon name="arrow-right" size={14} /></Link></div>}
               {orders.last_page > 1 && <nav className="account-pagination" aria-label="Order activity pages">{orders.links.map((link, index) => link.url ? <Link key={`${link.label}-${index}`} href={link.url} preserveScroll className={link.active ? 'is-active' : ''} aria-current={link.active ? 'page' : undefined}>{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</Link> : <span key={`${link.label}-${index}`} className="is-disabled" aria-disabled="true">{link.label.replace('&laquo;', '‹').replace('&raquo;', '›')}</span>)}</nav>}
             </section>
           </div>

@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../lib/format';
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import PaginationControls from '../../Components/PaginationControls';
@@ -77,7 +78,7 @@ export default function Index({ notificationsList, search, statusFilter }: Props
                 </div>
                 {item.body && <p style={{ margin: '8px 0' }}>{item.body}</p>}
                 <div className="buyer-order-card-foot">
-                  <small>{item.createdAt ? new Date(item.createdAt).toLocaleString('en-NG') : ''}</small>
+                  <small>{formatDateTime(item.createdAt, '')}</small>
                   <div className="buyer-order-card-links">
                     {!item.readAt && (
                       <button

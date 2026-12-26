@@ -3,13 +3,13 @@ import type { FormEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
-import { formatNaira } from '../../lib/format';
+import { formatDate, formatNaira } from '../../lib/format';
 
 type Customer = { name: string; phone: string; email: string | null; whatsAppUrl: string; ordersCount: number; paidTotal: number; lastOrderAt: string | null };
 type PaginationLink = { url: string | null; label: string; active: boolean };
 type PaginatedCustomers = { data: Customer[]; links: PaginationLink[]; current_page: number; last_page: number; total: number };
 type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; customers: PaginatedCustomers; repeatCustomers: number; search: string };
-const dateFormat = (date: string | null) => date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(date)) : '-';
+const dateFormat = (date: string | null) => formatDate(date);
 
 export default function Customers({ activeStore, stores, customers, repeatCustomers, search }: Props) {
   const [query, setQuery] = useState(search);

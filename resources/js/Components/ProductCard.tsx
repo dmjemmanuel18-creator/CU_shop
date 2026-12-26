@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import ProductArt from './ProductArt';
 import Icon from './Icon';
-import { formatNaira, productHref, storeHref } from '../lib/format';
+import { formatDate, formatNaira, productHref, storeHref } from '../lib/format';
 import type { ProductPreview } from '../types';
 
 interface ProductCardProps {
@@ -46,7 +46,7 @@ export default function ProductCard({ product, index, showCategory = true, onAdd
             <s className="market-price-original">{formatNaira(product.originalPrice)}</s>
           )}
         </span>
-        <span>{product.isPreorder ? (product.preorderDate ? `Pre-order · ${new Date(`${product.preorderDate}T00:00:00`).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}` : 'Pre-order') : (product.stock > 0 ? 'In stock' : 'Ask seller')}</span>
+        <span>{product.isPreorder ? (product.preorderDate ? `Pre-order · ${formatDate(product.preorderDate)}` : 'Pre-order') : (product.stock > 0 ? 'In stock' : 'Ask seller')}</span>
       </div>
       {onAddToCart && <button type="button" className="market-product-add-to-cart" onClick={onAddToCart} disabled={addToCartDisabled}>
         <Icon name="shopping-bag" size={15} />{addToCartDisabled ? 'Out of stock' : 'Add to cart'}

@@ -1,3 +1,4 @@
+import { formatDate } from '../../lib/format';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
@@ -187,7 +188,7 @@ export default function Operations({ badges, subscriptions, notifications, vendo
                       {sub.directSubscriptionStatus ? sub.directSubscriptionStatus.replaceAll('_', ' ') : (sub.directTier === 'plus' ? 'active' : 'free')}
                     </small>
                   </td>
-                  <td>{sub.nextPaymentAt ? new Date(sub.nextPaymentAt).toLocaleDateString('en-NG') : (sub.directNextPaymentAt ? new Date(sub.directNextPaymentAt).toLocaleDateString('en-NG') : '-')}</td>
+                  <td>{formatDate(sub.nextPaymentAt ?? sub.directNextPaymentAt)}</td>
                   <td className="is-right">
                     <div className="platform-inline-actions" style={{ justifyContent: 'flex-end' }}>
                       <button type="button" className="admin-button admin-button--outline" aria-label={`Edit direct tier for ${sub.name}`} onClick={() => openDirectSubscriptionModal(sub.id)}>Direct tier</button>

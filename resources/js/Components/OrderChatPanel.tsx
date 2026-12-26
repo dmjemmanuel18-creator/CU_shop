@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router } from '@inertiajs/react';
@@ -83,7 +84,7 @@ export default function OrderChatPanel({ orderNumber, messages: initialMessages,
               <div className="order-chat-meta">
                 <strong>{msg.senderName}</strong>
                 <span>{msg.senderRole}</span>
-                {msg.createdAt && <small>{new Date(msg.createdAt).toLocaleString('en-NG')}</small>}
+                {msg.createdAt && <small>{formatDateTime(msg.createdAt)}</small>}
               </div>
               <p>{msg.body}</p>
               {msg.hasAttachment && msg.attachmentUrl && (

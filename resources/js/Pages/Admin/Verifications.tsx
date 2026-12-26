@@ -1,3 +1,4 @@
+import { formatDate } from '../../lib/format';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
@@ -53,12 +54,7 @@ type Props = {
   userOptions: UserOption[];
 };
 
-function formatDate(iso: string | null): string {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
-}
+
 
 function statusTagClass(status: string): string {
   if (status === 'approved') return 'admin-tag--live';

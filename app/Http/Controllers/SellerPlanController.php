@@ -148,23 +148,23 @@ class SellerPlanController extends Controller
 
         if ($alreadyOnPlan) {
             return redirect()->route('subscriptions.show')
-                ->with('status', "Applied {$trial->durationLabel()} free credit to your active {$trial->planLabel()} plan! Your next payment is now pushed to {$redemption->ends_at->format('M j, Y g:i A')}.");
+                ->with('status', "Applied {$trial->durationLabel()} free credit to your active {$trial->planLabel()} plan! Your next payment is now pushed to {$redemption->ends_at->format('d/m/Y H:i')}.");
         }
 
         if ($trial->plan_key === 'direct_plus') {
             return redirect()->route('direct-admin.home')
-                ->with('status', "Your {$trial->planLabel()} free trial is active until {$redemption->ends_at->format('M j, Y g:i A')}!");
+                ->with('status', "Your {$trial->planLabel()} free trial is active until {$redemption->ends_at->format('d/m/Y H:i')}!");
         }
 
         if ($user->stores()->where('is_demo', false)->exists()) {
             return redirect()->route('seller-admin.home')
-                ->with('status', "Your {$trial->planLabel()} free trial is active until {$redemption->ends_at->format('M j, Y g:i A')}!");
+                ->with('status', "Your {$trial->planLabel()} free trial is active until {$redemption->ends_at->format('d/m/Y H:i')}!");
         }
 
         $request->session()->put('shop_setup_available', true);
 
         return redirect()->route('stores.create')
-            ->with('status', "Your {$trial->planLabel()} free trial is active until {$redemption->ends_at->format('M j, Y g:i A')}! Set up your campus shop.");
+            ->with('status', "Your {$trial->planLabel()} free trial is active until {$redemption->ends_at->format('d/m/Y H:i')}! Set up your campus shop.");
     }
 
     public function choose(Request $request, PaystackService $paystack): RedirectResponse|Response

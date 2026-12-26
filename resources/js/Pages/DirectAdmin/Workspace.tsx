@@ -6,7 +6,7 @@ import DirectAdminLayout, { type DirectWorkspaceMeta } from '../../Components/Di
 import Icon from '../../Components/Icon';
 import PaginationControls from '../../Components/PaginationControls';
 import ShareQrCard from '../../Components/ShareQrCard';
-import { formatNaira, productHref } from '../../lib/format';
+import { formatDate, formatNaira, productHref } from '../../lib/format';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
   DEFAULT_MAX_UPLOAD_LABEL,
@@ -260,7 +260,7 @@ const SECTION_TITLES: Record<Props['section'], string> = {
 };
 
 function shortDate(date: string | null) {
-  return date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(date)) : '-';
+  return formatDate(date);
 }
 
 export default function Workspace({
@@ -1110,7 +1110,7 @@ export default function Workspace({
                   <small>
                     Your 1-year seller verification expired
                     {verification.expiresAt
-                      ? ` on ${new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                      ? ` on ${formatDate(verification.expiresAt)}`
                       : ''}
                     . Re-verify below using your student email or CU student document to restore your Verified badge.
                   </small>
@@ -1121,7 +1121,7 @@ export default function Workspace({
             {verification.verified && verification.expiresAt && !verification.isExpired && (
               <p className="direct-admin-verify-meta">
                 Verified until{' '}
-                <strong>{new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+                <strong>{formatDate(verification.expiresAt)}</strong>
                 {' '}· Verification lasts 1 year and will need to be renewed once it expires.
               </p>
             )}

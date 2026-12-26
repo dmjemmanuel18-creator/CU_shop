@@ -1,3 +1,4 @@
+import { formatDate } from '../../lib/format';
 import { useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
@@ -180,7 +181,7 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
               <small>
                 Your 1-year verification for {activeStore.name} expired
                 {verification.expiresAt
-                  ? ` on ${new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                  ? ` on ${formatDate(verification.expiresAt)}`
                   : ''}
                 . Submit a new student email or document verification below to restore your Verified badge.
               </small>
@@ -191,7 +192,7 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
         {verification.verified && verification.expiresAt && !verification.isExpired && (
           <p style={{ marginTop: 8, fontSize: 12.5, color: '#55665d' }}>
             Verified until{' '}
-            <strong>{new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+            <strong>{formatDate(verification.expiresAt)}</strong>
             {' '}· Verification lasts 1 year and will need to be renewed once it expires.
           </p>
         )}

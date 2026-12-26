@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import Icon from './Icon';
@@ -94,16 +95,7 @@ export function usePromoTrialBanner(
 }
 
 function formatEndDate(iso: string | null): string {
-  if (!iso) return 'Limited time only';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'Limited time only';
-  return d.toLocaleString('en-NG', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatDateTime(iso, 'Limited time only');
 }
 
 function computeCountdown(iso: string | null, nowMs: number): string | null {
@@ -361,7 +353,6 @@ export default function PromoTrialBanner({
                     <span className="promo-gold-ticket-label">
                       <Icon name="wallet" size={12} /> GOLD PROMO PASS
                     </span>
-                    <span className="promo-gold-ticket-plan">{activeOffer.planLabel}</span>
                   </div>
                   <div className="promo-gold-ticket-divider" aria-hidden="true" />
                   <div className="promo-gold-ticket-code-row">
@@ -385,7 +376,6 @@ export default function PromoTrialBanner({
                     <span className="promo-gold-ticket-label">
                       <Icon name="sparkles" size={12} /> GOLD OPEN PASS
                     </span>
-                    <span className="promo-gold-ticket-plan">{activeOffer.planLabel}</span>
                   </div>
                   <div className="promo-gold-ticket-divider" aria-hidden="true" />
                   <div className="promo-gold-ticket-open-row">

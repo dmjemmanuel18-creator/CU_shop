@@ -1,3 +1,4 @@
+import { formatDate } from '../../lib/format';
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
@@ -113,7 +114,7 @@ export default function Referrals({ badges, referrals, topAmbassadors, stats, se
                         <span className="admin-tag admin-tag--live">{amb.nextSubscriptionDiscountPercent}% off next plan</span>
                       ) : amb.commissionFreeUntil ? (
                         <span className="admin-tag admin-tag--live">
-                          Fee-free until {new Date(amb.commissionFreeUntil).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                          Fee-free until {formatDate(amb.commissionFreeUntil)}
                         </span>
                       ) : (
                         <span className="admin-muted-note">-</span>

@@ -81,7 +81,7 @@ class SellerSubscriptionLifecycleService
                 'body' => sprintf(
                     'Your %s subscription payment window passed. Custom Store Editor styling has been archived and your shop is temporarily on Basic until %s. Renew within 7 days to avoid losing shop access.',
                     $previousTier === 'paid' ? 'Pro' : 'Basic',
-                    $graceEndsAt->format('M j, Y'),
+                    $graceEndsAt->format('d/m/Y'),
                 ),
                 'action_url' => '/seller-plan?from=seller-admin',
             ]);
@@ -211,7 +211,7 @@ class SellerSubscriptionLifecycleService
                 'title' => 'Missed Direct Plus payment - 7-day grace period active',
                 'body' => sprintf(
                     'Your Direct Plus payment window passed. Your unlimited listings, lower commission, and verified badge stay active until %s. Renew within 7 days to avoid reverting to Direct Free.',
-                    $graceEndsAt->format('M j, Y'),
+                    $graceEndsAt->format('d/m/Y'),
                 ),
                 'action_url' => '/seller-plan?mode=direct&from=sell',
             ]);
@@ -428,7 +428,7 @@ class SellerSubscriptionLifecycleService
             ->orderBy('id')
             ->chunkById(100, function ($stores) use (&$verificationsExpired, $notifications): void {
                 foreach ($stores as $store) {
-                    $expiredOn = $store->verification_expires_at?->format('M j, Y') ?? now()->format('M j, Y');
+                    $expiredOn = $store->verification_expires_at?->format('d/m/Y') ?? now()->format('d/m/Y');
                     $note = "Your 1-year verification expired on {$expiredOn}. Re-verify to restore your Verified badge.";
                     $store->update([
                         'verification_status' => 'expired',
@@ -446,7 +446,7 @@ class SellerSubscriptionLifecycleService
             ->orderBy('id')
             ->chunkById(100, function ($users) use (&$directVerificationsExpired, $notifications): void {
                 foreach ($users as $user) {
-                    $expiredOn = $user->direct_verification_expires_at?->format('M j, Y') ?? now()->format('M j, Y');
+                    $expiredOn = $user->direct_verification_expires_at?->format('d/m/Y') ?? now()->format('d/m/Y');
                     $note = "Your 1-year verification expired on {$expiredOn}. Re-verify to restore your Verified badge.";
                     $user->forceFill([
                         'direct_verification_status' => 'expired',

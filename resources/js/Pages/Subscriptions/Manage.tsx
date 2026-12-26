@@ -4,7 +4,7 @@ import { Link, useForm } from '@inertiajs/react';
 import AccessibleDialog from '../../Components/AccessibleDialog';
 import Icon from '../../Components/Icon';
 import SiteLayout from '../../Components/SiteLayout';
-import { formatNaira } from '../../lib/format';
+import { formatDate, formatNaira } from '../../lib/format';
 
 type PlanItem = {
   type: 'shop' | 'direct';
@@ -22,12 +22,7 @@ type Props = {
   plans: PlanItem[];
 };
 
-function formatDate(iso: string | null) {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
-}
+
 
 function statusLabel(plan: PlanItem) {
   if (plan.isTrial) return 'Free trial';

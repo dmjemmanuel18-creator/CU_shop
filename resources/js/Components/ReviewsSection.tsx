@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/format';
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useMemo, useState } from 'react';
@@ -280,7 +281,7 @@ export default function ReviewsSection({
                           <div className="shopfront-review-submeta">
                             {review.productName && <span>{review.productName}</span>}
                             {review.createdAt && (
-                              <span>{new Date(review.createdAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                              <span>{formatDate(review.createdAt)}</span>
                             )}
                           </div>
                         </div>

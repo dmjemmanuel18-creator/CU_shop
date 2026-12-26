@@ -1,3 +1,4 @@
+import { formatDate } from '../../lib/format';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
@@ -348,7 +349,7 @@ export default function Benefits({ badges, benefits, benefitOptions, overrides, 
                     <td><code>{item.value}</code></td>
                     <td>
                       <small>
-                        {item.expiresAt ? (item.isExpired ? `Expired ${new Date(item.expiresAt).toLocaleDateString('en-NG')}` : `Until ${new Date(item.expiresAt).toLocaleDateString('en-NG')}`) : 'No expiry'}
+                        {item.expiresAt ? (item.isExpired ? `Expired ${formatDate(item.expiresAt)}` : `Until ${formatDate(item.expiresAt)}`) : 'No expiry'}
                         {item.note ? ` · ${item.note}` : ''}
                       </small>
                     </td>

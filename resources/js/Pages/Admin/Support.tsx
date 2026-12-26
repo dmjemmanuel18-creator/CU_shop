@@ -1,3 +1,4 @@
+import { formatDateTime as formatDate } from '../../lib/format';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
@@ -46,18 +47,7 @@ type Props = {
   };
 };
 
-function formatDate(iso: string | null) {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('en-NG', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
+
 
 function statusTagClass(status: string) {
   if (status === 'resolved' || status === 'closed') return 'admin-tag admin-tag--live';

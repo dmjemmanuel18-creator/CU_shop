@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/format';
 import type { MouseEvent as ReactMouseEvent, PropsWithChildren, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -151,7 +152,7 @@ export default function AdminLayout({ title, active, stores, activeStore, subscr
     if (!subscriptionGrace?.endsAt) return null;
     const parsed = new Date(subscriptionGrace.endsAt);
     if (Number.isNaN(parsed.getTime())) return null;
-    return parsed.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
+    return formatDate(parsed);
   }, [subscriptionGrace?.endsAt]);
   const isLive = !isDemo && activeStore.isActive && activeStore.status === 'active';
   const statusLabel = isDemo

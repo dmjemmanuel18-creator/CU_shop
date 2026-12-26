@@ -2,7 +2,7 @@ import { Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
-import { formatPercent } from '../../lib/format';
+import { formatDate, formatPercent } from '../../lib/format';
 
 type Props = {
   mode?: 'shop' | 'direct';
@@ -124,15 +124,12 @@ export default function SellerPlan({
   };
 
   const backToAdminHref = storeSlug ? `/seller-admin?store=${encodeURIComponent(storeSlug)}` : '/seller-admin';
-  const formatDate = (iso: string | null) => {
-    if (!iso) return null;
-    const parsed = new Date(iso);
-    return Number.isNaN(parsed.getTime())
-      ? null
-      : parsed.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
+  const formatDateOrNull = (iso: string | null) => {
+    const formatted = formatDate(iso, '');
+    return formatted || null;
   };
-  const formattedGraceEnd = formatDate(graceEndsAt);
-  const formattedDirectGraceEnd = formatDate(directGraceEndsAt);
+  const formattedGraceEnd = formatDateOrNull(graceEndsAt);
+  const formattedDirectGraceEnd = formatDateOrNull(directGraceEndsAt);
   const isDirectMode = activeMode === 'direct';
 
   return (
@@ -243,11 +240,11 @@ export default function SellerPlan({
                         {(offer.claimDeadlineAt || offer.endsAt) && (
                           <small className="seller-trial-dates">
                             {offer.claimDeadlineAt
-                              ? `Claim by ${new Date(offer.claimDeadlineAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })}`
+                              ? `Claim by ${formatDate(offer.claimDeadlineAt)}`
                               : ''}
                             {offer.claimDeadlineAt && offer.endsAt ? ' · ' : ''}
                             {offer.endsAt
-                              ? `Promo ends ${new Date(offer.endsAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })}`
+                              ? `Promo ends ${formatDate(offer.endsAt)}`
                               : ''}
                           </small>
                         )}

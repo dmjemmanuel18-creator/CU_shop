@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
 import PaginationControls from '../../Components/PaginationControls';
-import { formatNaira } from '../../lib/format';
+import { formatDate, formatNaira } from '../../lib/format';
 import type { PaginatedData } from '../../types';
 
 type CouponRow = {
@@ -208,7 +208,7 @@ export default function Coupons({ activeStore, stores, coupons, search, statusFi
                       <small>
                         {coupon.minOrderAmount ? `Min ${formatNaira(coupon.minOrderAmount)}` : 'No minimum'}
                         {coupon.maxDiscountAmount ? ` · Cap ${formatNaira(coupon.maxDiscountAmount)}` : ''}
-                        {coupon.expiresAt ? ` · Ends ${new Date(coupon.expiresAt).toLocaleDateString('en-NG')}` : ''}
+                        {coupon.expiresAt ? ` · Ends ${formatDate(coupon.expiresAt)}` : ''}
                       </small>
                     </td>
                     <td>{coupon.usedCount}{coupon.maxUses ? ` / ${coupon.maxUses}` : ''}</td>

@@ -1,3 +1,4 @@
+import { formatDate } from '../../lib/format';
 import type { FormEvent } from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
@@ -43,12 +44,7 @@ type Props = {
   redemptions: RedemptionHistoryItem[];
 };
 
-function formatDate(iso: string | null) {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
-}
+
 
 export default function RedeemCode({ prefillCode, isAdmin, activePlans, availableOffers, redemptions }: Props) {
   const form = useForm({

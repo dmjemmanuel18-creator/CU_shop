@@ -18,7 +18,7 @@ class ReceiptRenderer
         $deliveryFee = (float) ($order->payment_delivery_fee ?? $order->delivery_fee);
         $paymentFee = (float) $order->payment_fee;
         $amountPaid = round((float) ($order->payment_total ?? $order->total) + $paymentFee, 2);
-        $date = ($order->paid_at ?? $order->created_at)?->timezone('Africa/Lagos')->format('M j, Y · g:i A') ?? '';
+        $date = ($order->paid_at ?? $order->created_at)?->timezone('Africa/Lagos')->format('d/m/Y · H:i') ?? '';
         $fulfillment = $order->fulfillment_type === 'hostel_delivery'
             ? 'Delivery · ' . ($order->delivery_zone ?: 'Campus')
             : 'Pickup · ' . ($order->pickup_location ?: 'Campus');

@@ -119,12 +119,12 @@ class ReferralService
                 ])->save();
 
                 $rewardType = 'commission_free_week';
-                $rewardNote = 'Commission-free week granted until ' . $expiresAt->format('M j, Y') . ($reason ? " ({$reason})" : '');
+                $rewardNote = 'Commission-free week granted until ' . $expiresAt->format('d/m/Y') . ($reason ? " ({$reason})" : '');
                 $notifTitle = 'Referral reward unlocked: 7-day commission-free week!';
                 $notifBody = sprintf(
                     '%s joined Campus Store with your referral code. Your platform commission share is waived through %s.',
                     $referral->referredUser?->name ?? 'A new student',
-                    $expiresAt->format('M j, Y'),
+                    $expiresAt->format('d/m/Y'),
                 );
                 $actionUrl = '/profile#referrals';
             }

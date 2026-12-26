@@ -298,8 +298,8 @@ class AdminFreeTrialController extends Controller
 
         $msg = $targetUser
             ? ($isScheduled
-                ? "Scheduled {$trial->planLabel()} free trial for {$targetUser->email} starting {$startsAt->format('M j, Y g:i A')}."
-                : "Activated {$trial->planLabel()} free trial for {$targetUser->email} until {$endsAt?->format('M j, Y g:i A')}.")
+                ? "Scheduled {$trial->planLabel()} free trial for {$targetUser->email} starting {$startsAt->format('d/m/Y H:i')}."
+                : "Activated {$trial->planLabel()} free trial for {$targetUser->email} until {$endsAt?->format('d/m/Y H:i')}.")
             : "Created {$trial->planLabel()} free trial campaign \"{$trial->name}\".";
 
         return back()->with('status', $msg);
@@ -440,7 +440,7 @@ class AdminFreeTrialController extends Controller
             request: $request,
         );
 
-        return back()->with('status', "Extended \"{$freeTrial->name}\" until {$newEndsAt->format('M j, Y g:i A')}.");
+        return back()->with('status', "Extended \"{$freeTrial->name}\" until {$newEndsAt->format('d/m/Y H:i')}.");
     }
 
     public function updateStatus(Request $request, FreeTrial $freeTrial, FreeTrialService $trialService, AuditLogger $audit): RedirectResponse

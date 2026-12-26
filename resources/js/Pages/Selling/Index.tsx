@@ -7,7 +7,7 @@ import PaginationControls from '../../Components/PaginationControls';
 import ShareQrCard from '../../Components/ShareQrCard';
 import AccessibleDialog from '../../Components/AccessibleDialog';
 import SiteLayout from '../../Components/SiteLayout';
-import { formatNaira, formatPercent, productHref } from '../../lib/format';
+import { formatDate, formatNaira, formatPercent, productHref } from '../../lib/format';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
   DEFAULT_MAX_UPLOAD_LABEL,
@@ -317,12 +317,7 @@ export default function SellingIndex({
   const isPlusTier = directPlan?.tier === 'plus' || listingLimit === null;
   const directGrace = directPlan?.grace ?? null;
   const formattedDirectGraceEnd = directGrace?.endsAt
-    ? (() => {
-      const parsed = new Date(directGrace.endsAt);
-      return Number.isNaN(parsed.getTime())
-        ? null
-        : parsed.toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
-    })()
+    ? (formatDate(directGrace.endsAt, '') || null)
     : null;
   const limitReached = listingLimit !== null && totalProductsCount >= listingLimit;
   const splitHalf = commissionPercentage / 2;
@@ -916,7 +911,7 @@ export default function SellingIndex({
                     <small>
                       Your 1-year seller verification expired
                       {verification?.expiresAt
-                        ? ` on ${new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                        ? ` on ${formatDate(verification.expiresAt)}`
                         : ''}
                       . Re-verify below to restore your Verified Campus Direct Seller badge.
                     </small>
@@ -927,7 +922,7 @@ export default function SellingIndex({
               {verification?.verified && verification?.expiresAt && !verification?.isExpired && (
                 <p style={{ marginBottom: 12, fontSize: 12.5, color: '#55665d' }}>
                   Verified until{' '}
-                  <strong>{new Date(verification.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+                  <strong>{formatDate(verification.expiresAt)}</strong>
                   {' '}· Verification lasts 1 year and will need to be renewed once it expires.
                 </p>
               )}

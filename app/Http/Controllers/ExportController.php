@@ -82,7 +82,7 @@ class ExportController extends Controller
             'summary' => $data['summary'],
             'ledger' => $data['ledger'],
             'settlements' => $data['settlements'],
-            'generatedAt' => now()->timezone('Africa/Lagos')->format('M j, Y · g:i A'),
+            'generatedAt' => now()->timezone('Africa/Lagos')->format('d/m/Y · H:i'),
         ]);
     }
 

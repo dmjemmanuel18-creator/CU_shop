@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import Icon from '../../Components/Icon';
 import SellerContactLinks, { type SellerContactLink } from '../../Components/SellerContactLinks';
 import SiteLayout from '../../Components/SiteLayout';
-import { formatNaira } from '../../lib/format';
+import { formatDateTimeLagos, formatNaira } from '../../lib/format';
 import { useCampusCart } from '../../lib/cart';
 
 interface OrderConfirmationProps {
@@ -52,12 +52,7 @@ interface OrderConfirmationProps {
 }
 
 function formatReceiptDate(value?: string | null): string | null {
-  if (!value) return null;
-  return new Intl.DateTimeFormat('en-NG', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'Africa/Lagos',
-  }).format(new Date(value));
+  return formatDateTimeLagos(value, '') || null;
 }
 
 export default function OrderConfirmation({ store, order }: OrderConfirmationProps) {

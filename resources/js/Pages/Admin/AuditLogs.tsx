@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../lib/format';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
@@ -57,7 +58,7 @@ export default function AuditLogs({ badges, logs, actionFilter }: Props) {
                   <td>{log.targetType} #{log.targetId}</td>
                   <td><strong>{log.actorName}</strong><small>{log.actorEmail}</small></td>
                   <td>{log.reason || '-'}</td>
-                  <td>{log.createdAt ? new Date(log.createdAt).toLocaleString('en-NG') : '-'}</td>
+                  <td>{formatDateTime(log.createdAt)}</td>
                 </tr>
               ))}
             </tbody>

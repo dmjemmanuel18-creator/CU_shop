@@ -119,13 +119,13 @@ class FreeTrialService
                             $trial->name,
                             $trial->durationLabel(),
                             $trial->planLabel(),
-                            $end->format('M j, Y g:i A'),
+                            $end->format('d/m/Y H:i'),
                         )
                         : sprintf(
                             'Your free trial "%s" for %s is now active and expires on %s.',
                             $trial->name,
                             $trial->planLabel(),
-                            $end->format('M j, Y g:i A'),
+                            $end->format('d/m/Y H:i'),
                         ),
                     'action_url' => $actionUrl,
                 ]);

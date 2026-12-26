@@ -3,7 +3,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
 import OrderChatPanel, { type OrderChatMessage } from '../../Components/OrderChatPanel';
-import { formatNaira } from '../../lib/format';
+import { formatDateTime, formatNaira } from '../../lib/format';
 import type { SharedProps } from '../../types';
 
 type Order = {
@@ -17,7 +17,7 @@ type PaginationLink = { url: string | null; label: string; active: boolean };
 type PaginatedOrders = { data: Order[]; links: PaginationLink[]; current_page: number; last_page: number; total: number; per_page: number };
 type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; orders: PaginatedOrders; filter: string; search: string };
 const filters = [['all', 'All orders'], ['pending', 'Pending / awaiting payment'], ['paid', 'Paid online'], ['preparing', 'Preparing'], ['ready_for_pickup', 'Ready'], ['completed', 'Completed'], ['cancelled', 'Cancelled']];
-const dateFormat = (date: string | null) => date ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date)) : '-';
+const dateFormat = (date: string | null) => formatDateTime(date);
 
 export default function Orders({ activeStore, stores, orders, filter, search }: Props) {
   const { errors } = usePage<SharedProps>().props;
