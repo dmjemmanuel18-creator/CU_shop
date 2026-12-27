@@ -17,13 +17,15 @@
     height: 100%;
     display: flex;
     align-items: center;
-    justify-content: space-between
+    justify-content: space-between;
+    gap: 16px;
 }
 
 .brand {
     display: inline-flex;
     align-items: center;
     gap: 11px;
+    min-width: 0;
     font-family: var(--display);
     font-weight: 800;
     color: var(--ink)
@@ -85,7 +87,8 @@
     margin-left: 70px;
     color: #66736c;
     font-size: 14.6px;
-    font-weight: 600
+    font-weight: 600;
+    white-space: nowrap;
 }
 
 .main-nav a:hover, .nav-login:hover {
@@ -119,6 +122,7 @@
 .nav-actions {
     display: flex;
     align-items: center;
+    flex: 0 0 auto;
     gap: 24px
 }
 
