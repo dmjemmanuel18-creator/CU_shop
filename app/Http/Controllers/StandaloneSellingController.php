@@ -360,7 +360,7 @@ class StandaloneSellingController extends Controller
     public function updateSettings(Request $request, PaystackService $paystack): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->role === 'vendor', 403);
+        abort_unless($user->isAdmin() || $user->role === 'vendor', 403);
 
         $validated = $request->validate([
             'phone' => ['nullable', 'string', 'max:30'],
@@ -458,9 +458,9 @@ class StandaloneSellingController extends Controller
         NotificationDispatcher $notifications,
     ): RedirectResponse {
         $user = $request->user();
-        abort_unless($user->role === 'vendor', 403);
+        abort_unless($user->isAdmin() || $user->role === 'vendor', 403);
 
-        if (! $user->hasActiveDirectPlusPlan()) {
+        if (! $user->isAdmin() && ! $user->hasActiveDirectPlusPlan()) {
             throw ValidationException::withMessages([
                 'verification' => 'Upgrade to Direct Plus before verifying your seller identity.',
             ]);
@@ -567,7 +567,7 @@ class StandaloneSellingController extends Controller
     public function storeProduct(Request $request): JsonResponse|RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->role === 'vendor', 403);
+        abort_unless($user->isAdmin() || $user->role === 'vendor', 403);
 
         $validated = $this->validateStandaloneProduct($request);
         $limit = $user->directListingLimit();
@@ -727,7 +727,7 @@ class StandaloneSellingController extends Controller
         Order $order,
         NotificationDispatcher $notifications,
     ): RedirectResponse|JsonResponse {
-        abort_unless($order->store_id === null && $order->seller_user_id === $request->user()->id, 403);
+        abort_unless($request->user()->isAdmin() || ($order->store_id === null && $order->seller_user_id === $request->user()->id), 403);
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(['preparing', 'ready_for_pickup', 'completed', 'cancelled'])],
@@ -772,7 +772,7 @@ class StandaloneSellingController extends Controller
         ServiceBooking $booking,
         NotificationDispatcher $notifications,
     ): RedirectResponse|JsonResponse {
-        abort_unless($booking->store_id === null && (int) $booking->seller_user_id === (int) $request->user()->id, 403);
+        abort_unless($request->user()->isAdmin() || ($booking->store_id === null && (int) $booking->seller_user_id === (int) $request->user()->id), 403);
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(['requested', 'confirmed', 'completed', 'cancelled'])],
@@ -804,7 +804,7 @@ class StandaloneSellingController extends Controller
             && (int) $store->user_id === (int) $user?->id;
 
         abort_unless(
-            $user?->role === 'vendor' && ($isDirectOwner || $isLockedStoreOwner),
+            $user?->isAdmin() || ($user?->role === 'vendor' && ($isDirectOwner || $isLockedStoreOwner)),
             403
         );
     }

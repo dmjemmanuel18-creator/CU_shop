@@ -288,6 +288,10 @@ class Store extends Model
             return false;
         }
 
+        if ($user->isAdmin()) {
+            return true;
+        }
+
         if ((int) $this->user_id === (int) $user->id) {
             return true;
         }

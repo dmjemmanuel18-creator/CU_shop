@@ -330,7 +330,8 @@ class BuyerOrderController extends Controller
         $user = $request->user();
 
         $order = Order::where('order_number', $orderNumber)->firstOrFail();
-        $matchesOwner = $order->user_id === $user->id
+        $matchesOwner = $user->isAdmin()
+            || $order->user_id === $user->id
             || (filled($order->buyer_email) && mb_strtolower($order->buyer_email) === mb_strtolower($user->email));
 
         abort_unless($matchesOwner, 403);

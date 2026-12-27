@@ -24,7 +24,7 @@ class SellerPlanController extends Controller
     public function show(Request $request)
     {
         $user = $request->user();
-        abort_unless(in_array($user->role, ['vendor', 'customer'], true), 403);
+        abort_unless(in_array($user->role, ['vendor', 'customer'], true) || $user->isAdmin(), 403);
 
         $source = $this->resolveSource($request, $user);
         $mode = $this->resolveMode($request, $source);
@@ -117,7 +117,13 @@ class SellerPlanController extends Controller
     public function claimTrial(Request $request, FreeTrialService $trialService): RedirectResponse
     {
         $user = $request->user();
-        abort_unless(in_array($user->role, ['vendor', 'customer'], true), 403);
+        abort_unless(in_array($user->role, ['vendor', 'customer'], true) || $user->isAdmin(), 403);
+
+        if ($user->isAdmin()) {
+            return back()->withErrors([
+                'trial_code' => 'Admin accounts cannot claim seller promos directly. Preview offers here or manage them in Promos & trials (/admin/free-trials).',
+            ]);
+        }
 
         $validated = $request->validate([
             'trial_id' => ['nullable', 'integer', 'exists:free_trials,id'],
@@ -199,7 +205,13 @@ class SellerPlanController extends Controller
     public function choose(Request $request, PaystackService $paystack): RedirectResponse|Response
     {
         $user = $request->user();
-        abort_unless(in_array($user->role, ['vendor', 'customer'], true), 403);
+        abort_unless(in_array($user->role, ['vendor', 'customer'], true) || $user->isAdmin(), 403);
+
+        if ($user->isAdmin()) {
+            return back()->withErrors([
+                'tier' => 'Admin accounts cannot purchase or switch seller plans directly. Preview plans here or manage subscriptions in /admin/operations.',
+            ]);
+        }
 
         $validated = $request->validate([
             'tier' => ['required', Rule::in(['basic', 'pro', 'none', 'direct_free', 'direct_plus'])],

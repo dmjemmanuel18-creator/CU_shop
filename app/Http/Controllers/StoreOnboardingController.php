@@ -20,7 +20,7 @@ class StoreOnboardingController extends Controller
     public function create(Request $request, PaystackService $paystack)
     {
         $user = $request->user();
-        if (in_array($user->role, ['vendor', 'customer'], true) && ! $user->hasActiveShopPlan()) {
+        if (! $user->isAdmin() && in_array($user->role, ['vendor', 'customer'], true) && ! $user->hasActiveShopPlan()) {
             return redirect()->route('seller-plan.show', ['from' => 'signup']);
         }
         $draft = $user->stores()->where('status', 'draft')->latest()->first();
@@ -28,7 +28,7 @@ class StoreOnboardingController extends Controller
             && (! $user->stores()->exists() || $request->boolean('new'));
         $canAddAnotherStore = $request->boolean('new') && $user->role === 'vendor';
 
-        abort_unless($user->role === 'vendor' && ($canStartSetup || $canAddAnotherStore || $draft), 403);
+        abort_unless($user->isAdmin() || ($user->role === 'vendor' && ($canStartSetup || $canAddAnotherStore || $draft)), 403);
 
         $paystackBanks = [];
         if ($paystack->isConfigured()) {
@@ -133,8 +133,8 @@ class StoreOnboardingController extends Controller
     public function store(Request $request, PaystackService $paystack): JsonResponse|RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->role === 'vendor', 403);
-        if (! $user->hasActiveShopPlan()) {
+        abort_unless($user->isAdmin() || $user->role === 'vendor', 403);
+        if (! $user->isAdmin() && ! $user->hasActiveShopPlan()) {
             return $request->expectsJson()
                 ? response()->json(['message' => 'An active Basic or Pro seller plan is required before creating a shop.'], 403)
                 : redirect()->route('seller-plan.show');
