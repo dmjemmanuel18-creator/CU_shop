@@ -1957,3 +1957,381 @@ body {
         min-height: 33px;
     }
 }
+
+/* --------------------------------------------------------------------------
+   User-Side Promo / Free Trial / Redeem / Subscriptions (<= 1024px only; laptop untouched)
+   -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+    .promo-modal-card {
+        width: min(440px, 100%);
+        max-height: calc(100dvh - 32px);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .redeem-shell,
+    .sub-manage-shell {
+        width: 100%;
+    }
+
+    .redeem-plans-grid {
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    }
+
+    .seller-trial-offer-card {
+        padding: 15px 16px;
+        gap: 12px;
+    }
+}
+
+@media (max-width: 820px) {
+    .promo-modal-backdrop {
+        padding: 16px;
+    }
+
+    .seller-trial-banner--active {
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .sub-plan-meta-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .redeem-how-strip {
+        gap: 8px;
+    }
+
+    .sub-manage-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .sub-overview-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    /* Promo / Free Trial Popup Modal */
+    .promo-modal-backdrop {
+        padding: 12px;
+        align-items: center;
+    }
+
+    .promo-modal-card {
+        width: 100%;
+        max-width: 420px;
+        max-height: calc(100dvh - 24px);
+        border-radius: 20px;
+    }
+
+    .promo-modal-hero {
+        min-height: 146px;
+        padding: 24px 16px 20px;
+        gap: 10px;
+    }
+
+    .promo-modal-switcher {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .promo-modal-switcher button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .promo-modal-body {
+        padding: 16px 16px 14px;
+        gap: 11px;
+    }
+
+    .promo-modal-headline {
+        font-size: 21px;
+        line-height: 1.18;
+    }
+
+    .promo-modal-desc {
+        font-size: 13.5px;
+    }
+
+    .promo-gold-ticket {
+        min-height: 138px;
+        padding: 14px 15px;
+        border-radius: 16px;
+    }
+
+    .promo-gold-ticket-code-row,
+    .promo-gold-ticket-open-row {
+        gap: 10px;
+    }
+
+    .promo-gold-ticket-code-wrap code {
+        font-size: 18px;
+        letter-spacing: 0.1em;
+        word-break: break-all;
+    }
+
+    .promo-modal-deadline {
+        padding: 10px 12px;
+    }
+
+    .promo-modal-deadline-row {
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .promo-modal-cta {
+        min-height: 46px;
+        font-size: 14px;
+    }
+
+    .promo-modal-footnote {
+        font-size: 12px;
+    }
+
+    /* Seller Plan: Active Trial Banner, Offer Cards, Code Card & Promo Pricing */
+    .seller-trial-banner--active {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 14px 15px;
+        gap: 10px;
+    }
+
+    .seller-trial-banner-head {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .seller-trial-offer-card {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 14px 15px;
+        gap: 12px;
+    }
+
+    .seller-trial-offer-body {
+        flex: 1 1 auto;
+    }
+
+    .seller-trial-cta {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .seller-trial-code-card {
+        padding: 13px 14px;
+    }
+
+    .seller-trial-code-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .seller-trial-code-form input {
+        flex: 1 1 auto;
+        width: 100%;
+        text-align: center;
+    }
+
+    .seller-trial-code-submit {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .promo-offer-plan-picker {
+        gap: 6px;
+    }
+
+    .promo-offer-plan-picker button {
+        flex: 1 1 auto;
+        text-align: center;
+        padding: 7px 10px;
+    }
+
+    .promo-plan-chooser {
+        padding: 12px;
+    }
+
+    .promo-plan-chooser-actions {
+        flex-direction: column;
+    }
+
+    .promo-plan-chooser-actions .button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .seller-plan-promo-price {
+        padding: 11px 12px;
+    }
+
+    .seller-plan-price-row {
+        gap: 6px;
+    }
+
+    .seller-plan-price-old {
+        font-size: 14.5px;
+    }
+
+    .seller-plan-promo-note {
+        font-size: 12px;
+    }
+
+    /* Redeem Promo Code Page */
+    .redeem-top-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+    }
+
+    .redeem-hero-card {
+        border-radius: 18px;
+        margin-bottom: 18px;
+    }
+
+    .redeem-hero-crest,
+    .redeem-hero-body {
+        padding: 16px;
+    }
+
+    .redeem-code-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .redeem-input-wrap {
+        flex: 1 1 auto;
+        width: 100%;
+        min-height: 46px;
+    }
+
+    .redeem-input-wrap input {
+        font-size: 14px;
+        letter-spacing: 0.08em;
+    }
+
+    .redeem-submit-btn {
+        width: 100%;
+        min-height: 46px;
+    }
+
+    .redeem-how-strip {
+        grid-template-columns: 1fr;
+    }
+
+    .redeem-section-head {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .redeem-plans-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .redeem-history-row {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 13px 14px;
+    }
+
+    .redeem-history-meta {
+        justify-items: start;
+    }
+
+    /* Manage Subscriptions Page */
+    .sub-plan-card {
+        padding: 16px;
+    }
+
+    .sub-plan-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .sub-plan-price-box {
+        text-align: left;
+    }
+
+    .sub-plan-meta-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .sub-plan-actions,
+    .sub-empty-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .sub-plan-actions .button,
+    .sub-empty-actions .button {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .promo-modal-hero {
+        min-height: 136px;
+        padding: 22px 14px 18px;
+    }
+
+    .promo-modal-body {
+        padding: 14px 14px 12px;
+    }
+
+    .promo-gold-ticket-code-row,
+    .promo-gold-ticket-open-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .promo-gold-copy-btn {
+        width: 100%;
+        justify-content: center;
+        min-height: 38px;
+    }
+
+    .promo-gold-value-pill {
+        width: fit-content;
+    }
+
+    .redeem-plan-pill-card {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .redeem-plan-date {
+        text-align: left;
+    }
+
+    .sub-overview-stats {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 380px) {
+    .promo-modal-backdrop {
+        padding: 8px;
+    }
+
+    .promo-modal-headline {
+        font-size: 19px;
+    }
+
+    .promo-gold-ticket-code-wrap code {
+        font-size: 15.5px;
+        letter-spacing: 0.08em;
+    }
+
+    .seller-trial-pill,
+    .seller-trial-plan-chip,
+    .seller-trial-spots-chip {
+        font-size: 12px;
+    }
+}
