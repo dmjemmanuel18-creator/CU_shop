@@ -25,6 +25,7 @@ class AdminFreeTrialController extends Controller
 
         $search = trim((string) $request->query('q', ''));
         $planFilter = trim((string) $request->query('plan', 'all'));
+        $kindFilter = trim((string) $request->query('kind', 'all'));
         $typeFilter = trim((string) $request->query('type', 'all'));
         $statusFilter = trim((string) $request->query('status', 'all'));
 
@@ -34,9 +35,20 @@ class AdminFreeTrialController extends Controller
             ->latest();
 
         if (in_array($planFilter, FreeTrial::PLAN_KEYS, true)) {
-            $query->where('plan_key', $planFilter);
+            $query->where(function ($q) use ($planFilter): void {
+                $q->where('plan_key', $planFilter)
+                    ->orWhereJsonContains('applicable_plans', $planFilter);
+            });
         } else {
             $planFilter = 'all';
+        }
+
+        if ($kindFilter === 'free_trial') {
+            $query->where('discount_percentage', '>=', 100);
+        } elseif ($kindFilter === 'discount') {
+            $query->where('discount_percentage', '<', 100);
+        } else {
+            $kindFilter = 'all';
         }
 
         if (in_array($typeFilter, FreeTrial::TARGET_TYPES, true)) {
@@ -71,8 +83,16 @@ class AdminFreeTrialController extends Controller
                 'modalHeadline' => $trial->modal_headline,
                 'modalCtaLabel' => $trial->modal_cta_label,
                 'modalFooterNote' => $trial->modal_footer_note,
+                'headerTagLabel' => $trial->header_tag_label,
+                'defaultHeaderTagLabel' => $trial->defaultHeaderTagLabel(),
+                'resolvedHeaderTagLabel' => $trial->resolvedHeaderTagLabel(),
                 'planKey' => $trial->plan_key,
+                'planKeys' => $trial->planKeys(),
+                'planOptions' => $trial->planOptions(),
+                'isMultiPlan' => $trial->isMultiPlan(),
                 'planLabel' => $trial->planLabel(),
+                'discountPercentage' => (int) ($trial->discount_percentage ?? 100),
+                'isFreeTrial' => $trial->isFreeTrial(),
                 'targetType' => $trial->target_type,
                 'userId' => $trial->user_id ? (int) $trial->user_id : null,
                 'userName' => $trial->user?->name,
@@ -117,6 +137,8 @@ class AdminFreeTrialController extends Controller
                 'userEmail' => $r->user?->email ?? '',
                 'planKey' => $r->plan_key,
                 'planLabel' => FreeTrial::PLAN_LABELS[$r->plan_key] ?? $r->plan_key,
+                'discountPercentage' => (int) ($r->discount_percentage ?? 100),
+                'isFreeTrial' => (int) ($r->discount_percentage ?? 100) >= 100,
                 'startedAt' => $r->started_at->toIso8601String(),
                 'endsAt' => $r->ends_at->toIso8601String(),
                 'status' => $r->status,
@@ -157,6 +179,7 @@ class AdminFreeTrialController extends Controller
             'filters' => [
                 'q' => $search,
                 'plan' => $planFilter,
+                'kind' => $kindFilter,
                 'type' => $typeFilter,
                 'status' => $statusFilter,
             ],
@@ -178,7 +201,11 @@ class AdminFreeTrialController extends Controller
             'modal_headline' => ['nullable', 'string', 'max:160'],
             'modal_cta_label' => ['nullable', 'string', 'max:80'],
             'modal_footer_note' => ['nullable', 'string', 'max:200'],
-            'plan_key' => ['required', Rule::in(FreeTrial::PLAN_KEYS)],
+            'header_tag_label' => ['nullable', 'string', 'max:60'],
+            'plan_key' => ['nullable', 'required_without:applicable_plans', Rule::in(FreeTrial::PLAN_KEYS)],
+            'applicable_plans' => ['nullable', 'array', 'min:1'],
+            'applicable_plans.*' => [Rule::in(FreeTrial::PLAN_KEYS)],
+            'discount_percentage' => ['nullable', 'integer', 'min:1', 'max:100'],
             'target_type' => ['required', Rule::in(FreeTrial::TARGET_TYPES)],
             'user_id' => ['nullable', 'required_if:target_type,user', 'integer', 'exists:users,id'],
             'code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('free_trials', 'code')],
@@ -245,6 +272,14 @@ class AdminFreeTrialController extends Controller
             [$durationValue, $durationUnit] = $this->deriveDurationFromWindow($startsAt, $endsAt);
         }
 
+        $discountPercentage = (int) ($validated['discount_percentage'] ?? 100);
+        $headerTagLabel = filled($validated['header_tag_label'] ?? null) ? trim((string) $validated['header_tag_label']) : null;
+        $applicablePlans = $this->resolveApplicablePlans(
+            $validated['applicable_plans'] ?? null,
+            $validated['plan_key'] ?? null,
+            $validated['target_type'] === 'user',
+        );
+
         $trial = FreeTrial::create([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
@@ -252,7 +287,10 @@ class AdminFreeTrialController extends Controller
             'modal_headline' => filled($validated['modal_headline'] ?? null) ? trim((string) $validated['modal_headline']) : null,
             'modal_cta_label' => filled($validated['modal_cta_label'] ?? null) ? trim((string) $validated['modal_cta_label']) : null,
             'modal_footer_note' => filled($validated['modal_footer_note'] ?? null) ? trim((string) $validated['modal_footer_note']) : null,
-            'plan_key' => $validated['plan_key'],
+            'header_tag_label' => $headerTagLabel,
+            'plan_key' => $applicablePlans[0],
+            'applicable_plans' => $applicablePlans,
+            'discount_percentage' => $discountPercentage,
             'target_type' => $validated['target_type'],
             'user_id' => $validated['target_type'] === 'user' ? $targetUser?->id : null,
             'code' => $validated['target_type'] === 'campaign' ? ($validated['code'] ?? null) : null,
@@ -274,16 +312,20 @@ class AdminFreeTrialController extends Controller
             $trialService->activateForUser($trial, $targetUser, $startsAt, $endsAt);
         }
 
+        $offerKind = $trial->isFreeTrial() ? 'free trial' : "{$trial->discount_percentage}% off promo";
         $audit->log(
             actor: $request->user(),
             action: 'free_trial.created',
             targetType: 'free_trial',
             targetId: (int) $trial->id,
-            reason: $validated['reason'] ?? "Created {$trial->planLabel()} free trial ({$trial->target_type}).",
+            reason: $validated['reason'] ?? "Created {$trial->planLabel()} {$offerKind} ({$trial->target_type}).",
             before: [],
             after: [
                 'name' => $trial->name,
                 'plan_key' => $trial->plan_key,
+                'applicable_plans' => $trial->planKeys(),
+                'discount_percentage' => $trial->discount_percentage,
+                'header_tag_label' => $trial->header_tag_label,
                 'target_type' => $trial->target_type,
                 'user_id' => $trial->user_id,
                 'code' => $trial->code,
@@ -298,9 +340,11 @@ class AdminFreeTrialController extends Controller
 
         $msg = $targetUser
             ? ($isScheduled
-                ? "Scheduled {$trial->planLabel()} free trial for {$targetUser->email} starting {$startsAt->format('d/m/Y H:i')}."
-                : "Activated {$trial->planLabel()} free trial for {$targetUser->email} until {$endsAt?->format('d/m/Y H:i')}.")
-            : "Created {$trial->planLabel()} free trial campaign \"{$trial->name}\".";
+                ? "Scheduled {$trial->planLabel()} {$offerKind} for {$targetUser->email} starting {$startsAt->format('d/m/Y H:i')}."
+                : ($trial->isFreeTrial()
+                    ? "Activated {$trial->planLabel()} free trial for {$targetUser->email} until {$endsAt?->format('d/m/Y H:i')}."
+                    : "Applied {$trial->discount_percentage}% off {$trial->planLabel()} promo for {$targetUser->email}."))
+            : "Created {$trial->planLabel()} {$offerKind} campaign \"{$trial->name}\".";
 
         return back()->with('status', $msg);
     }
@@ -320,7 +364,11 @@ class AdminFreeTrialController extends Controller
             'modal_headline' => ['nullable', 'string', 'max:160'],
             'modal_cta_label' => ['nullable', 'string', 'max:80'],
             'modal_footer_note' => ['nullable', 'string', 'max:200'],
-            'plan_key' => ['required', Rule::in(FreeTrial::PLAN_KEYS)],
+            'header_tag_label' => ['nullable', 'string', 'max:60'],
+            'plan_key' => ['nullable', 'required_without:applicable_plans', Rule::in(FreeTrial::PLAN_KEYS)],
+            'applicable_plans' => ['nullable', 'array', 'min:1'],
+            'applicable_plans.*' => [Rule::in(FreeTrial::PLAN_KEYS)],
+            'discount_percentage' => ['nullable', 'integer', 'min:1', 'max:100'],
             'code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('free_trials', 'code')->ignore($freeTrial->id)],
             'eligibility' => ['nullable', Rule::in(FreeTrial::ELIGIBILITY_OPTIONS)],
             'duration_value' => ['required', 'integer', 'min:1', 'max:365'],
@@ -365,10 +413,21 @@ class AdminFreeTrialController extends Controller
             ]);
         }
 
-        $before = $freeTrial->only(['name', 'plan_key', 'code', 'duration_value', 'duration_unit', 'starts_at', 'claim_deadline_at', 'ends_at', 'max_uses', 'status']);
+        $before = $freeTrial->only(['name', 'plan_key', 'applicable_plans', 'discount_percentage', 'header_tag_label', 'code', 'duration_value', 'duration_unit', 'starts_at', 'claim_deadline_at', 'ends_at', 'max_uses', 'status']);
 
         $durationValue = (int) $validated['duration_value'];
         $durationUnit = (string) $validated['duration_unit'];
+        $applicablePlans = $this->resolveApplicablePlans(
+            $validated['applicable_plans'] ?? null,
+            $validated['plan_key'] ?? $freeTrial->plan_key,
+            $freeTrial->target_type === 'user',
+        );
+        $discountPercentage = array_key_exists('discount_percentage', $validated) && $validated['discount_percentage'] !== null
+            ? (int) $validated['discount_percentage']
+            : (int) ($freeTrial->discount_percentage ?? 100);
+        $headerTagLabel = array_key_exists('header_tag_label', $validated)
+            ? (filled($validated['header_tag_label']) ? trim((string) $validated['header_tag_label']) : null)
+            : $freeTrial->header_tag_label;
 
         $freeTrial->update([
             'name' => $validated['name'],
@@ -377,7 +436,10 @@ class AdminFreeTrialController extends Controller
             'modal_headline' => filled($validated['modal_headline'] ?? null) ? trim((string) $validated['modal_headline']) : null,
             'modal_cta_label' => filled($validated['modal_cta_label'] ?? null) ? trim((string) $validated['modal_cta_label']) : null,
             'modal_footer_note' => filled($validated['modal_footer_note'] ?? null) ? trim((string) $validated['modal_footer_note']) : null,
-            'plan_key' => $validated['plan_key'],
+            'header_tag_label' => $headerTagLabel,
+            'plan_key' => $applicablePlans[0],
+            'applicable_plans' => $applicablePlans,
+            'discount_percentage' => $discountPercentage,
             'code' => $freeTrial->target_type === 'campaign' ? ($validated['code'] ?? null) : null,
             'eligibility' => $freeTrial->target_type === 'campaign' ? ($validated['eligibility'] ?? 'all') : 'all',
             'duration_value' => $durationValue,
@@ -406,7 +468,7 @@ class AdminFreeTrialController extends Controller
             targetId: (int) $freeTrial->id,
             reason: $validated['reason'],
             before: $before,
-            after: $freeTrial->fresh()->only(['name', 'plan_key', 'code', 'duration_value', 'duration_unit', 'starts_at', 'claim_deadline_at', 'ends_at', 'max_uses', 'status']),
+            after: $freeTrial->fresh()->only(['name', 'plan_key', 'applicable_plans', 'discount_percentage', 'header_tag_label', 'code', 'duration_value', 'duration_unit', 'starts_at', 'claim_deadline_at', 'ends_at', 'max_uses', 'status']),
             request: $request,
         );
 
@@ -529,6 +591,28 @@ class AdminFreeTrialController extends Controller
         );
 
         return back()->with('status', 'User trial access revoked.');
+    }
+
+    /**
+     * @param  array<int, string>|null  $applicablePlans
+     * @return array<int, string>
+     */
+    private function resolveApplicablePlans(?array $applicablePlans, ?string $fallbackPlanKey, bool $singleOnly = false): array
+    {
+        $normalized = array_values(array_unique(array_filter(
+            $applicablePlans ?? [],
+            fn ($key) => is_string($key) && in_array($key, FreeTrial::PLAN_KEYS, true),
+        )));
+
+        if ($normalized === [] && $fallbackPlanKey !== null && in_array($fallbackPlanKey, FreeTrial::PLAN_KEYS, true)) {
+            $normalized = [$fallbackPlanKey];
+        }
+
+        if ($normalized === []) {
+            $normalized = ['pro'];
+        }
+
+        return $singleOnly ? [$normalized[0]] : $normalized;
     }
 
     private function computeEnd(Carbon $start, int $value, string $unit): Carbon

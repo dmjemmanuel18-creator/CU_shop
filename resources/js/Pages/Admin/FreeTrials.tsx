@@ -21,8 +21,16 @@ type FreeTrialRow = {
   modalHeadline: string | null;
   modalCtaLabel: string | null;
   modalFooterNote: string | null;
+  headerTagLabel: string | null;
+  defaultHeaderTagLabel: string;
+  resolvedHeaderTagLabel: string;
   planKey: PlanKey;
+  planKeys: PlanKey[];
+  planOptions: { key: PlanKey; label: string }[];
+  isMultiPlan: boolean;
   planLabel: string;
+  discountPercentage: number;
+  isFreeTrial: boolean;
   targetType: TargetType;
   userId: number | null;
   userName: string | null;
@@ -61,7 +69,12 @@ type RedemptionRow = {
   userName: string;
   userEmail: string;
   planKey: PlanKey;
+  planKeys: PlanKey[];
+  planOptions: { key: PlanKey; label: string }[];
+  isMultiPlan: boolean;
   planLabel: string;
+  discountPercentage: number;
+  isFreeTrial: boolean;
   startedAt: string;
   endsAt: string;
   status: 'active' | 'expired' | 'revoked';
@@ -94,6 +107,7 @@ type Props = {
   filters: {
     q: string;
     plan: string;
+    kind: string;
     type: string;
     status: string;
   };
@@ -111,6 +125,14 @@ const DURATION_PRESETS: { label: string; value: number; unit: DurationUnit }[] =
   { label: '14 days', value: 14, unit: 'days' },
   { label: '30 days', value: 30, unit: 'days' },
   { label: '90 days', value: 90, unit: 'days' },
+];
+
+const DISCOUNT_PRESETS: { label: string; value: number }[] = [
+  { label: '20%', value: 20 },
+  { label: '25%', value: 25 },
+  { label: '50%', value: 50 },
+  { label: '75%', value: 75 },
+  { label: '100% (Free trial)', value: 100 },
 ];
 
 
@@ -179,7 +201,10 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
     modal_headline: '',
     modal_cta_label: '',
     modal_footer_note: '',
+    header_tag_label: '',
     plan_key: 'pro' as PlanKey,
+    applicable_plans: ['pro'] as PlanKey[],
+    discount_percentage: '100',
     target_type: 'campaign' as TargetType,
     user_id: String(userOptions[0]?.id ?? ''),
     code: '',
@@ -202,7 +227,10 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
     modal_headline: '',
     modal_cta_label: '',
     modal_footer_note: '',
+    header_tag_label: '',
     plan_key: 'pro' as PlanKey,
+    applicable_plans: ['pro'] as PlanKey[],
+    discount_percentage: '100',
     code: '',
     eligibility: 'all' as 'all' | 'customers' | 'existing_vendors',
     duration_value: '14',
@@ -235,6 +263,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
     router.get('/admin/free-trials', {
       q: (next.q !== undefined ? next.q : query) || undefined,
       plan: next.plan ?? filters.plan,
+      kind: next.kind ?? filters.kind,
       type: next.type ?? filters.type,
       status: next.status ?? filters.status,
     }, { preserveState: true, preserveScroll: true, replace: true });
@@ -249,7 +278,10 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
       modal_headline: '',
       modal_cta_label: '',
       modal_footer_note: '',
+      header_tag_label: '',
       plan_key: 'pro',
+      applicable_plans: ['pro'],
+      discount_percentage: '100',
       target_type: defaultType,
       user_id: String(userOptions[0]?.id ?? ''),
       code: '',
@@ -286,7 +318,10 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
       modal_headline: trial.modalHeadline ?? '',
       modal_cta_label: trial.modalCtaLabel ?? '',
       modal_footer_note: trial.modalFooterNote ?? '',
+      header_tag_label: trial.headerTagLabel ?? '',
       plan_key: trial.planKey,
+      applicable_plans: trial.planKeys && trial.planKeys.length > 0 ? trial.planKeys : [trial.planKey],
+      discount_percentage: String(trial.discountPercentage ?? 100),
       code: trial.code ?? '',
       eligibility: trial.eligibility,
       duration_value: String(trial.durationValue),
@@ -329,11 +364,19 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
   const createErrors = Object.values(createForm.errors);
   const editErrors = Object.values(editForm.errors);
 
+  const createDiscount = Math.max(1, Math.min(100, Number(createForm.data.discount_percentage) || 100));
+  const createIsFreeTrial = createDiscount >= 100;
+  const createDefaultHeaderTag = createIsFreeTrial ? 'Free trial available' : 'Promo available';
+
+  const editDiscount = Math.max(1, Math.min(100, Number(editForm.data.discount_percentage) || 100));
+  const editIsFreeTrial = editDiscount >= 100;
+  const editDefaultHeaderTag = editIsFreeTrial ? 'Free trial available' : 'Promo available';
+
   return (
-    <PlatformAdminLayout title="Free trials" active="free-trials" badges={badges}>
+    <PlatformAdminLayout title="Promos & free trials" active="free-trials" badges={badges}>
       <section className="admin-stat-grid">
         <article className="admin-stat-card">
-          <span className="admin-stat-label">Active trials</span>
+          <span className="admin-stat-label">Active promos</span>
           <strong>{stats.active}</strong>
           <small>{stats.total} total configured</small>
         </article>
@@ -357,16 +400,16 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
       <section className="admin-panel">
         <div className="admin-section-heading trial-header-row">
           <div>
-            <span className="admin-eyebrow">PLAN TRIAL MANAGEMENT</span>
-            <h2>Free trials &amp; timed access</h2>
-            <p>Create timed free trials for Shop Basic, Shop Pro, or Direct Plus - assign directly to users or run claimable campaigns with promo codes and expiry controls.</p>
+            <span className="admin-eyebrow">PROMO &amp; TRIAL MANAGEMENT</span>
+            <h2>Promos &amp; free trials</h2>
+            <p>Create percentage-based promos for Shop Basic, Shop Pro, or Direct Plus. Any promo set to 100% automatically acts as a free trial and notifies &quot;Free trial available&quot; by default (override per promo below).</p>
           </div>
           <div className="trial-header-actions">
             <button type="button" className="admin-button admin-button--outline" onClick={() => openCreate('user')}>
               <Icon name="user-plus" size={15} /> Grant to user
             </button>
             <button type="button" className="admin-button admin-button--primary" onClick={() => openCreate('campaign')}>
-              <Icon name="plus" size={15} /> New trial campaign
+              <Icon name="plus" size={15} /> New promo campaign
             </button>
           </div>
         </div>
@@ -379,7 +422,7 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
             className={activeTab === 'trials' ? 'is-active' : ''}
             onClick={() => setActiveTab('trials')}
           >
-            <Icon name="clock" size={14} /> Configured trials ({trials.total})
+            <Icon name="sparkles" size={14} /> Configured promos ({trials.total})
           </button>
           <button
             type="button"
@@ -404,6 +447,18 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                     onClick={() => navigate({ plan })}
                   >
                     {plan === 'all' ? 'All plans' : PLAN_LABELS[plan]}
+                  </button>
+                ))}
+              </div>
+              <div className="admin-filter-tabs">
+                {(['all', 'free_trial', 'discount'] as const).map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className={filters.kind === kind ? 'is-active' : ''}
+                    onClick={() => navigate({ kind })}
+                  >
+                    {kind === 'all' ? 'All offers' : kind === 'free_trial' ? 'Free trials (100%)' : 'Discounts (<100%)'}
                   </button>
                 ))}
               </div>
@@ -482,6 +537,11 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                             <div className="trial-cell-main">
                               <strong className="trial-cell-title">{trial.name}</strong>
                               <div className="trial-meta-chips">
+                                {trial.isFreeTrial ? (
+                                  <span className="trial-chip trial-chip--free">100% · Free trial</span>
+                                ) : (
+                                  <span className="trial-chip trial-chip--discount">{trial.discountPercentage}% off promo</span>
+                                )}
                                 {trial.targetType === 'user' ? (
                                   <>
                                     <span className="trial-chip">Direct grant</span>
@@ -528,7 +588,11 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                             </div>
                           </td>
                           <td className="trial-col-plan">
-                            <span className={planTagClass(trial.planKey)}>{trial.planLabel}</span>
+                            <div className="trial-plan-badges">
+                              {(trial.planKeys && trial.planKeys.length > 0 ? trial.planKeys : [trial.planKey]).map((pk) => (
+                                <span key={pk} className={planTagClass(pk)}>{PLAN_LABELS[pk]}</span>
+                              ))}
+                            </div>
                           </td>
                           <td className="trial-col-timing">
                             <div className="trial-timing-cell">
@@ -656,6 +720,11 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
                           <div className="trial-cell-main">
                             <strong className="trial-cell-title">{r.trialName}</strong>
                             <div className="trial-meta-chips">
+                              {r.isFreeTrial ? (
+                                <span className="trial-chip trial-chip--free">100% · Free trial</span>
+                              ) : (
+                                <span className="trial-chip trial-chip--discount">{r.discountPercentage}% off</span>
+                              )}
                               {r.trialCode ? (
                                 <code className="trial-chip trial-chip--code">{r.trialCode}</code>
                               ) : (
@@ -752,17 +821,40 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
             />
           </label>
 
-          <label className="admin-field">
-            Plan
-            <select
-              value={createForm.data.plan_key}
-              onChange={(e) => createForm.setData('plan_key', e.target.value as PlanKey)}
-            >
-              <option value="basic">Shop Basic</option>
-              <option value="pro">Shop Pro</option>
-              <option value="direct_plus">Direct Plus</option>
-            </select>
-          </label>
+          <div className="admin-field admin-field--wide">
+            <span>{createForm.data.target_type === 'user' ? 'Plan' : 'Applicable plans (select 1 or multiple)'}</span>
+            <div className="trial-preset-chips" role="group" aria-label="Select applicable plans">
+              {(['basic', 'pro', 'direct_plus'] as PlanKey[]).map((pk) => {
+                const selected = createForm.data.applicable_plans.includes(pk);
+                return (
+                  <button
+                    key={pk}
+                    type="button"
+                    aria-pressed={selected}
+                    className={selected ? 'is-active' : ''}
+                    onClick={() => {
+                      if (createForm.data.target_type === 'user') {
+                        createForm.setData((prev) => ({ ...prev, plan_key: pk, applicable_plans: [pk] }));
+                        return;
+                      }
+                      const next = selected
+                        ? createForm.data.applicable_plans.filter((item) => item !== pk)
+                        : [...createForm.data.applicable_plans, pk];
+                      if (next.length === 0) return;
+                      createForm.setData((prev) => ({ ...prev, plan_key: next[0], applicable_plans: next }));
+                    }}
+                  >
+                    {PLAN_LABELS[pk]}
+                  </button>
+                );
+              })}
+            </div>
+            <small style={{ color: '#5a6c62' }}>
+              {createForm.data.target_type === 'user'
+                ? 'Direct grants apply to the single selected plan.'
+                : 'Select one plan for a single-plan promo, or multiple plans so sellers can choose which plan to apply it to.'}
+            </small>
+          </div>
 
           {createForm.data.target_type === 'user' ? (
             <div className="admin-field admin-field--wide">
@@ -811,6 +903,52 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
               </label>
             </>
           )}
+
+          <div className="admin-field admin-field--wide">
+            <span>Discount percentage</span>
+            <div className="trial-preset-chips">
+              {DISCOUNT_PRESETS.map((preset) => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  className={Number(createForm.data.discount_percentage) === preset.value ? 'is-active' : ''}
+                  onClick={() => createForm.setData('discount_percentage', String(preset.value))}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="admin-field">
+            Discount value (%)
+            <input
+              type="number"
+              min={1}
+              max={100}
+              required
+              value={createForm.data.discount_percentage}
+              onChange={(e) => createForm.setData('discount_percentage', e.target.value)}
+            />
+            <small style={{ color: createIsFreeTrial ? '#0b5d42' : '#8a4b08', fontWeight: 600 }}>
+              {createIsFreeTrial
+                ? '100% detected as a Free Trial (default tag: "Free trial available").'
+                : `${createDiscount}% off discount promo (default tag: "Promo available").`}
+            </small>
+          </label>
+
+          <label className="admin-field">
+            Header notification text (optional)
+            <input
+              value={createForm.data.header_tag_label}
+              onChange={(e) => createForm.setData('header_tag_label', e.target.value)}
+              placeholder={createDefaultHeaderTag}
+              maxLength={60}
+            />
+            <small style={{ color: '#5a6c62' }}>
+              Leave blank to show &quot;{createDefaultHeaderTag}&quot;.
+            </small>
+          </label>
 
           <div className="admin-field admin-field--wide">
             <span>Quick duration presets</span>
@@ -1046,17 +1184,35 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
             />
           </label>
 
-          <label className="admin-field">
-            Plan
-            <select
-              value={editForm.data.plan_key}
-              onChange={(e) => editForm.setData('plan_key', e.target.value as PlanKey)}
-            >
-              <option value="basic">Shop Basic</option>
-              <option value="pro">Shop Pro</option>
-              <option value="direct_plus">Direct Plus</option>
-            </select>
-          </label>
+          <div className="admin-field admin-field--wide">
+            <span>{editing?.targetType === 'user' ? 'Plan' : 'Applicable plans (select 1 or multiple)'}</span>
+            <div className="trial-preset-chips" role="group" aria-label="Select applicable plans">
+              {(['basic', 'pro', 'direct_plus'] as PlanKey[]).map((pk) => {
+                const selected = editForm.data.applicable_plans.includes(pk);
+                return (
+                  <button
+                    key={pk}
+                    type="button"
+                    aria-pressed={selected}
+                    className={selected ? 'is-active' : ''}
+                    onClick={() => {
+                      if (editing?.targetType === 'user') {
+                        editForm.setData((prev) => ({ ...prev, plan_key: pk, applicable_plans: [pk] }));
+                        return;
+                      }
+                      const next = selected
+                        ? editForm.data.applicable_plans.filter((item) => item !== pk)
+                        : [...editForm.data.applicable_plans, pk];
+                      if (next.length === 0) return;
+                      editForm.setData((prev) => ({ ...prev, plan_key: next[0], applicable_plans: next }));
+                    }}
+                  >
+                    {PLAN_LABELS[pk]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <label className="admin-field">
             Status
@@ -1107,6 +1263,36 @@ export default function FreeTrials({ badges, trials, redemptions, userOptions, s
               </label>
             </>
           )}
+
+          <label className="admin-field">
+            Discount value (%)
+            <input
+              type="number"
+              min={1}
+              max={100}
+              required
+              value={editForm.data.discount_percentage}
+              onChange={(e) => editForm.setData('discount_percentage', e.target.value)}
+            />
+            <small style={{ color: editIsFreeTrial ? '#0b5d42' : '#8a4b08', fontWeight: 600 }}>
+              {editIsFreeTrial
+                ? '100% detected as a Free Trial (default tag: "Free trial available").'
+                : `${editDiscount}% off discount promo (default tag: "Promo available").`}
+            </small>
+          </label>
+
+          <label className="admin-field">
+            Header notification text (optional)
+            <input
+              value={editForm.data.header_tag_label}
+              onChange={(e) => editForm.setData('header_tag_label', e.target.value)}
+              placeholder={editDefaultHeaderTag}
+              maxLength={60}
+            />
+            <small style={{ color: '#5a6c62' }}>
+              Leave blank to show &quot;{editDefaultHeaderTag}&quot;.
+            </small>
+          </label>
 
           <label className="admin-field">
             Duration value

@@ -41,7 +41,12 @@ type Props = {
     name: string;
     description: string | null;
     planKey: 'basic' | 'pro' | 'direct_plus';
+    planKeys?: ('basic' | 'pro' | 'direct_plus')[];
+    planOptions?: { key: 'basic' | 'pro' | 'direct_plus'; label: string }[];
+    isMultiPlan?: boolean;
     planLabel: string;
+    discountPercentage?: number;
+    isFreeTrial?: boolean;
     durationLabel: string;
     claimDeadlineAt?: string | null;
     endsAt: string | null;
@@ -54,6 +59,15 @@ type Props = {
     planLabel: string;
     endsAt: string;
     daysRemaining: number;
+  } | null;
+  choosePromoPlan?: {
+    trialId: number;
+    code: string | null;
+    name: string;
+    discountPercentage: number;
+    isFreeTrial: boolean;
+    durationLabel: string;
+    planOptions: { key: 'basic' | 'pro' | 'direct_plus'; label: string }[];
   } | null;
   source: 'signup' | 'seller-admin' | 'sell';
   storeSlug: string | null;
@@ -93,10 +107,12 @@ export default function SellerPlan({
   directPlusBenefits = [],
   availableTrials = [],
   activeTrial = null,
+  choosePromoPlan = null,
   source,
   storeSlug,
 }: Props) {
   const [activeMode, setActiveMode] = useState<'shop' | 'direct'>(mode);
+  const [selectedOfferPlans, setSelectedOfferPlans] = useState<Record<number, 'basic' | 'pro' | 'direct_plus'>>({});
   const basicForm = useForm({ tier: 'basic' as const, source, store_slug: storeSlug ?? '' });
   const proForm = useForm({ tier: 'pro' as const, source, store_slug: storeSlug ?? '' });
   const declineForm = useForm({ tier: 'none' as const, source, store_slug: storeSlug ?? '' });
@@ -105,7 +121,7 @@ export default function SellerPlan({
   const initialPromoCode = typeof window !== 'undefined'
     ? (new URLSearchParams(window.location.search).get('code') ?? '').toUpperCase()
     : '';
-  const claimTrialForm = useForm({ trial_id: '', code: initialPromoCode });
+  const claimTrialForm = useForm({ trial_id: '', code: initialPromoCode, plan_key: '' });
   const processing = basicForm.processing || proForm.processing || declineForm.processing || directFreeForm.processing || directPlusForm.processing || claimTrialForm.processing;
   const tierError = basicForm.errors.tier || proForm.errors.tier || declineForm.errors.tier || directFreeForm.errors.tier || directPlusForm.errors.tier;
   const trialCodeError = (claimTrialForm.errors as Record<string, string | undefined>).trial_code;
@@ -216,13 +232,17 @@ export default function SellerPlan({
               )}
 
               {!activeTrial && availableTrials.length > 0 && (
-                <div className="seller-trial-offers" aria-label="Available free trials">
-                  {availableTrials.map((offer) => (
+                <div className="seller-trial-offers" aria-label="Available promos and free trials">
+                  {availableTrials.map((offer) => {
+                    const discountPct = offer.discountPercentage ?? 100;
+                    const isFree = offer.isFreeTrial ?? discountPct >= 100;
+                    const pickedPlan = selectedOfferPlans[offer.id] ?? offer.planKey;
+                    return (
                     <article key={offer.id} className="seller-trial-offer-card">
                       <div className="seller-trial-offer-body">
                         <div className="seller-trial-offer-meta">
                           <span className="seller-trial-pill">
-                            <Icon name="sparkles" size={12} /> {offer.durationLabel} free trial
+                            <Icon name="sparkles" size={12} /> {isFree ? `${offer.durationLabel} free trial` : `${discountPct}% off promo`}
                           </span>
                           <span className="seller-trial-plan-chip">{offer.planLabel}</span>
                           {offer.spotsLeft !== null && (
@@ -235,8 +255,24 @@ export default function SellerPlan({
                         <p>
                           {offer.description
                             ? offer.description
-                            : `Try ${offer.planLabel} free for ${offer.durationLabel} with zero upfront payment.`}
+                            : (isFree
+                              ? `Try ${offer.planLabel} free for ${offer.durationLabel} with zero upfront payment.`
+                              : `Get ${discountPct}% off your next ${offer.planLabel} subscription payment.`)}
                         </p>
+                        {offer.isMultiPlan && offer.planOptions && offer.planOptions.length > 1 && (
+                          <div className="promo-offer-plan-picker" role="group" aria-label={`Choose plan for ${offer.name}`}>
+                            {offer.planOptions.map((opt) => (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                className={pickedPlan === opt.key ? 'is-active' : ''}
+                                onClick={() => setSelectedOfferPlans((prev) => ({ ...prev, [offer.id]: opt.key }))}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         {(offer.claimDeadlineAt || offer.endsAt) && (
                           <small className="seller-trial-dates">
                             {offer.claimDeadlineAt
@@ -254,15 +290,16 @@ export default function SellerPlan({
                         className="button button-dark button-small seller-trial-cta"
                         disabled={processing}
                         onClick={() => {
-                          claimTrialForm.transform(() => ({ trial_id: String(offer.id), code: '' }));
+                          claimTrialForm.transform(() => ({ trial_id: String(offer.id), code: '', plan_key: pickedPlan }));
                           claimTrialForm.post('/seller-plan/claim-trial', { preserveScroll: true });
                         }}
                       >
-                        {claimTrialForm.processing ? 'Activating…' : 'Start free trial'}
+                        {claimTrialForm.processing ? 'Applying…' : (isFree ? 'Start free trial' : `Claim ${discountPct}% off`)}
                         <Icon name="arrow-right" size={14} />
                       </button>
                     </article>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
@@ -304,6 +341,36 @@ export default function SellerPlan({
                   </form>
                   {trialCodeError && (
                     <p className="seller-trial-code-error" role="alert">{trialCodeError}</p>
+                  )}
+                  {choosePromoPlan && (
+                    <div className="promo-plan-chooser" role="group" aria-label="Choose a plan for this promo">
+                      <strong>
+                        Choose which plan to apply &ldquo;{choosePromoPlan.name}&rdquo; (
+                        {choosePromoPlan.isFreeTrial ? `${choosePromoPlan.durationLabel} free trial` : `${choosePromoPlan.discountPercentage}% off`}
+                        ) to:
+                      </strong>
+                      <div className="promo-plan-chooser-actions">
+                        {choosePromoPlan.planOptions.map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            className="button button-dark button-small"
+                            disabled={processing}
+                            onClick={() => {
+                              claimTrialForm.transform(() => ({
+                                trial_id: choosePromoPlan.code ? '' : String(choosePromoPlan.trialId),
+                                code: choosePromoPlan.code ?? '',
+                                plan_key: opt.key,
+                              }));
+                              claimTrialForm.post('/seller-plan/claim-trial', { preserveScroll: true });
+                            }}
+                          >
+                            Apply to {opt.label}
+                            <Icon name="arrow-right" size={14} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
               )}

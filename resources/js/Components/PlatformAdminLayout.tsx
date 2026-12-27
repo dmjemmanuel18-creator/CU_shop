@@ -131,7 +131,7 @@ export default function PlatformAdminLayout({ title, active, badges, children }:
     { key: 'site-feedback', label: 'Site feedback', href: '/admin/site-feedback', icon: 'sparkles' as const, badge: unseenFor('site-feedback') },
     { key: 'support', label: 'Support inbox', href: '/admin/support', icon: 'message' as const, badge: Math.max(badges.openSupportTickets ?? 0, unseenFor('support')) },
     { key: 'referrals', label: 'Referrals', href: '/admin/referrals', icon: 'user-plus' as const, badge: unseenFor('referrals') },
-    { key: 'free-trials', label: 'Free trials', href: '/admin/free-trials', icon: 'clock' as const, badge: unseenFor('free-trials') },
+    { key: 'free-trials', label: 'Promos & trials', href: '/admin/free-trials', icon: 'sparkles' as const, badge: unseenFor('free-trials') },
     { key: 'operations', label: 'Subscriptions & mail', href: '/admin/operations', icon: 'message' as const, badge: Math.max(badges.failedNotifications, unseenFor('operations')) },
     { key: 'benefits', label: 'Plan benefits', href: '/admin/benefits', icon: 'settings' as const, badge: unseenFor('benefits') },
     { key: 'security', label: 'Security & 2FA', href: '/admin/security', icon: 'lock' as const, badge: 0 },

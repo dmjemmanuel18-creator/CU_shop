@@ -273,6 +273,8 @@ export default function SiteLayout({ title, headerVariant, children, description
               <PromoOfferHeaderTag
                 onClick={promoBanner.openBanner}
                 offerCount={promoBanner.offerCount}
+                label={promoBanner.headerTagLabel}
+                shortLabel={promoBanner.headerTagShortLabel}
               />
             )}
             <NotificationBell />
@@ -512,6 +514,8 @@ export default function SiteLayout({ title, headerVariant, children, description
                 <PromoOfferHeaderTag
                   variant="drawer"
                   offerCount={promoBanner.offerCount}
+                  label={promoBanner.headerTagLabel}
+                  shortLabel={promoBanner.headerTagShortLabel}
                   onClick={() => {
                     setMobileNavOpen(false);
                     promoBanner.openBanner();

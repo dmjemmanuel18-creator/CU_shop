@@ -32,7 +32,10 @@ class FreeTrial extends Model
         'modal_headline',
         'modal_cta_label',
         'modal_footer_note',
+        'header_tag_label',
         'plan_key',
+        'applicable_plans',
+        'discount_percentage',
         'target_type',
         'user_id',
         'code',
@@ -53,6 +56,8 @@ class FreeTrial extends Model
     protected function casts(): array
     {
         return [
+            'applicable_plans' => 'array',
+            'discount_percentage' => 'integer',
             'duration_value' => 'integer',
             'max_uses' => 'integer',
             'used_count' => 'integer',
@@ -79,9 +84,91 @@ class FreeTrial extends Model
         return $this->hasMany(FreeTrialRedemption::class);
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public function planKeys(): array
+    {
+        $plans = is_array($this->applicable_plans) ? $this->applicable_plans : [];
+        $normalized = array_values(array_unique(array_filter(
+            $plans,
+            fn ($key) => is_string($key) && in_array($key, self::PLAN_KEYS, true),
+        )));
+
+        if ($normalized !== []) {
+            return $normalized;
+        }
+
+        return in_array($this->plan_key, self::PLAN_KEYS, true) ? [$this->plan_key] : ['pro'];
+    }
+
+    /**
+     * @return array<int, array{key: string, label: string}>
+     */
+    public function planOptions(): array
+    {
+        return array_map(fn (string $key) => [
+            'key' => $key,
+            'label' => self::PLAN_LABELS[$key] ?? ucfirst(str_replace('_', ' ', $key)),
+        ], $this->planKeys());
+    }
+
+    public function supportsPlan(string $planKey): bool
+    {
+        return in_array($planKey, $this->planKeys(), true);
+    }
+
+    public function isMultiPlan(): bool
+    {
+        return count($this->planKeys()) > 1;
+    }
+
+    public function planLabelFor(?string $planKey = null): string
+    {
+        $key = $planKey && in_array($planKey, self::PLAN_KEYS, true) ? $planKey : $this->plan_key;
+
+        return self::PLAN_LABELS[$key] ?? ucfirst(str_replace('_', ' ', (string) $key));
+    }
+
     public function planLabel(): string
     {
-        return self::PLAN_LABELS[$this->plan_key] ?? ucfirst(str_replace('_', ' ', $this->plan_key));
+        $keys = $this->planKeys();
+        if (count($keys) === count(self::PLAN_KEYS)) {
+            return 'All plans';
+        }
+
+        $labels = array_map(fn (string $key) => self::PLAN_LABELS[$key] ?? ucfirst(str_replace('_', ' ', $key)), $keys);
+        if (count($labels) === 1) {
+            return $labels[0];
+        }
+
+        $last = array_pop($labels);
+
+        return implode(', ', $labels) . ' & ' . $last;
+    }
+
+    public function isFreeTrial(): bool
+    {
+        return (int) ($this->discount_percentage ?? 100) >= 100;
+    }
+
+    public function discountLabel(): string
+    {
+        $pct = max(1, min(100, (int) ($this->discount_percentage ?? 100)));
+
+        return $pct >= 100 ? '100% off (Free trial)' : "{$pct}% off";
+    }
+
+    public function defaultHeaderTagLabel(): string
+    {
+        return $this->isFreeTrial() ? 'Free trial available' : 'Promo available';
+    }
+
+    public function resolvedHeaderTagLabel(): string
+    {
+        return filled($this->header_tag_label)
+            ? trim((string) $this->header_tag_label)
+            : $this->defaultHeaderTagLabel();
     }
 
     public function durationLabel(): string
@@ -129,6 +216,13 @@ class FreeTrial extends Model
     public function subscriptionCode(): string
     {
         return 'TRIAL-' . $this->id;
+    }
+
+    public function subscriptionCodeForUser(User|int $user): string
+    {
+        $userId = $user instanceof User ? (int) $user->id : (int) $user;
+
+        return 'TRIAL-' . $this->id . '-U' . $userId;
     }
 
     public function hasClaimDeadlinePassed(): bool

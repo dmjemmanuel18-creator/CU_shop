@@ -48,8 +48,14 @@ export interface PromoTrialBannerOffer {
   modalHeadline: string | null;
   modalCtaLabel: string | null;
   modalFooterNote: string | null;
+  headerTagLabel?: string | null;
   planKey: 'basic' | 'pro' | 'direct_plus';
+  planKeys?: ('basic' | 'pro' | 'direct_plus')[];
+  planOptions?: { key: 'basic' | 'pro' | 'direct_plus'; label: string }[];
+  isMultiPlan?: boolean;
   planLabel: string;
+  discountPercentage?: number;
+  isFreeTrial?: boolean;
   durationLabel: string;
   code: string | null;
   startsAt: string | null;

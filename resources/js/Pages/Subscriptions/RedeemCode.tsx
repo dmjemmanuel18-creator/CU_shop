@@ -1,4 +1,5 @@
 import { formatDate } from '../../lib/format';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
@@ -11,12 +12,32 @@ type ActivePlanItem = {
   nextPaymentAt: string | null;
 };
 
+type PlanOption = {
+  key: 'basic' | 'pro' | 'direct_plus';
+  label: string;
+};
+
+type ChoosePromoPlanPrompt = {
+  trialId: number;
+  code: string | null;
+  name: string;
+  discountPercentage: number;
+  isFreeTrial: boolean;
+  durationLabel: string;
+  planOptions: PlanOption[];
+};
+
 type OpenOfferItem = {
   id: number;
   name: string;
   description: string | null;
   planKey: 'basic' | 'pro' | 'direct_plus';
+  planKeys?: ('basic' | 'pro' | 'direct_plus')[];
+  planOptions?: PlanOption[];
+  isMultiPlan?: boolean;
   planLabel: string;
+  discountPercentage?: number;
+  isFreeTrial?: boolean;
   durationLabel: string;
   claimDeadlineAt?: string | null;
   endsAt: string | null;
@@ -42,14 +63,17 @@ type Props = {
   activePlans: ActivePlanItem[];
   availableOffers: OpenOfferItem[];
   redemptions: RedemptionHistoryItem[];
+  choosePromoPlan?: ChoosePromoPlanPrompt | null;
 };
 
 
 
-export default function RedeemCode({ prefillCode, isAdmin, activePlans, availableOffers, redemptions }: Props) {
+export default function RedeemCode({ prefillCode, isAdmin, activePlans, availableOffers, redemptions, choosePromoPlan = null }: Props) {
+  const [selectedOfferPlans, setSelectedOfferPlans] = useState<Record<number, 'basic' | 'pro' | 'direct_plus'>>({});
   const form = useForm({
     trial_id: '',
     code: prefillCode,
+    plan_key: '',
   });
 
   const codeError = (form.errors as Record<string, string | undefined>).code;
@@ -57,15 +81,25 @@ export default function RedeemCode({ prefillCode, isAdmin, activePlans, availabl
   function submitCode(event: FormEvent) {
     event.preventDefault();
     if (!form.data.code.trim()) return;
-    form.transform((d) => ({ trial_id: '', code: d.code.trim().toUpperCase() }));
+    form.transform((d) => ({ trial_id: '', code: d.code.trim().toUpperCase(), plan_key: '' }));
     form.post('/redeem-code', {
       preserveScroll: true,
       onSuccess: () => form.reset('code'),
     });
   }
 
-  function claimOffer(offerId: number) {
-    form.transform(() => ({ trial_id: String(offerId), code: '' }));
+  function claimOffer(offer: OpenOfferItem) {
+    const picked = selectedOfferPlans[offer.id] ?? offer.planKey;
+    form.transform(() => ({ trial_id: String(offer.id), code: '', plan_key: picked }));
+    form.post('/redeem-code', { preserveScroll: true });
+  }
+
+  function confirmPromoPlan(prompt: ChoosePromoPlanPrompt, planKey: 'basic' | 'pro' | 'direct_plus') {
+    form.transform(() => ({
+      trial_id: prompt.code ? '' : String(prompt.trialId),
+      code: prompt.code ?? '',
+      plan_key: planKey,
+    }));
     form.post('/redeem-code', { preserveScroll: true });
   }
 
@@ -137,6 +171,30 @@ export default function RedeemCode({ prefillCode, isAdmin, activePlans, availabl
                 <p className="redeem-error-alert" role="alert">{codeError}</p>
               )}
 
+              {choosePromoPlan && (
+                <div className="promo-plan-chooser" role="group" aria-label="Choose a plan for this promo">
+                  <strong>
+                    Choose which plan to apply &ldquo;{choosePromoPlan.name}&rdquo; (
+                    {choosePromoPlan.isFreeTrial ? `${choosePromoPlan.durationLabel} free trial` : `${choosePromoPlan.discountPercentage}% off`}
+                    ) to:
+                  </strong>
+                  <div className="promo-plan-chooser-actions">
+                    {choosePromoPlan.planOptions.map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        className="button button-dark button-small"
+                        disabled={form.processing}
+                        onClick={() => confirmPromoPlan(choosePromoPlan, opt.key)}
+                      >
+                        Apply to {opt.label}
+                        <Icon name="arrow-right" size={14} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="redeem-how-strip">
                 <div>
                   <span className="redeem-how-icon"><Icon name="store" size={14} /></span>
@@ -183,13 +241,16 @@ export default function RedeemCode({ prefillCode, isAdmin, activePlans, availabl
               </div>
               <div className="redeem-offers-list">
                 {availableOffers.map((offer) => {
-                  const alreadyOn = activePlans.some((p) => p.planKey === offer.planKey);
+                  const discountPct = offer.discountPercentage ?? 100;
+                  const isFree = offer.isFreeTrial ?? discountPct >= 100;
+                  const pickedPlan = selectedOfferPlans[offer.id] ?? offer.planKey;
+                  const alreadyOn = isFree && activePlans.some((p) => p.planKey === pickedPlan);
                   return (
                     <article key={offer.id} className="seller-trial-offer-card">
                       <div className="seller-trial-offer-body">
                         <div className="seller-trial-offer-meta">
                           <span className="seller-trial-pill">
-                            <Icon name="sparkles" size={12} /> {offer.durationLabel} free
+                            <Icon name="sparkles" size={12} /> {isFree ? `${offer.durationLabel} free` : `${discountPct}% off`}
                           </span>
                           <span className="seller-trial-plan-chip">{offer.planLabel}</span>
                           {alreadyOn && (
@@ -200,8 +261,24 @@ export default function RedeemCode({ prefillCode, isAdmin, activePlans, availabl
                         <p>
                           {offer.description
                             ? offer.description
-                            : `Get ${offer.durationLabel} free on ${offer.planLabel}.`}
+                            : (isFree
+                              ? `Get ${offer.durationLabel} free on ${offer.planLabel}.`
+                              : `Get ${discountPct}% off your next ${offer.planLabel} payment.`)}
                         </p>
+                        {offer.isMultiPlan && offer.planOptions && offer.planOptions.length > 1 && (
+                          <div className="promo-offer-plan-picker" role="group" aria-label={`Choose plan for ${offer.name}`}>
+                            {offer.planOptions.map((opt) => (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                className={pickedPlan === opt.key ? 'is-active' : ''}
+                                onClick={() => setSelectedOfferPlans((prev) => ({ ...prev, [offer.id]: opt.key }))}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         {(offer.claimDeadlineAt || offer.endsAt) && (
                           <small className="seller-trial-dates">
                             {offer.claimDeadlineAt ? `Claim by ${formatDate(offer.claimDeadlineAt)}` : ''}
@@ -214,9 +291,9 @@ export default function RedeemCode({ prefillCode, isAdmin, activePlans, availabl
                         type="button"
                         className="button button-dark button-small seller-trial-cta"
                         disabled={form.processing}
-                        onClick={() => claimOffer(offer.id)}
+                        onClick={() => claimOffer(offer)}
                       >
-                        {alreadyOn ? 'Apply to next payment' : 'Claim free trial'}
+                        {alreadyOn ? 'Apply to next payment' : (isFree ? 'Claim free trial' : `Claim ${discountPct}% off`)}
                         <Icon name="arrow-right" size={14} />
                       </button>
                     </article>

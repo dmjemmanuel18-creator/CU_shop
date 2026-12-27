@@ -18,7 +18,21 @@ let initialVisitPathname: string | null = null;
 function buildOfferSignature(banners: PromoTrialBannersProp): string {
   const open = banners?.openOffer;
   const code = banners?.promoCodeOffer;
-  return `${open?.id ?? 0}:${open?.claimDeadlineAt ?? ''}:${open?.endsAt ?? ''}|${code?.id ?? 0}:${code?.claimDeadlineAt ?? ''}:${code?.endsAt ?? ''}`;
+  return `${open?.id ?? 0}:${open?.discountPercentage ?? 100}:${open?.headerTagLabel ?? ''}:${open?.claimDeadlineAt ?? ''}:${open?.endsAt ?? ''}|${code?.id ?? 0}:${code?.discountPercentage ?? 100}:${code?.headerTagLabel ?? ''}:${code?.claimDeadlineAt ?? ''}:${code?.endsAt ?? ''}`;
+}
+
+function resolveDefaultHeaderTag(offer: PromoTrialBannerOffer | null): string {
+  if (!offer) return 'Promo available';
+  if (offer.headerTagLabel && offer.headerTagLabel.trim()) {
+    return offer.headerTagLabel.trim();
+  }
+  const isFree = offer.isFreeTrial ?? ((offer.discountPercentage ?? 100) >= 100);
+  return isFree ? 'Free trial available' : 'Promo available';
+}
+
+function resolveShortHeaderTag(label: string, isFree: boolean): string {
+  if (label.length <= 16) return label;
+  return isFree ? 'Free trial' : 'Promo offer';
 }
 
 export function usePromoTrialBanner(
@@ -82,11 +96,18 @@ export function usePromoTrialBanner(
     setIsBannerOpen(true);
   }, [hasAnyOffer]);
 
+  const primaryOffer = openOffer ?? promoCodeOffer;
+  const primaryIsFreeTrial = primaryOffer ? (primaryOffer.isFreeTrial ?? ((primaryOffer.discountPercentage ?? 100) >= 100)) : false;
+  const headerTagLabel = resolveDefaultHeaderTag(primaryOffer);
+  const headerTagShortLabel = resolveShortHeaderTag(headerTagLabel, primaryIsFreeTrial);
+
   return {
     openOffer,
     promoCodeOffer,
     hasAnyOffer,
     offerCount: (openOffer ? 1 : 0) + (promoCodeOffer ? 1 : 0),
+    headerTagLabel,
+    headerTagShortLabel,
     isBannerOpen: hasAnyOffer && isBannerOpen,
     showHeaderTag: hasAnyOffer && !isBannerOpen,
     openBanner,
@@ -118,10 +139,14 @@ function computeCountdown(iso: string | null, nowMs: number): string | null {
 export function PromoOfferHeaderTag({
   onClick,
   offerCount = 1,
+  label = 'Promo available',
+  shortLabel = 'Promo offer',
   variant = 'header',
 }: {
   onClick: () => void;
   offerCount?: number;
+  label?: string;
+  shortLabel?: string;
   variant?: 'header' | 'drawer';
 }) {
   return (
@@ -129,12 +154,12 @@ export function PromoOfferHeaderTag({
       type="button"
       className={variant === 'drawer' ? 'nav-promo-tag nav-promo-tag--drawer' : 'nav-promo-tag'}
       onClick={onClick}
-      aria-label="Open available promo free trial offer"
+      aria-label={`Open ${label}`}
     >
       <span className="nav-promo-dot" aria-hidden="true" />
       <Icon name="sparkles" size={13} />
-      <span className="nav-promo-label-full">Promo offer available</span>
-      <span className="nav-promo-label-short">Promo offer</span>
+      <span className="nav-promo-label-full">{label}</span>
+      <span className="nav-promo-label-short">{shortLabel}</span>
       {offerCount > 1 && <span className="nav-promo-count">{offerCount}</span>}
     </button>
   );
@@ -229,19 +254,34 @@ export default function PromoTrialBanner({
 
   const hasBoth = Boolean(openOffer && promoCodeOffer);
   const isPromoCode = activeOffer.kind === 'promo_code';
+  const discountPct = Math.max(1, Math.min(100, activeOffer.discountPercentage ?? 100));
+  const isFreeTrial = activeOffer.isFreeTrial ?? discountPct >= 100;
 
   const badgeText = activeOffer.modalBadge
-    || (isPromoCode ? 'Promo-Code Free Trial' : 'Open Free Trial');
+    || (isFreeTrial
+      ? (isPromoCode ? 'Promo-Code Free Trial' : 'Open Free Trial')
+      : (isPromoCode ? `${discountPct}% Off Promo Code` : `${discountPct}% Off Promo`));
   const headlineText = activeOffer.modalHeadline
-    || `${activeOffer.durationLabel} Free ${activeOffer.planLabel}`;
+    || (isFreeTrial
+      ? `${activeOffer.durationLabel} Free ${activeOffer.planLabel}`
+      : `${discountPct}% Off ${activeOffer.planLabel}`);
   const descriptionText = activeOffer.description
-    || (isPromoCode
-      ? `Apply this gold launch pass on the Seller Plans page to unlock ${activeOffer.planLabel} free for ${activeOffer.durationLabel}.`
-      : `Claim ${activeOffer.durationLabel} of ${activeOffer.planLabel} at ₦0 upfront with zero promo code needed.`);
+    || (isFreeTrial
+      ? (isPromoCode
+        ? `Apply this gold launch pass to unlock ${activeOffer.planLabel} free for ${activeOffer.durationLabel}.`
+        : `Claim ${activeOffer.durationLabel} of ${activeOffer.planLabel} at ₦0 upfront with zero promo code needed.`)
+      : (isPromoCode
+        ? `Apply this gold promo code to get ${discountPct}% off your next ${activeOffer.planLabel} subscription payment.`
+        : `Claim ${discountPct}% off your next ${activeOffer.planLabel} subscription payment with zero promo code needed.`));
   const ctaText = !isAuthenticated
-    ? 'Sign up to claim offer now'
-    : (activeOffer.modalCtaLabel || (isPromoCode ? 'Redeem promo code' : 'Claim free trial'));
-  const footerNote = activeOffer.modalFooterNote || 'No upfront charge · Cancel anytime from Manage Subscriptions';
+    ? (isFreeTrial ? 'Sign up to claim free trial' : 'Sign up to claim offer now')
+    : (activeOffer.modalCtaLabel || (isFreeTrial
+      ? (isPromoCode ? 'Redeem free trial code' : 'Claim free trial')
+      : (isPromoCode ? 'Redeem promo code' : `Claim ${discountPct}% off`)));
+  const footerNote = activeOffer.modalFooterNote
+    || (isFreeTrial
+      ? 'No upfront charge · Cancel anytime from Manage Subscriptions'
+      : `Applies ${discountPct}% off your next billing cycle · Cancel anytime`);
 
   function copyCode(code: string) {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -327,7 +367,13 @@ export default function PromoTrialBanner({
 
         <div className="promo-modal-body">
           <div className="promo-modal-meta-row">
-            <span className="promo-modal-chip promo-modal-chip--plan">{activeOffer.planLabel}</span>
+            {activeOffer.isMultiPlan && activeOffer.planOptions && activeOffer.planOptions.length > 1 ? (
+              activeOffer.planOptions.map((opt) => (
+                <span key={opt.key} className="promo-modal-chip promo-modal-chip--plan">{opt.label}</span>
+              ))
+            ) : (
+              <span className="promo-modal-chip promo-modal-chip--plan">{activeOffer.planLabel}</span>
+            )}
             {activeOffer.spotsLeft !== null && (
               <span className="promo-modal-chip promo-modal-chip--spots">
                 {activeOffer.spotsLeft} spot{activeOffer.spotsLeft === 1 ? '' : 's'} left
@@ -351,7 +397,7 @@ export default function PromoTrialBanner({
                 <>
                   <div className="promo-gold-ticket-top">
                     <span className="promo-gold-ticket-label">
-                      <Icon name="wallet" size={12} /> GOLD PROMO PASS
+                      <Icon name="wallet" size={12} /> {isFreeTrial ? 'GOLD FREE TRIAL PASS' : 'GOLD PROMO PASS'}
                     </span>
                   </div>
                   <div className="promo-gold-ticket-divider" aria-hidden="true" />
@@ -383,7 +429,7 @@ export default function PromoTrialBanner({
                       <small>INSTANT ACTIVATION</small>
                       <strong>No promo code required</strong>
                     </div>
-                    <span className="promo-gold-value-pill">₦0 upfront</span>
+                    <span className="promo-gold-value-pill">{isFreeTrial ? '₦0 upfront' : `${discountPct}% off`}</span>
                   </div>
                 </>
               )}

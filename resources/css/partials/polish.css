@@ -5550,6 +5550,70 @@ details[open]> :not(summary) {
     border-color: #fecaca;
 }
 
+.trial-chip--free {
+    background: #dcfce7;
+    color: #14532d;
+    border-color: #86efac;
+}
+
+.trial-chip--discount {
+    background: #fef3c7;
+    color: #78350f;
+    border-color: #fcd34d;
+}
+
+.trial-plan-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.promo-offer-plan-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.promo-offer-plan-picker button {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid #cddbd2;
+    background: #fff;
+    color: #354c43;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.promo-offer-plan-picker button.is-active {
+    background: #173b32;
+    border-color: #173b32;
+    color: #f6f8e9;
+}
+
+.promo-plan-chooser {
+    margin-top: 12px;
+    padding: 13px 15px;
+    border-radius: 13px;
+    background: #fdf8ea;
+    border: 1px solid #e6cfa0;
+    display: grid;
+    gap: 10px;
+}
+
+.promo-plan-chooser strong {
+    font-size: 13px;
+    color: #1c2d26;
+}
+
+.promo-plan-chooser-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 .trial-desc-wrap {
     display: grid;
     gap: 3px;

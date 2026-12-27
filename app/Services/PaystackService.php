@@ -357,7 +357,7 @@ class PaystackService
             });
         }
 
-        $discountPercent = max(0, min(90, (int) ($user->next_subscription_discount_percent ?? 0)));
+        $discountPercent = max(0, min(99, (int) ($user->next_subscription_discount_percent ?? 0)));
         $chargedAmount = $discountPercent > 0
             ? max(10000, (int) round($amount * (100 - $discountPercent) / 100))
             : $amount;
