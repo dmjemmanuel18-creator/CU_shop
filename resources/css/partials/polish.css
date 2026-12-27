@@ -5614,6 +5614,101 @@ details[open]> :not(summary) {
     gap: 8px;
 }
 
+/* Seller Plan Card Promo / Free Trial Pricing Block */
+.seller-plan-card.has-promo {
+    border-color: #d6b25b;
+    box-shadow: 0 12px 28px rgba(16, 43, 37, 0.08);
+}
+
+.seller-plan-promo-price {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #fffaf0 0%, #fef3d4 100%);
+    border: 1px solid #ead296;
+}
+
+.seller-plan-promo-price.is-free-trial {
+    background: linear-gradient(135deg, #eefaf2 0%, #e1f6e8 100%);
+    border-color: #a9dfc0;
+}
+
+.seller-plan-promo-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.seller-plan-promo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f3cf7a 0%, #d4a02c 100%);
+    color: #211604;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1;
+}
+
+.seller-plan-promo-badge.is-free-trial {
+    background: linear-gradient(135deg, #102b25 0%, #1d5747 100%);
+    color: #f6f8e9;
+    border: 1px solid rgba(232, 195, 106, 0.7);
+}
+
+.seller-plan-promo-applied {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #173b32;
+    color: #e6f4a8;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.seller-plan-price-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.seller-plan-promo-price .seller-plan-price {
+    margin: 0;
+}
+
+.seller-plan-price-old {
+    color: #6b7280;
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+    text-decoration-color: rgba(153, 27, 27, 0.6);
+}
+
+.seller-plan-promo-note {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #2c3e36;
+}
+
+.seller-plan-promo-note code {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(212, 160, 44, 0.45);
+    color: #6d3b06;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 800;
+}
+
 .trial-desc-wrap {
     display: grid;
     gap: 3px;

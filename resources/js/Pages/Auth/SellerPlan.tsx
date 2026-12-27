@@ -1,8 +1,9 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
 import { formatDate, formatPercent } from '../../lib/format';
+import type { PromoTrialBannerOffer, SharedProps } from '../../types';
 
 type Props = {
   mode?: 'shop' | 'direct';
@@ -69,6 +70,7 @@ type Props = {
     durationLabel: string;
     planOptions: { key: 'basic' | 'pro' | 'direct_plus'; label: string }[];
   } | null;
+  userDiscountPercent?: number;
   source: 'signup' | 'seller-admin' | 'sell';
   storeSlug: string | null;
 };
@@ -108,9 +110,11 @@ export default function SellerPlan({
   availableTrials = [],
   activeTrial = null,
   choosePromoPlan = null,
+  userDiscountPercent = 0,
   source,
   storeSlug,
 }: Props) {
+  const { promoTrialBanners } = usePage<SharedProps>().props;
   const [activeMode, setActiveMode] = useState<'shop' | 'direct'>(mode);
   const [selectedOfferPlans, setSelectedOfferPlans] = useState<Record<number, 'basic' | 'pro' | 'direct_plus'>>({});
   const basicForm = useForm({ tier: 'basic' as const, source, store_slug: storeSlug ?? '' });
@@ -147,6 +151,142 @@ export default function SellerPlan({
   const formattedGraceEnd = formatDateOrNull(graceEndsAt);
   const formattedDirectGraceEnd = formatDateOrNull(directGraceEndsAt);
   const isDirectMode = activeMode === 'direct';
+
+  type CardPromoDisplay = {
+    isFreeTrial: boolean;
+    discountPercent: number;
+    offerName: string;
+    durationLabel: string | null;
+    code: string | null;
+    endsAt: string | null;
+    appliedToAccount: boolean;
+  };
+
+  const computePromoPrice = (basePrice: number, percent: number) => {
+    const clamped = Math.max(0, Math.min(99, Math.round(percent)));
+    if (clamped <= 0) return basePrice;
+    return Math.max(100, Math.round((basePrice * (100 - clamped)) / 100));
+  };
+
+  const promoSupportsPlan = (
+    offer: { planKey: 'basic' | 'pro' | 'direct_plus'; planKeys?: ('basic' | 'pro' | 'direct_plus')[] },
+    planKey: 'basic' | 'pro' | 'direct_plus',
+  ) => (offer.planKeys && offer.planKeys.length > 0 ? offer.planKeys.includes(planKey) : offer.planKey === planKey);
+
+  const resolvePlanPromo = (planKey: 'basic' | 'pro' | 'direct_plus', isPlanActive: boolean): CardPromoDisplay | null => {
+    if (isPlanActive || activeTrial) return null;
+
+    const candidates: Array<{
+      isFreeTrial: boolean;
+      discountPercent: number;
+      name: string;
+      durationLabel: string | null;
+      code: string | null;
+      endsAt: string | null;
+    }> = [];
+
+    for (const offer of availableTrials) {
+      if (!promoSupportsPlan(offer, planKey)) continue;
+      const pct = Math.max(1, Math.min(100, offer.discountPercentage ?? 100));
+      candidates.push({
+        isFreeTrial: offer.isFreeTrial ?? pct >= 100,
+        discountPercent: pct,
+        name: offer.name,
+        durationLabel: offer.durationLabel,
+        code: null,
+        endsAt: offer.claimDeadlineAt ?? offer.endsAt,
+      });
+    }
+
+    const bannerCandidates: Array<PromoTrialBannerOffer | null | undefined> = [
+      promoTrialBanners?.openOffer,
+      promoTrialBanners?.promoCodeOffer,
+    ];
+    for (const offer of bannerCandidates) {
+      if (!offer || !promoSupportsPlan(offer, planKey)) continue;
+      const pct = Math.max(1, Math.min(100, offer.discountPercentage ?? 100));
+      candidates.push({
+        isFreeTrial: offer.isFreeTrial ?? pct >= 100,
+        discountPercent: pct,
+        name: offer.name,
+        durationLabel: offer.durationLabel,
+        code: offer.code,
+        endsAt: offer.claimDeadlineAt ?? offer.endsAt,
+      });
+    }
+
+    candidates.sort((a, b) => b.discountPercent - a.discountPercent);
+    const bestOffer = candidates[0] ?? null;
+
+    if (userDiscountPercent > 0 && (!bestOffer || (!bestOffer.isFreeTrial && userDiscountPercent >= bestOffer.discountPercent))) {
+      return {
+        isFreeTrial: false,
+        discountPercent: userDiscountPercent,
+        offerName: bestOffer ? bestOffer.name : 'Account discount applied',
+        durationLabel: null,
+        code: null,
+        endsAt: bestOffer?.endsAt ?? null,
+        appliedToAccount: true,
+      };
+    }
+
+    if (!bestOffer) return null;
+
+    return {
+      isFreeTrial: bestOffer.isFreeTrial,
+      discountPercent: bestOffer.discountPercent,
+      offerName: bestOffer.name,
+      durationLabel: bestOffer.durationLabel,
+      code: bestOffer.code,
+      endsAt: bestOffer.endsAt,
+      appliedToAccount: false,
+    };
+  };
+
+  const renderPlanPricing = (basePrice: number, promo: CardPromoDisplay | null) => {
+    if (!promo) {
+      return <p className="seller-plan-price">₦{basePrice.toLocaleString('en-NG')} <small>/ month</small></p>;
+    }
+
+    const promoPrice = promo.isFreeTrial ? 0 : computePromoPrice(basePrice, promo.discountPercent);
+
+    return (
+      <div className={`seller-plan-promo-price${promo.isFreeTrial ? ' is-free-trial' : ''}`}>
+        <div className="seller-plan-promo-badges">
+          <span className={`seller-plan-promo-badge${promo.isFreeTrial ? ' is-free-trial' : ''}`}>
+            <Icon name="sparkles" size={12} />
+            {promo.isFreeTrial ? 'FREE TRIAL' : `${promo.discountPercent}% OFF`}
+          </span>
+          {!promo.isFreeTrial && promo.appliedToAccount && (
+            <span className="seller-plan-promo-applied">Applied</span>
+          )}
+        </div>
+        <div className="seller-plan-price-row">
+          <p className="seller-plan-price">
+            ₦{promoPrice.toLocaleString('en-NG')}{' '}
+            <small>{promo.isFreeTrial && promo.durationLabel ? `/ ${promo.durationLabel}` : '/ month'}</small>
+          </p>
+          <span className="seller-plan-price-old">₦{basePrice.toLocaleString('en-NG')}</span>
+        </div>
+        <p className="seller-plan-promo-note">
+          <strong>{promo.offerName}</strong>
+          {promo.isFreeTrial
+            ? (promo.durationLabel ? ` - ${promo.durationLabel} free` : ' - free trial running')
+            : (promo.appliedToAccount ? ` - ${promo.discountPercent}% off your next payment` : ` - ${promo.discountPercent}% off promo`)}
+          {promo.code && !promo.appliedToAccount && (
+            <> · Code: <code>{promo.code}</code></>
+          )}
+          {promo.endsAt && formatDateOrNull(promo.endsAt) && (
+            <> · Ends {formatDateOrNull(promo.endsAt)}</>
+          )}
+        </p>
+      </div>
+    );
+  };
+
+  const basicPromo = resolvePlanPromo('basic', currentTier === 'basic' && planSelected);
+  const proPromo = resolvePlanPromo('pro', currentTier === 'pro');
+  const directPlusPromo = resolvePlanPromo('direct_plus', directPlusActive);
 
   return (
     <SiteLayout title={isDirectMode ? 'Choose your direct seller plan' : 'Choose your seller plan'} headerVariant="auth">
@@ -449,7 +589,7 @@ export default function SellerPlan({
                       </button>
                     </article>
 
-                    <article className={`seller-plan-card seller-plan-card-pro${directPlusActive || directInGracePeriod || preselectedTier === 'direct_plus' ? ' is-current' : ''}`}>
+                    <article className={`seller-plan-card seller-plan-card-pro${directPlusActive || directInGracePeriod || preselectedTier === 'direct_plus' ? ' is-current' : ''}${directPlusPromo ? ' has-promo' : ''}`}>
                       <span className="seller-plan-popular">PLUS</span>
                       <div className="seller-plan-card-title">
                         <span><Icon name="sparkles" size={18} /></span>
@@ -466,7 +606,7 @@ export default function SellerPlan({
                           </small>
                         </div>
                       </div>
-                      <p className="seller-plan-price">₦{directPlusPrice.toLocaleString('en-NG')} <small>/ month</small></p>
+                      {renderPlanPricing(directPlusPrice, directPlusPromo)}
                       <ul>
                         {(directPlusBenefits.length > 0 ? directPlusBenefits : [
                           'Unlimited individual item listings',
@@ -563,7 +703,7 @@ export default function SellerPlan({
                   )}
 
                   <div className="seller-plan-cards">
-                    <article className={`seller-plan-card${currentTier === 'basic' || (currentTier === 'none' && preselectedTier === 'basic') ? ' is-current' : ''}`}>
+                    <article className={`seller-plan-card${currentTier === 'basic' || (currentTier === 'none' && preselectedTier === 'basic') ? ' is-current' : ''}${basicPromo ? ' has-promo' : ''}`}>
                       <div className="seller-plan-card-title">
                         <span><Icon name="store" size={18} /></span>
                         <div>
@@ -579,7 +719,7 @@ export default function SellerPlan({
                           </small>
                         </div>
                       </div>
-                      <p className="seller-plan-price">₦{basicPrice.toLocaleString('en-NG')} <small>/ month</small></p>
+                      {renderPlanPricing(basicPrice, basicPromo)}
                       <ul>
                         {(basicBenefits.length > 0 ? basicBenefits : [
                           `Up to ${basicListingLimit} product listings`,
@@ -614,7 +754,7 @@ export default function SellerPlan({
                       {!basicAvailable && <small className="seller-plan-unavailable">Basic Paystack checkout is currently unavailable.</small>}
                     </article>
 
-                    <article className={`seller-plan-card seller-plan-card-pro${currentTier === 'pro' || (currentTier === 'none' && preselectedTier === 'pro') ? ' is-current' : ''}`}>
+                    <article className={`seller-plan-card seller-plan-card-pro${currentTier === 'pro' || (currentTier === 'none' && preselectedTier === 'pro') ? ' is-current' : ''}${proPromo ? ' has-promo' : ''}`}>
                       <span className="seller-plan-popular">PRO</span>
                       <div className="seller-plan-card-title">
                         <span><Icon name="sparkles" size={18} /></span>
@@ -623,7 +763,7 @@ export default function SellerPlan({
                           <small>{currentTier === 'pro' ? 'Current plan' : preselectedTier === 'pro' ? 'Selected during signup' : 'Grow your reach'}</small>
                         </div>
                       </div>
-                      <p className="seller-plan-price">₦{proPrice.toLocaleString('en-NG')} <small>/ month</small></p>
+                      {renderPlanPricing(proPrice, proPromo)}
                       <ul>
                         {(proBenefits.length > 0 ? proBenefits : [
                           'Unlimited product listings',

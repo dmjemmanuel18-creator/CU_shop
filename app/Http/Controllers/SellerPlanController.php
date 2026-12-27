@@ -108,6 +108,7 @@ class SellerPlanController extends Controller
             'availableTrials' => app(FreeTrialService::class)->availableOffersForUser($user),
             'activeTrial' => app(FreeTrialService::class)->activeRedemptionForUser($user),
             'choosePromoPlan' => $request->session()->get('choose_promo_plan'),
+            'userDiscountPercent' => max(0, min(99, (int) ($user->next_subscription_discount_percent ?? 0))),
             'source' => $source,
             'storeSlug' => $storeSlug,
         ]);
