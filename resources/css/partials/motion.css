@@ -1,0 +1,330 @@
+/* =========================================================================
+   Site-Wide Motion, State Transitions & Micro-Interactions
+   ========================================================================= */
+
+:root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 340ms;
+}
+
+/* 1. Keyframes */
+@keyframes cu-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cu-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cu-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cu-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cu-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cu-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cu-reveal-down {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cu-badge-pop {
+  0% { transform: scale(0.72); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* 2. Inertia Progress Bar */
+#nprogress .bar {
+  height: 3px !important;
+  background: linear-gradient(90deg, #059669 0%, #34d399 60%, #d6ee7d 100%) !important;
+  box-shadow: 0 0 12px rgba(5, 150, 105, 0.45);
+}
+
+/* 3. Smooth Route / Main Content Entrance */
+#main-content,
+.admin-content,
+.platform-admin-main {
+  animation: cu-page-enter var(--dur-slow) var(--ease-out-expo) both;
+}
+
+/* Keep the viewport-locked builder canvas snappy without shifting layout */
+.builder-studio-canvas-panel#main-content {
+  animation: cu-fade-in var(--dur-base) var(--ease-standard) both;
+}
+
+/* 4. Universal Interactive Controls (Buttons, Pills, Tabs, Nav Links) */
+button,
+[role="button"],
+.button,
+.button-small,
+.admin-button,
+.shopfront-product-cta,
+.shop-editor-publish-button,
+.builder-blank-canvas-btn,
+.builder-blank-canvas-stage-cta,
+.storefront-shell-back,
+.nav-cart,
+.notif-bell-trigger,
+.nav-account-trigger,
+.nav-mobile-toggle,
+.nav-account-item,
+.nav-mobile-links a,
+.admin-nav-link,
+.platform-nav-link,
+.support-menu-item,
+.main-nav a,
+.admin-filter-tabs button,
+.shop-editor-inspector-tabs button,
+.builder-chrome-subtabs button,
+.builder-page-theme-tabs button,
+.builder-rail-tabs button,
+.builder-part-chips button,
+.builder-device-vis-chip {
+  transition:
+    color var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard),
+    opacity var(--dur-fast) var(--ease-standard),
+    filter var(--dur-fast) var(--ease-standard);
+}
+
+.button:hover:not(:disabled),
+.button-small:hover:not(:disabled),
+.admin-button:hover:not(:disabled),
+.shopfront-product-cta:hover:not(:disabled),
+.shop-editor-publish-button:hover:not(:disabled),
+.builder-blank-canvas-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.button:active:not(:disabled),
+.button-small:active:not(:disabled),
+.admin-button:active:not(:disabled),
+.shopfront-product-cta:active:not(:disabled),
+.shop-editor-publish-button:active:not(:disabled),
+.builder-blank-canvas-btn:active:not(:disabled),
+.builder-blank-canvas-stage-cta:active:not(:disabled),
+.nav-cart:active,
+.notif-bell-trigger:active,
+.nav-account-trigger:active,
+.nav-mobile-toggle:active,
+.storefront-shell-back:active,
+.builder-header-preset-card:active {
+  transform: scale(0.97);
+}
+
+/* Smooth Accessible Focus Ring */
+:where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex]
+):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--shopfront-accent, #059669) 70%, transparent);
+  outline-offset: 2px;
+  transition: outline-offset var(--dur-fast) var(--ease-standard);
+}
+
+/* 5. Form Controls */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+select,
+textarea {
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  transition: transform var(--dur-fast) var(--ease-spring), filter var(--dur-fast) var(--ease-standard);
+}
+
+input[type="checkbox"]:active,
+input[type="radio"]:active {
+  transform: scale(0.92);
+}
+
+/* 6. Cards, Grids, Tiles & Image Hover Zoom */
+.market-product-card,
+.shopfront-product-card,
+.shop-card,
+.category-card,
+.plan-card,
+.admin-panel,
+.admin-stat-card,
+.support-guide-card,
+.support-ticket-card,
+.builder-template-card,
+.builder-design-theme-card,
+.builder-header-preset-card,
+.builder-v3-menu-item,
+.builder-v3-category-tile,
+.builder-v3-coupon-card,
+.builder-v3-review-card,
+.builder-v3-trust-item,
+.builder-v3-spotlight-card,
+.builder-v3-hero-frame,
+.builder-v3-lookbook-item {
+  transition:
+    transform var(--dur-base) var(--ease-out-expo),
+    box-shadow var(--dur-base) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+
+.shop-card:hover,
+.category-card:hover,
+.builder-template-card:hover,
+.builder-design-theme-card:hover,
+.builder-v3-category-tile:hover,
+.builder-v3-coupon-card:hover,
+.builder-v3-review-card:hover,
+.builder-v3-trust-item:hover,
+.builder-v3-menu-item:hover {
+  transform: translateY(-2px);
+}
+
+.shopfront-product-media img,
+.shop-card img,
+.builder-v3-lookbook-item img,
+.builder-v3-category-tile img {
+  transition: transform var(--dur-slow) var(--ease-out-expo);
+}
+
+.shopfront-product-card:hover .shopfront-product-media img,
+.shop-card:hover img,
+.builder-v3-lookbook-item:hover img,
+.builder-v3-category-tile:hover img {
+  transform: scale(1.035);
+}
+
+/* 7. Dropdowns, Popovers, Modals & Mobile Drawers */
+.nav-account-menu,
+.notif-bell-menu,
+.cu-select-menu {
+  transform-origin: top right;
+  animation: cu-pop-in 190ms var(--ease-out-expo) both;
+}
+
+.nav-mobile-backdrop,
+.builder-palette-modal-backdrop,
+.promo-modal-backdrop,
+.admin-modal-backdrop,
+.builder-v3-lightbox {
+  animation: cu-fade-in 180ms var(--ease-standard) both;
+}
+
+.nav-mobile-drawer {
+  transform-origin: top center;
+  animation: cu-drawer-in 240ms var(--ease-out-expo) both;
+}
+
+.builder-palette-modal,
+.builder-shortcuts-modal,
+.promo-modal-card,
+.admin-modal-card {
+  animation: cu-modal-in 240ms var(--ease-out-expo) both;
+}
+
+/* 8. Accordions & Expandables */
+.builder-inspector-accordion[open] > .builder-inspector-accordion-body,
+.builder-v3-accordion-item[open] > .builder-v3-accordion-body {
+  animation: cu-reveal-down 200ms var(--ease-out-expo) both;
+}
+
+/* 9. Flash Banners, Toasts & Status Badges */
+.flash-banner,
+.shop-editor-form-success,
+.shop-editor-form-errors,
+.admin-toast,
+.builder-toast {
+  animation: cu-toast-in 260ms var(--ease-out-expo) both;
+}
+
+.nav-cart-count,
+.notif-bell-badge,
+.admin-nav-badge,
+.platform-nav-badge {
+  animation: cu-badge-pop 260ms var(--ease-spring) both;
+}
+
+/* 10. Table & List Row Hover States */
+table tbody tr,
+.builder-layer-row {
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+
+/* 11. Respect Reduced Motion Preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

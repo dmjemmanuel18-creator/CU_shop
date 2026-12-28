@@ -7,6 +7,11 @@ createInertiaApp({
   title: (title) => (title ? `${title} - Campus Store` : 'Campus Store - Campus Marketplace'),
   pages: { path: './Pages', extension: '.tsx' },
   strictMode: true,
+  progress: {
+    color: '#059669',
+    showSpinner: false,
+    delay: 120,
+  },
 });
 
 if (typeof document !== 'undefined' && !document.getElementById('cu-select-menu-root')) {
