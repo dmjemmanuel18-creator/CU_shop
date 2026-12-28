@@ -1,761 +1,1713 @@
-import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, FormEvent } from 'react';
-import { Head, useForm } from '@inertiajs/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { Head } from '@inertiajs/react';
 import type { ActiveAdminStore, AdminStore } from '../../Components/AdminLayout';
-import StyleInfoTip from '../../Components/StyleInfoTip';
-import ContrastGuardrail from '../../Components/ContrastGuardrail';
-import type { ElementAppearance } from '../../lib/storefrontElements';
+import BuilderToolbar, { type DraftSaveState } from '../../Components/Builder/BuilderToolbar';
+import LayerTree from '../../Components/Builder/LayerTree';
+import BlockPalette from '../../Components/Builder/BlockPalette';
+import MediaLibraryModal from '../../Components/Builder/MediaLibraryModal';
+import PageManagerModal from '../../Components/Builder/PageManagerModal';
+import RevisionHistoryModal from '../../Components/Builder/RevisionHistoryModal';
+import StarterTemplatesModal from '../../Components/Builder/StarterTemplatesModal';
+import PropertyInspector, { type InspectorTab } from '../../Components/Builder/PropertyInspector';
+import { applyTemplateThemeTokens, type PageThemeVariant, type StoreStarterTemplate } from '../../lib/storeStarterTemplates';
+import {
+  canRemoveNode,
+  displayNameForNode,
+  duplicateNodeById,
+  findNodeById,
+  findParentNode,
+  generateBlockId,
+  insertBlockSmart,
+  moveNodeInTree,
+  moveSiblingOffset,
+  removeNodeById,
+  updateNodeById,
+  type BlockStyleLayer,
+  type BuilderBreakpoint,
+  type BuilderFooterLink,
+  type BuilderMediaAsset,
+  type BuilderMediaQuota,
+  type BuilderNode,
+  type BuilderPagePayload,
+  type BuilderPageTree,
+  type BuilderRevisionItem,
+  type BuilderSticker,
+  type BuilderThemeConfig,
+} from '../../lib/storeBuilderTypes';
+import type { CuratedGoogleFont, FontPairing, StarterColorPreset } from '../../lib/storeThemeCatalog';
 
-type SectionType = 'hero' | 'announcement' | 'shop_details' | 'catalog' | 'contact' | 'campus_details' | 'hours' | 'policies' | 'call_to_action' | 'custom';
-type SectionContent = Record<string, string | null> & { imagePath?: string | null; imageUrl?: string | null };
-type SectionStyle = { layout: 'default' | 'wide' | 'split' | 'card'; alignment: 'left' | 'center' | 'right'; spacing: 'compact' | 'normal' | 'spacious'; backgroundColor: string | null; surfaceColor: string | null; textColor: string | null; accentColor: string | null; borderColor: string | null };
-type LayoutSection = { id: string; type: SectionType; enabled: boolean; content: SectionContent; style: SectionStyle };
-type FooterLink = { id: string; type: 'social' | 'policy' | 'custom'; label: string; url: string };
-type StyledElement = { target: string; style: Partial<ElementAppearance>; content?: string | null };
-type Sticker = { id: string; emoji: string | null; imagePath?: string | null; imageUrl?: string | null; x: number; y: number; size: number; rotation: number };
-type LayoutConfig = { version: number; sections: LayoutSection[]; footer: { copyrightText: string; links: FooterLink[] }; elements: StyledElement[]; stickers: Sticker[] };
-type ThemeColorKey = 'accent_color' | 'background_color' | 'surface_color' | 'text_color' | 'muted_text_color' | 'border_color';
-type NumericAppearanceKey = 'x' | 'y' | 'zIndex' | 'fontSize' | 'width' | 'height' | 'minWidth' | 'maxWidth' | 'minHeight' | 'maxHeight' | 'fontWeight' | 'lineHeight' | 'letterSpacing' | 'wordSpacing' | 'borderRadius' | 'borderWidth' | 'paddingX' | 'paddingY' | 'marginX' | 'marginY' | 'gap' | 'rotation' | 'opacity';
-type SelectAppearanceKey = 'fontFamily' | 'textAlign' | 'textTransform' | 'textDecoration' | 'textShadow' | 'borderStyle' | 'boxShadow' | 'overflow' | 'objectFit' | 'display' | 'boxSizing' | 'flexDirection' | 'justifyContent' | 'alignItems' | 'verticalAlign' | 'whiteSpace' | 'wordBreak' | 'textOverflow' | 'filter';
-type Inspector = 'element' | 'section' | 'shop' | 'footer';
-type DesignData = { tagline: string; bio: string; accent_color: string; background_color: string; surface_color: string; text_color: string; muted_text_color: string; border_color: string; banner_style: string; layout_style: string; announcement_banner: string; logo: File | null; cover_image: File | null; landing_card_image: File | null; layout_config: string; section_images: Record<string, File>; sticker_images: Record<string, File> };
-type EditorSnapshot = { layout: LayoutConfig; data: DesignData; previews: Record<string, string> };
-type HistoryEntry = { snapshot: EditorSnapshot; signature: string };
-type EditorHistory = { past: HistoryEntry[]; future: HistoryEntry[]; present: HistoryEntry | null; lastEditAt: number };
-
-type Props = {
+interface DesignProps {
   activeStore: ActiveAdminStore;
   stores: AdminStore[];
+  builderVersion?: number;
+  pages?: BuilderPagePayload[];
+  activePage: BuilderPagePayload;
+  draftTheme: BuilderThemeConfig;
+  hasUnpublishedChanges?: boolean;
+  draftSavedAt?: string | null;
+  publishedAt?: string | null;
+  revisions?: BuilderRevisionItem[];
+  mediaAssets?: BuilderMediaAsset[];
+  mediaQuota?: BuilderMediaQuota;
+  mediaFolders?: Record<string, string>;
+  colorPresets?: StarterColorPreset[];
+  googleFonts?: CuratedGoogleFont[];
+  fontPairings?: FontPairing[];
   bannerStyles: Record<string, string>;
   layoutStyles: Record<string, string>;
-  layout: LayoutConfig;
-  socialProfiles: FooterLink[];
-  sampleProducts: { name: string; price: number; imageUrl: string | null }[];
-  design: { tagline: string | null; bio: string | null; accentColor: string; backgroundColor: string; surfaceColor: string; textColor: string; mutedTextColor: string; borderColor: string; bannerStyle: string; layoutStyle: string; announcementBanner: string | null; logoUrl: string | null; coverImageUrl: string | null; landingCardImageUrl: string | null };
-};
+  socialProfiles: BuilderFooterLink[];
+  subcategories?: string[];
+}
 
-const sectionCatalog: { type: SectionType; label: string; description: string }[] = [
-  { type: 'hero', label: 'Shop introduction', description: 'Banner, identity and action buttons' },
-  { type: 'announcement', label: 'Announcement', description: 'A notice, offer or availability update' },
-  { type: 'shop_details', label: 'Shop details', description: 'Status, pickup, delivery and collection time' },
-  { type: 'catalog', label: 'Product catalog', description: 'Live products, search and cart actions' },
-  { type: 'contact', label: 'Contact seller', description: 'Buyer contact channels' },
-  { type: 'campus_details', label: 'Campus details', description: 'Location and fulfillment information' },
-  { type: 'hours', label: 'Opening hours', description: 'Availability by day' },
-  { type: 'policies', label: 'Order policies', description: 'Returns and buyer instructions' },
-  { type: 'call_to_action', label: 'Closing call to action', description: 'A final marketplace link' },
-  { type: 'custom', label: 'Custom content', description: 'Text, image and optional button' },
-];
-const elementCatalog: { type: 'heading' | 'text' | 'button' | 'image' | 'callout' | 'divider' | 'spacer'; label: string; description: string }[] = [
-  { type: 'heading', label: 'Heading', description: 'Add a heading to your shop' },
-  { type: 'text', label: 'Text', description: 'Add a paragraph of text' },
-  { type: 'button', label: 'Button', description: 'Add a link button' },
-  { type: 'image', label: 'Image', description: 'Add an image to your shop' },
-  { type: 'callout', label: 'Callout', description: 'Add a highlighted message and button' },
-  { type: 'divider', label: 'Divider', description: 'Separate content with a line' },
-  { type: 'spacer', label: 'Spacer', description: 'Add vertical breathing room' },
-];
-const sectionTitles = Object.fromEntries(sectionCatalog.map((item) => [item.type, item.label])) as Record<SectionType, string>;
-const sectionDisplayLabel = (section: LayoutSection) => section.content.heading || (
-  section.id.startsWith('element-text-') ? 'Text element'
-    : section.id.startsWith('element-button-') ? 'Button element'
-      : section.id.startsWith('element-image-') ? 'Image element'
-        : section.id.startsWith('element-callout-') ? 'Callout element'
-          : section.id.startsWith('element-divider-') ? 'Divider element'
-            : section.id.startsWith('element-spacer-') ? 'Spacer element'
-        : sectionTitles[section.type]
-);
-const addedElementTarget = (sectionId: string) => {
-  let hash = 2166136261;
-  for (const character of `custom-element-${sectionId}`) {
-    hash ^= character.charCodeAt(0);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `dom-${(hash >>> 0).toString(36)}`;
-};
-const stickerOptions = ['✨', '🎓', '🛍️', '⭐', '💚', '🍔', '📦', '☕', '📚', '🎉', '🧸', '🛒'];
-const elementLabels: Record<string, string> = {
-  'header:brand': 'Shop header', 'hero:eyebrow': 'Hero label', 'hero:heading': 'Shop heading', 'hero:description': 'Shop description', 'hero:tagline': 'Shop tagline', 'hero:bio': 'About the shop', 'hero:logo': 'Shop logo',
-  'hero:primary-button': 'Browse button', 'hero:secondary-button': 'Contact button', 'announcement:text': 'Announcement', 'shop-details:card': 'Shop details card',
-  'catalog:eyebrow': 'Catalog label', 'catalog:heading': 'Catalog heading', 'catalog:description': 'Catalog description', 'catalog:product-card': 'Product card',
-  'catalog:product-image': 'Product image', 'catalog:product-category': 'Product category', 'catalog:product-description': 'Product description', 'catalog:product-button': 'Product button',
-  'catalog:product-name': 'Product name', 'catalog:product-price': 'Product price', 'contact:eyebrow': 'Contact label', 'contact:heading': 'Contact heading',
-  'contact:description': 'Contact description', 'campus-details:eyebrow': 'Campus label', 'campus-details:heading': 'Campus heading', 'hours:eyebrow': 'Hours label',
-  'hours:heading': 'Hours heading', 'policies:eyebrow': 'Policies label', 'policies:heading': 'Policies heading', 'call-to-action:eyebrow': 'Closing label',
-  'call-to-action:heading': 'Closing heading', 'call-to-action:description': 'Closing description', 'call-to-action:button': 'Closing button',
-  'custom:eyebrow': 'Custom label', 'custom:heading': 'Custom heading', 'custom:description': 'Custom text', 'custom:image': 'Custom image',
-  'custom:button': 'Custom button', 'footer:brand': 'Footer brand', 'footer:links': 'Footer links', 'footer:copyright': 'Copyright line',
-};
-const numericAppearanceFields: { key: NumericAppearanceKey; label: string; min: number; max: number; step?: number; help: string }[] = [
-  { key: 'width', label: 'Width (px)', min: 1, max: 2000, help: 'Sets a fixed width for this element in pixels. Leave blank to keep the theme default.' },
-  { key: 'height', label: 'Height (px)', min: 1, max: 2000, help: 'Sets a fixed height for this element in pixels. Leave blank to keep the theme default.' },
-  { key: 'minWidth', label: 'Minimum width (px)', min: 1, max: 2000, help: 'Prevents this element from shrinking narrower than this width in pixels.' },
-  { key: 'maxWidth', label: 'Maximum width (px)', min: 1, max: 2000, help: 'Prevents this element from growing wider than this width in pixels.' },
-  { key: 'minHeight', label: 'Minimum height (px)', min: 1, max: 2000, help: 'Sets the shortest height this element can have in pixels.' },
-  { key: 'maxHeight', label: 'Maximum height (px)', min: 1, max: 2000, help: 'Caps how tall this element can grow in pixels.' },
-  { key: 'fontSize', label: 'Font size (px)', min: 8, max: 160, help: 'Controls how large the text appears in pixels.' },
-  { key: 'fontWeight', label: 'Font weight', min: 300, max: 900, step: 100, help: 'Adjusts text thickness from light (300) to extra-bold (900).' },
-  { key: 'lineHeight', label: 'Line height', min: 0.8, max: 3.5, step: 0.1, help: 'Sets vertical space between lines of text. For example, 1.5 means 150% of the font size.' },
-  { key: 'letterSpacing', label: 'Letter spacing (px)', min: -5, max: 30, step: 0.5, help: 'Adjusts horizontal space between individual letters. Negative values tighten spacing.' },
-  { key: 'wordSpacing', label: 'Word spacing (px)', min: -5, max: 50, step: 0.5, help: 'Adjusts horizontal space between words in a line of text.' },
-  { key: 'borderRadius', label: 'Corner radius (px)', min: 0, max: 120, help: 'Rounds the corners of this element. Higher values create pill or circular shapes.' },
-  { key: 'borderWidth', label: 'Border width (px)', min: 0, max: 20, help: 'Sets border thickness in pixels. Pair with a Border style other than None to make it visible.' },
-  { key: 'paddingX', label: 'Horizontal padding (px)', min: 0, max: 160, help: 'Adds inner breathing room between the content and the left/right edges.' },
-  { key: 'paddingY', label: 'Vertical padding (px)', min: 0, max: 160, help: 'Adds inner breathing room between the content and the top/bottom edges.' },
-  { key: 'marginX', label: 'Horizontal margin (px)', min: 0, max: 160, help: 'Adds outer spacing to the left and right sides outside the element border.' },
-  { key: 'marginY', label: 'Vertical margin (px)', min: 0, max: 160, help: 'Adds outer spacing above and below the element outside its border.' },
-  { key: 'gap', label: 'Child gap (px)', min: 0, max: 120, help: 'Sets even spacing between child items inside a Flex or Grid container.' },
-  { key: 'rotation', label: 'Rotation (degrees)', min: -180, max: 180, help: 'Tilts the element clockwise (positive) or counter-clockwise (negative) in degrees.' },
-];
-const appearanceChoices: { key: SelectAppearanceKey; label: string; options: [string, string][]; help: string }[] = [
-  { key: 'fontFamily', label: 'Font family', options: [['', 'Theme font'], ['Inter, sans-serif', 'Inter'], ['Arial, sans-serif', 'Arial'], ['Georgia, serif', 'Georgia'], ['system-ui, sans-serif', 'System']], help: 'Chooses the typeface for text inside this element, or inherits your theme font.' },
-  { key: 'textAlign', label: 'Text alignment', options: [['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['justify', 'Justified']], help: 'Aligns lines of text to the left, center, right, or stretched across both edges.' },
-  { key: 'textTransform', label: 'Text case', options: [['none', 'Original'], ['uppercase', 'Uppercase'], ['lowercase', 'Lowercase'], ['capitalize', 'Capitalize']], help: 'Changes letter casing automatically without rewriting the underlying text.' },
-  { key: 'textDecoration', label: 'Text decoration', options: [['none', 'None'], ['underline', 'Underline'], ['line-through', 'Strike through']], help: 'Adds an underline or strikethrough line across the text.' },
-  { key: 'textShadow', label: 'Text shadow', options: [['none', 'None'], ['soft', 'Soft'], ['strong', 'Strong']], help: 'Adds a subtle or strong drop shadow behind text to improve contrast on images.' },
-  { key: 'borderStyle', label: 'Border style', options: [['none', 'None'], ['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted'], ['double', 'Double']], help: 'Selects the line pattern drawn around the border (Solid, Dashed, Dotted, or Double).' },
-  { key: 'boxShadow', label: 'Box shadow', options: [['none', 'None'], ['soft', 'Soft'], ['medium', 'Medium'], ['strong', 'Strong']], help: 'Adds depth beneath the element using a soft, medium, or strong drop shadow.' },
-  { key: 'overflow', label: 'Overflow', options: [['visible', 'Visible'], ['hidden', 'Hidden'], ['auto', 'Auto scroll'], ['scroll', 'Scroll']], help: 'Controls what happens when content is larger than the element box: spill out, clip, or scroll.' },
-  { key: 'objectFit', label: 'Image fit', options: [['cover', 'Cover'], ['contain', 'Contain'], ['fill', 'Fill'], ['none', 'Original size']], help: 'Controls how an image fills fixed dimensions. Cover fills and crops; Contain fits the whole image.' },
-  { key: 'display', label: 'Display', options: [['block', 'Block'], ['inline-block', 'Inline block'], ['flex', 'Flex'], ['grid', 'Grid']], help: 'Sets the layout mode: Block stacks vertically, Inline block sits inline, Flex and Grid arrange children.' },
-  { key: 'boxSizing', label: 'Box sizing', options: [['border-box', 'Border box'], ['content-box', 'Content box']], help: 'Border box keeps padding and borders inside width/height; Content box adds them outside.' },
-  { key: 'flexDirection', label: 'Flex direction', options: [['row', 'Row'], ['column', 'Column'], ['row-reverse', 'Row reverse'], ['column-reverse', 'Column reverse']], help: 'Sets whether children inside a Flex container line up horizontally (row) or vertically (column).' },
-  { key: 'justifyContent', label: 'Justify content', options: [['flex-start', 'Start'], ['center', 'Center'], ['flex-end', 'End'], ['space-between', 'Space between'], ['space-around', 'Space around'], ['space-evenly', 'Space evenly']], help: 'Distributes child items along the main axis of a Flex or Grid container.' },
-  { key: 'alignItems', label: 'Align items', options: [['stretch', 'Stretch'], ['flex-start', 'Start'], ['center', 'Center'], ['flex-end', 'End'], ['baseline', 'Baseline']], help: 'Aligns child items along the cross axis (perpendicular to direction) inside Flex or Grid.' },
-  { key: 'verticalAlign', label: 'Vertical alignment', options: [['baseline', 'Baseline'], ['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']], help: 'Aligns inline elements vertically relative to surrounding text.' },
-  { key: 'whiteSpace', label: 'White space', options: [['normal', 'Normal'], ['nowrap', 'No wrap'], ['pre-wrap', 'Preserve and wrap'], ['pre', 'Preserve']], help: 'Controls line wrapping and whether extra spaces or line breaks are preserved.' },
-  { key: 'wordBreak', label: 'Word breaking', options: [['normal', 'Normal'], ['break-word', 'Break long words'], ['keep-all', 'Keep words together']], help: 'Controls whether very long words can split onto a new line to avoid overflow.' },
-  { key: 'textOverflow', label: 'Text overflow', options: [['clip', 'Clip'], ['ellipsis', 'Ellipsis']], help: 'Controls whether overflowing single-line text is cut off or ends with “…” (Ellipsis).' },
-  { key: 'filter', label: 'Visual filter', options: [['none', 'None'], ['bright', 'Bright'], ['muted', 'Muted'], ['grayscale', 'Grayscale']], help: 'Applies a visual effect to this element (brighter, muted colors, or black and white).' },
-];
-const sectionStyleHelp: Record<'layout' | 'alignment' | 'spacing' | 'backgroundColor' | 'surfaceColor' | 'textColor' | 'accentColor' | 'borderColor', string> = {
-  layout: 'Chooses the section framing: Standard width, Wide, Split two-column (custom sections), or Framed card.',
-  alignment: 'Aligns headings, text, and inline elements inside this section left, center, or right.',
-  spacing: 'Controls the vertical breathing room above and below this section (Compact, Standard, or Spacious).',
-  backgroundColor: 'Fills the background across the full section band, overriding the page background.',
-  surfaceColor: 'Sets the fill color of cards and inner panels inside this section.',
-  textColor: 'Overrides the default text color for content inside this section.',
-  accentColor: 'Overrides the highlight color used for buttons, badges, and active accents in this section.',
-  borderColor: 'Sets the color of borders and divider lines inside this section.',
-};
-const shopStyleHelp: Record<'banner_style' | 'layout_style' | ThemeColorKey, string> = {
-  banner_style: 'Chooses the visual layout and header presentation for your shop banner.',
-  layout_style: 'Chooses how product cards are arranged and framed across your catalog grid.',
-  accent_color: 'Primary highlight color for buttons, links, active chips, and badges across your shop.',
-  background_color: 'Default background color behind the entire storefront page.',
-  surface_color: 'Default fill color for product cards, info panels, and elevated boxes.',
-  text_color: 'Primary color used for headings, product titles, and body copy.',
-  muted_text_color: 'Softer color used for captions, secondary labels, and helper notes.',
-  border_color: 'Default color for card outlines, form inputs, and section dividers.',
-};
-const sampleContentDefaults: Record<string, string> = {
-  'catalog:sample-name-1': 'Sample campus essential', 'catalog:sample-name-2': 'Everyday favourite', 'catalog:sample-name-3': 'Made for campus',
-  'catalog:sample-description-1': 'A preview product. Add real products to replace this card.', 'catalog:sample-description-2': 'Use these cards to preview the way your catalog can look.', 'catalog:sample-description-3': 'Customize the card, image, text and price styling in the editor.',
-  'catalog:sample-price-1': '₦4,500', 'catalog:sample-price-2': '₦7,200', 'catalog:sample-price-3': '₦3,000',
-  'catalog:sample-category-1': 'Products', 'catalog:sample-category-2': 'Products', 'catalog:sample-category-3': 'Products',
-  'catalog:sample-button-1': 'Add to cart', 'catalog:sample-button-2': 'Add to cart', 'catalog:sample-button-3': 'Add to cart',
-};
-const fieldsBySection: Record<SectionType, { key: string; label: string; multiline?: boolean; placeholder?: string }[]> = {
-  hero: [{ key: 'eyebrow', label: 'Banner label' }, { key: 'heading', label: 'Shop heading' }, { key: 'primaryButtonLabel', label: 'Browse button label' }, { key: 'secondaryButtonLabel', label: 'Contact button label' }],
-  announcement: [{ key: 'text', label: 'Announcement', multiline: true }],
-  shop_details: [{ key: 'heading', label: 'Optional heading' }],
-  catalog: [{ key: 'eyebrow', label: 'Small label' }, { key: 'heading', label: 'Section heading' }, { key: 'description', label: 'Description', multiline: true }],
-  contact: [{ key: 'eyebrow', label: 'Small label' }, { key: 'heading', label: 'Section heading' }, { key: 'description', label: 'Description', multiline: true }],
-  campus_details: [{ key: 'eyebrow', label: 'Small label' }, { key: 'heading', label: 'Section heading' }],
-  hours: [{ key: 'eyebrow', label: 'Small label' }, { key: 'heading', label: 'Section heading' }],
-  policies: [{ key: 'eyebrow', label: 'Small label' }, { key: 'heading', label: 'Section heading' }],
-  call_to_action: [{ key: 'eyebrow', label: 'Small label' }, { key: 'heading', label: 'Section heading' }, { key: 'description', label: 'Description', multiline: true }, { key: 'buttonLabel', label: 'Button label' }, { key: 'buttonUrl', label: 'Button URL' }],
-  custom: [{ key: 'eyebrow', label: 'Small label' }, { key: 'heading', label: 'Heading' }, { key: 'description', label: 'Formatted text', multiline: true, placeholder: 'Write paragraphs separated by a blank line.' }, { key: 'buttonLabel', label: 'Optional button label' }, { key: 'buttonUrl', label: 'Button URL', placeholder: 'https://example.com or /page' }],
-};
-const blankSectionStyle = (): SectionStyle => ({ layout: 'default', alignment: 'left', spacing: 'normal', backgroundColor: null, surfaceColor: null, textColor: null, accentColor: null, borderColor: null });
-const blankElementStyle = (): ElementAppearance => ({
-  color: null, backgroundColor: null, borderColor: null, fontSize: null, borderRadius: null, paddingX: null, paddingY: null, opacity: null,
-  position: 'flow', x: null, y: null, zIndex: null, width: null, height: null, minWidth: null, maxWidth: null, minHeight: null, maxHeight: null,
-  fontFamily: null, fontWeight: null, lineHeight: null, letterSpacing: null, wordSpacing: null, textAlign: null, textTransform: null, textDecoration: null, textShadow: null,
-  borderWidth: null, borderStyle: null, boxShadow: null, marginX: null, marginY: null, gap: null, rotation: null, overflow: null, objectFit: null, display: null, boxSizing: null,
-  flexDirection: null, justifyContent: null, alignItems: null, verticalAlign: null, whiteSpace: null, wordBreak: null, textOverflow: null, filter: null,
-});
-const newSection = (type: SectionType, id: string = type): LayoutSection => ({ id, type, enabled: true, content: {}, style: blankSectionStyle() });
-const safeLink = (value: string) => value.startsWith('https://') || (value.startsWith('/') && !value.startsWith('//'));
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+interface BuilderSnapshot {
+  tree: BuilderPageTree;
+  theme: BuilderThemeConfig;
+}
 
-export default function Design({ activeStore, bannerStyles, layoutStyles, layout: initialLayout, socialProfiles, design }: Props) {
-  const savedLayout: LayoutConfig = { ...initialLayout, elements: initialLayout.elements ?? [], stickers: initialLayout.stickers ?? [] };
-  const [layout, setLayout] = useState(savedLayout);
-  const [selectedId, setSelectedId] = useState(savedLayout.sections[0]?.id ?? 'hero');
-  const [selectedElement, setSelectedElement] = useState<string | null>(null);
+interface HistoryEntry {
+  snapshot: BuilderSnapshot;
+  signature: string;
+}
+
+const STICKER_EMOJIS = ['✨', '🎓', '🛍️', '⭐', '💚', '🍔', '📦', '☕', '📚', '🎉', '🧸', '🛒'];
+
+function readCsrfToken(): string {
+  if (typeof document === 'undefined') return '';
+  return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+}
+
+function stripTransientUrlsFromTree(tree: BuilderPageTree): BuilderPageTree {
+  const cleanNode = (node: BuilderNode): BuilderNode => {
+    const nextProps = { ...node.props };
+    delete nextProps.imageUrl;
+    delete nextProps.beforeImageUrl;
+    delete nextProps.afterImageUrl;
+    if (Array.isArray(nextProps.slides)) {
+      nextProps.slides = nextProps.slides.map((s: Record<string, unknown>) => {
+        const copy = { ...s };
+        delete copy.imageUrl;
+        return copy;
+      });
+    }
+    if (Array.isArray(nextProps.images)) {
+      nextProps.images = nextProps.images.map((img: Record<string, unknown>) => {
+        const copy = { ...img };
+        delete copy.imageUrl;
+        return copy;
+      });
+    }
+    if (Array.isArray(nextProps.tiles)) {
+      nextProps.tiles = nextProps.tiles.map((t: Record<string, unknown>) => {
+        const copy = { ...t };
+        delete copy.imageUrl;
+        return copy;
+      });
+    }
+
+    const nextStyle = { ...node.style, base: { ...(node.style?.base ?? {}) } };
+    delete nextStyle.base.backgroundImageUrl;
+    if (nextStyle.tablet) {
+      nextStyle.tablet = { ...nextStyle.tablet };
+      delete nextStyle.tablet.backgroundImageUrl;
+    }
+    if (nextStyle.mobile) {
+      nextStyle.mobile = { ...nextStyle.mobile };
+      delete nextStyle.mobile.backgroundImageUrl;
+    }
+
+    return {
+      ...node,
+      props: nextProps,
+      style: nextStyle,
+      children: node.children ? node.children.map(cleanNode) : undefined,
+    };
+  };
+
+  return {
+    version: 2,
+    nodes: tree.nodes.map(cleanNode),
+    stickers: (tree.stickers ?? []).map(({ imageUrl: _url, ...st }) => st),
+  };
+}
+
+export default function Design({
+  activeStore,
+  pages: initialPages = [],
+  activePage,
+  draftTheme: initialTheme,
+  hasUnpublishedChanges: initialUnpublished = false,
+  revisions: initialRevisions = [],
+  mediaAssets: initialMediaAssets = [],
+  mediaQuota: initialQuota = { maxAssets: 50, maxBytes: 52428800, usedAssets: 0, usedBytes: 0 },
+  mediaFolders = { general: 'General', banners: 'Banners & Covers', gallery: 'Gallery & Lookbook', stickers: 'Stickers & Badges', logos: 'Brand & Logos' },
+  colorPresets = [],
+  googleFonts = [],
+  fontPairings = [],
+  bannerStyles,
+  layoutStyles,
+  socialProfiles,
+  subcategories = [],
+}: DesignProps) {
+  const initialTree: BuilderPageTree = activePage?.draftTree ?? activePage?.publishedTree ?? {
+    version: 2,
+    nodes: [],
+    stickers: [],
+  };
+
+  const [pages, setPages] = useState<BuilderPagePayload[]>(() =>
+    initialPages.length > 0 ? initialPages : [activePage],
+  );
+  const [currentPage, setCurrentPage] = useState<BuilderPagePayload>(activePage);
+  const [tree, setTree] = useState<BuilderPageTree>(initialTree);
+  const [theme, setTheme] = useState<BuilderThemeConfig>(initialTheme);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(initialTree.nodes[0]?.id ?? null);
+  const [selectedPartKey, setSelectedPartKey] = useState<string | null>(null);
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
-  const [inspector, setInspector] = useState<Inspector>('section');
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
-  const [sectionMenuOpen, setSectionMenuOpen] = useState(false);
-  const [elementMenuOpen, setElementMenuOpen] = useState(false);
-  const [advancedPropertiesOpen, setAdvancedPropertiesOpen] = useState(false);
-  const [stickerMenuOpen, setStickerMenuOpen] = useState(false);
-  const [previews, setPreviews] = useState<Record<string, string>>({});
-  const [compactStructureOpen, setCompactStructureOpen] = useState(false);
-  const [compactPropertiesOpen, setCompactPropertiesOpen] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('block');
+  const [themePanelTab, setThemePanelTab] = useState<InspectorTab>('theme');
+  const [device, setDevice] = useState<BuilderBreakpoint>('desktop');
+  const [zoom, setZoom] = useState<100 | 85 | 75>(100);
+
+  // Studio Left Rail flow: Templates -> Theme (+ Layers utility); Add lives in the header
+  const [activeRailPanel, setActiveRailPanel] = useState<'templates' | 'theme' | 'layers' | null>(() =>
+    typeof window !== 'undefined' && window.innerWidth <= 1024 ? null : 'templates',
+  );
+  const [inspectorOverlayOpen, setInspectorOverlayOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1024px)').matches : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsCompactViewport(e.matches);
+    setIsCompactViewport(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const [pageManagerOpen, setPageManagerOpen] = useState(false);
+  const [insertTargetParentId, setInsertTargetParentId] = useState<string | null>(null);
+  const [stickerPopoverOpen, setStickerPopoverOpen] = useState(false);
+  const [mediaModalState, setMediaModalState] = useState<{
+    open: boolean;
+    title?: string;
+    folder?: string;
+    onSelect?: (asset: BuilderMediaAsset) => void;
+  }>({ open: false });
+  const [revisionsOpen, setRevisionsOpen] = useState(false);
+
+  const [mediaAssets, setMediaAssets] = useState<BuilderMediaAsset[]>(initialMediaAssets);
+  const [mediaQuota, setMediaQuota] = useState<BuilderMediaQuota>(initialQuota);
+  const [revisions, setRevisions] = useState<BuilderRevisionItem[]>(initialRevisions);
+  const [copiedStyle, setCopiedStyle] = useState<BlockStyleLayer | null>(null);
+
+  const [saveState, setSaveState] = useState<DraftSaveState>('idle');
+  const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState<boolean>(initialUnpublished);
+  const [publishing, setPublishing] = useState(false);
+  const [applyingTemplateKey, setApplyingTemplateKey] = useState<string | null>(null);
+  const [startingBlank, setStartingBlank] = useState(false);
+  const [revisionBusy, setRevisionBusy] = useState(false);
+  const [toast, setToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+
   const previewFrameRef = useRef<HTMLIFrameElement | null>(null);
-  const elementMenuRef = useRef<HTMLDivElement | null>(null);
-  const stickerMenuRef = useRef<HTMLDivElement | null>(null);
-  const sectionMenuRef = useRef<HTMLDivElement | null>(null);
-  const sectionsTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const propertiesTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const wasCompactStructureOpenRef = useRef(false);
-  const wasCompactPropertiesOpenRef = useRef(false);
-  const form = useForm<DesignData>({
-    tagline: design.tagline ?? '', bio: design.bio ?? '', accent_color: design.accentColor, background_color: design.backgroundColor,
-    surface_color: design.surfaceColor, text_color: design.textColor, muted_text_color: design.mutedTextColor, border_color: design.borderColor,
-    banner_style: design.bannerStyle, layout_style: design.layoutStyle, announcement_banner: design.announcementBanner ?? '',
-    logo: null, cover_image: null, landing_card_image: null, layout_config: JSON.stringify(savedLayout), section_images: {}, sticker_images: {},
-  });
+  const autoSaveTimerRef = useRef<number | null>(null);
+  const historyTimerRef = useRef<number | null>(null);
+  const skipNextAutoSaveRef = useRef(true);
+  const skipNextIframeSyncRef = useRef(false);
+  const latestStateRef = useRef<{ tree: BuilderPageTree; theme: BuilderThemeConfig }>({ tree, theme });
+  latestStateRef.current = { tree, theme };
+
   const [historyAvailability, setHistoryAvailability] = useState({ canUndo: false, canRedo: false });
-  const historyRef = useRef<EditorHistory>({ past: [], future: [], present: null, lastEditAt: 0 });
-  const previewUrlsRef = useRef(new Set<string>());
-  const selected = layout.sections.find((section) => section.id === selectedId) ?? layout.sections[0];
-  const selectedSticker = layout.stickers.find((sticker) => sticker.id === selectedStickerId);
-  const selectedElementAppearance = { ...blankElementStyle(), ...layout.elements.find((element) => element.target === selectedElement)?.style };
-  const selectedElementContent = selectedElement ? layout.elements.find((element) => element.target === selectedElement)?.content ?? sampleContentDefaults[selectedElement] ?? '' : '';
-  const selectedElementContentEditable = selectedElement ? /^catalog:sample-(?:name|description|price|category|button)-[1-3]$/.test(selectedElement) : false;
-  const formErrors = form.errors as Record<string, string | undefined>;
-  const formErrorList = Object.entries(formErrors).filter(([, message]) => Boolean(message));
-  const createPreviewUrl = (file: File) => {
-    const url = URL.createObjectURL(file);
-    previewUrlsRef.current.add(url);
-    return url;
-  };
-  const fileSignature = (file: File | null | undefined) => file ? `${file.name}:${file.size}:${file.lastModified}` : null;
-  const snapshotSignature = (snapshot: EditorSnapshot) => JSON.stringify({
-    layout: snapshot.layout,
-    data: {
-      ...snapshot.data,
-      logo: fileSignature(snapshot.data.logo),
-      cover_image: fileSignature(snapshot.data.cover_image),
-      landing_card_image: fileSignature(snapshot.data.landing_card_image),
-      section_images: Object.fromEntries(Object.entries(snapshot.data.section_images).map(([key, file]) => [key, fileSignature(file)])),
-      sticker_images: Object.fromEntries(Object.entries(snapshot.data.sticker_images).map(([key, file]) => [key, fileSignature(file)])),
-    },
-    previews: snapshot.previews,
-  });
-  const captureSnapshot = (): EditorSnapshot => ({
-    layout: JSON.parse(JSON.stringify(layout)) as LayoutConfig,
-    data: { ...form.data, section_images: { ...form.data.section_images }, sticker_images: { ...form.data.sticker_images } },
-    previews: { ...previews },
-  });
-  const restoreSnapshot = (snapshot: EditorSnapshot) => {
-    setLayout(snapshot.layout);
-    form.setData(snapshot.data);
-    setPreviews(snapshot.previews);
-  };
-  const undo = () => {
+  const historyRef = useRef<{
+    past: HistoryEntry[];
+    future: HistoryEntry[];
+    present: HistoryEntry | null;
+    lastEditAt: number;
+  }>({ past: [], future: [], present: null, lastEditAt: 0 });
+
+  const showToast = useCallback((kind: 'success' | 'error', message: string) => {
+    setToast({ kind, message });
+    window.setTimeout(() => {
+      setToast((curr) => (curr?.message === message ? null : curr));
+    }, 3800);
+  }, []);
+
+  // Debounced Undo / Redo history tracking (avoids blocking main thread on rapid pixel nudges)
+  useEffect(() => {
+    const recordSnapshot = () => {
+      const snapshot: BuilderSnapshot = {
+        tree: JSON.parse(JSON.stringify(tree)) as BuilderPageTree,
+        theme: JSON.parse(JSON.stringify(theme)) as BuilderThemeConfig,
+      };
+      const signature = JSON.stringify(snapshot);
+      const history = historyRef.current;
+
+      if (!history.present) {
+        historyRef.current = { ...history, present: { snapshot, signature } };
+        setHistoryAvailability({ canUndo: false, canRedo: false });
+        return;
+      }
+      if (history.present.signature === signature) return;
+
+      const now = Date.now();
+      const past = now - history.lastEditAt > 600
+        ? [...history.past, history.present].slice(-80)
+        : history.past;
+
+      historyRef.current = {
+        past,
+        future: [],
+        present: { snapshot, signature },
+        lastEditAt: now,
+      };
+      setHistoryAvailability({ canUndo: past.length > 0, canRedo: false });
+    };
+
+    if (!historyRef.current.present) {
+      recordSnapshot();
+      return;
+    }
+
+    if (historyTimerRef.current) window.clearTimeout(historyTimerRef.current);
+    historyTimerRef.current = window.setTimeout(recordSnapshot, 320);
+    return () => {
+      if (historyTimerRef.current) window.clearTimeout(historyTimerRef.current);
+    };
+  }, [tree, theme]);
+
+  const undo = useCallback(() => {
     const history = historyRef.current;
     const previous = history.past[history.past.length - 1];
     if (!previous || !history.present) return;
     historyRef.current = {
-      past: history.past.slice(0, -1), future: [history.present, ...history.future], present: previous, lastEditAt: 0,
+      past: history.past.slice(0, -1),
+      future: [history.present, ...history.future],
+      present: previous,
+      lastEditAt: 0,
     };
-    restoreSnapshot(previous.snapshot);
+    setTree(previous.snapshot.tree);
+    setTheme(previous.snapshot.theme);
     setHistoryAvailability({ canUndo: history.past.length > 1, canRedo: true });
-  };
-  const redo = () => {
+  }, []);
+
+  const redo = useCallback(() => {
     const history = historyRef.current;
     const next = history.future[0];
     if (!next || !history.present) return;
     const past = [...history.past, history.present].slice(-80);
-    historyRef.current = { past, future: history.future.slice(1), present: next, lastEditAt: 0 };
-    restoreSnapshot(next.snapshot);
+    historyRef.current = {
+      past,
+      future: history.future.slice(1),
+      present: next,
+      lastEditAt: 0,
+    };
+    setTree(next.snapshot.tree);
+    setTheme(next.snapshot.theme);
     setHistoryAvailability({ canUndo: true, canRedo: history.future.length > 1 });
-  };
-  const setLayoutConfig = (next: LayoutConfig) => {
-    setLayout(next);
-    const persisted = {
-      ...next,
-      sections: next.sections.map(({ content, ...section }) => {
-        const { imageUrl: _imageUrl, ...savedContent } = content;
-        return { ...section, content: savedContent };
-      }),
-      elements: next.elements.map((element) => ({
-        target: element.target,
-        ...(element.content !== undefined ? { content: element.content } : {}),
-        style: Object.fromEntries(Object.entries(element.style).filter(([key, value]) => value !== null && value !== undefined && !(key === 'position' && value === 'flow'))),
-      })),
-      stickers: next.stickers.map(({ imageUrl: _imageUrl, ...sticker }) => sticker),
-    };
-    form.setData('layout_config', JSON.stringify(persisted));
-  };
-  const updateSection = (id: string, update: (section: LayoutSection) => LayoutSection) => setLayoutConfig({ ...layout, sections: layout.sections.map((section) => section.id === id ? update(section) : section) });
-  const updateContent = (id: string, key: string, value: string) => updateSection(id, (section) => ({ ...section, content: { ...section.content, [key]: value } }));
-  const updateSectionStyle = (id: string, key: keyof SectionStyle, value: string | null) => updateSection(id, (section) => ({ ...section, style: { ...section.style, [key]: value } }));
-  const updateElementAppearance = (target: string, changes: Partial<ElementAppearance>) => {
-    const current = layout.elements.find((element) => element.target === target)?.style ?? blankElementStyle();
-    const style = { ...current, ...changes };
-    const elements = layout.elements.some((element) => element.target === target)
-      ? layout.elements.map((element) => element.target === target ? { ...element, style } : element)
-      : [...layout.elements, { target, style }];
-    setLayoutConfig({ ...layout, elements });
-  };
-  const updateElementContent = (target: string, content: string) => {
-    const current = layout.elements.find((element) => element.target === target);
-    const nextElement: StyledElement = { target, style: current?.style ?? blankElementStyle(), content };
-    const elements = current
-      ? layout.elements.map((element) => element.target === target ? nextElement : element)
-      : [...layout.elements, nextElement];
-    setLayoutConfig({ ...layout, elements });
-  };
-  const updateElementStyle = (target: string, key: keyof ElementAppearance, value: string | number | null) => updateElementAppearance(target, { [key]: value } as Partial<ElementAppearance>);
-  const previewElementGeometry = (target: string) => {
-    const document = previewFrameRef.current?.contentDocument;
-    const root = document?.querySelector<HTMLElement>('.site-layout');
-    const element = [...(document?.querySelectorAll<HTMLElement>('[data-shop-editor-target]') ?? [])].find((item) => item.dataset.shopEditorTarget === target);
-    const rootRect = root?.getBoundingClientRect();
-    const elementRect = element?.getBoundingClientRect();
-    if (!element || !rootRect || !elementRect || !rootRect.width || !rootRect.height) return { x: 50, y: 50, width: 240, height: 56, boxSizing: 'border-box' };
-    return {
-      x: Math.round(Math.min(100, Math.max(0, (elementRect.left + elementRect.width / 2 - rootRect.left) / rootRect.width * 100)) * 100) / 100,
-      y: Math.round(Math.min(100, Math.max(0, (elementRect.top + elementRect.height / 2 - rootRect.top) / rootRect.height * 100)) * 100) / 100,
-      width: element.offsetWidth || Math.round(elementRect.width),
-      height: element.offsetHeight || Math.round(elementRect.height),
-      boxSizing: 'border-box',
-    };
-  };
-  const toggleElementFreePosition = (target: string, free: boolean) => {
-    const current = layout.elements.find((element) => element.target === target)?.style ?? blankElementStyle();
-    const geometry = previewElementGeometry(target);
-    updateElementAppearance(target, free
-      ? { position: 'free', ...geometry, zIndex: current.zIndex ?? 20 }
-      : { position: 'flow', x: null, y: null, zIndex: null });
-  };
-  const updateSticker = (id: string, changes: Partial<Sticker>) => setLayoutConfig({ ...layout, stickers: layout.stickers.map((sticker) => sticker.id === id ? { ...sticker, ...changes } : sticker) });
-  const addSection = (type: SectionType) => {
-    if (layout.sections.length >= 24) return;
-    if (type !== 'custom' && layout.sections.some((section) => section.type === type)) return;
-    const id = type === 'custom' ? `custom-${Math.random().toString(36).slice(2, 9)}` : type;
-    const section = newSection(type, id);
-    setLayoutConfig({ ...layout, sections: [...layout.sections, section] });
-    setSelectedId(id); setSelectedElement(null); setSelectedStickerId(null); setInspector('section'); setSectionMenuOpen(false); setElementMenuOpen(false); setCompactStructureOpen(false); setAdvancedPropertiesOpen(false);
-  };
-  const addElement = (type: (typeof elementCatalog)[number]['type']) => {
-    if (layout.sections.length >= 24) return;
-    const id = `element-${type}-${Math.random().toString(36).slice(2, 9)}`;
-    const content: SectionContent = type === 'heading'
-      ? { heading: 'New heading' }
-      : type === 'text'
-        ? { description: 'Add your text here.' }
-        : type === 'button'
-          ? { buttonLabel: 'Learn more', buttonUrl: '/explore' }
-          : type === 'callout'
-            ? { eyebrow: 'Featured', heading: 'Your message', description: 'Add more details here.', buttonLabel: 'Learn more', buttonUrl: '/explore' }
-          : {};
-    const section: LayoutSection = { ...newSection('custom', id), content };
-    setLayoutConfig({ ...layout, sections: [...layout.sections, section] });
-    setSelectedId(id);
-    setSelectedElement(addedElementTarget(id));
-    setSelectedStickerId(null);
-    setInspector('element');
-    setSectionMenuOpen(false);
-    setElementMenuOpen(false);
-    setCompactStructureOpen(false);
-    setAdvancedPropertiesOpen(false);
-    if (window.matchMedia('(max-width: 1220px)').matches) setCompactPropertiesOpen(true);
-  };
-  const removeSection = (id: string) => {
-    const section = layout.sections.find((item) => item.id === id);
-    if (!section || section.type === 'catalog') return;
-    const sections = layout.sections.filter((item) => item.id !== id);
-    setLayoutConfig({ ...layout, sections });
-    if (selectedId === id) { setSelectedId(sections.find((item) => item.type === 'catalog')?.id ?? sections[0]?.id ?? ''); setSelectedElement(null); }
-    if (form.data.section_images[id]) { const files = { ...form.data.section_images }; delete files[id]; form.setData('section_images', files); }
-  };
-  const moveSection = (id: string, offset: -1 | 1) => {
-    const index = layout.sections.findIndex((section) => section.id === id); const target = index + offset;
-    if (index < 0 || target < 0 || target >= layout.sections.length) return;
-    const sections = [...layout.sections]; [sections[index], sections[target]] = [sections[target], sections[index]];
-    setLayoutConfig({ ...layout, sections });
-  };
-  const addFooterLink = () => setLayoutConfig({ ...layout, footer: { ...layout.footer, links: [...layout.footer.links, { id: `link-${Math.random().toString(36).slice(2, 9)}`, type: 'custom', label: '', url: '' }] } });
-  const updateFooterLink = (id: string, key: keyof FooterLink, value: string) => setLayoutConfig({ ...layout, footer: { ...layout.footer, links: layout.footer.links.map((link) => link.id === id ? { ...link, [key]: value } : link) } });
-  const removeFooterLink = (id: string) => setLayoutConfig({ ...layout, footer: { ...layout.footer, links: layout.footer.links.filter((link) => link.id !== id) } });
-  const updateFilePreview = (key: 'logo' | 'cover_image' | 'landing_card_image', file?: File) => {
-    const preview = file ? createPreviewUrl(file) : '';
-    setPreviews((current) => ({ ...current, [key]: preview })); form.setData(key, file ?? null);
-  };
-  const updateSectionImage = (id: string, file?: File) => {
-    const preview = file ? createPreviewUrl(file) : '';
-    setPreviews((current) => ({ ...current, [id]: preview }));
-    const files = { ...form.data.section_images }; if (file) files[id] = file; else delete files[id]; form.setData('section_images', files);
-    if (!file) updateSection(id, (section) => ({ ...section, content: { ...section.content, imagePath: null, imageUrl: null } }));
-  };
-  const addSticker = (emoji: string) => {
-    const sticker: Sticker = { id: `sticker-${Math.random().toString(36).slice(2, 10)}`, emoji, imagePath: null, x: 52, y: 28, size: 70, rotation: -8 };
-    setLayoutConfig({ ...layout, stickers: [...layout.stickers, sticker] });
-    setSelectedStickerId(sticker.id); setSelectedElement(null); setInspector('element'); setStickerMenuOpen(false);
-  };
-  const addCustomSticker = (file: File) => {
-    const id = `custom-sticker-${Math.random().toString(36).slice(2, 9)}`;
-    const previewKey = `sticker-image:${id}`;
-    const sticker: Sticker = { id, emoji: null, imagePath: null, x: 52, y: 28, size: 100, rotation: 0 };
-    const preview = createPreviewUrl(file);
-    setPreviews((current) => ({ ...current, [previewKey]: preview }));
-    form.setData('sticker_images', { ...form.data.sticker_images, [id]: file });
-    setLayoutConfig({ ...layout, stickers: [...layout.stickers, sticker] });
-    setSelectedStickerId(id); setSelectedElement(null); setInspector('element'); setStickerMenuOpen(false);
-  };
-  const removeSticker = (id: string) => {
-    const files = { ...form.data.sticker_images }; delete files[id]; form.setData('sticker_images', files);
-    setLayoutConfig({ ...layout, stickers: layout.stickers.filter((sticker) => sticker.id !== id) }); setSelectedStickerId(null);
-  };
-  const elementContentBinding = (target: string): { sectionId?: string; key: string; designField?: 'tagline' | 'bio' } | null => {
-    const addedSection = layout.sections.find((item) => item.id === selectedId);
-    if (addedSection?.id.startsWith('element-') && addedElementTarget(addedSection.id) === target) {
-      if (addedSection.id.startsWith('element-heading-')) return { sectionId: addedSection.id, key: 'heading' };
-      if (addedSection.id.startsWith('element-text-')) return { sectionId: addedSection.id, key: 'description' };
-      if (addedSection.id.startsWith('element-button-')) return { sectionId: addedSection.id, key: 'buttonLabel' };
-      if (addedSection.id.startsWith('element-callout-')) return { sectionId: addedSection.id, key: 'heading' };
-    }
-    if (target === 'hero:tagline') return { key: 'tagline', designField: 'tagline' };
-    if (target === 'hero:bio') return { key: 'bio', designField: 'bio' };
-    const [type, field] = target.split(':');
-    const key = field === 'heading' || field === 'eyebrow' || field === 'description' ? field
-      : field === 'primary-button' ? 'primaryButtonLabel'
-        : field === 'secondary-button' ? 'secondaryButtonLabel'
-          : field === 'button' ? 'buttonLabel'
-            : type === 'announcement' ? 'text' : '';
-    if (!key) return null;
-    const section = layout.sections.find((item) => item.type === type || (type === 'custom' && item.type === 'custom' && item.id === selectedId));
-    return section ? { sectionId: section.id, key } : null;
-  };
-  const submit = (event: FormEvent) => { event.preventDefault(); form.post(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/design`, { forceFormData: true, preserveScroll: true }); };
-  const globalStyle = {
-    '--shopfront-accent': form.data.accent_color, '--shopfront-background': form.data.background_color,
-    '--shopfront-surface': form.data.surface_color, '--shopfront-text': form.data.text_color,
-    '--shopfront-muted': form.data.muted_text_color, '--shopfront-border': form.data.border_color,
-  } as CSSProperties;
-  const addableSections = sectionCatalog.filter((item) => item.type === 'custom' || !layout.sections.some((section) => section.type === item.type));
-  const currentBinding = selectedElement ? elementContentBinding(selectedElement) : null;
-  const currentBindingText = currentBinding?.designField
-    ? form.data[currentBinding.designField]
-    : currentBinding?.sectionId
-      ? layout.sections.find((section) => section.id === currentBinding.sectionId)?.content[currentBinding.key] || ''
-      : '';
-  const updateCurrentBinding = (value: string) => {
-    if (currentBinding?.designField === 'tagline') form.setData('tagline', value);
-    else if (currentBinding?.designField === 'bio') form.setData('bio', value);
-    else if (currentBinding?.sectionId) updateContent(currentBinding.sectionId, currentBinding.key, value);
-  };
-  useEffect(() => {
-    const snapshot = captureSnapshot();
-    const signature = snapshotSignature(snapshot);
-    const history = historyRef.current;
-    if (!history.present) {
-      historyRef.current = { ...history, present: { snapshot, signature } };
-      setHistoryAvailability({ canUndo: false, canRedo: false });
-      return;
-    }
-    if (history.present.signature === signature) return;
-    const now = Date.now();
-    const past = now - history.lastEditAt > 650
-      ? [...history.past, history.present].slice(-80)
-      : history.past;
-    historyRef.current = { past, future: [], present: { snapshot, signature }, lastEditAt: now };
-    setHistoryAvailability({ canUndo: past.length > 0, canRedo: false });
-  }, [layout, form.data, previews]);
-  useEffect(() => () => {
-    previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    previewUrlsRef.current.clear();
   }, []);
-  useEffect(() => {
-    const handleHistoryShortcut = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return;
-      const target = event.target;
-      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-      const key = event.key.toLowerCase();
-      if (key === 'z') {
-        event.preventDefault();
-        if (event.shiftKey) redo(); else undo();
-      } else if (key === 'y') {
-        event.preventDefault();
-        redo();
-      }
-    };
-    window.addEventListener('keydown', handleHistoryShortcut);
-    return () => window.removeEventListener('keydown', handleHistoryShortcut);
-  }, [undo, redo]);
-  const syncLivePreview = () => {
-    const frame = previewFrameRef.current?.contentWindow;
-    if (!frame || typeof window === 'undefined') return;
-    const previewLayout = {
-      ...layout,
-      sections: layout.sections.map((section) => previews[section.id]
-        ? { ...section, content: { ...section.content, imageUrl: previews[section.id] } }
-        : section),
-      stickers: layout.stickers.map((sticker) => previews[`sticker-image:${sticker.id}`]
-        ? { ...sticker, imageUrl: previews[`sticker-image:${sticker.id}`] }
-        : sticker),
-    };
-    frame.postMessage({
-      type: 'campus-store-editor:update',
-      layout: previewLayout,
-      store: {
-        tagline: form.data.tagline,
-        bio: form.data.bio,
-        accentColor: form.data.accent_color,
-        backgroundColor: form.data.background_color,
-        surfaceColor: form.data.surface_color,
-        textColor: form.data.text_color,
-        mutedTextColor: form.data.muted_text_color,
-        borderColor: form.data.border_color,
-        bannerStyle: form.data.banner_style,
-        layoutStyle: form.data.layout_style,
-        announcementBanner: form.data.announcement_banner,
-        logoUrl: previews.logo || design.logoUrl,
-        coverImageUrl: previews.cover_image || design.coverImageUrl,
-      },
-      selection: {
-        target: selectedStickerId ? 'sticker' : selectedElement || (inspector === 'section' ? 'section' : null),
-        sectionId: selectedId,
-        stickerId: selectedStickerId,
-      },
-    }, window.location.origin);
-  };
-  useEffect(() => {
-    syncLivePreview();
-  }, [layout, previews, form.data.tagline, form.data.bio, form.data.accent_color, form.data.background_color, form.data.surface_color, form.data.text_color, form.data.muted_text_color, form.data.border_color, form.data.banner_style, form.data.layout_style, form.data.announcement_banner, selectedId, selectedElement, selectedStickerId, inspector]);
-  useEffect(() => {
-    const receiveLivePreview = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.source !== previewFrameRef.current?.contentWindow) return;
-      const message = event.data as { type?: string; target?: string; sectionId?: string; stickerId?: string; layout?: LayoutConfig };
-      if (message.type === 'campus-store-editor:layout-change' && message.layout && Array.isArray(message.layout.sections)) {
-        setLayoutConfig(message.layout);
+
+  const saveDraftNow = useCallback(async () => {
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    setSaveState('saving');
+    try {
+      const current = latestStateRef.current;
+      const res = await fetch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/builder/draft`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-CSRF-TOKEN': readCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          page_slug: currentPage?.slug ?? 'home',
+          tree: stripTransientUrlsFromTree(current.tree),
+          theme: current.theme,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSaveState('error');
+        const firstError = data?.errors ? Object.values(data.errors as Record<string, string[]>)[0]?.[0] : null;
+        if (firstError) showToast('error', firstError);
         return;
       }
-      if (message.type !== 'campus-store-editor:select') return;
-      if (message.sectionId) setSelectedId(message.sectionId);
-      setCompactStructureOpen(false);
-      setAdvancedPropertiesOpen(false);
-      if (message.target === 'section') {
-        setSelectedElement(null); setSelectedStickerId(null); setInspector('section');
-      } else if (message.target === 'sticker' && message.stickerId) {
-        setSelectedElement(null); setSelectedStickerId(message.stickerId); setInspector('element');
-      } else if (message.target) {
-        setSelectedElement(message.target); setSelectedStickerId(null); setInspector('element');
-      }
-      if (window.matchMedia('(max-width: 1220px)').matches) setCompactPropertiesOpen(true);
-    };
-    window.addEventListener('message', receiveLivePreview);
-    return () => window.removeEventListener('message', receiveLivePreview);
-  }, [activeStore.slug, layout]);
+      setSaveState('saved');
+      setHasUnpublishedChanges(Boolean(data.hasUnpublishedChanges));
+      setPages((prev) =>
+        prev.map((p) => (p.id === currentPage.id ? { ...p, draftTree: current.tree } : p)),
+      );
+    } catch {
+      setSaveState('error');
+    }
+  }, [activeStore.slug, currentPage?.id, currentPage?.slug, showToast]);
 
+  // Debounced auto-save to draft
   useEffect(() => {
-    if (!elementMenuOpen && !stickerMenuOpen && !sectionMenuOpen && !compactStructureOpen && !compactPropertiesOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (elementMenuOpen && elementMenuRef.current && !elementMenuRef.current.contains(target)) setElementMenuOpen(false);
-      if (stickerMenuOpen && stickerMenuRef.current && !stickerMenuRef.current.contains(target)) setStickerMenuOpen(false);
-      if (sectionMenuOpen && sectionMenuRef.current && !sectionMenuRef.current.contains(target)) setSectionMenuOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      if (elementMenuOpen) setElementMenuOpen(false);
-      if (stickerMenuOpen) setStickerMenuOpen(false);
-      if (sectionMenuOpen) setSectionMenuOpen(false);
-      if (compactStructureOpen) setCompactStructureOpen(false);
-      if (compactPropertiesOpen) setCompactPropertiesOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false;
+      return;
+    }
+    setSaveState('dirty');
+    setHasUnpublishedChanges(true);
+    if (autoSaveTimerRef.current) window.clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      void saveDraftNow();
+    }, 2400);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
+      if (autoSaveTimerRef.current) window.clearTimeout(autoSaveTimerRef.current);
     };
-  }, [elementMenuOpen, stickerMenuOpen, sectionMenuOpen, compactStructureOpen, compactPropertiesOpen]);
+  }, [tree, theme, saveDraftNow]);
 
-  useEffect(() => {
-    if (compactStructureOpen) {
-      wasCompactStructureOpenRef.current = true;
-    } else if (wasCompactStructureOpenRef.current) {
-      wasCompactStructureOpenRef.current = false;
-      sectionsTriggerRef.current?.focus();
+  const publishNow = useCallback(async () => {
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
     }
-  }, [compactStructureOpen]);
-
-  useEffect(() => {
-    if (compactPropertiesOpen) {
-      wasCompactPropertiesOpenRef.current = true;
-    } else if (wasCompactPropertiesOpenRef.current) {
-      wasCompactPropertiesOpenRef.current = false;
-      propertiesTriggerRef.current?.focus();
+    setPublishing(true);
+    try {
+      const current = latestStateRef.current;
+      const res = await fetch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/builder/publish`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-CSRF-TOKEN': readCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          page_slug: currentPage?.slug ?? 'home',
+          tree: stripTransientUrlsFromTree(current.tree),
+          theme: current.theme,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const firstError = data?.errors ? Object.values(data.errors as Record<string, string[]>)[0]?.[0] : data?.message;
+        showToast('error', firstError || 'Could not publish storefront.');
+        return;
+      }
+      setSaveState('saved');
+      setHasUnpublishedChanges(false);
+      setPages((prev) =>
+        prev.map((p) =>
+          p.id === currentPage.id
+            ? { ...p, isPublished: true, draftTree: current.tree, publishedTree: current.tree }
+            : { ...p, isPublished: true },
+        ),
+      );
+      if (data.revisions) setRevisions(data.revisions as BuilderRevisionItem[]);
+      if (data.mediaAssets) setMediaAssets(data.mediaAssets as BuilderMediaAsset[]);
+      showToast('success', 'Storefront and all pages published live!');
+    } catch {
+      showToast('error', 'Network error while publishing. Please try again.');
+    } finally {
+      setPublishing(false);
     }
-  }, [compactPropertiesOpen]);
+  }, [activeStore.slug, currentPage?.id, currentPage?.slug, showToast]);
 
-  const inspectorClass = `shop-editor-inspector-drawer${compactPropertiesOpen ? ' is-open' : ''}`;
-  const structureClass = `shop-editor-structure-drawer${compactStructureOpen ? ' is-open' : ''}`;
+  const uploadBrandFile = async (key: 'logo' | 'cover_image' | 'landing_card_image', file: File) => {
+    const folder = key === 'logo' ? 'logos' : 'banners';
+    const fd = new FormData();
+    fd.append('image', file);
+    fd.append('folder', folder);
+    try {
+      const res = await fetch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/builder/media`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'X-CSRF-TOKEN': readCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.asset) {
+        showToast('error', data?.errors?.image?.[0] || 'Brand image upload failed.');
+        return;
+      }
+      const asset = data.asset as BuilderMediaAsset;
+      setMediaAssets((prev) => [asset, ...prev.filter((a) => a.id !== asset.id)]);
+      if (data.quota) setMediaQuota(data.quota as BuilderMediaQuota);
+      if (key === 'logo') setTheme((t) => ({ ...t, logoPath: asset.path, logoUrl: asset.url }));
+      if (key === 'cover_image') setTheme((t) => ({ ...t, coverImagePath: asset.path, coverImageUrl: asset.url }));
+      if (key === 'landing_card_image') setTheme((t) => ({ ...t, landingCardImagePath: asset.path, landingCardImageUrl: asset.url }));
+      showToast('success', 'Uploaded to Media Library and applied to draft.');
+    } catch {
+      showToast('error', 'Could not upload image.');
+    }
+  };
 
-  return <div className="shop-editor-shell" style={globalStyle}>
-    <a className="skip-link" href="#main-content">Skip to storefront preview</a>
-    <Head title={`Shop editor · ${activeStore.name}`}><meta name="theme-color" content={form.data.background_color} /></Head>
-    <form className="shop-editor-form" onSubmit={submit}>
-      <header className="shop-editor-toolbar">
-        <a className="shop-editor-back" href={`/seller-admin?store=${encodeURIComponent(activeStore.slug)}`} title="Back to seller workspace"><span aria-hidden="true">←</span><span>Workspace</span></a>
-        <div className="shop-editor-toolbar-brand">{design.logoUrl ? <img src={previews.logo || design.logoUrl} alt="" /> : <span aria-hidden="true">{activeStore.name.slice(0, 1).toUpperCase()}</span>}<div><b>{activeStore.name}</b><small>Shop editor</small></div></div>
-        <div className="shop-editor-toolbar-tools"><div className="shop-editor-toolbar-element-menu-wrap" ref={elementMenuRef}><button type="button" aria-label="Add element" aria-expanded={elementMenuOpen} disabled={layout.sections.length >= 24} onClick={() => setElementMenuOpen(!elementMenuOpen)}><span aria-hidden="true">＋</span><span>Add element</span></button>{elementMenuOpen && <div className="shop-editor-add-menu">{elementCatalog.map((item) => <button type="button" key={item.type} onClick={() => addElement(item.type)}><b>{item.label}</b><small>{item.description}</small></button>)}</div>}</div><div className="shop-editor-device-switch" role="group" aria-label="Preview viewport"><button type="button" className={device === 'desktop' ? 'is-active' : ''} aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>Desktop</button><button type="button" className={device === 'mobile' ? 'is-active' : ''} aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}>Mobile</button></div><div className="shop-editor-sticker-menu-wrap" ref={stickerMenuRef}><button type="button" aria-expanded={stickerMenuOpen} onClick={() => setStickerMenuOpen(!stickerMenuOpen)}><span aria-hidden="true">✦</span><span>Add sticker</span></button>{stickerMenuOpen && <div className="shop-editor-sticker-menu"><b>Choose a sticker</b><div>{stickerOptions.map((emoji) => <button type="button" key={emoji} aria-label={`Add ${emoji} sticker`} onClick={() => addSticker(emoji)}>{emoji}</button>)}</div><label className="shop-editor-custom-sticker-upload"><span aria-hidden="true">＋</span><b>Upload custom sticker</b><small>PNG, JPG or WebP · up to 2 MB</small><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) addCustomSticker(file); event.currentTarget.value = ''; }} /></label></div>}</div></div>
-        <div className="shop-editor-toolbar-actions"><div className="shop-editor-history-actions"><button type="button" onClick={undo} disabled={!historyAvailability.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><span aria-hidden="true">↶</span><span>Undo</span></button><button type="button" onClick={redo} disabled={!historyAvailability.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><span aria-hidden="true">↷</span><span>Redo</span></button></div><a className="shop-editor-live-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">View live shop <span aria-hidden="true">↗</span></a><button className="shop-editor-publish-button" type="submit" disabled={form.processing}>{form.processing ? 'Publishing…' : 'Publish'}</button></div>
-      </header>
-      {formErrorList.length > 0 && <div className="shop-editor-form-errors" role="alert">{formErrorList.map(([key, message]) => <p key={key}>{message}</p>)}</div>}
-      {form.wasSuccessful && <div className="shop-editor-form-success" role="status">Your shop changes are live.</div>}
-      {compactStructureOpen && <button type="button" className="shop-editor-section-backdrop" aria-label="Close section manager" onClick={() => setCompactStructureOpen(false)} />}
-      <div className={`shop-editor-workspace${compactStructureOpen || compactPropertiesOpen ? ' has-open-drawer' : ''}`}>
-        <aside className={`shop-editor-side-panel shop-editor-structure ${structureClass}`} role={compactStructureOpen ? 'dialog' : undefined} aria-label="Page sections" aria-modal={compactStructureOpen || undefined}>
-          <div className="shop-editor-panel-heading"><div><small>PAGE SECTIONS</small><h2>Storefront</h2></div><span>{layout.sections.length}</span><button type="button" aria-label="Close section manager" onClick={() => setCompactStructureOpen(false)}><span aria-hidden="true">×</span></button></div>
-          <div className="shop-editor-section-list">{layout.sections.map((section, index) => {
-            const label = sectionDisplayLabel(section);
-            return <div className={`shop-editor-section-row${section.id === selectedId && inspector === 'section' ? ' is-selected' : ''}${!section.enabled ? ' is-hidden' : ''}`} key={section.id}><button type="button" className="shop-editor-section-open" onClick={() => { setSelectedId(section.id); setSelectedElement(null); setSelectedStickerId(null); setInspector('section'); setAdvancedPropertiesOpen(false); setCompactStructureOpen(false); }}><span className="shop-editor-section-number">{String(index + 1).padStart(2, '0')}</span><span><b>{label}</b><small>{section.enabled ? sectionTitles[section.type] : 'Hidden'}</small></span></button><div className="shop-editor-section-tools"><button type="button" onClick={() => moveSection(section.id, -1)} disabled={index === 0} aria-label={`Move ${label} up`}><span aria-hidden="true">↑</span></button><button type="button" onClick={() => moveSection(section.id, 1)} disabled={index === layout.sections.length - 1} aria-label={`Move ${label} down`}><span aria-hidden="true">↓</span></button><button type="button" onClick={() => updateSection(section.id, (item) => ({ ...item, enabled: !item.enabled }))} disabled={section.type === 'catalog'} aria-label={section.enabled ? `Hide ${label}` : `Show ${label}`}><span aria-hidden="true">{section.enabled ? '◉' : '○'}</span></button></div></div>;
-          })}</div>
-          <div className="shop-editor-add-section" ref={sectionMenuRef}><button type="button" aria-expanded={sectionMenuOpen} disabled={layout.sections.length >= 24} onClick={() => { setSectionMenuOpen(!sectionMenuOpen); setElementMenuOpen(false); }}><span aria-hidden="true">＋</span> Add section</button>{sectionMenuOpen && <div className="shop-editor-add-menu">{addableSections.map((item) => <button type="button" key={item.type} onClick={() => addSection(item.type)}><b>{item.label}</b><small>{item.description}</small></button>)}</div>}</div>
-          <p className="shop-editor-panel-note">Click a section to edit it. Select an element on the canvas to adjust its style.</p>
-        </aside>
+  // Revision operations
+  const createCheckpoint = async (label: string) => {
+    setRevisionBusy(true);
+    try {
+      const current = latestStateRef.current;
+      const res = await fetch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/builder/revisions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-CSRF-TOKEN': readCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          label,
+          page_slug: currentPage?.slug ?? 'home',
+          tree: stripTransientUrlsFromTree(current.tree),
+          theme: current.theme,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.revisions) {
+        setRevisions(data.revisions as BuilderRevisionItem[]);
+        showToast('success', `Checkpoint "${label}" saved.`);
+      }
+    } finally {
+      setRevisionBusy(false);
+    }
+  };
 
-        <main id="main-content" tabIndex={-1} className="shop-editor-canvas-panel">
-          <div className="shop-editor-canvas-heading"><div><span>LIVE STOREFRONT PREVIEW</span><b>{device === 'desktop' ? 'Desktop view' : 'Mobile view'}</b></div><div className="shop-editor-canvas-heading-actions"><button ref={sectionsTriggerRef} type="button" aria-label="Open section manager" aria-expanded={compactStructureOpen} onClick={() => { setCompactStructureOpen(!compactStructureOpen); setCompactPropertiesOpen(false); setElementMenuOpen(false); }}><span aria-hidden="true">☷</span><span>Sections</span></button><button ref={propertiesTriggerRef} type="button" aria-label="Open properties" aria-expanded={compactPropertiesOpen} onClick={() => { setCompactPropertiesOpen(!compactPropertiesOpen); setCompactStructureOpen(false); setElementMenuOpen(false); }}><span aria-hidden="true">⚙</span><span>Properties</span></button></div><small>The preview uses your real shop page</small></div>
-          <div className="shop-editor-canvas-viewport">
-            <iframe ref={previewFrameRef} title={`${activeStore.name} storefront preview`} className={`shop-editor-preview-frame shop-editor-preview-frame--${device}`} src={`/${encodeURIComponent(activeStore.slug)}?shop_editor_preview=1`} onLoad={syncLivePreview} />
-          </div>
-        </main>
+  const restoreRevision = async (revisionId: number) => {
+    setRevisionBusy(true);
+    try {
+      const res = await fetch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/builder/revisions/${revisionId}/restore`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'X-CSRF-TOKEN': readCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
+      });
+      const data = await res.json();
+      if (res.ok && data.page?.draftTree) {
+        skipNextAutoSaveRef.current = true;
+        if (data.pages) {
+          const restoredPages = data.pages as BuilderPagePayload[];
+          setPages(restoredPages);
+          const matching = restoredPages.find((p) => p.slug === currentPage.slug) ?? restoredPages[0];
+          if (matching) {
+            setCurrentPage(matching);
+            setTree(matching.draftTree ?? (data.page.draftTree as BuilderPageTree));
+          } else {
+            setTree(data.page.draftTree as BuilderPageTree);
+          }
+        } else {
+          setTree(data.page.draftTree as BuilderPageTree);
+        }
+        if (data.draftTheme) setTheme(data.draftTheme as BuilderThemeConfig);
+        setHasUnpublishedChanges(true);
+        setSaveState('saved');
+        showToast('success', 'Snapshot restored into your draft. Click Publish when ready to go live.');
+      }
+    } finally {
+      setRevisionBusy(false);
+    }
+  };
 
-        <aside className={`shop-editor-side-panel shop-editor-properties ${inspectorClass}`} role={compactPropertiesOpen ? 'dialog' : undefined} aria-label="Element and shop properties" aria-modal={compactPropertiesOpen || undefined}>
-          <div className="shop-editor-panel-heading"><div><small>PROPERTIES</small><h2>{selectedSticker ? 'Sticker' : inspector === 'element' && selectedElement ? elementLabels[selectedElement] || (selectedElement.startsWith('catalog:sample-') ? 'Sample product element' : 'Element') : inspector === 'section' ? selected ? sectionDisplayLabel(selected) : sectionTitles.hero : inspector === 'shop' ? 'Shop appearance' : 'Shop footer'}</h2></div><button type="button" aria-label="Close properties" onClick={() => setCompactPropertiesOpen(false)}><span aria-hidden="true">×</span></button></div>
-          <div className="shop-editor-inspector-tabs"><button type="button" className={inspector === 'section' ? 'is-active' : ''} onClick={() => { setInspector('section'); setSelectedElement(null); setSelectedStickerId(null); }}>Section</button><button type="button" className={inspector === 'shop' ? 'is-active' : ''} onClick={() => { setInspector('shop'); setSelectedElement(null); setSelectedStickerId(null); }}>Shop</button><button type="button" className={inspector === 'footer' ? 'is-active' : ''} onClick={() => { setInspector('footer'); setSelectedElement(null); setSelectedStickerId(null); }}>Footer</button></div>
+  const discardDraft = async () => {
+    setRevisionBusy(true);
+    try {
+      const res = await fetch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/builder/discard-draft`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-CSRF-TOKEN': readCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({ page_slug: currentPage?.slug ?? 'home' }),
+      });
+      const data = await res.json();
+      if (res.ok && data.page?.draftTree) {
+        skipNextAutoSaveRef.current = true;
+        setTree(data.page.draftTree as BuilderPageTree);
+        if (data.draftTheme) setTheme(data.draftTheme as BuilderThemeConfig);
+        setHasUnpublishedChanges(false);
+        setSaveState('saved');
+        setRevisionsOpen(false);
+        showToast('success', 'Draft reset to your live published design.');
+      }
+    } finally {
+      setRevisionBusy(false);
+    }
+  };
 
-          {selectedSticker ? <div className="shop-editor-property-fields">
-            <div className="shop-editor-sticker-preview">{selectedSticker.imageUrl || previews[`sticker-image:${selectedSticker.id}`] ? <img src={previews[`sticker-image:${selectedSticker.id}`] || selectedSticker.imageUrl || ''} alt="Selected custom sticker" /> : selectedSticker.emoji}</div>
-            {selectedSticker.emoji ? <label className="shop-editor-field">Sticker <select value={selectedSticker.emoji} onChange={(event) => updateSticker(selectedSticker.id, { emoji: event.target.value })}>{stickerOptions.map((emoji) => <option key={emoji} value={emoji}>{emoji}</option>)}</select></label> : <p className="shop-editor-field-note">Custom image sticker</p>}
-            <label className="shop-editor-field"><span className="shop-editor-label-row">Size <StyleInfoTip label="Size" text="Scales the sticker width and height in pixels." /><span className="shop-editor-label-value">{selectedSticker.size}px</span></span><input type="range" min="24" max="260" value={selectedSticker.size} onChange={(event) => updateSticker(selectedSticker.id, { size: Number(event.target.value) })} /><input type="number" min="24" max="260" value={selectedSticker.size} onChange={(event) => updateSticker(selectedSticker.id, { size: clamp(Number(event.target.value) || 24, 24, 260) })} /></label>
-            <label className="shop-editor-field"><span className="shop-editor-label-row">Rotation <StyleInfoTip label="Rotation" text="Tilts the sticker clockwise (positive) or counter-clockwise (negative) in degrees." /><span className="shop-editor-label-value">{selectedSticker.rotation}°</span></span><input type="range" min="-180" max="180" value={selectedSticker.rotation} onChange={(event) => updateSticker(selectedSticker.id, { rotation: Number(event.target.value) })} /><input type="number" min="-180" max="180" value={selectedSticker.rotation} onChange={(event) => updateSticker(selectedSticker.id, { rotation: clamp(Number(event.target.value) || 0, -180, 180) })} /></label>
-            <div className="shop-editor-field-pair"><label className="shop-editor-field"><span className="shop-editor-label-row">Horizontal position (%) <StyleInfoTip label="Horizontal position" text="Places the sticker from the left edge (0%) to the right edge (100%) of the storefront." /></span><input type="number" min="0" max="100" value={Math.round(selectedSticker.x)} onChange={(event) => updateSticker(selectedSticker.id, { x: clamp(Number(event.target.value) || 0, 0, 100) })} /></label><label className="shop-editor-field"><span className="shop-editor-label-row">Vertical position (%) <StyleInfoTip label="Vertical position" text="Places the sticker from the top edge (0%) to the bottom edge (100%) of the storefront." /></span><input type="number" min="0" max="100" value={Math.round(selectedSticker.y)} onChange={(event) => updateSticker(selectedSticker.id, { y: clamp(Number(event.target.value) || 0, 0, 100) })} /></label></div>
-            <p className="shop-editor-field-note">Drag the sticker to move it. Drag the curved handle to rotate, or the corner handle to resize.</p><button className="shop-editor-danger-button" type="button" onClick={() => removeSticker(selectedSticker.id)}>Remove sticker</button>
-          </div> : inspector === 'element' && selectedElement ? <div className="shop-editor-property-fields">
-            <p className="shop-editor-field-note">Changes apply to this element on the published shop too.</p>
-            {currentBinding && <label className="shop-editor-field">Text{currentBinding.key === 'description' || currentBinding.key === 'text' || currentBinding.key === 'bio' ? <textarea rows={4} value={currentBindingText} onChange={(event) => updateCurrentBinding(event.target.value)} /> : <input value={currentBindingText} onChange={(event) => updateCurrentBinding(event.target.value)} />}</label>}
-            {selected && selected.id.startsWith('element-image-') && <div className="shop-editor-field">Image<div className="shop-editor-image-row">{(previews[selected.id] || selected.content.imageUrl) && <img src={previews[selected.id] || selected.content.imageUrl || ''} alt="Added image preview" />}<label className="shop-editor-upload"><span>＋ Choose image</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => updateSectionImage(selected.id, event.target.files?.[0])} /></label>{(selected.content.imagePath || previews[selected.id]) && <button type="button" onClick={() => updateSectionImage(selected.id)}>Remove</button>}</div>{formErrors[`section_images.${selected.id}`] && <small className="shop-editor-error-hint">{formErrors[`section_images.${selected.id}`]}</small>}</div>}
-            {selected && (selected.id.startsWith('element-button-') || selected.id.startsWith('element-callout-')) && <label className="shop-editor-field">Button URL<input maxLength={500} value={selected.content.buttonUrl || ''} placeholder="https://example.com or /page" onChange={(event) => updateContent(selected.id, 'buttonUrl', event.target.value)} />{selected.content.buttonUrl && !safeLink(selected.content.buttonUrl) && <small className="shop-editor-error-hint">Use https:// or a local path beginning with /.</small>}</label>}
-            {selected && selected.id.startsWith('element-callout-') && <>
-              <label className="shop-editor-field">Label<input maxLength={80} value={selected.content.eyebrow || ''} onChange={(event) => updateContent(selected.id, 'eyebrow', event.target.value)} /></label>
-              <label className="shop-editor-field">Message<textarea rows={4} maxLength={600} value={selected.content.description || ''} onChange={(event) => updateContent(selected.id, 'description', event.target.value)} /></label>
-              <label className="shop-editor-field">Button label<input maxLength={40} value={selected.content.buttonLabel || ''} onChange={(event) => updateContent(selected.id, 'buttonLabel', event.target.value)} /></label>
-            </>}
-            {selectedElementContentEditable && <label className="shop-editor-field">Sample content{selectedElement.endsWith('description-1') || selectedElement.endsWith('description-2') || selectedElement.endsWith('description-3') ? <textarea rows={3} maxLength={240} value={selectedElementContent} onChange={(event) => updateElementContent(selectedElement, event.target.value)} /> : <input maxLength={80} value={selectedElementContent} onChange={(event) => updateElementContent(selectedElement, event.target.value)} />}<small>Preview-only content. Real products use details from your product catalog.</small></label>}
-            <div className="shop-editor-property-group"><b>Basic properties</b>
-              <label className="shop-editor-color-field"><span className="shop-editor-label-row">Text color <StyleInfoTip label="Text color" text="Sets the foreground color for text and icons inside this element." /></span><input type="color" value={selectedElementAppearance.color || form.data.text_color} onChange={(event) => updateElementStyle(selectedElement, 'color', event.target.value)} /><button type="button" onClick={() => updateElementStyle(selectedElement, 'color', null)}>Reset</button></label>
-              {numericAppearanceFields.filter((field) => ['fontSize', 'fontWeight'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><input type="number" min={field.min} max={field.max} step={field.step} value={selectedElementAppearance[field.key] ?? ''} placeholder="Theme default" onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value === '' ? null : clamp(Number(event.target.value), field.min, field.max))} /></label>)}
-              {appearanceChoices.filter((field) => field.key === 'textAlign').map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><select value={selectedElementAppearance[field.key] || ''} onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value || null)}><option value="">Theme default</option>{field.options.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>)}
-              <div className="shop-editor-field-pair">{numericAppearanceFields.filter((field) => ['width', 'height'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><input type="number" min={field.min} max={field.max} value={selectedElementAppearance[field.key] ?? ''} placeholder="Theme default" onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value === '' ? null : clamp(Number(event.target.value), field.min, field.max))} /></label>)}</div>
-              <label className="shop-editor-color-field"><span className="shop-editor-label-row">Background <StyleInfoTip label="Background" text="Fills the area behind this element with a solid background color." /></span><input type="color" value={selectedElementAppearance.backgroundColor || form.data.surface_color} onChange={(event) => updateElementStyle(selectedElement, 'backgroundColor', event.target.value)} /><button type="button" onClick={() => updateElementStyle(selectedElement, 'backgroundColor', null)}>Reset</button></label>
-              {(selectedElementAppearance.color || selectedElementAppearance.backgroundColor) && (
-                <ContrastGuardrail
-                  heading="Element contrast"
-                  pairs={[
-                    {
-                      label: 'Element text / fill',
-                      fg: selectedElementAppearance.color || selected?.style.textColor || form.data.text_color,
-                      bg: selectedElementAppearance.backgroundColor || selected?.style.surfaceColor || selected?.style.backgroundColor || form.data.surface_color,
-                      onFix: (suggested) => updateElementStyle(selectedElement, 'color', suggested),
+  const switchToPage = useCallback(
+    async (targetPage: BuilderPagePayload) => {
+      if (targetPage.id === currentPage.id && targetPage.slug === currentPage.slug) return;
+
+      // Flush current page edits locally & remotely first
+      const snapshotTree = latestStateRef.current.tree;
+      setPages((prev) => prev.map((p) => (p.id === currentPage.id ? { ...p, draftTree: snapshotTree } : p)));
+      if (saveState === 'dirty') {
+        await saveDraftNow();
+      }
+
+      const nextTree: BuilderPageTree = targetPage.draftTree ?? targetPage.publishedTree ?? {
+        version: 2,
+        nodes: [],
+        stickers: [],
+      };
+
+      skipNextAutoSaveRef.current = true;
+      setCurrentPage(targetPage);
+      setTree(nextTree);
+      setSelectedNodeId(nextTree.nodes[0]?.id ?? null);
+      setSelectedPartKey(null);
+      setSelectedStickerId(null);
+      historyRef.current = { past: [], future: [], present: null, lastEditAt: 0 };
+      setHistoryAvailability({ canUndo: false, canRedo: false });
+
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        if (targetPage.isHome) url.searchParams.delete('page');
+        else url.searchParams.set('page', targetPage.slug);
+        window.history.replaceState({}, '', url.toString());
+      }
+    },
+    [currentPage.id, currentPage.slug, saveDraftNow, saveState],
+  );
+
+  const applyMultiPageSiteTemplate = useCallback(
+    async (tpl: StoreStarterTemplate) => {
+      if (autoSaveTimerRef.current) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      setApplyingTemplateKey(tpl.key);
+      try {
+        const nextTheme = applyTemplateThemeTokens(tpl, latestStateRef.current.theme);
+        const pagesPayload = tpl.pages.map((pg) => ({
+          title: pg.title,
+          slug: pg.slug,
+          is_home: pg.isHome,
+          show_in_nav: pg.showInNav,
+          seo_title: pg.seoTitle ?? null,
+          seo_description: pg.seoDescription ?? null,
+          tree: stripTransientUrlsFromTree(pg.buildTree()),
+        }));
+
+        const res = await fetch(
+          `/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/builder/apply-template`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              'X-CSRF-TOKEN': readCsrfToken(),
+              'X-Requested-With': 'XMLHttpRequest',
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              template_name: tpl.name,
+              theme: nextTheme,
+              pages: pagesPayload,
+            }),
+          },
+        );
+        const data = await res.json();
+        if (!res.ok || !data.activePage) {
+          const firstError = data?.errors
+            ? Object.values(data.errors as Record<string, string[]>)[0]?.[0]
+            : data?.message;
+          showToast('error', firstError || 'Could not apply multi-page site template.');
+          return;
+        }
+
+        const nextPages = (data.pages as BuilderPagePayload[]) ?? [];
+        const home = data.activePage as BuilderPagePayload;
+        const nextTree = home.draftTree ?? home.publishedTree ?? tpl.buildTree();
+
+        skipNextAutoSaveRef.current = true;
+        setPages(nextPages);
+        setCurrentPage(home);
+        setTree(nextTree);
+        if (data.draftTheme) setTheme(data.draftTheme as BuilderThemeConfig);
+        if (data.revisions) setRevisions(data.revisions as BuilderRevisionItem[]);
+        setSelectedNodeId(nextTree.nodes[0]?.id ?? null);
+        setSelectedPartKey(null);
+        setSelectedStickerId(null);
+        setInspectorOverlayOpen(false);
+        setHasUnpublishedChanges(true);
+        setSaveState('saved');
+        historyRef.current = { past: [], future: [], present: null, lastEditAt: 0 };
+        setHistoryAvailability({ canUndo: false, canRedo: false });
+
+        if (typeof window !== 'undefined') {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('page');
+          window.history.replaceState({}, '', url.toString());
+        }
+
+        // Reload preview frame so header navigation picks up all newly created pages
+        if (previewFrameRef.current) {
+          previewFrameRef.current.src = `/${encodeURIComponent(activeStore.slug)}?shop_editor_preview=1&t=${Date.now()}`;
+        }
+
+        showToast(
+          'success',
+          `Applied "${tpl.name}" (${nextPages.length} pages). A backup was saved in History before swapping.`,
+        );
+      } catch {
+        showToast('error', 'Network error while applying site template.');
+      } finally {
+        setApplyingTemplateKey(null);
+      }
+    },
+    [activeStore.slug, showToast],
+  );
+
+  const handleStartBlankCanvas = useCallback(async () => {
+    if (tree.nodes.length > 0) {
+      const ok = window.confirm(
+        `Clear "${currentPage.title}" draft to a blank canvas?\n\nYour live shop will NOT be overwritten when you save - it stays intact until you click Publish, and a backup will be saved in History.`,
+      );
+      if (!ok) return;
+    }
+
+    setStartingBlank(true);
+    try {
+      const response = await fetch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/builder/blank-canvas`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-CSRF-TOKEN': readCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({
+          page_slug: currentPage.slug,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.ok) {
+        showToast('error', data?.message || 'Could not start blank canvas draft.');
+        return;
+      }
+
+      const blankTree: BuilderPageTree = { version: 2, nodes: [], stickers: [] };
+      const updatedPage = data.page as BuilderPagePayload | undefined;
+
+      skipNextAutoSaveRef.current = true;
+      setTree(blankTree);
+      if (updatedPage) {
+        setCurrentPage(updatedPage);
+        setPages((prev) => prev.map((p) => (p.id === updatedPage.id ? updatedPage : p)));
+      }
+      if (data.revisions) setRevisions(data.revisions as BuilderRevisionItem[]);
+      setSelectedNodeId(null);
+      setSelectedPartKey(null);
+      setSelectedStickerId(null);
+      setInspectorOverlayOpen(false);
+      setActiveRailPanel(null);
+      setHasUnpublishedChanges(true);
+      setSaveState('saved');
+      historyRef.current = { past: [], future: [], present: null, lastEditAt: 0 };
+      setHistoryAvailability({ canUndo: false, canRedo: false });
+
+      showToast(
+        'success',
+        'Blank canvas draft ready. Your live shop stays untouched when you save until you click Publish.',
+      );
+    } catch {
+      showToast('error', 'Network error while preparing blank canvas.');
+    } finally {
+      setStartingBlank(false);
+    }
+  }, [activeStore.slug, currentPage.slug, currentPage.title, showToast, tree.nodes.length]);
+
+  // Tree actions
+  const handleSelectNode = useCallback((nodeId: string, partKey: string | null = null, openInspector = true) => {
+    setSelectedNodeId(nodeId);
+    setSelectedPartKey(partKey);
+    setSelectedStickerId(null);
+    setInspectorTab(partKey ? 'style' : 'block');
+    if (openInspector) {
+      setInspectorOverlayOpen(true);
+    }
+  }, []);
+
+  const toggleRailPanel = useCallback((panel: 'templates' | 'theme' | 'layers') => {
+    setStickerPopoverOpen(false);
+    if (inspectorOverlayOpen) {
+      setInspectorOverlayOpen(false);
+      setActiveRailPanel(panel);
+      return;
+    }
+    setActiveRailPanel((curr) => (curr === panel ? null : panel));
+  }, [inspectorOverlayOpen]);
+
+  const applyPageThemeVariant = useCallback(
+    (variant: PageThemeVariant) => {
+      const nextTree = variant.buildPageTree();
+      setTheme((prev) => applyTemplateThemeTokens(variant.theme, prev));
+      setTree(nextTree);
+      setSelectedNodeId(nextTree.nodes[0]?.id ?? null);
+      setSelectedPartKey(null);
+      setSelectedStickerId(null);
+      showToast(
+        'success',
+        `Applied "${variant.theme.name}" ${variant.category} theme to ${currentPage.title}. Undo anytime with Ctrl+Z.`,
+      );
+    },
+    [currentPage.title, showToast],
+  );
+
+  const handleDuplicateNode = useCallback((nodeId: string) => {
+    setTree((prev) => {
+      const { nodes: nextNodes, newId } = duplicateNodeById(prev.nodes, nodeId);
+      if (newId) setSelectedNodeId(newId);
+      return { ...prev, nodes: nextNodes };
+    });
+  }, []);
+
+  const handleRemoveNode = useCallback((nodeId: string) => {
+    setTree((prev) => {
+      if (!canRemoveNode(prev.nodes, nodeId, currentPage.isHome)) return prev;
+      const parent = findParentNode(prev.nodes, nodeId);
+      const nextNodes = removeNodeById(prev.nodes, nodeId, currentPage.isHome);
+      if (selectedNodeId === nodeId) {
+        setSelectedNodeId(parent?.id ?? nextNodes[0]?.id ?? null);
+        setSelectedPartKey(null);
+      }
+      return { ...prev, nodes: nextNodes };
+    });
+  }, [currentPage.isHome, selectedNodeId]);
+
+  const handleToggleVisibility = useCallback((nodeId: string, bp: BuilderBreakpoint | 'all') => {
+    setTree((prev) => ({
+      ...prev,
+      nodes: updateNodeById(prev.nodes, nodeId, (node) => {
+        if (bp === 'all') {
+          const anyOn = node.visibility.desktop || node.visibility.tablet || node.visibility.mobile;
+          return { ...node, visibility: { desktop: !anyOn, tablet: !anyOn, mobile: !anyOn } };
+        }
+        return {
+          ...node,
+          visibility: { ...node.visibility, [bp]: !node.visibility[bp] },
+        };
+      }),
+    }));
+  }, []);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const inField = Boolean(
+        target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)),
+      );
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void saveDraftNow();
+        return;
+      }
+
+      if (inField) return;
+
+      if (event.ctrlKey || event.metaKey) {
+        const key = event.key.toLowerCase();
+        if (key === 'z') {
+          event.preventDefault();
+          if (event.shiftKey) redo();
+          else undo();
+          return;
+        }
+        if (key === 'y') {
+          event.preventDefault();
+          redo();
+          return;
+        }
+        if (key === 'd' && selectedNodeId) {
+          event.preventDefault();
+          handleDuplicateNode(selectedNodeId);
+          return;
+        }
+      }
+
+      if (event.key === '?' && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key) && !paletteOpen && !pageManagerOpen && !mediaModalState.open && !revisionsOpen) {
+        const delta = event.shiftKey ? 0.25 : 1;
+        const dx = event.key === 'ArrowLeft' ? -delta : event.key === 'ArrowRight' ? delta : 0;
+        const dy = event.key === 'ArrowUp' ? -delta : event.key === 'ArrowDown' ? delta : 0;
+
+        if (selectedStickerId) {
+          event.preventDefault();
+          setTree((prev) => ({
+            ...prev,
+            stickers: prev.stickers.map((s) =>
+              s.id === selectedStickerId
+                ? {
+                    ...s,
+                    x: Math.round(Math.max(0, Math.min(100, s.x + dx)) * 100) / 100,
+                    y: Math.round(Math.max(0, Math.min(100, s.y + dy)) * 100) / 100,
+                  }
+                : s,
+            ),
+          }));
+          return;
+        }
+
+        if (selectedNodeId) {
+          const targetNode = findNodeById(latestStateRef.current.tree.nodes, selectedNodeId);
+          const layerKey = device === 'desktop' ? 'base' : device;
+          const layer = selectedPartKey
+            ? (targetNode?.partStyles?.[selectedPartKey]?.[layerKey] ?? targetNode?.partStyles?.[selectedPartKey]?.base)
+            : (targetNode?.style?.[layerKey] ?? targetNode?.style?.base);
+
+          if (targetNode && layer?.position === 'free') {
+            event.preventDefault();
+            const nextX = Math.round(Math.max(0, Math.min(100, (layer.x ?? 50) + dx)) * 100) / 100;
+            const nextY = Math.round(Math.max(0, Math.min(100, (layer.y ?? 50) + dy)) * 100) / 100;
+            setTree((prev) => ({
+              ...prev,
+              nodes: updateNodeById(prev.nodes, selectedNodeId, (node) => {
+                if (selectedPartKey) {
+                  const prevPart = node.partStyles?.[selectedPartKey] ?? { base: {} };
+                  return {
+                    ...node,
+                    partStyles: {
+                      ...(node.partStyles ?? {}),
+                      [selectedPartKey]: {
+                        ...prevPart,
+                        [layerKey]: { ...(prevPart[layerKey] ?? {}), position: 'free', x: nextX, y: nextY },
+                      },
                     },
-                  ]}
+                  };
+                }
+                return {
+                  ...node,
+                  style: {
+                    ...node.style,
+                    [layerKey]: { ...(node.style?.[layerKey] ?? {}), position: 'free', x: nextX, y: nextY },
+                  },
+                };
+              }),
+            }));
+            return;
+          }
+        }
+      }
+
+      if ((event.key === 'Delete' || event.key === 'Backspace') && !paletteOpen && !mediaModalState.open && !revisionsOpen && !pageManagerOpen) {
+        if (selectedStickerId) {
+          event.preventDefault();
+          setTree((prev) => ({ ...prev, stickers: prev.stickers.filter((s) => s.id !== selectedStickerId) }));
+          setSelectedStickerId(null);
+          setInspectorOverlayOpen(false);
+        } else if (selectedNodeId && inspectorOverlayOpen) {
+          event.preventDefault();
+          handleRemoveNode(selectedNodeId);
+        }
+      }
+
+      if (event.key === 'Escape') {
+        if (shortcutsOpen) setShortcutsOpen(false);
+        else if (paletteOpen) setPaletteOpen(false);
+        else if (pageManagerOpen) setPageManagerOpen(false);
+        else if (mediaModalState.open) setMediaModalState({ open: false });
+        else if (revisionsOpen) setRevisionsOpen(false);
+        else if (stickerPopoverOpen) setStickerPopoverOpen(false);
+        else if (inspectorOverlayOpen) setInspectorOverlayOpen(false);
+        else if (selectedPartKey) setSelectedPartKey(null);
+        else if (selectedNodeId) {
+          const parent = findParentNode(tree.nodes, selectedNodeId);
+          setSelectedNodeId(parent?.id ?? null);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    undo,
+    redo,
+    saveDraftNow,
+    selectedNodeId,
+    selectedPartKey,
+    selectedStickerId,
+    device,
+    shortcutsOpen,
+    paletteOpen,
+    inspectorOverlayOpen,
+    pageManagerOpen,
+    mediaModalState.open,
+    revisionsOpen,
+    stickerPopoverOpen,
+    handleDuplicateNode,
+    handleRemoveNode,
+    tree.nodes,
+  ]);
+
+  // Live iframe postMessage sync
+  const syncLivePreview = useCallback(() => {
+    const frame = previewFrameRef.current?.contentWindow;
+    if (!frame) return;
+    frame.postMessage(
+      {
+        type: 'campus-store-builder:v2-update',
+        tree,
+        theme,
+        breakpoint: device,
+        selection: {
+          nodeId: selectedStickerId ? null : selectedNodeId,
+          partKey: selectedPartKey,
+          stickerId: selectedStickerId,
+        },
+      },
+      window.location.origin,
+    );
+  }, [tree, theme, device, selectedNodeId, selectedPartKey, selectedStickerId]);
+
+  useEffect(() => {
+    if (skipNextIframeSyncRef.current) {
+      skipNextIframeSyncRef.current = false;
+      return;
+    }
+    syncLivePreview();
+  }, [syncLivePreview]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== previewFrameRef.current?.contentWindow) {
+        return;
+      }
+      const msg = event.data as {
+        type?: string;
+        nodeId?: string | null;
+        partKey?: string | null;
+        stickerId?: string | null;
+        tree?: BuilderPageTree;
+        action?: string;
+        message?: string;
+        draggedId?: string;
+        targetId?: string;
+        placement?: 'before' | 'after' | 'inside';
+      };
+
+      if (msg.type === 'campus-store-builder:v2-toast' && msg.message) {
+        showToast('success', msg.message);
+        return;
+      }
+
+      if (msg.type === 'campus-store-builder:open-add') {
+        setInsertTargetParentId(null);
+        setPaletteOpen(true);
+        return;
+      }
+
+      if (msg.type === 'campus-store-builder:v2-select') {
+        skipNextIframeSyncRef.current = true;
+        if (msg.stickerId) {
+          setSelectedStickerId(msg.stickerId);
+          setSelectedNodeId(null);
+          setSelectedPartKey(null);
+          setInspectorTab('block');
+          setInspectorOverlayOpen(true);
+        } else if (msg.nodeId) {
+          handleSelectNode(msg.nodeId, msg.partKey ?? null, true);
+        } else {
+          setSelectedNodeId(null);
+          setSelectedPartKey(null);
+          setSelectedStickerId(null);
+          setInspectorOverlayOpen(false);
+        }
+        return;
+      }
+
+      if (msg.type === 'campus-store-builder:v2-tree-change' && msg.tree && Array.isArray(msg.tree.nodes)) {
+        skipNextIframeSyncRef.current = true;
+        setTree(msg.tree);
+        return;
+      }
+
+      if (msg.type === 'campus-store-builder:v2-dnd' && msg.draggedId && msg.targetId && msg.placement) {
+        setTree((prev) => ({
+          ...prev,
+          nodes: moveNodeInTree(prev.nodes, msg.draggedId!, msg.targetId!, msg.placement!),
+        }));
+        setSelectedNodeId(msg.draggedId);
+        return;
+      }
+
+      if (msg.type === 'campus-store-builder:v2-action' && msg.nodeId) {
+        const id = msg.nodeId;
+        if (msg.action === 'move-up') {
+          setTree((prev) => ({ ...prev, nodes: moveSiblingOffset(prev.nodes, id, -1) }));
+        } else if (msg.action === 'move-down') {
+          setTree((prev) => ({ ...prev, nodes: moveSiblingOffset(prev.nodes, id, 1) }));
+        } else if (msg.action === 'duplicate') {
+          handleDuplicateNode(id);
+        } else if (msg.action === 'delete') {
+          handleRemoveNode(id);
+        } else if (msg.action === 'hide-device') {
+          handleToggleVisibility(id, device);
+        } else if (msg.action === 'add-inside') {
+          setInsertTargetParentId(id);
+          setPaletteOpen(true);
+        } else if (msg.action === 'edit-style') {
+          setSelectedNodeId(id);
+          setSelectedPartKey(msg.partKey ?? null);
+          setInspectorTab('style');
+          setInspectorOverlayOpen(true);
+        }
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [device, handleDuplicateNode, handleRemoveNode, handleSelectNode, handleToggleVisibility, showToast]);
+
+  const selectedNode = findNodeById(tree.nodes, selectedNodeId);
+  const selectedSticker = tree.stickers.find((s) => s.id === selectedStickerId) ?? null;
+  const targetParentNode = findNodeById(tree.nodes, insertTargetParentId);
+
+  const addSticker = (emoji: string | null, asset?: BuilderMediaAsset) => {
+    const attachedSectionId = selectedNode && !findParentNode(tree.nodes, selectedNode.id)
+      ? selectedNode.id
+      : null;
+    const newSticker: BuilderSticker = {
+      id: generateBlockId('stk'),
+      emoji,
+      imagePath: asset?.path ?? null,
+      imageUrl: asset?.url ?? null,
+      sectionId: attachedSectionId,
+      hideOnMobile: false,
+      x: 76,
+      y: 26,
+      size: asset ? 96 : 68,
+      rotation: -8,
+    };
+    setTree((prev) => ({ ...prev, stickers: [...prev.stickers, newSticker] }));
+    setSelectedStickerId(newSticker.id);
+    setSelectedNodeId(null);
+    setInspectorTab('block');
+    setInspectorOverlayOpen(true);
+    setStickerPopoverOpen(false);
+  };
+
+  const shellVars = {
+    '--shopfront-accent': theme.accentColor,
+    '--shopfront-background': theme.backgroundColor,
+    '--shopfront-surface': theme.surfaceColor,
+    '--shopfront-text': theme.textColor,
+    '--shopfront-muted': theme.mutedTextColor,
+    '--shopfront-border': theme.borderColor,
+  } as CSSProperties;
+
+  const railTitleMap: Record<'templates' | 'theme' | 'layers', { kicker: string; title: string }> = {
+    templates: { kicker: 'MULTI-PAGE SITES', title: 'Site Templates' },
+    theme: { kicker: 'PAGE THEMES & PALETTES', title: 'Themes & Palettes' },
+    layers: { kicker: 'PAGE STRUCTURE', title: `${currentPage?.title ?? 'Home'} Layers` },
+  };
+
+  const isDrawerExpanded = activeRailPanel !== null;
+  const hasLeftOverlaySurface = isDrawerExpanded || inspectorOverlayOpen;
+
+  return (
+    <div className="shop-editor-shell builder-v2-shell" style={shellVars}>
+      <a className="skip-link" href="#main-content">Skip to storefront preview</a>
+      <Head title={`Website builder · ${activeStore.name}`} />
+
+      <div className="shop-editor-form">
+        <BuilderToolbar
+          activeStore={activeStore}
+          logoUrl={theme.logoUrl ?? null}
+          pages={pages}
+          activePage={currentPage}
+          onSelectPage={(slug) => {
+            const found = pages.find((p) => p.slug === slug);
+            if (found) void switchToPage(found);
+          }}
+          onOpenPageManager={() => setPageManagerOpen(true)}
+          device={device}
+          onDeviceChange={setDevice}
+          zoom={zoom}
+          onZoomChange={setZoom}
+          canUndo={historyAvailability.canUndo}
+          canRedo={historyAvailability.canRedo}
+          onUndo={undo}
+          onRedo={redo}
+          onOpenPalette={() => {
+            setInsertTargetParentId(selectedNodeId);
+            setPaletteOpen(true);
+          }}
+          onOpenRevisions={() => setRevisionsOpen(true)}
+          saveState={saveState}
+          hasUnpublishedChanges={hasUnpublishedChanges}
+          publishing={publishing}
+          onSaveDraftNow={() => void saveDraftNow()}
+          onPublish={() => void publishNow()}
+        />
+
+        {stickerPopoverOpen && (
+          <div className="builder-sticker-floating-popover builder-sticker-floating-popover--rail" role="dialog" aria-label="Add sticker">
+            <div className="builder-sticker-popover-head">
+              <b>Add floating sticker</b>
+              <button type="button" onClick={() => setStickerPopoverOpen(false)}>×</button>
+            </div>
+            <div className="builder-sticker-emoji-grid">
+              {STICKER_EMOJIS.map((em) => (
+                <button key={em} type="button" onClick={() => addSticker(em)}>{em}</button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="shop-editor-advanced-toggle"
+              onClick={() => {
+                setStickerPopoverOpen(false);
+                setMediaModalState({
+                  open: true,
+                  title: 'Pick or upload a custom sticker image',
+                  folder: 'stickers',
+                  onSelect: (asset) => addSticker(null, asset),
+                });
+              }}
+            >
+              ＋ Pick custom sticker from Media Library
+            </button>
+          </div>
+        )}
+
+        {toast && (
+          <div
+            className={toast.kind === 'error' ? 'shop-editor-form-errors' : 'shop-editor-form-success'}
+            role={toast.kind === 'error' ? 'alert' : 'status'}
+          >
+            {toast.message}
+          </div>
+        )}
+
+        <div className={`builder-studio-workspace${isDrawerExpanded ? ' has-rail-drawer' : ''}${inspectorOverlayOpen ? ' has-inspector-overlay' : ''}`}>
+          {/* Mobile/Tablet backdrop when drawer or inspector overlays canvas */}
+          {hasLeftOverlaySurface && (
+            <button
+              type="button"
+              className="builder-studio-mobile-scrim"
+              aria-label="Close panel"
+              onClick={() => {
+                if (inspectorOverlayOpen) setInspectorOverlayOpen(false);
+                else setActiveRailPanel(null);
+              }}
+            />
+          )}
+
+          {/* 1. Left Studio Navigation Rail (Templates -> Theme + utilities) */}
+          <nav className="builder-studio-rail" aria-label="Builder tools">
+            <div className="builder-studio-rail-primary">
+              <button
+                type="button"
+                className={`builder-rail-btn${activeRailPanel === 'templates' && !inspectorOverlayOpen ? ' is-active' : ''}`}
+                aria-pressed={activeRailPanel === 'templates' && !inspectorOverlayOpen}
+                onClick={() => toggleRailPanel('templates')}
+                title="Multi-Page Site Templates"
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                </svg>
+                <span>Templates</span>
+              </button>
+
+              <button
+                type="button"
+                className={`builder-rail-btn${activeRailPanel === 'theme' && !inspectorOverlayOpen ? ' is-active' : ''}`}
+                aria-pressed={activeRailPanel === 'theme' && !inspectorOverlayOpen}
+                onClick={() => toggleRailPanel('theme')}
+                title="Page Themes, Color Palettes, Google Fonts, Header & Footer"
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+                  <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+                  <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+                  <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+                  <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z" />
+                </svg>
+                <span>Theme</span>
+              </button>
+            </div>
+
+            <div className="builder-rail-divider" role="separator" />
+
+            <div className="builder-studio-rail-secondary">
+              <button
+                type="button"
+                className={`builder-rail-btn${activeRailPanel === 'layers' && !inspectorOverlayOpen ? ' is-active' : ''}`}
+                aria-pressed={activeRailPanel === 'layers' && !inspectorOverlayOpen}
+                onClick={() => toggleRailPanel('layers')}
+                title="Page Layer Tree"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                  <polyline points="2 17 12 22 22 17" />
+                  <polyline points="2 12 12 17 22 12" />
+                </svg>
+                <span>Layers</span>
+                <em className="builder-rail-count">{tree.nodes.length}</em>
+              </button>
+
+              <button
+                type="button"
+                className={`builder-rail-btn${stickerPopoverOpen ? ' is-active' : ''}`}
+                onClick={() => setStickerPopoverOpen((v) => !v)}
+                title="Add floating sticker"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+                </svg>
+                <span>Stickers</span>
+              </button>
+
+              <button
+                type="button"
+                className="builder-rail-btn"
+                onClick={() => {
+                  setStickerPopoverOpen(false);
+                  setMediaModalState({ open: true, title: 'Shop Media Library', folder: 'all' });
+                }}
+                title="Shop Media Library"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" />
+                </svg>
+                <span>Media</span>
+              </button>
+            </div>
+          </nav>
+
+          {/* 2. Collapsible Left Studio Panel (Templates / Add / Theme / Layers) */}
+          <aside
+            className={`builder-studio-drawer${isDrawerExpanded ? ' is-open' : ''}`}
+            aria-label={activeRailPanel ? railTitleMap[activeRailPanel].title : 'Studio panel'}
+            aria-hidden={!isDrawerExpanded}
+          >
+            {activeRailPanel && (
+              <div className="builder-studio-drawer-inner" key={activeRailPanel}>
+                <div className="builder-studio-panel-head">
+                  <div>
+                    <small>{railTitleMap[activeRailPanel].kicker}</small>
+                    <h2>{railTitleMap[activeRailPanel].title}</h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="builder-panel-close-btn"
+                    aria-label="Collapse panel"
+                    title="Collapse panel for full canvas"
+                    onClick={() => setActiveRailPanel(null)}
+                  >
+                    ×
+                  </button>
+                </div>
+
+                {activeRailPanel === 'templates' && (
+                  <StarterTemplatesModal
+                    embedded
+                    applyingKey={applyingTemplateKey}
+                    startingBlank={startingBlank}
+                    onStartBlank={() => void handleStartBlankCanvas()}
+                    onApplySite={(tpl) => void applyMultiPageSiteTemplate(tpl)}
+                  />
+                )}
+
+                {activeRailPanel === 'theme' && (
+                  <div className="builder-studio-embedded-view builder-studio-theme-wrap">
+                    <PropertyInspector
+                      mode="theme"
+                      tab={themePanelTab}
+                      onTabChange={setThemePanelTab}
+                      activeBreakpoint={device}
+                      selectedNode={selectedNode}
+                      selectedPartKey={selectedPartKey}
+                      onSelectPartKey={setSelectedPartKey}
+                      selectedSticker={selectedSticker}
+                      allRootSections={tree.nodes}
+                      nodes={tree.nodes}
+                      isHomePage={currentPage.isHome}
+                      activePageSlug={currentPage.slug}
+                      subcategories={subcategories}
+                      storePages={pages}
+                      theme={theme}
+                      bannerStyles={bannerStyles}
+                      layoutStyles={layoutStyles}
+                      colorPresets={colorPresets}
+                      googleFonts={googleFonts}
+                      fontPairings={fontPairings}
+                      socialProfiles={socialProfiles}
+                      copiedStyle={copiedStyle}
+                      onCopyStyle={(s) => {
+                        setCopiedStyle(s);
+                        showToast('success', 'Block style copied.');
+                      }}
+                      onUpdateNode={(nodeId, updater) =>
+                        setTree((prev) => ({ ...prev, nodes: updateNodeById(prev.nodes, nodeId, updater) }))
+                      }
+                      onDuplicateNode={handleDuplicateNode}
+                      onRemoveNode={handleRemoveNode}
+                      onOpenAddInside={(parentId) => {
+                        setInsertTargetParentId(parentId);
+                        setPaletteOpen(true);
+                      }}
+                      onUpdateSticker={(stickerId, patch) =>
+                        setTree((prev) => ({
+                          ...prev,
+                          stickers: prev.stickers.map((s) => (s.id === stickerId ? { ...s, ...patch } : s)),
+                        }))
+                      }
+                      onRemoveSticker={(stickerId) => {
+                        setTree((prev) => ({ ...prev, stickers: prev.stickers.filter((s) => s.id !== stickerId) }));
+                        setSelectedStickerId(null);
+                      }}
+                      onUpdateTheme={(patch) => setTheme((prev) => ({ ...prev, ...patch }))}
+                      onApplyPageTheme={applyPageThemeVariant}
+                      onPickMedia={(title, folder, onSelect) =>
+                        setMediaModalState({ open: true, title, folder, onSelect })
+                      }
+                      onUploadBrandFile={(key, file) => void uploadBrandFile(key, file)}
+                    />
+                  </div>
+                )}
+
+                {activeRailPanel === 'layers' && (
+                  <div className="builder-studio-embedded-view builder-studio-layers-wrap">
+                    <LayerTree
+                      nodes={tree.nodes}
+                      isHomePage={currentPage.isHome}
+                      selectedNodeId={selectedNodeId}
+                      activeBreakpoint={device}
+                      onSelectNode={(id) => handleSelectNode(id, null, true)}
+                      onMoveOffset={(id, offset) =>
+                        setTree((prev) => ({ ...prev, nodes: moveSiblingOffset(prev.nodes, id, offset) }))
+                      }
+                      onDropMove={(draggedId, targetId, placement) =>
+                        setTree((prev) => ({
+                          ...prev,
+                          nodes: moveNodeInTree(prev.nodes, draggedId, targetId, placement),
+                        }))
+                      }
+                      onToggleVisibility={handleToggleVisibility}
+                      onToggleLock={(id) =>
+                        setTree((prev) => ({
+                          ...prev,
+                          nodes: updateNodeById(prev.nodes, id, (n) => ({ ...n, locked: !n.locked })),
+                        }))
+                      }
+                      onRename={(id, label) =>
+                        setTree((prev) => ({
+                          ...prev,
+                          nodes: updateNodeById(prev.nodes, id, (n) => ({ ...n, label: label.trim() || undefined })),
+                        }))
+                      }
+                      onDuplicate={handleDuplicateNode}
+                      onRemove={handleRemoveNode}
+                      onQuickAddInside={(parentId) => {
+                        setSelectedNodeId(parentId);
+                        setInsertTargetParentId(parentId);
+                        setPaletteOpen(true);
+                      }}
+                    />
+                    <div className="shop-editor-add-section">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInsertTargetParentId(null);
+                          setPaletteOpen(true);
+                        }}
+                      >
+                        <span aria-hidden="true">＋</span> Add section or block
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </aside>
+
+          {/* 3. Smooth Animated Element Inspector Overlay (with prominent × close button) */}
+          <aside
+            className={`builder-inspector-overlay${inspectorOverlayOpen ? ' is-open' : ''}`}
+            aria-label="Selected element inspector"
+            aria-hidden={!inspectorOverlayOpen}
+          >
+            <div className="builder-studio-panel-head builder-inspector-overlay-head">
+              <div>
+                <small>{selectedSticker ? 'STICKER INSPECTOR' : selectedPartKey ? `ELEMENT · ${selectedPartKey}` : 'ELEMENT INSPECTOR'}</small>
+                <h2>
+                  {selectedSticker
+                    ? 'Floating Sticker'
+                    : selectedNode
+                      ? displayNameForNode(selectedNode)
+                      : 'Select an element'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="builder-panel-close-btn builder-inspector-close-x"
+                aria-label="Close element inspector"
+                title="Close inspector (Esc)"
+                onClick={() => setInspectorOverlayOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="builder-studio-embedded-view builder-studio-theme-wrap">
+              <PropertyInspector
+                mode="element"
+                tab={inspectorTab}
+                onTabChange={setInspectorTab}
+                activeBreakpoint={device}
+                selectedNode={selectedNode}
+                selectedPartKey={selectedPartKey}
+                onSelectPartKey={setSelectedPartKey}
+                selectedSticker={selectedSticker}
+                allRootSections={tree.nodes}
+                nodes={tree.nodes}
+                isHomePage={currentPage.isHome}
+                subcategories={subcategories}
+                storePages={pages}
+                theme={theme}
+                bannerStyles={bannerStyles}
+                layoutStyles={layoutStyles}
+                colorPresets={colorPresets}
+                googleFonts={googleFonts}
+                fontPairings={fontPairings}
+                socialProfiles={socialProfiles}
+                copiedStyle={copiedStyle}
+                onCopyStyle={(s) => {
+                  setCopiedStyle(s);
+                  showToast('success', 'Block style copied.');
+                }}
+                onUpdateNode={(nodeId, updater) =>
+                  setTree((prev) => ({ ...prev, nodes: updateNodeById(prev.nodes, nodeId, updater) }))
+                }
+                onDuplicateNode={handleDuplicateNode}
+                onRemoveNode={(id) => {
+                  handleRemoveNode(id);
+                  setInspectorOverlayOpen(false);
+                }}
+                onOpenAddInside={(parentId) => {
+                  setInsertTargetParentId(parentId);
+                  setPaletteOpen(true);
+                }}
+                onUpdateSticker={(stickerId, patch) =>
+                  setTree((prev) => ({
+                    ...prev,
+                    stickers: prev.stickers.map((s) => (s.id === stickerId ? { ...s, ...patch } : s)),
+                  }))
+                }
+                onRemoveSticker={(stickerId) => {
+                  setTree((prev) => ({ ...prev, stickers: prev.stickers.filter((s) => s.id !== stickerId) }));
+                  setSelectedStickerId(null);
+                  setInspectorOverlayOpen(false);
+                }}
+                onUpdateTheme={(patch) => setTheme((prev) => ({ ...prev, ...patch }))}
+                onPickMedia={(title, folder, onSelect) =>
+                  setMediaModalState({ open: true, title, folder, onSelect })
+                }
+                onUploadBrandFile={(key, file) => void uploadBrandFile(key, file)}
+              />
+            </div>
+          </aside>
+
+          {/* 4. Viewport-Locked Center Live Canvas */}
+          <main id="main-content" tabIndex={-1} className="shop-editor-canvas-panel builder-studio-canvas-panel">
+            <div className="shop-editor-canvas-heading builder-studio-canvas-heading">
+              <div>
+                <span>LIVE CANVAS</span>
+                <b>
+                  {device === 'desktop'
+                    ? 'Desktop (100%)'
+                    : device === 'tablet'
+                      ? 'Tablet (768px)'
+                      : 'Mobile (390px)'}
+                </b>
+              </div>
+              <div className="builder-canvas-meta-right">
+                <small>Click any element to inspect · Double-click text to edit inline</small>
+                <button
+                  type="button"
+                  className="builder-shortcuts-trigger"
+                  onClick={() => setShortcutsOpen((v) => !v)}
+                  title={isCompactViewport ? 'Editor tips & touch gestures' : 'Keyboard shortcuts (?)'}
+                  aria-label={isCompactViewport ? 'Show editor tips and gestures' : 'Show keyboard shortcuts'}
+                >
+                  ?
+                </button>
+              </div>
+            </div>
+
+            <div className="shop-editor-canvas-viewport builder-v2-canvas-viewport">
+              <div
+                className={`builder-v2-frame-stage builder-v2-frame-stage--${device}`}
+                style={zoom !== 100 ? { transform: `scale(${zoom / 100})`, transformOrigin: 'top center' } : undefined}
+              >
+                <iframe
+                  ref={previewFrameRef}
+                  title={`${activeStore.name} live builder canvas`}
+                  className={`shop-editor-preview-frame shop-editor-preview-frame--${device}`}
+                  src={
+                    currentPage.isHome
+                      ? `/${encodeURIComponent(activeStore.slug)}?shop_editor_preview=1`
+                      : `/${encodeURIComponent(activeStore.slug)}/p/${encodeURIComponent(currentPage.slug)}?shop_editor_preview=1`
+                  }
+                  onLoad={syncLivePreview}
                 />
-              )}
-              <label className="shop-editor-color-field"><span className="shop-editor-label-row">Border color <StyleInfoTip label="Border color" text="Sets the color of this element’s border (pair with Border width and Border style)." /></span><input type="color" value={selectedElementAppearance.borderColor || form.data.border_color} onChange={(event) => updateElementStyle(selectedElement, 'borderColor', event.target.value)} /><button type="button" onClick={() => updateElementStyle(selectedElement, 'borderColor', null)}>Reset</button></label>
-              {numericAppearanceFields.filter((field) => ['borderRadius', 'paddingX', 'paddingY'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><input type="number" min={field.min} max={field.max} step={field.step} value={selectedElementAppearance[field.key] ?? ''} placeholder="Theme default" onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value === '' ? null : clamp(Number(event.target.value), field.min, field.max))} /></label>)}
-              <label className="shop-editor-field"><span className="shop-editor-label-row">Opacity (%) <StyleInfoTip label="Opacity" text="Controls transparency from faint (10%) to completely solid (100%)." /><span className="shop-editor-label-value">{selectedElementAppearance.opacity ?? 100}%</span></span><input type="range" min="10" max="100" value={selectedElementAppearance.opacity ?? 100} onChange={(event) => updateElementStyle(selectedElement, 'opacity', Number(event.target.value))} /></label>
+              </div>
             </div>
-            <button type="button" className="shop-editor-advanced-toggle" aria-expanded={advancedPropertiesOpen} aria-controls="shop-editor-advanced-properties" onClick={() => setAdvancedPropertiesOpen(!advancedPropertiesOpen)}>{advancedPropertiesOpen ? 'Hide advanced properties' : 'Show advanced properties'}</button>
-            {advancedPropertiesOpen && <div id="shop-editor-advanced-properties">
-            <div className="shop-editor-property-group"><b>Position & flow</b>
-              <label className="shop-editor-toggle"><span><b className="shop-editor-label-row">Free position anywhere <StyleInfoTip label="Free position anywhere" text="Detaches this element from normal section flow so you can drag and place it anywhere on the shop page." /></b><small>Drag this item across the full shop page.</small></span><input type="checkbox" checked={selectedElementAppearance.position === 'free'} onChange={(event) => toggleElementFreePosition(selectedElement, event.target.checked)} /></label>
-              {selectedElementAppearance.position === 'free' && <>
-                <div className="shop-editor-field-pair"><label className="shop-editor-field"><span className="shop-editor-label-row">Horizontal position (%) <StyleInfoTip label="Horizontal position" text="Horizontal placement from the left edge as a percentage of the full storefront width." /></span><input type="number" min="0" max="100" step="0.1" value={selectedElementAppearance.x ?? 50} onChange={(event) => updateElementStyle(selectedElement, 'x', clamp(Number(event.target.value) || 0, 0, 100))} /></label><label className="shop-editor-field"><span className="shop-editor-label-row">Vertical position (%) <StyleInfoTip label="Vertical position" text="Vertical placement from the top edge as a percentage of the full storefront height." /></span><input type="number" min="0" max="100" step="0.1" value={selectedElementAppearance.y ?? 50} onChange={(event) => updateElementStyle(selectedElement, 'y', clamp(Number(event.target.value) || 0, 0, 100))} /></label></div>
-                <label className="shop-editor-field"><span className="shop-editor-label-row">Layer order <StyleInfoTip label="Layer order" text="Controls stacking order when elements overlap. Higher numbers sit in front of lower ones." /></span><input type="number" min="0" max="1000" value={selectedElementAppearance.zIndex ?? 20} onChange={(event) => updateElementStyle(selectedElement, 'zIndex', clamp(Number(event.target.value) || 0, 0, 1000))} /></label>
-                <p className="shop-editor-field-note">When free positioned, its coordinates are measured against the entire storefront. Drag the selected item in the preview to move it.</p>
-              </>}
-            </div>
-            <div className="shop-editor-property-group"><b>Size & layout</b>
-              {numericAppearanceFields.filter((field) => ['minWidth', 'maxWidth', 'minHeight', 'maxHeight'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><input type="number" min={field.min} max={field.max} value={selectedElementAppearance[field.key] ?? ''} placeholder="Theme default" onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value === '' ? null : clamp(Number(event.target.value), field.min, field.max))} /></label>)}
-              {appearanceChoices.filter((field) => ['display', 'overflow', 'boxSizing', 'flexDirection', 'justifyContent', 'alignItems'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><select value={selectedElementAppearance[field.key] || ''} onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value || null)}><option value="">Theme default</option>{field.options.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>)}
-              {numericAppearanceFields.filter((field) => field.key === 'gap').map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><input type="number" min={field.min} max={field.max} value={selectedElementAppearance[field.key] ?? ''} placeholder="Theme default" onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value === '' ? null : clamp(Number(event.target.value), field.min, field.max))} /></label>)}
-            </div>
-            <div className="shop-editor-property-group"><b>Typography</b>
-              {appearanceChoices.filter((field) => ['fontFamily', 'textTransform', 'textDecoration', 'textShadow', 'whiteSpace', 'wordBreak', 'textOverflow', 'verticalAlign'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><select value={selectedElementAppearance[field.key] || ''} onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value || null)}><option value="">Theme default</option>{field.options.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>)}
-              {numericAppearanceFields.filter((field) => ['lineHeight', 'letterSpacing', 'wordSpacing'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><input type="number" min={field.min} max={field.max} step={field.step} value={selectedElementAppearance[field.key] ?? ''} placeholder="Theme default" onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value === '' ? null : clamp(Number(event.target.value), field.min, field.max))} /></label>)}
-            </div>
-            <div className="shop-editor-property-group"><b>Surface & detail</b>
-              {appearanceChoices.filter((field) => ['borderStyle', 'boxShadow', 'objectFit', 'filter'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><select value={selectedElementAppearance[field.key] || ''} onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value || null)}><option value="">Theme default</option>{field.options.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>)}
-              {numericAppearanceFields.filter((field) => ['borderWidth', 'marginX', 'marginY', 'rotation'].includes(field.key)).map((field) => <label className="shop-editor-field" key={field.key}><span className="shop-editor-label-row">{field.label} <StyleInfoTip label={field.label} text={field.help} /></span><input type="number" min={field.min} max={field.max} step={field.step} value={selectedElementAppearance[field.key] ?? ''} placeholder="Theme default" onChange={(event) => updateElementStyle(selectedElement, field.key, event.target.value === '' ? null : clamp(Number(event.target.value), field.min, field.max))} /></label>)}
-            </div>
-            </div>}
-          </div> : inspector === 'section' && selected ? <div className="shop-editor-property-fields">
-            <label className="shop-editor-toggle"><span><b>Show this section</b><small>Hidden sections stay in the structure.</small></span><input type="checkbox" checked={selected.enabled} disabled={selected.type === 'catalog'} onChange={(event) => updateSection(selected.id, (section) => ({ ...section, enabled: event.target.checked }))} /></label>
-            {fieldsBySection[selected.type].map((field) => <label className="shop-editor-field" key={field.key}>{field.label}{field.multiline ? <textarea rows={4} maxLength={600} value={selected.content[field.key] || ''} placeholder={field.placeholder} onChange={(event) => updateContent(selected.id, field.key, event.target.value)} /> : <input maxLength={field.key.toLowerCase().includes('url') ? 500 : 140} value={selected.content[field.key] || ''} placeholder={field.placeholder} onChange={(event) => updateContent(selected.id, field.key, event.target.value)} />}{field.key.toLowerCase().includes('url') && selected.content[field.key] && !safeLink(selected.content[field.key] || '') && <small className="shop-editor-error-hint">Use https:// or a local path beginning with /.</small>}</label>)}
-            {selected.type === 'custom' && <div className="shop-editor-field">Section image{selected.id.startsWith('element-image-') && !selected.content.imagePath && !previews[selected.id] && <p className="shop-editor-field-note">Choose an image here to add it to your shop.</p>}<div className="shop-editor-image-row">{(previews[selected.id] || selected.content.imageUrl) && <img src={previews[selected.id] || selected.content.imageUrl || ''} alt="Custom content preview" />}<label className="shop-editor-upload"><span>＋ Choose image</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => updateSectionImage(selected.id, event.target.files?.[0])} /></label>{(selected.content.imagePath || previews[selected.id]) && <button type="button" onClick={() => updateSectionImage(selected.id)}>Remove</button>}</div>{formErrors[`section_images.${selected.id}`] && <small className="shop-editor-error-hint">{formErrors[`section_images.${selected.id}`]}</small>}</div>}
-            <div className="shop-editor-property-group"><b>Layout and spacing</b><label className="shop-editor-field"><span className="shop-editor-label-row">Preset <StyleInfoTip label="Preset" text={sectionStyleHelp.layout} /></span><select value={selected.style.layout} onChange={(event) => updateSectionStyle(selected.id, 'layout', event.target.value as SectionStyle['layout'])}><option value="default">Standard</option><option value="wide">Wide</option>{selected.type === 'custom' && <option value="split">Split content</option>}<option value="card">Framed card</option></select></label><label className="shop-editor-field"><span className="shop-editor-label-row">Alignment <StyleInfoTip label="Alignment" text={sectionStyleHelp.alignment} /></span><select value={selected.style.alignment} onChange={(event) => updateSectionStyle(selected.id, 'alignment', event.target.value as SectionStyle['alignment'])}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label className="shop-editor-field"><span className="shop-editor-label-row">Spacing <StyleInfoTip label="Spacing" text={sectionStyleHelp.spacing} /></span><select value={selected.style.spacing} onChange={(event) => updateSectionStyle(selected.id, 'spacing', event.target.value as SectionStyle['spacing'])}><option value="compact">Compact</option><option value="normal">Standard</option><option value="spacious">Spacious</option></select></label></div>
-            <div className="shop-editor-property-group"><b>Section colors</b>{([['backgroundColor', 'Background', form.data.background_color], ['surfaceColor', 'Card surface', form.data.surface_color], ['textColor', 'Text', form.data.text_color], ['accentColor', 'Accent', form.data.accent_color], ['borderColor', 'Border', form.data.border_color]] as [Exclude<keyof SectionStyle, 'layout' | 'alignment' | 'spacing'>, string, string][]).map(([key, label, fallback]) => <label className="shop-editor-color-field" key={key}><span className="shop-editor-label-row">{label} <StyleInfoTip label={label} text={sectionStyleHelp[key]} /></span><input type="color" value={selected.style[key] || fallback} onChange={(event) => updateSectionStyle(selected.id, key, event.target.value)} /><button type="button" onClick={() => updateSectionStyle(selected.id, key, null)}>Reset</button></label>)}
-              <ContrastGuardrail
-                heading="Section contrast"
-                pairs={[
-                  {
-                    label: 'Text on background',
-                    fg: selected.style.textColor || form.data.text_color,
-                    bg: selected.style.backgroundColor || form.data.background_color,
-                    onFix: (suggested) => updateSectionStyle(selected.id, 'textColor', suggested),
-                  },
-                  {
-                    label: 'Text on card surface',
-                    fg: selected.style.textColor || form.data.text_color,
-                    bg: selected.style.surfaceColor || form.data.surface_color,
-                    onFix: (suggested) => updateSectionStyle(selected.id, 'textColor', suggested),
-                  },
-                ]}
-              />
-            </div>
-            <button type="button" className="shop-editor-danger-button" disabled={selected.type === 'catalog'} onClick={() => removeSection(selected.id)}>Remove section</button>
-          </div> : inspector === 'shop' ? <div className="shop-editor-property-fields">
-            <label className="shop-editor-field">Shop tagline<input maxLength={100} value={form.data.tagline} onChange={(event) => form.setData('tagline', event.target.value)} /></label><label className="shop-editor-field">About your shop<textarea rows={4} maxLength={500} value={form.data.bio} onChange={(event) => form.setData('bio', event.target.value)} /></label>
-            <label className="shop-editor-field"><span className="shop-editor-label-row">Banner style <StyleInfoTip label="Banner style" text={shopStyleHelp.banner_style} /></span><select value={form.data.banner_style} onChange={(event) => form.setData('banner_style', event.target.value)}>{Object.entries(bannerStyles).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label className="shop-editor-field"><span className="shop-editor-label-row">Product card layout <StyleInfoTip label="Product card layout" text={shopStyleHelp.layout_style} /></span><select value={form.data.layout_style} onChange={(event) => form.setData('layout_style', event.target.value)}>{Object.entries(layoutStyles).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-            <div className="shop-editor-property-group"><b>Brand images</b>{([['logo', 'Shop logo', design.logoUrl], ['cover_image', 'Shop banner image', design.coverImageUrl], ['landing_card_image', 'Marketplace card image', design.landingCardImageUrl]] as ['logo' | 'cover_image' | 'landing_card_image', string, string | null][]).map(([key, label, current]) => <div className="shop-editor-field" key={key}>{label}<div className="shop-editor-image-row">{(previews[key] || current) && <img src={previews[key] || current || ''} alt="" />}<label className="shop-editor-upload"><span>{form.data[key]?.name || 'Choose image'}</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => updateFilePreview(key, event.target.files?.[0])} /></label></div></div>)}</div>
-            <div className="shop-editor-property-group"><b>Shop color profile</b>{([['accent_color', 'Accent'], ['background_color', 'Page background'], ['surface_color', 'Cards and surfaces'], ['text_color', 'Main text'], ['muted_text_color', 'Secondary text'], ['border_color', 'Borders']] as [ThemeColorKey, string][]).map(([key, label]) => <label className="shop-editor-color-field" key={key}><span className="shop-editor-label-row">{label} <StyleInfoTip label={label} text={shopStyleHelp[key]} /></span><input type="color" value={form.data[key]} onChange={(event) => form.setData(key, event.target.value)} /><input className="shop-editor-hex-input" value={form.data[key]} onChange={(event) => form.setData(key, event.target.value)} /></label>)}
-              <ContrastGuardrail
-                heading="Theme contrast check"
-                pairs={[
-                  {
-                    label: 'Main text / Page',
-                    fg: form.data.text_color,
-                    bg: form.data.background_color,
-                    onFix: (suggested) => form.setData('text_color', suggested),
-                  },
-                  {
-                    label: 'Main text / Cards',
-                    fg: form.data.text_color,
-                    bg: form.data.surface_color,
-                    onFix: (suggested) => form.setData('text_color', suggested),
-                  },
-                  {
-                    label: 'Muted text / Cards',
-                    fg: form.data.muted_text_color,
-                    bg: form.data.surface_color,
-                    onFix: (suggested) => form.setData('muted_text_color', suggested),
-                  },
-                  {
-                    label: 'White text / Accent',
-                    fg: '#ffffff',
-                    bg: form.data.accent_color,
-                  },
-                ]}
-              />
-            </div>
-          </div> : <div className="shop-editor-property-fields">
-            <label className="shop-editor-field">Copyright line<input maxLength={180} value={layout.footer.copyrightText} placeholder={`© ${new Date().getFullYear()} ${activeStore.name}`} onChange={(event) => setLayoutConfig({ ...layout, footer: { ...layout.footer, copyrightText: event.target.value } })} /></label>
-            {socialProfiles.length > 0 && <div className="shop-editor-profile-summary"><b>Profiles from shop settings</b><small>These update automatically with your contact details.</small>{socialProfiles.map((profile) => <span key={profile.id}>{profile.label}</span>)}</div>}
-            {layout.footer.links.map((link, index) => <div className="shop-editor-footer-link" key={link.id}><label className="shop-editor-field">Type<select value={link.type} onChange={(event) => updateFooterLink(link.id, 'type', event.target.value)}><option value="social">Social</option><option value="policy">Policy</option><option value="custom">Other</option></select></label><label className="shop-editor-field">Label<input maxLength={40} value={link.label} onChange={(event) => updateFooterLink(link.id, 'label', event.target.value)} placeholder="Privacy policy" /></label><label className="shop-editor-field">URL<input maxLength={500} value={link.url} onChange={(event) => updateFooterLink(link.id, 'url', event.target.value)} placeholder="https://example.com or /policy" />{formErrors[`footer.links.${index}.url`] && <small className="shop-editor-error-hint">{formErrors[`footer.links.${index}.url`]}</small>}</label><button type="button" onClick={() => removeFooterLink(link.id)} aria-label={`Remove ${link.label}`}>×</button></div>)}
-            <button type="button" className="shop-editor-add-link" onClick={addFooterLink}>＋ Add social or policy link</button>
-          </div>}
-        </aside>
+
+            {!inspectorOverlayOpen && (selectedNode || selectedSticker) && (
+              <button
+                type="button"
+                className="builder-reopen-inspector-pill"
+                onClick={() => setInspectorOverlayOpen(true)}
+              >
+                <span aria-hidden="true">✎</span>
+                <span>
+                  Inspect <b>{selectedSticker ? 'Sticker' : selectedNode ? displayNameForNode(selectedNode) : 'Element'}</b>
+                </span>
+              </button>
+            )}
+          </main>
+        </div>
       </div>
-    </form>
-  </div>;
+
+      {paletteOpen && (
+        <BlockPalette
+          existingRootTypes={tree.nodes.map((n) => n.type)}
+          targetContainerLabel={targetParentNode ? displayNameForNode(targetParentNode) : null}
+          onInsertBlock={(newBlock) => {
+            setTree((prev) => ({
+              ...prev,
+              nodes: insertBlockSmart(prev.nodes, newBlock, insertTargetParentId ?? selectedNodeId),
+            }));
+            setSelectedNodeId(newBlock.id);
+            setSelectedPartKey(null);
+            setSelectedStickerId(null);
+            setInspectorTab('block');
+            setInspectorOverlayOpen(true);
+            showToast('success', `Added "${displayNameForNode(newBlock)}" to ${currentPage.title}.`);
+          }}
+          onClose={() => setPaletteOpen(false)}
+        />
+      )}
+
+      {mediaModalState.open && (
+        <MediaLibraryModal
+          storeSlug={activeStore.slug}
+          csrfToken={readCsrfToken()}
+          assets={mediaAssets}
+          quota={mediaQuota}
+          folders={mediaFolders}
+          defaultFolder={mediaModalState.folder || 'all'}
+          selectionTitle={mediaModalState.title}
+          onSelect={mediaModalState.onSelect}
+          onAssetsChange={(nextAssets, nextQuota) => {
+            setMediaAssets(nextAssets);
+            if (nextQuota) setMediaQuota(nextQuota);
+          }}
+          onClose={() => setMediaModalState({ open: false })}
+        />
+      )}
+
+      {revisionsOpen && (
+        <RevisionHistoryModal
+          revisions={revisions}
+          hasUnpublishedChanges={hasUnpublishedChanges}
+          busy={revisionBusy}
+          onCreateCheckpoint={createCheckpoint}
+          onRestoreRevision={restoreRevision}
+          onDiscardDraft={discardDraft}
+          onClose={() => setRevisionsOpen(false)}
+        />
+      )}
+
+      {shortcutsOpen && (
+        <div className="builder-palette-modal-backdrop" onClick={() => setShortcutsOpen(false)}>
+          <div
+            className="builder-shortcuts-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={isCompactViewport ? 'Editor tips and touch gestures' : 'Keyboard shortcuts'}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="builder-palette-head">
+              <div>
+                <small>{isCompactViewport ? 'TOUCH & TABLET GUIDE' : 'SPEED WORKFLOW'}</small>
+                <h3>{isCompactViewport ? 'Editor Tips & Gestures' : 'Website Builder Shortcuts'}</h3>
+              </div>
+              <button type="button" className="builder-modal-close" aria-label="Close help" onClick={() => setShortcutsOpen(false)}>
+                ×
+              </button>
+            </div>
+            {isCompactViewport ? (
+              <div className="builder-shortcuts-list builder-hints-list">
+                <div><span>Tap any block or text on canvas</span><kbd>Inspect &amp; Style</kbd></div>
+                <div><span>Double-tap any heading or copy</span><kbd>Edit Inline</kbd></div>
+                <div><span>Tap × on the Inspector overlay</span><kbd>Back to Canvas</kbd></div>
+                <div><span>Tap ＋ Add in the top bar</span><kbd>Insert Blocks</kbd></div>
+                <div><span>Use Templates &amp; Theme in tool bar</span><kbd>Switch Designs</kbd></div>
+                <div><span>Tap ✥ on quick bar, then drag or ↑ / ↓</span><kbd>Free Placement</kbd></div>
+                <div><span>Tap Pages in the top bar</span><kbd>Multi-Page &amp; SEO</kbd></div>
+                <div><span>Tap Publish when ready</span><kbd>Push Changes Live</kbd></div>
+              </div>
+            ) : (
+              <div className="builder-shortcuts-list">
+                <div><span>Save draft now</span><kbd>Ctrl + S</kbd></div>
+                <div><span>Undo / Redo</span><kbd>Ctrl + Z / Shift + Z</kbd></div>
+                <div><span>Duplicate selected block</span><kbd>Ctrl + D</kbd></div>
+                <div><span>Remove selected element</span><kbd>Delete</kbd></div>
+                <div><span>Nudge free-placed block or sticker</span><kbd>Arrow Keys (Shift: fine)</kbd></div>
+                <div><span>Edit text directly on canvas</span><kbd>Double-Click Text</kbd></div>
+                <div><span>Close inspector or modal</span><kbd>Esc</kbd></div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {pageManagerOpen && (
+        <PageManagerModal
+          storeSlug={activeStore.slug}
+          storeName={activeStore.name}
+          csrfToken={readCsrfToken()}
+          pages={pages}
+          activePageSlug={currentPage.slug}
+          onSwitchPage={(target) => void switchToPage(target)}
+          onPagesChange={(nextPages, updatedPage) => {
+            setPages(nextPages);
+            if (updatedPage && updatedPage.id === currentPage.id) {
+              setCurrentPage((prev) => ({ ...prev, ...updatedPage, draftTree: prev.draftTree }));
+            }
+          }}
+          onToast={showToast}
+          onClose={() => setPageManagerOpen(false)}
+        />
+      )}
+    </div>
+  );
 }
