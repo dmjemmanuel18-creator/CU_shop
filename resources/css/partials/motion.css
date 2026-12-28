@@ -14,8 +14,8 @@
 /* 1. Keyframes */
 @keyframes cu-page-enter {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.9;
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -96,11 +96,11 @@
   box-shadow: 0 0 12px rgba(5, 150, 105, 0.45);
 }
 
-/* 3. Smooth Route / Main Content Entrance */
+/* 3. Smooth Route / Main Content Entrance (crisp, non-blocking) */
 #main-content,
 .admin-content,
 .platform-admin-main {
-  animation: cu-page-enter var(--dur-slow) var(--ease-out-expo) both;
+  animation: cu-page-enter 180ms var(--ease-out-expo);
 }
 
 /* Keep the viewport-locked builder canvas snappy without shifting layout */
@@ -142,8 +142,7 @@ button,
     border-color var(--dur-fast) var(--ease-standard),
     box-shadow var(--dur-base) var(--ease-standard),
     transform var(--dur-fast) var(--ease-standard),
-    opacity var(--dur-fast) var(--ease-standard),
-    filter var(--dur-fast) var(--ease-standard);
+    opacity var(--dur-fast) var(--ease-standard);
 }
 
 .button:hover:not(:disabled),

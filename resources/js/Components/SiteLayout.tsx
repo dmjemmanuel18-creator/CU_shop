@@ -315,43 +315,43 @@ export default function SiteLayout({ title, headerVariant, children, description
           ) : null}
           {headerVariant !== 'storefront' && <nav className="main-nav" aria-label="Main navigation">
             {headerVariant === 'home' && <>
-              <Link href="/explore">Explore</Link>
-              <Link href="/stores">All products</Link>
-              <Link href="/shops">All shops</Link>
+              <Link prefetch href="/explore">Explore</Link>
+              <Link prefetch href="/stores">All products</Link>
+              <Link prefetch href="/shops">All shops</Link>
               <a href="/#how-it-works">How it works</a>
             </>}
             {headerVariant === 'explore' && <>
-              <Link href="/">Home</Link>
-              <Link className="is-active" href="/explore" aria-current="page">Explore</Link>
-              <Link href="/stores">All products</Link>
-              <Link href="/shops">All shops</Link>
+              <Link prefetch href="/">Home</Link>
+              <Link prefetch className="is-active" href="/explore" aria-current="page">Explore</Link>
+              <Link prefetch href="/stores">All products</Link>
+              <Link prefetch href="/shops">All shops</Link>
             </>}
             {headerVariant === 'stores' && <>
-              <Link href="/">Home</Link>
-              <Link href="/explore">Explore</Link>
-              <Link className="is-active" href="/stores" aria-current="page">All products</Link>
-              <Link href="/shops">All shops</Link>
+              <Link prefetch href="/">Home</Link>
+              <Link prefetch href="/explore">Explore</Link>
+              <Link prefetch className="is-active" href="/stores" aria-current="page">All products</Link>
+              <Link prefetch href="/shops">All shops</Link>
             </>}
             {headerVariant === 'shops' && <>
-              <Link href="/">Home</Link>
-              <Link href="/explore">Explore</Link>
-              <Link href="/stores">All products</Link>
-              <Link className="is-active" href="/shops" aria-current="page">All shops</Link>
+              <Link prefetch href="/">Home</Link>
+              <Link prefetch href="/explore">Explore</Link>
+              <Link prefetch href="/stores">All products</Link>
+              <Link prefetch className="is-active" href="/shops" aria-current="page">All shops</Link>
             </>}
             {headerVariant === 'dashboard' && <>
-              <Link href="/explore">Marketplace</Link>
-              <Link className="is-active" href="/dashboard" aria-current="page">Dashboard</Link>
+              <Link prefetch href="/explore">Marketplace</Link>
+              <Link prefetch className="is-active" href="/dashboard" aria-current="page">Dashboard</Link>
             </>}
-            {headerVariant === 'shop-setup' && <Link href="/dashboard">Seller dashboard</Link>}
+            {headerVariant === 'shop-setup' && <Link prefetch href="/dashboard">Seller dashboard</Link>}
             {headerVariant === 'cart' && <>
-              <Link href="/explore">Explore</Link>
-              <Link href="/stores">All products</Link>
-              <Link href="/shops">All shops</Link>
+              <Link prefetch href="/explore">Explore</Link>
+              <Link prefetch href="/stores">All products</Link>
+              <Link prefetch href="/shops">All shops</Link>
             </>}
             {headerVariant === 'profile' && <>
-              <Link href="/explore">Explore</Link>
-              <Link href="/stores">All products</Link>
-              <Link href="/shops">All shops</Link>
+              <Link prefetch href="/explore">Explore</Link>
+              <Link prefetch href="/stores">All products</Link>
+              <Link prefetch href="/shops">All shops</Link>
             </>}
           </nav>}
           <div className="nav-actions">
@@ -908,6 +908,18 @@ export default function SiteLayout({ title, headerVariant, children, description
                   <span className="footer-pill"><Icon name="map-pin" size={12} /> Covenant University, Ota</span>
                   <span className="footer-pill">₦ NGN</span>
                 </div>
+                <a
+                  className="footer-telegram-link"
+                  href="https://t.me/campusmarketplace"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M21.94 4.18a1.25 1.25 0 0 0-1.35-.2L2.78 11.12a1.25 1.25 0 0 0 .06 2.34l4.52 1.54 1.75 5.44a1.25 1.25 0 0 0 2.08.47l2.58-2.66 4.42 3.24a1.25 1.25 0 0 0 1.96-.75l2.55-15.22a1.25 1.25 0 0 0-.76-1.34ZM9.7 14.44l8.36-5.5-6.64 6.72-.28 2.94-1.26-3.92-.18-.24Z" />
+                  </svg>
+                  <span>Join our Telegram channel</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
               </div>
 
               <div className="footer-col">

@@ -6,11 +6,30 @@ use App\Models\SiteReview;
 use App\Models\UserNotification;
 use App\Services\FreeTrialService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    /** @var array<string, bool> */
+    private static array $tableExistsMemo = [];
+
+    private static function tableExists(string $table): bool
+    {
+        if (array_key_exists($table, self::$tableExistsMemo)) {
+            return self::$tableExistsMemo[$table];
+        }
+
+        $exists = (bool) Cache::remember(
+            "inertia:table_exists:{$table}",
+            3600,
+            fn () => Schema::hasTable($table),
+        );
+
+        return self::$tableExistsMemo[$table] = $exists;
+    }
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -47,19 +66,23 @@ class HandleInertiaRequests extends Middleware
             'paystackTestMode' => fn () => str_starts_with(trim((string) config('paystack.secret_key', '')), 'sk_test_'),
             'auth' => [
                 'user' => fn () => $user ? (function () use ($user) {
-                    $activeStoreSlug = $user->accessibleStores()
-                        ->whereNull('locked_at')
-                        ->where('status', 'active')
-                        ->where('is_active', true)
-                        ->value('slug');
-                    $fallbackStoreSlug = $activeStoreSlug ?? $user->accessibleStores()->whereNull('locked_at')->value('slug');
+                    $stores = $user->accessibleStores()
+                        ->get(['id', 'user_id', 'slug', 'status', 'is_active', 'is_demo', 'locked_at']);
+                    $unlockedStores = $stores->whereNull('locked_at');
+                    $activeStore = $unlockedStores->first(
+                        fn ($store) => $store->status === 'active' && (bool) $store->is_active,
+                    );
+                    $fallbackStore = $activeStore ?? $unlockedStores->first();
+                    $hasLockedStore = $stores->contains(
+                        fn ($store) => (int) $store->user_id === (int) $user->id && ! $store->is_demo && $store->locked_at !== null,
+                    );
 
                     return [
                         ...$user->only('id', 'name', 'email', 'role'),
-                        'storeSlug' => $fallbackStoreSlug,
-                        'storeIsPublished' => $activeStoreSlug !== null,
+                        'storeSlug' => $fallbackStore?->slug,
+                        'storeIsPublished' => $activeStore !== null,
                         'hasActiveShopPlan' => $user->hasActiveManagedShopAccess(),
-                        'hasLockedStore' => $user->stores()->where('is_demo', false)->whereNotNull('locked_at')->exists(),
+                        'hasLockedStore' => $hasLockedStore,
                         'hasDirectPlus' => $user->hasActiveDirectPlusPlan(),
                         'inGracePeriod' => $user->isInSubscriptionGracePeriod(),
                         'emailVerified' => $user->hasVerifiedEmail(),
@@ -119,8 +142,8 @@ class HandleInertiaRequests extends Middleware
                         'createdAt' => $n->created_at?->toIso8601String(),
                     ])->values(),
             ] : ['unreadCount' => 0, 'recent' => []],
-            'siteReviewSummary' => fn () => Schema::hasTable('site_reviews')
-                ? (function () {
+            'siteReviewSummary' => fn () => self::tableExists('site_reviews')
+                ? Cache::remember('inertia:site_review_summary', 120, function () {
                     $stats = SiteReview::query()
                         ->where('status', 'published')
                         ->selectRaw('COUNT(*) as review_count, COALESCE(AVG(rating), 0) as avg_rating')
@@ -130,9 +153,9 @@ class HandleInertiaRequests extends Middleware
                         'count' => (int) ($stats->review_count ?? 0),
                         'average' => round((float) ($stats->avg_rating ?? 0), 1),
                     ];
-                })()
+                })
                 : ['count' => 0, 'average' => 0],
-            'promoTrialBanners' => fn () => Schema::hasTable('free_trials')
+            'promoTrialBanners' => fn () => self::tableExists('free_trials')
                 ? app(FreeTrialService::class)->activeSiteBannerOffers($user)
                 : ['openOffer' => null, 'promoCodeOffer' => null],
             'flash' => [
