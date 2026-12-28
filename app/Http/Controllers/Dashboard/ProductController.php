@@ -201,8 +201,10 @@ class ProductController extends Controller
 
         $imagePath = $product->image_path;
         $previousImagePath = $product->image_path;
+        $newPrimaryImagePath = null;
         if ($request->hasFile('image')) {
-            $imagePath = app(ImageUploadService::class)->store($request->file('image'), 'products', 1400);
+            $newPrimaryImagePath = app(ImageUploadService::class)->store($request->file('image'), 'products', 1400);
+            $imagePath = $newPrimaryImagePath;
         }
 
         $specifications = array_key_exists('specifications', $validated)
@@ -236,14 +238,24 @@ class ProductController extends Controller
                 : $product->preorder_date,
         ]);
 
-        $this->syncImages($request, $product, $validated['remove_image_ids'] ?? [], $validated['primary_image_id'] ?? null);
+        $this->syncImages(
+            $request,
+            $product,
+            $validated['remove_image_ids'] ?? [],
+            $validated['primary_image_id'] ?? null,
+            $newPrimaryImagePath,
+        );
 
         if (array_key_exists('variants', $validated)) {
             $this->syncVariants($product, $validated['variants']);
         }
 
         $product->refresh();
-        if ($imagePath !== $previousImagePath && $previousImagePath && $previousImagePath !== $product->image_path) {
+        if (
+            $previousImagePath
+            && $previousImagePath !== $product->image_path
+            && ! $product->images()->where('path', $previousImagePath)->exists()
+        ) {
             app(ImageUploadService::class)->delete($previousImagePath);
         }
 
@@ -342,9 +354,9 @@ class ProductController extends Controller
             'price' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
             'stock' => ['required', 'integer', 'min:0', 'max:100000'],
             'low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:4096'],
             'images' => ['nullable', 'array', 'max:6'],
-            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'images.*' => ['image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:4096'],
             'remove_image_ids' => ['nullable', 'array'],
             'remove_image_ids.*' => ['integer'],
             'primary_image_id' => ['nullable', 'integer'],

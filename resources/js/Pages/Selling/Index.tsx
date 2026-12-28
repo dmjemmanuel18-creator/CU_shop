@@ -9,6 +9,13 @@ import AccessibleDialog from '../../Components/AccessibleDialog';
 import SiteLayout from '../../Components/SiteLayout';
 import { formatDate, formatNaira, formatPercent, productHref } from '../../lib/format';
 import {
+  PRODUCT_IMAGE_ACCEPT,
+  firstProductImageError,
+  formatUploadSize,
+  prepareProductImage,
+  prepareProductImages,
+} from '../../lib/imageUpload';
+import {
   DEFAULT_MAX_UPLOAD_BYTES,
   DEFAULT_MAX_UPLOAD_LABEL,
   firstVerificationError,
@@ -272,7 +279,52 @@ export default function SellingIndex({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StandaloneProduct | null>(null);
   const [qrProduct, setQrProduct] = useState<StandaloneProduct | null>(null);
+  const [preparingImages, setPreparingImages] = useState(false);
+  const [clientPrimaryError, setClientPrimaryError] = useState<string | null>(null);
+  const [clientGalleryError, setClientGalleryError] = useState<string | null>(null);
   const productForm = useForm<ProductFormData>(emptyProductForm(defaultCategory));
+
+  async function handlePrimaryImage(file: File | null, input: HTMLInputElement) {
+    setClientPrimaryError(null);
+    if (!file) {
+      productForm.setData('image', null);
+      return;
+    }
+    setPreparingImages(true);
+    try {
+      const result = await prepareProductImage(file);
+      if (result.error) {
+        setClientPrimaryError(result.error);
+        productForm.setData('image', null);
+        input.value = '';
+      } else {
+        productForm.setData('image', result.file);
+      }
+    } finally {
+      setPreparingImages(false);
+    }
+  }
+
+  async function handleGalleryImages(files: File[], input: HTMLInputElement) {
+    setClientGalleryError(null);
+    if (!files.length) {
+      productForm.setData('images', []);
+      return;
+    }
+    setPreparingImages(true);
+    try {
+      const result = await prepareProductImages(files, 6);
+      if (result.error) {
+        setClientGalleryError(result.error);
+      }
+      productForm.setData('images', result.files);
+      if (!result.files.length) {
+        input.value = '';
+      }
+    } finally {
+      setPreparingImages(false);
+    }
+  }
 
   const settingsForm = useForm({
     phone: sellerSettings.phone ?? '',
@@ -334,6 +386,8 @@ export default function SellingIndex({
 
   function openCreate() {
     setEditing(null);
+    setClientPrimaryError(null);
+    setClientGalleryError(null);
     productForm.clearErrors();
     productForm.setData(emptyProductForm(defaultCategory));
     setModalOpen(true);
@@ -341,6 +395,8 @@ export default function SellingIndex({
 
   function openEdit(product: StandaloneProduct) {
     setEditing(product);
+    setClientPrimaryError(null);
+    setClientGalleryError(null);
     productForm.clearErrors();
     productForm.setData({
       name: product.name,
@@ -1485,22 +1541,27 @@ export default function SellingIndex({
           </div>
 
           <label className="admin-field admin-field--wide">
-            Primary image
+            Primary image (JPG, PNG, or WebP - auto-resized)
             <span className="admin-file-upload">
               <Icon name="plus" size={17} />
-              <span>{productForm.data.image?.name || 'Choose cover image (optional)'}</span>
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => productForm.setData('image', e.target.files?.[0] ?? null)} />
+              <span>{preparingImages ? 'Preparing photo…' : productForm.data.image ? `${productForm.data.image.name} (${formatUploadSize(productForm.data.image.size)})` : 'Choose cover image (optional)'}</span>
+              <input type="file" accept={PRODUCT_IMAGE_ACCEPT} onChange={(e) => void handlePrimaryImage(e.target.files?.[0] ?? null, e.target)} />
             </span>
-            {productForm.errors.image && <small className="admin-field-error">{productForm.errors.image}</small>}
+            {(clientPrimaryError || firstProductImageError(productForm.errors, 'image')) && (
+              <small className="admin-field-error" role="alert">{clientPrimaryError || firstProductImageError(productForm.errors, 'image')}</small>
+            )}
           </label>
 
           <label className="admin-field admin-field--wide">
-            Additional gallery images (up to 6)
+            Additional gallery images (up to 6 - auto-resized)
             <span className="admin-file-upload">
               <Icon name="image" size={17} />
-              <span>{productForm.data.images.length > 0 ? `${productForm.data.images.length} gallery photo(s) queued` : 'Select multiple photos (optional)'}</span>
-              <input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={(e) => productForm.setData('images', Array.from(e.target.files ?? []).slice(0, 6))} />
+              <span>{preparingImages ? 'Preparing photos…' : productForm.data.images.length > 0 ? `${productForm.data.images.length} gallery photo(s) queued` : 'Select multiple photos (optional)'}</span>
+              <input type="file" multiple accept={PRODUCT_IMAGE_ACCEPT} onChange={(e) => void handleGalleryImages(Array.from(e.target.files ?? []), e.target)} />
             </span>
+            {(clientGalleryError || firstProductImageError(productForm.errors, 'images')) && (
+              <small className="admin-field-error" role="alert">{clientGalleryError || firstProductImageError(productForm.errors, 'images')}</small>
+            )}
           </label>
 
           {editing?.images && editing.images.length > 0 && (
@@ -1608,8 +1669,8 @@ export default function SellingIndex({
 
           <div className="admin-form-actions admin-field--wide">
             <button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button>
-            <button type="submit" className="admin-button admin-button--primary" disabled={productForm.processing}>
-              {productForm.processing ? 'Saving…' : editing ? 'Save changes' : 'Publish item'}
+            <button type="submit" className="admin-button admin-button--primary" disabled={productForm.processing || preparingImages}>
+              {preparingImages ? 'Preparing photos…' : productForm.processing ? 'Saving…' : editing ? 'Save changes' : 'Publish item'}
             </button>
           </div>
         </form>

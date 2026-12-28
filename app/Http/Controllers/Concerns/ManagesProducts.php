@@ -78,21 +78,40 @@ trait ManagesProducts
         $product->syncStockFromVariants();
     }
 
-    protected function syncImages(Request $request, Product $product, array $removeIds = [], ?int $primaryImageId = null): void
-    {
+    protected function syncImages(
+        Request $request,
+        Product $product,
+        array $removeIds = [],
+        ?int $primaryImageId = null,
+        ?string $newPrimaryImagePath = null,
+    ): void {
         $uploader = app(ImageUploadService::class);
 
         if (! empty($removeIds)) {
             $toDelete = $product->images()->whereIn('id', $removeIds)->get();
             foreach ($toDelete as $img) {
-                if ($img->path !== $product->image_path) {
+                if ($img->path !== $product->image_path && $img->path !== $newPrimaryImagePath) {
                     $uploader->delete($img->path);
                 }
                 $img->delete();
             }
         }
 
-        if ($product->image_path && $product->images()->count() === 0) {
+        // If a brand-new primary image file was explicitly uploaded, promote it inside product_images
+        // so it does NOT get overwritten back to the old primary image below.
+        if (filled($newPrimaryImagePath)) {
+            $product->images()->update(['is_primary' => false]);
+            $existingNew = $product->images()->where('path', $newPrimaryImagePath)->first();
+            if ($existingNew) {
+                $existingNew->update(['is_primary' => true, 'sort_order' => 0]);
+            } else {
+                $product->images()->create([
+                    'path' => $newPrimaryImagePath,
+                    'sort_order' => 0,
+                    'is_primary' => true,
+                ]);
+            }
+        } elseif ($product->image_path && $product->images()->count() === 0) {
             $product->images()->create([
                 'path' => $product->image_path,
                 'sort_order' => 0,
@@ -101,8 +120,14 @@ trait ManagesProducts
         }
 
         $uploadedFiles = $request->file('images', []);
+        if (! is_array($uploadedFiles)) {
+            $uploadedFiles = $uploadedFiles ? [$uploadedFiles] : [];
+        }
         $maxOrder = (int) ($product->images()->max('sort_order') ?? 0);
         foreach ($uploadedFiles as $file) {
+            if (! $file) {
+                continue;
+            }
             if ($product->images()->count() >= 6) {
                 break;
             }
@@ -115,7 +140,8 @@ trait ManagesProducts
             ]);
         }
 
-        if ($primaryImageId) {
+        // Only honor an explicit primary_image_id choice when the seller did not just upload a new cover image.
+        if (! filled($newPrimaryImagePath) && $primaryImageId) {
             $chosen = $product->images()->whereKey($primaryImageId)->first();
             if ($chosen) {
                 $product->images()->update(['is_primary' => false]);

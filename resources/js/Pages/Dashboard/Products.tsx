@@ -7,6 +7,13 @@ import PaginationControls from '../../Components/PaginationControls';
 import AccessibleDialog from '../../Components/AccessibleDialog';
 import ShareQrCard from '../../Components/ShareQrCard';
 import { formatNaira, productHref } from '../../lib/format';
+import {
+  PRODUCT_IMAGE_ACCEPT,
+  firstProductImageError,
+  formatUploadSize,
+  prepareProductImage,
+  prepareProductImages,
+} from '../../lib/imageUpload';
 import type { PaginatedData } from '../../types';
 
 type VariantDraft = { id?: number; name: string; size: string; color: string; price: string; stock: string; low_stock_threshold: string };
@@ -39,8 +46,53 @@ export default function Products({ activeStore, stores, products, search, status
   const [editing, setEditing] = useState<Product | null>(null);
   const [qrProduct, setQrProduct] = useState<Product | null>(null);
   const [query, setQuery] = useState(search);
+  const [preparingImages, setPreparingImages] = useState(false);
+  const [clientPrimaryError, setClientPrimaryError] = useState<string | null>(null);
+  const [clientGalleryError, setClientGalleryError] = useState<string | null>(null);
   const form = useForm<ProductData>(initialData());
   const importForm = useForm<{ csv_file: File | null }>({ csv_file: null });
+
+  const handlePrimaryImage = async (file: File | null, input: HTMLInputElement) => {
+    setClientPrimaryError(null);
+    if (!file) {
+      form.setData('image', null);
+      return;
+    }
+    setPreparingImages(true);
+    try {
+      const result = await prepareProductImage(file);
+      if (result.error) {
+        setClientPrimaryError(result.error);
+        form.setData('image', null);
+        input.value = '';
+      } else {
+        form.setData('image', result.file);
+      }
+    } finally {
+      setPreparingImages(false);
+    }
+  };
+
+  const handleGalleryImages = async (files: File[], input: HTMLInputElement) => {
+    setClientGalleryError(null);
+    if (!files.length) {
+      form.setData('images', []);
+      return;
+    }
+    setPreparingImages(true);
+    try {
+      const result = await prepareProductImages(files, 6);
+      if (result.error) {
+        setClientGalleryError(result.error);
+      }
+      form.setData('images', result.files);
+      if (!result.files.length) {
+        input.value = '';
+      }
+    } finally {
+      setPreparingImages(false);
+    }
+  };
 
   function navigateFilters(next: { q?: string; status?: string; subcategory?: string }) {
     router.get('/seller-admin/products', {
@@ -51,9 +103,11 @@ export default function Products({ activeStore, stores, products, search, status
     }, { preserveState: true, preserveScroll: true, replace: true });
   }
 
-  const openCreate = () => { setEditing(null); form.clearErrors(); form.setData(initialData()); setModalOpen(true); };
+  const openCreate = () => { setEditing(null); setClientPrimaryError(null); setClientGalleryError(null); form.clearErrors(); form.setData(initialData()); setModalOpen(true); };
   const openEdit = (product: Product) => {
     setEditing(product);
+    setClientPrimaryError(null);
+    setClientGalleryError(null);
     form.clearErrors();
     form.setData({
       name: product.name,
@@ -222,8 +276,28 @@ export default function Products({ activeStore, stores, products, search, status
             </div>
           ))}
         </div>
-        <label className="admin-field admin-field--wide">Primary image<span className="admin-file-upload"><Icon name="plus" size={17} /><span>{form.data.image?.name || 'Choose cover image (optional)'}</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => form.setData('image', event.target.files?.[0] ?? null)} /></span>{form.errors.image && <small className="admin-field-error">{form.errors.image}</small>}</label>
-        <label className="admin-field admin-field--wide">Additional gallery images (up to 6)<span className="admin-file-upload"><Icon name="image" size={17} /><span>{form.data.images.length > 0 ? `${form.data.images.length} gallery photo(s) queued` : 'Select multiple photos (optional)'}</span><input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={(event) => form.setData('images', Array.from(event.target.files ?? []).slice(0, 6))} /></span></label>
+        <label className="admin-field admin-field--wide">
+          Primary image (JPG, PNG, or WebP - auto-resized)
+          <span className="admin-file-upload">
+            <Icon name="plus" size={17} />
+            <span>{preparingImages ? 'Preparing photo…' : form.data.image ? `${form.data.image.name} (${formatUploadSize(form.data.image.size)})` : 'Choose cover image (optional)'}</span>
+            <input type="file" accept={PRODUCT_IMAGE_ACCEPT} onChange={(event) => void handlePrimaryImage(event.target.files?.[0] ?? null, event.target)} />
+          </span>
+          {(clientPrimaryError || firstProductImageError(form.errors, 'image')) && (
+            <small className="admin-field-error" role="alert">{clientPrimaryError || firstProductImageError(form.errors, 'image')}</small>
+          )}
+        </label>
+        <label className="admin-field admin-field--wide">
+          Additional gallery images (up to 6 - auto-resized)
+          <span className="admin-file-upload">
+            <Icon name="image" size={17} />
+            <span>{preparingImages ? 'Preparing photos…' : form.data.images.length > 0 ? `${form.data.images.length} gallery photo(s) queued` : 'Select multiple photos (optional)'}</span>
+            <input type="file" multiple accept={PRODUCT_IMAGE_ACCEPT} onChange={(event) => void handleGalleryImages(Array.from(event.target.files ?? []), event.target)} />
+          </span>
+          {(clientGalleryError || firstProductImageError(form.errors, 'images')) && (
+            <small className="admin-field-error" role="alert">{clientGalleryError || firstProductImageError(form.errors, 'images')}</small>
+          )}
+        </label>
         {editing?.images && editing.images.length > 0 && (
           <div className="admin-field admin-field--wide">
             <span>Current gallery ({editing.images.length})</span>
@@ -268,7 +342,7 @@ export default function Products({ activeStore, stores, products, search, status
           <div className="seller-listing-notice admin-field--wide"><span><strong>Pre-order listings (Pro feature)</strong><small>Upgrade to Shop Pro to accept pre-orders with release dates.</small></span><button type="button" className="admin-button admin-button--outline" onClick={() => router.get(`/seller-plan?from=seller-admin&store=${encodeURIComponent(activeStore.slug)}`)}>Upgrade</button></div>
         )}
         <label className="admin-checkbox-field admin-field--wide"><input type="checkbox" checked={form.data.is_active} onChange={(event) => form.setData('is_active', event.target.checked)} /><span><strong>Show this product in my store</strong><small>You can pause it later without deleting the listing.</small></span></label>
-        <div className="admin-form-actions admin-field--wide"><button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button><button type="submit" className="admin-button admin-button--primary" disabled={form.processing}>{form.processing ? 'Saving…' : editing ? 'Save changes' : 'Add product'}</button></div>
+        <div className="admin-form-actions admin-field--wide"><button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button><button type="submit" className="admin-button admin-button--primary" disabled={form.processing || preparingImages}>{preparingImages ? 'Preparing photos…' : form.processing ? 'Saving…' : editing ? 'Save changes' : 'Add product'}</button></div>
       </form>
     </AccessibleDialog>
 
