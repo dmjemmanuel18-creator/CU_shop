@@ -32,6 +32,7 @@ class SellerSubscriptionLifecycleService
         'telegram_handle',
         'instagram_handle',
         'snapchat_handle',
+        'tiktok_handle',
         'campus_zone',
         'pickup_location',
     ];

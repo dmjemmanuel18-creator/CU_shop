@@ -133,6 +133,7 @@ interface SellerSettings {
   telegramHandle?: string | null;
   instagramHandle?: string | null;
   snapchatHandle?: string | null;
+  tiktokHandle?: string | null;
   acceptsOnlinePayment?: boolean;
   campusZone: string | null;
   offersPickup: boolean;
@@ -304,6 +305,7 @@ export default function Workspace({
     telegram_handle: sellerSettings?.telegramHandle ?? '',
     instagram_handle: sellerSettings?.instagramHandle ?? '',
     snapchat_handle: sellerSettings?.snapchatHandle ?? '',
+    tiktok_handle: sellerSettings?.tiktokHandle ?? '',
     accepts_online_payment: sellerSettings?.acceptsOnlinePayment ?? true,
     campus_zone: sellerSettings?.campusZone ?? '',
     offers_pickup: sellerSettings?.offersPickup ?? true,
@@ -1240,7 +1242,7 @@ export default function Workspace({
             <div className="admin-settings-section-body">
               <span className="admin-eyebrow">BUYER CONTACT</span>
               <h2>How buyers reach you</h2>
-              <p>Add your WhatsApp, Telegram, Instagram, Snapchat, and campus pickup spot.</p>
+              <p>Add your WhatsApp, Telegram, Instagram, Snapchat, TikTok, and campus pickup spot.</p>
               <div className="admin-form-grid direct-admin-form-spaced">
                 <label className="admin-field">
                   Phone number
@@ -1270,6 +1272,11 @@ export default function Workspace({
                   Snapchat username
                   <input value={settingsForm.data.snapchat_handle} onChange={(e) => settingsForm.setData('snapchat_handle', e.target.value)} placeholder="username" maxLength={60} />
                   {settingsForm.errors.snapchat_handle && <small className="admin-field-error">{settingsForm.errors.snapchat_handle}</small>}
+                </label>
+                <label className="admin-field">
+                  TikTok handle
+                  <input value={settingsForm.data.tiktok_handle} onChange={(e) => settingsForm.setData('tiktok_handle', e.target.value)} placeholder="@username" maxLength={60} />
+                  {settingsForm.errors.tiktok_handle && <small className="admin-field-error">{settingsForm.errors.tiktok_handle}</small>}
                 </label>
                 <label className="admin-field">
                   Campus zone / hall

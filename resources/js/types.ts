@@ -15,7 +15,7 @@ export interface UserSummary {
   twoFactorEnabled?: boolean;
   contactDefaults?: {
     phone: string;
-    preferredChannel: 'whatsapp' | 'telegram' | 'snapchat' | 'instagram';
+    preferredChannel: 'whatsapp' | 'telegram' | 'snapchat' | 'instagram' | 'tiktok';
     preferredHandle: string;
     billingHostel: string;
     billingRoom: string;

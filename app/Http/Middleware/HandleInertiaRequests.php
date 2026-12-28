@@ -72,14 +72,18 @@ class HandleInertiaRequests extends Middleware
                                     ? 'telegram'
                                     : (filled($user->snapchat_handle)
                                         ? 'snapchat'
-                                        : (filled($user->instagram_handle) ? 'instagram' : 'whatsapp'))),
+                                        : (filled($user->instagram_handle)
+                                            ? 'instagram'
+                                            : (filled($user->tiktok_handle) ? 'tiktok' : 'whatsapp')))),
                             'preferredHandle' => filled($user->whatsapp_number)
                                 ? (string) $user->whatsapp_number
                                 : (filled($user->telegram_handle)
                                     ? (string) $user->telegram_handle
                                     : (filled($user->snapchat_handle)
                                         ? (string) $user->snapchat_handle
-                                        : (filled($user->instagram_handle) ? (string) $user->instagram_handle : ''))),
+                                        : (filled($user->instagram_handle)
+                                            ? (string) $user->instagram_handle
+                                            : (filled($user->tiktok_handle) ? (string) $user->tiktok_handle : '')))),
                             'billingHostel' => (string) ($user->billing_hostel ?? ''),
                             'billingRoom' => (string) ($user->billing_room ?? ''),
                         ],

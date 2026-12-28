@@ -28,6 +28,7 @@ type AdminStoreRow = {
   telegramHandle: string | null;
   instagramHandle: string | null;
   snapchatHandle: string | null;
+  tiktokHandle?: string | null;
   offersPickup: boolean;
   offersDelivery: boolean;
   pickupLocation: string | null;
@@ -118,6 +119,7 @@ export default function Stores({
     telegram_handle: '',
     instagram_handle: '',
     snapchat_handle: '',
+    tiktok_handle: '',
     offers_pickup: true,
     offers_delivery: false,
     pickup_location: '',
@@ -214,6 +216,7 @@ export default function Stores({
       telegram_handle: store.telegramHandle ?? '',
       instagram_handle: store.instagramHandle ?? '',
       snapchat_handle: store.snapchatHandle ?? '',
+      tiktok_handle: store.tiktokHandle ?? '',
       offers_pickup: store.offersPickup,
       offers_delivery: store.offersDelivery,
       pickup_location: store.pickupLocation ?? '',
@@ -427,6 +430,7 @@ export default function Stores({
           <label className="admin-field">Telegram handle<input value={storeForm.data.telegram_handle} onChange={(e) => storeForm.setData('telegram_handle', e.target.value)} placeholder="@yourshop" /></label>
           <label className="admin-field">Snapchat username<input value={storeForm.data.snapchat_handle} onChange={(e) => storeForm.setData('snapchat_handle', e.target.value)} placeholder="yourshop" /></label>
           <label className="admin-field">Instagram handle<input value={storeForm.data.instagram_handle} onChange={(e) => storeForm.setData('instagram_handle', e.target.value)} placeholder="@yourshop" /></label>
+          <label className="admin-field">TikTok handle<input value={storeForm.data.tiktok_handle} onChange={(e) => storeForm.setData('tiktok_handle', e.target.value)} placeholder="@yourshop" /></label>
           <label className="admin-field">Campus zone<select value={storeForm.data.campus_zone} onChange={(e) => storeForm.setData('campus_zone', e.target.value)}><option value="">Select zone</option>{campusZones.map((z) => <option key={z} value={z}>{z}</option>)}</select></label>
           <label className="admin-field">Plan tier<select value={storeForm.data.billing_tier} onChange={(e) => storeForm.setData('billing_tier', e.target.value)}><option value="basic">Basic</option><option value="paid">Pro (paid)</option></select></label>
           <label className="admin-field">Status<select value={storeForm.data.status} onChange={(e) => storeForm.setData('status', e.target.value)}><option value="active">Active</option><option value="draft">Draft</option></select></label>

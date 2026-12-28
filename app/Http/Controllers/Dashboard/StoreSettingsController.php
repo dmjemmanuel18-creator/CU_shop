@@ -379,6 +379,7 @@ class StoreSettingsController extends Controller
                     'telegramHandle' => $store->telegram_handle,
                     'snapchatHandle' => $store->snapchat_handle,
                     'instagramHandle' => $store->instagram_handle,
+                    'tiktokHandle' => $store->tiktok_handle,
                     'campusZone' => $store->campus_zone,
                     'offersPickup' => (bool) $store->offers_pickup,
                     'pickupLocation' => $store->pickup_location,
@@ -417,6 +418,7 @@ class StoreSettingsController extends Controller
             'telegram_handle' => ['nullable', 'string', 'max:50'],
             'snapchat_handle' => ['nullable', 'string', 'max:50'],
             'instagram_handle' => ['nullable', 'string', 'max:50'],
+            'tiktok_handle' => ['nullable', 'string', 'max:50'],
             'campus_zone' => ['nullable', Rule::in(Store::CAMPUS_ZONES)],
             'offers_pickup' => ['required', 'boolean'],
             'pickup_location' => ['nullable', Rule::in(Store::CAMPUS_ZONES)],
@@ -445,7 +447,8 @@ class StoreSettingsController extends Controller
         if (! $acceptsWhatsapp
             && blank($validated['telegram_handle'] ?? null)
             && blank($validated['snapchat_handle'] ?? null)
-            && blank($validated['instagram_handle'] ?? null)) {
+            && blank($validated['instagram_handle'] ?? null)
+            && blank($validated['tiktok_handle'] ?? null)) {
             throw ValidationException::withMessages(['whatsapp_number' => 'Keep at least one buyer contact method on your shop.']);
         }
 
@@ -532,6 +535,7 @@ class StoreSettingsController extends Controller
             'telegram_handle' => $validated['telegram_handle'] ?? null,
             'snapchat_handle' => $validated['snapchat_handle'] ?? null,
             'instagram_handle' => $validated['instagram_handle'] ?? null,
+            'tiktok_handle' => $validated['tiktok_handle'] ?? null,
             'campus_zone' => $validated['campus_zone'] ?? null,
             'offers_pickup' => $request->boolean('offers_pickup'),
             'pickup_location' => $validated['pickup_location'] ?? null,

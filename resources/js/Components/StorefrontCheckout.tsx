@@ -19,7 +19,7 @@ export interface CheckoutCartItem {
 }
 
 export interface CheckoutContactMethod {
-  key: 'whatsapp' | 'telegram' | 'snapchat' | 'instagram';
+  key: 'whatsapp' | 'telegram' | 'snapchat' | 'instagram' | 'tiktok';
   label: string;
   url?: string;
 }

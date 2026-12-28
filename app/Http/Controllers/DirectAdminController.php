@@ -95,6 +95,7 @@ class DirectAdminController extends Controller
                     || filled($user->telegram_handle)
                     || filled($user->instagram_handle)
                     || filled($user->snapchat_handle)
+                    || filled($user->tiktok_handle)
                     || filled($user->effectivePaystackSubaccountCode()),
             ],
             'recentOrders' => $recentOrders,
@@ -434,6 +435,7 @@ class DirectAdminController extends Controller
                 'telegramHandle' => $user->telegram_handle,
                 'instagramHandle' => $user->instagram_handle,
                 'snapchatHandle' => $user->snapchat_handle,
+                'tiktokHandle' => $user->tiktok_handle,
                 'acceptsOnlinePayment' => (bool) ($user->accepts_online_payment ?? true),
                 'campusZone' => $user->campus_zone,
                 'offersPickup' => (bool) ($user->offers_pickup ?? true),

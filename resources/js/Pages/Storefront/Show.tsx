@@ -96,6 +96,7 @@ interface StorefrontProps {
     instagramHandle: string | null;
     telegramHandle: string | null;
     snapchatHandle: string | null;
+    tiktokHandle?: string | null;
     campusZone: string | null;
     pickupLocation: string | null;
     deliveryZones: { name: string; fee: number }[];
@@ -164,7 +165,7 @@ type EditorStickerDrag = {
 
 type ContactMethod = {
   key: CheckoutContactMethod['key'];
-  label: 'WhatsApp' | 'Telegram' | 'Snapchat' | 'Instagram';
+  label: 'WhatsApp' | 'Telegram' | 'Snapchat' | 'Instagram' | 'TikTok';
   href: string;
   inquiryHref: string;
 };
@@ -636,6 +637,10 @@ export default function Show({
   if (store.instagramHandle?.trim()) {
     const href = `https://www.instagram.com/${encodeURIComponent(cleanHandle(store.instagramHandle))}`;
     contactMethods.push({ key: 'instagram', label: 'Instagram', href, inquiryHref: href });
+  }
+  if (store.tiktokHandle?.trim()) {
+    const href = `https://www.tiktok.com/@${encodeURIComponent(cleanHandle(store.tiktokHandle))}`;
+    contactMethods.push({ key: 'tiktok', label: 'TikTok', href, inquiryHref: href });
   }
 
   const primaryContact = contactMethods[0];

@@ -80,6 +80,7 @@ class ProfileController extends Controller
                 'telegramHandle' => $user->telegram_handle,
                 'snapchatHandle' => $user->snapchat_handle,
                 'instagramHandle' => $user->instagram_handle,
+                'tiktokHandle' => $user->tiktok_handle,
                 'telegramChatId' => $user->telegram_chat_id,
                 'studentId' => $user->student_id,
                 'role' => $user->role,
@@ -121,6 +122,7 @@ class ProfileController extends Controller
             'telegram_handle' => ['nullable', 'string', 'max:80'],
             'snapchat_handle' => ['nullable', 'string', 'max:80'],
             'instagram_handle' => ['nullable', 'string', 'max:80'],
+            'tiktok_handle' => ['nullable', 'string', 'max:80'],
         ], [], [
             'student_id' => 'Matric/Reg No.',
         ]);
@@ -134,6 +136,7 @@ class ProfileController extends Controller
             'telegram_handle' => array_key_exists('telegram_handle', $validated) ? (filled($validated['telegram_handle']) ? ltrim(trim((string) $validated['telegram_handle']), '@') : null) : $user->telegram_handle,
             'snapchat_handle' => array_key_exists('snapchat_handle', $validated) ? (filled($validated['snapchat_handle']) ? ltrim(trim((string) $validated['snapchat_handle']), '@') : null) : $user->snapchat_handle,
             'instagram_handle' => array_key_exists('instagram_handle', $validated) ? (filled($validated['instagram_handle']) ? ltrim(trim((string) $validated['instagram_handle']), '@') : null) : $user->instagram_handle,
+            'tiktok_handle' => array_key_exists('tiktok_handle', $validated) ? (filled($validated['tiktok_handle']) ? ltrim(trim((string) $validated['tiktok_handle']), '@') : null) : $user->tiktok_handle,
         ]);
 
         return back()->with('status', 'Account details updated.');

@@ -23,6 +23,7 @@ class SupportMessage extends Model
         'telegram' => 'Telegram',
         'snapchat' => 'Snapchat',
         'instagram' => 'Instagram',
+        'tiktok' => 'TikTok',
         'email' => 'Email only',
     ];
 

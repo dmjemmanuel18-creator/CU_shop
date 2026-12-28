@@ -37,6 +37,7 @@ interface DraftStore {
   telegramHandle: string | null;
   snapchatHandle: string | null;
   instagramHandle: string | null;
+  tiktokHandle?: string | null;
   campusZone: string | null;
   pickupLocation: string | null;
   deliveryZones: DeliveryZone[];
@@ -60,6 +61,7 @@ interface PrefillDefaults {
   telegramHandle: string | null;
   snapchatHandle: string | null;
   instagramHandle: string | null;
+  tiktokHandle?: string | null;
   campusZone: string | null;
   pickupLocation: string | null;
   offersPickup: boolean;
@@ -152,6 +154,7 @@ export default function Create({
     telegram_handle: draftStore?.telegramHandle ?? prefillDefaults?.telegramHandle ?? '',
     snapchat_handle: draftStore?.snapchatHandle ?? prefillDefaults?.snapchatHandle ?? '',
     instagram_handle: draftStore?.instagramHandle ?? prefillDefaults?.instagramHandle ?? '',
+    tiktok_handle: draftStore?.tiktokHandle ?? prefillDefaults?.tiktokHandle ?? '',
     campus_zone: draftStore?.campusZone ?? prefillDefaults?.campusZone ?? '',
     pickup_location: draftStore?.pickupLocation ?? prefillDefaults?.pickupLocation ?? '',
     delivery_zones: draftStore?.deliveryZones ?? [] as DeliveryZone[],
@@ -252,7 +255,7 @@ export default function Create({
       }
     }
     if (stage === 2) {
-      const hasContactMethod = [form.data.whatsapp_number, form.data.telegram_handle, form.data.snapchat_handle, form.data.instagram_handle]
+      const hasContactMethod = [form.data.whatsapp_number, form.data.telegram_handle, form.data.snapchat_handle, form.data.instagram_handle, form.data.tiktok_handle]
         .some((value) => value.trim().length > 0);
       if (!hasContactMethod) {
         setStepError('Add at least one contact method: WhatsApp, Telegram, Snapchat, or Instagram.');
@@ -320,12 +323,14 @@ export default function Create({
         ? 'Snapchat'
         : form.data.instagram_handle.trim()
           ? 'Instagram'
+          : form.data.tiktok_handle.trim()
+            ? 'TikTok'
           : 'contact method';
   const completedItems = [
     Boolean(form.data.name && form.data.slug && form.data.category),
     Boolean(form.data.accent_color && (form.data.logo || logoPreview || form.data.name)),
-    Boolean((form.data.whatsapp_number || form.data.telegram_handle || form.data.snapchat_handle || form.data.instagram_handle) && (form.data.offers_pickup || form.data.offers_delivery)),
-    Boolean(form.data.whatsapp_number || form.data.telegram_handle || form.data.snapchat_handle || form.data.instagram_handle),
+    Boolean((form.data.whatsapp_number || form.data.telegram_handle || form.data.snapchat_handle || form.data.instagram_handle || form.data.tiktok_handle) && (form.data.offers_pickup || form.data.offers_delivery)),
+    Boolean(form.data.whatsapp_number || form.data.telegram_handle || form.data.snapchat_handle || form.data.instagram_handle || form.data.tiktok_handle),
     Boolean(form.data.agreement || form.data.status === 'draft'),
   ].filter(Boolean).length;
 
@@ -443,12 +448,13 @@ export default function Create({
               </div>}
 
               {stage === 2 && <div className="shop-wizard-fields">
-                <p className="shop-form-hint">Add at least one way for buyers to reach you. WhatsApp, Telegram, Snapchat, and Instagram are all accepted.</p>
+                <p className="shop-form-hint">Add at least one way for buyers to reach you. WhatsApp, Telegram, Snapchat, Instagram, and TikTok are all accepted.</p>
                 <div className="shop-form-two-col">
                   <div><label htmlFor="shop-whatsapp">WhatsApp number <small>(optional)</small></label><input id="shop-whatsapp" name="whatsapp_number" {...PHONE_INPUT_PROPS} value={form.data.whatsapp_number} onChange={(event) => form.setData('whatsapp_number', sanitizePhoneInput(event.target.value))} placeholder="+234 800 000 0000" maxLength={24} />{form.errors.whatsapp_number && <small className="field-error">{form.errors.whatsapp_number}</small>}</div>
                   <div><label htmlFor="shop-telegram">Telegram handle <small>(optional)</small></label><input id="shop-telegram" value={form.data.telegram_handle} onChange={(event) => form.setData('telegram_handle', event.target.value)} placeholder="@yourshop" /></div>
                   <div><label htmlFor="shop-snapchat">Snapchat username <small>(optional)</small></label><input id="shop-snapchat" value={form.data.snapchat_handle} onChange={(event) => form.setData('snapchat_handle', event.target.value)} placeholder="yourshop" /></div>
                   <div><label htmlFor="shop-instagram">Instagram handle <small>(optional)</small></label><input id="shop-instagram" value={form.data.instagram_handle} onChange={(event) => form.setData('instagram_handle', event.target.value)} placeholder="@yourshop" /></div>
+                  <div><label htmlFor="shop-tiktok">TikTok handle <small>(optional)</small></label><input id="shop-tiktok" value={form.data.tiktok_handle} onChange={(event) => form.setData('tiktok_handle', event.target.value)} placeholder="@yourshop" /></div>
                 </div>
                 <label htmlFor="campus-zone">Campus zone</label>
                 <select id="campus-zone" value={form.data.campus_zone} onChange={(event) => form.setData('campus_zone', event.target.value)}>
@@ -500,7 +506,7 @@ export default function Create({
               {stage === 3 && <div className="shop-wizard-fields">
                 <fieldset className="shop-order-channel-card">
                   <legend>Accepted order channels</legend>
-                  <label><input type="checkbox" checked={Boolean(form.data.whatsapp_number.trim() || form.data.telegram_handle.trim() || form.data.snapchat_handle.trim() || form.data.instagram_handle.trim())} disabled readOnly /><span><b>Contact checkout</b><small>Buyers can send the order summary through any contact method saved for your shop.</small></span><strong>{primaryContactLabel}</strong></label>
+                  <label><input type="checkbox" checked={Boolean(form.data.whatsapp_number.trim() || form.data.telegram_handle.trim() || form.data.snapchat_handle.trim() || form.data.instagram_handle.trim() || form.data.tiktok_handle.trim())} disabled readOnly /><span><b>Contact checkout</b><small>Buyers can send the order summary through any contact method saved for your shop.</small></span><strong>{primaryContactLabel}</strong></label>
                   <label><input type="checkbox" checked={form.data.accepts_online_payment} disabled={!paystackAvailable} onChange={(event) => form.setData('accepts_online_payment', event.target.checked)} /><span><b>Online checkout with Paystack</b><small>{paystackAvailable ? 'Accept card, bank transfer, and USSD payments. Payouts go to your verified bank account.' : 'Online checkout will be available after Campus Store configures Paystack.'}</small></span><strong>{paystackAvailable ? 'Available' : 'Unavailable'}</strong></label>
                   {form.errors.accepts_online_payment && <small className="field-error">{form.errors.accepts_online_payment}</small>}
                   {form.data.accepts_online_payment && <div className="shop-payout-fields">

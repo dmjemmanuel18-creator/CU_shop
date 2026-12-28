@@ -72,6 +72,7 @@ class StoreOnboardingController extends Controller
                 'telegramHandle' => $draft->telegram_handle,
                 'snapchatHandle' => $draft->snapchat_handle,
                 'instagramHandle' => $draft->instagram_handle,
+                'tiktokHandle' => $draft->tiktok_handle,
                 'campusZone' => $this->campusHall($draft->campus_zone),
                 'pickupLocation' => $this->campusHall($draft->pickup_location),
                 'deliveryZones' => $draft->delivery_zones ?? [],
@@ -94,6 +95,7 @@ class StoreOnboardingController extends Controller
                 'telegramHandle' => $user->telegram_handle,
                 'snapchatHandle' => $user->snapchat_handle,
                 'instagramHandle' => $user->instagram_handle,
+                'tiktokHandle' => $user->tiktok_handle,
                 'campusZone' => $this->campusHall($user->campus_zone),
                 'pickupLocation' => $this->campusHall($user->pickup_location),
                 'offersPickup' => (bool) $user->offers_pickup,
@@ -193,6 +195,7 @@ class StoreOnboardingController extends Controller
             'telegram_handle' => ['nullable', 'string', 'max:50'],
             'snapchat_handle' => ['nullable', 'string', 'max:50'],
             'instagram_handle' => ['nullable', 'string', 'max:50'],
+            'tiktok_handle' => ['nullable', 'string', 'max:50'],
             'campus_zone' => ['nullable', Rule::in(Store::CAMPUS_ZONES)],
             'pickup_location' => ['nullable', Rule::in(Store::CAMPUS_ZONES)],
             'delivery_zones' => ['nullable', 'array', 'max:30'],
@@ -227,10 +230,11 @@ class StoreOnboardingController extends Controller
             $validated['telegram_handle'] ?? null,
             $validated['snapchat_handle'] ?? null,
             $validated['instagram_handle'] ?? null,
+            $validated['tiktok_handle'] ?? null,
         ])->contains(fn ($value) => filled($value));
         if (! $hasContactMethod) {
             throw ValidationException::withMessages([
-                'contact_method' => 'Add at least one contact method: WhatsApp, Telegram, Snapchat, or Instagram.',
+                'contact_method' => 'Add at least one contact method: WhatsApp, Telegram, Snapchat, Instagram, or TikTok.',
             ]);
         }
 
@@ -325,6 +329,7 @@ class StoreOnboardingController extends Controller
             'telegram_handle' => $validated['telegram_handle'] ?? null,
             'snapchat_handle' => $validated['snapchat_handle'] ?? null,
             'instagram_handle' => $validated['instagram_handle'] ?? null,
+            'tiktok_handle' => $validated['tiktok_handle'] ?? null,
             'campus_zone' => $validated['campus_zone'] ?? null,
             'pickup_location' => $validated['pickup_location'] ?? null,
             'delivery_zones' => $validated['delivery_zones'] ?? [],

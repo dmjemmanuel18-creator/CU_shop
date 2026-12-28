@@ -439,6 +439,9 @@ class Store extends Model
         if (filled($this->instagram_handle)) {
             $methods['instagram'] = ['label' => 'Instagram'];
         }
+        if (filled($this->tiktok_handle)) {
+            $methods['tiktok'] = ['label' => 'TikTok'];
+        }
 
         return $methods;
     }
@@ -457,6 +460,9 @@ class Store extends Model
                 : null,
             'instagram' => filled($this->instagram_handle)
                 ? 'https://www.instagram.com/' . rawurlencode(ltrim($this->instagram_handle, '@'))
+                : null,
+            'tiktok' => filled($this->tiktok_handle)
+                ? 'https://www.tiktok.com/@' . rawurlencode(ltrim($this->tiktok_handle, '@'))
                 : null,
             default => null,
         };

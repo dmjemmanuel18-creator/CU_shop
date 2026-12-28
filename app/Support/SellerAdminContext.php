@@ -79,6 +79,7 @@ class SellerAdminContext
             'telegram_handle' => $user->telegram_handle,
             'snapchat_handle' => $user->snapchat_handle,
             'instagram_handle' => $user->instagram_handle,
+            'tiktok_handle' => $user->tiktok_handle,
             'campus_zone' => $user->campus_zone,
             'pickup_location' => $user->pickup_location,
             'offers_pickup' => (bool) $user->offers_pickup,

@@ -73,6 +73,7 @@ export default function Register({ campusZones, checkoutRedirect = false, referr
     telegram_handle: '',
     snapchat_handle: '',
     instagram_handle: '',
+    tiktok_handle: '',
     billing_hostel: '',
     billing_room: '',
     referral_code: referralCode,
@@ -590,6 +591,7 @@ export default function Register({ campusZones, checkoutRedirect = false, referr
                         telegram_handle: nextChannel === 'telegram' ? socialHandle : '',
                         snapchat_handle: nextChannel === 'snapchat' ? socialHandle : '',
                         instagram_handle: nextChannel === 'instagram' ? socialHandle : '',
+                        tiktok_handle: nextChannel === 'tiktok' ? socialHandle : '',
                       });
                     }}
                     onValueChange={(nextValue) => {
@@ -600,9 +602,10 @@ export default function Register({ campusZones, checkoutRedirect = false, referr
                         telegram_handle: socialChannel === 'telegram' ? nextValue : '',
                         snapchat_handle: socialChannel === 'snapchat' ? nextValue : '',
                         instagram_handle: socialChannel === 'instagram' ? nextValue : '',
+                        tiktok_handle: socialChannel === 'tiktok' ? nextValue : '',
                       });
                     }}
-                    error={errors.whatsapp_number || errors.telegram_handle || errors.snapchat_handle || errors.instagram_handle}
+                    error={errors.whatsapp_number || errors.telegram_handle || errors.snapchat_handle || errors.instagram_handle || errors.tiktok_handle}
                   />
                   <label htmlFor="password">Create a password</label>
                   <PasswordInput

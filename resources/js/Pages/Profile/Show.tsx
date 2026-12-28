@@ -7,7 +7,7 @@ import { formatDate, formatNaira } from '../../lib/format';
 import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../../lib/phoneInput';
 
 type ProfileData = {
-  name: string; email: string; phone: string | null; whatsappNumber: string | null; telegramHandle?: string | null; snapchatHandle?: string | null; instagramHandle?: string | null; telegramChatId: string | null; studentId: string | null; role: string;
+  name: string; email: string; phone: string | null; whatsappNumber: string | null; telegramHandle?: string | null; snapchatHandle?: string | null; instagramHandle?: string | null; tiktokHandle?: string | null; telegramChatId: string | null; studentId: string | null; role: string;
   billingHostel: string | null; billingRoom: string | null;
   notifyOrderUpdates: boolean; notifySellerOrders: boolean; notifyLowStock: boolean; notifyWhatsapp: boolean; notifyTelegram: boolean;
 };
@@ -31,7 +31,7 @@ type ReferralSummary = {
   recent: { id: number; referredName: string; status: string; rewardType: string | null; rewardNote: string | null; createdAt: string | null }[];
 };
 type Props = { profile: ProfileData; orders: OrdersPage; shops: Shop[]; campusZones: string[]; referral?: ReferralSummary };
-type AccountData = { name: string; email: string; phone: string; student_id: string; whatsapp_number: string; telegram_handle: string; snapchat_handle: string; instagram_handle: string };
+type AccountData = { name: string; email: string; phone: string; student_id: string; whatsapp_number: string; telegram_handle: string; snapchat_handle: string; instagram_handle: string; tiktok_handle: string };
 type BillingData = { billing_hostel: string; billing_room: string };
 type PasswordData = { current_password: string; password: string; password_confirmation: string };
 
@@ -50,6 +50,7 @@ export default function Show({ profile, orders, shops, campusZones, referral }: 
     telegram_handle: profile.telegramHandle ?? '',
     snapchat_handle: profile.snapchatHandle ?? '',
     instagram_handle: profile.instagramHandle ?? '',
+    tiktok_handle: profile.tiktokHandle ?? '',
   });
   const billing = useForm<BillingData>({
     billing_hostel: profile.billingHostel ?? '', billing_room: profile.billingRoom ?? '',
@@ -97,6 +98,7 @@ export default function Show({ profile, orders, shops, campusZones, referral }: 
                 <label>Telegram handle <span>(optional)</span><input value={account.data.telegram_handle} onChange={(event) => account.setData('telegram_handle', event.target.value)} placeholder="@username" maxLength={80} /></label>
                 <label>Snapchat username <span>(optional)</span><input value={account.data.snapchat_handle} onChange={(event) => account.setData('snapchat_handle', event.target.value)} placeholder="username" maxLength={80} /></label>
                 <label>Instagram handle <span>(optional)</span><input value={account.data.instagram_handle} onChange={(event) => account.setData('instagram_handle', event.target.value)} placeholder="@username" maxLength={80} /></label>
+                <label>TikTok handle <span>(optional)</span><input value={account.data.tiktok_handle} onChange={(event) => account.setData('tiktok_handle', event.target.value)} placeholder="@username" maxLength={80} /></label>
                 <div className="account-form-actions"><button className="button button-dark" type="submit" disabled={account.processing}>{account.processing ? 'Saving…' : 'Save account details'}</button></div>
               </form>
             </section>

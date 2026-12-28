@@ -177,6 +177,7 @@ interface SellingIndexProps {
     telegramHandle?: string | null;
     instagramHandle?: string | null;
     snapchatHandle?: string | null;
+    tiktokHandle?: string | null;
     acceptsOnlinePayment?: boolean;
     campusZone: string | null;
     offersPickup: boolean;
@@ -280,6 +281,7 @@ export default function SellingIndex({
     telegram_handle: sellerSettings.telegramHandle ?? '',
     instagram_handle: sellerSettings.instagramHandle ?? '',
     snapchat_handle: sellerSettings.snapchatHandle ?? '',
+    tiktok_handle: sellerSettings.tiktokHandle ?? '',
     accepts_online_payment: sellerSettings.acceptsOnlinePayment ?? true,
     campus_zone: sellerSettings.campusZone ?? '',
     offers_pickup: sellerSettings.offersPickup,
@@ -731,7 +733,7 @@ export default function SellingIndex({
                 <div>
                   <h2>Contact &amp; Paystack payout details</h2>
                   <p>
-                    Choose how buyers can reach you (WhatsApp, Telegram, Instagram, or Snapchat) and link your bank account to accept online Paystack payments (with the {formatPercent(commissionPercentage)}% split commission).
+                    Choose how buyers can reach you (WhatsApp, Telegram, Instagram, Snapchat, or TikTok) and link your bank account to accept online Paystack payments (with the {formatPercent(commissionPercentage)}% split commission).
                   </p>
                 </div>
               </div>
@@ -820,6 +822,18 @@ export default function SellingIndex({
                     maxLength={60}
                   />
                   {settingsForm.errors.snapchat_handle && <small className="account-field-error">{settingsForm.errors.snapchat_handle}</small>}
+                </label>
+
+                <label>
+                  TikTok handle
+                  <input
+                    type="text"
+                    value={settingsForm.data.tiktok_handle}
+                    onChange={(e) => settingsForm.setData('tiktok_handle', e.target.value)}
+                    placeholder="@username"
+                    maxLength={60}
+                  />
+                  {settingsForm.errors.tiktok_handle && <small className="account-field-error">{settingsForm.errors.tiktok_handle}</small>}
                 </label>
 
                 <label className="admin-toggle-card">

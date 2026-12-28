@@ -16,6 +16,7 @@ type AdminUserRow = {
   telegramHandle?: string | null;
   snapchatHandle?: string | null;
   instagramHandle?: string | null;
+  tiktokHandle?: string | null;
   telegramChatId: string | null;
   campusZone: string | null;
   pickupLocation: string | null;
@@ -97,6 +98,7 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
     telegram_handle: '',
     snapchat_handle: '',
     instagram_handle: '',
+    tiktok_handle: '',
     telegram_chat_id: '',
     campus_zone: '',
     pickup_location: '',
@@ -169,6 +171,7 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
       telegram_handle: user.telegramHandle ?? '',
       snapchat_handle: user.snapchatHandle ?? '',
       instagram_handle: user.instagramHandle ?? '',
+      tiktok_handle: user.tiktokHandle ?? '',
       telegram_chat_id: user.telegramChatId ?? '',
       campus_zone: user.campusZone ?? '',
       pickup_location: user.pickupLocation ?? '',
@@ -381,6 +384,10 @@ export default function Users({ badges, users, search, roleFilter, statusFilter,
               <label className="admin-field">
                 Instagram handle
                 <input value={form.data.instagram_handle} onChange={(e) => form.setData('instagram_handle', e.target.value)} placeholder="@username" />
+              </label>
+              <label className="admin-field">
+                TikTok handle
+                <input value={form.data.tiktok_handle} onChange={(e) => form.setData('tiktok_handle', e.target.value)} placeholder="@username" />
               </label>
               <label className="admin-field">
                 Telegram chat ID

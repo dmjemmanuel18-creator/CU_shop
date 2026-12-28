@@ -48,6 +48,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'telegram_handle',
         'instagram_handle',
         'snapchat_handle',
+        'tiktok_handle',
         'accepts_whatsapp_orders',
         'accepts_online_payment',
         'telegram_chat_id',
@@ -489,6 +490,9 @@ class User extends Authenticatable implements MustVerifyEmail
         if (filled($this->instagram_handle)) {
             $methods['instagram'] = ['label' => 'Instagram'];
         }
+        if (filled($this->tiktok_handle)) {
+            $methods['tiktok'] = ['label' => 'TikTok'];
+        }
 
         if ($methods === []) {
             $fallbackStore = $this->stores()->where('is_demo', false)->latest()->first();
@@ -513,6 +517,9 @@ class User extends Authenticatable implements MustVerifyEmail
         }
         if ($method === 'instagram' && filled($this->instagram_handle)) {
             return 'https://www.instagram.com/' . rawurlencode(ltrim((string) $this->instagram_handle, '@'));
+        }
+        if ($method === 'tiktok' && filled($this->tiktok_handle)) {
+            return 'https://www.tiktok.com/@' . rawurlencode(ltrim((string) $this->tiktok_handle, '@'));
         }
 
         $fallbackStore = $this->stores()->where('is_demo', false)->latest()->first();

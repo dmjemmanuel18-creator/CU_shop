@@ -1,6 +1,6 @@
 import Icon from './Icon';
 
-export type SocialContactChannel = 'whatsapp' | 'telegram' | 'snapchat' | 'instagram';
+export type SocialContactChannel = 'whatsapp' | 'telegram' | 'snapchat' | 'instagram' | 'tiktok';
 
 export interface SellerContactLink {
   key: SocialContactChannel | string;

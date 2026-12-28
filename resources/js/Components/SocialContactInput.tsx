@@ -11,6 +11,7 @@ export const SOCIAL_CONTACT_OPTIONS: {
   { key: 'telegram', label: 'Telegram', placeholder: '@username', inputType: 'text' },
   { key: 'snapchat', label: 'Snapchat', placeholder: 'username', inputType: 'text' },
   { key: 'instagram', label: 'Instagram', placeholder: '@username', inputType: 'text' },
+  { key: 'tiktok', label: 'TikTok', placeholder: '@username', inputType: 'text' },
 ];
 
 export function formatSocialContactNote(channel: SocialContactChannel, handle: string): string | null {

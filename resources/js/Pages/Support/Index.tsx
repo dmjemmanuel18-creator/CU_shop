@@ -47,6 +47,7 @@ const CONTACT_PLACEHOLDERS: Record<string, string> = {
   telegram: '@username',
   snapchat: 'snapchat_username',
   instagram: '@instagram_handle',
+  tiktok: '@tiktok_handle',
   email: 'We will reply straight to your email above',
 };
 

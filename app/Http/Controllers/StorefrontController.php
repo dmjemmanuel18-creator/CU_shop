@@ -266,6 +266,7 @@ class StorefrontController extends Controller
                 'instagramHandle' => $store->instagram_handle,
                 'telegramHandle' => $store->telegram_handle,
                 'snapchatHandle' => $store->snapchat_handle,
+                'tiktokHandle' => $store->tiktok_handle,
                 'campusZone' => $store->campus_zone,
                 'pickupLocation' => $store->pickup_location,
                 'deliveryZones' => $store->delivery_zones ?? [],
