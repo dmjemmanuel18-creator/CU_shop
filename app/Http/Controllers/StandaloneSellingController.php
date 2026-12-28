@@ -288,7 +288,7 @@ class StandaloneSellingController extends Controller
             return redirect()->route('selling-options.show');
         }
 
-        $canUseQrCodes = $user->hasActiveDirectPlusPlan() || $user->isAdmin();
+        $canUseQrCodes = $user->hasActiveDirectPlusPlan() || $user->hasActiveProPlan() || $user->isAdmin();
         $search = trim((string) $request->query('q', ''));
         $productStatus = trim((string) $request->query('product_status', 'all'));
 
@@ -798,13 +798,14 @@ class StandaloneSellingController extends Controller
         $user = $request->user();
         $isDirectOwner = $product->store_id === null && (int) $product->user_id === (int) $user?->id;
         $store = $product->store_id !== null ? ($product->relationLoaded('store') ? $product->store : $product->store()->first()) : null;
-        $isLockedStoreOwner = $store !== null
-            && $store->locked_at !== null
+        $isStandaloneStoreOwner = $store !== null
             && ! $store->is_demo
+            && $store->suspended_at === null
+            && ($store->locked_at !== null || $store->status === 'draft')
             && (int) $store->user_id === (int) $user?->id;
 
         abort_unless(
-            $user?->isAdmin() || ($user?->role === 'vendor' && ($isDirectOwner || $isLockedStoreOwner)),
+            $user?->isAdmin() || ($user?->role === 'vendor' && ($isDirectOwner || $isStandaloneStoreOwner)),
             403
         );
     }

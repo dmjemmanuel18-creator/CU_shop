@@ -61,9 +61,9 @@ class LandingController extends Controller
                         ->where('direct_sellers.is_suspended', false);
                 })->orWhere(function ($lockedStoreProduct) {
                     $lockedStoreProduct->whereNotNull('products.store_id')
-                        ->whereNotNull('stores.locked_at')
                         ->where('stores.is_demo', false)
                         ->whereNull('stores.suspended_at')
+                        ->where(fn ($s) => $s->whereNotNull('stores.locked_at')->orWhere('stores.status', 'draft'))
                         ->where('store_owners.is_suspended', false);
                 });
             })
@@ -108,9 +108,9 @@ class LandingController extends Controller
                         ->where('direct_sellers.is_suspended', false);
                 })->orWhere(function ($lockedStoreProduct) {
                     $lockedStoreProduct->whereNotNull('products.store_id')
-                        ->whereNotNull('stores.locked_at')
                         ->where('stores.is_demo', false)
                         ->whereNull('stores.suspended_at')
+                        ->where(fn ($s) => $s->whereNotNull('stores.locked_at')->orWhere('stores.status', 'draft'))
                         ->where('store_owners.is_suspended', false);
                 });
             })

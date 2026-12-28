@@ -6,6 +6,8 @@ export interface UserSummary {
   email: string;
   role: string;
   storeSlug?: string | null;
+  storeIsPublished?: boolean;
+  hasActiveShopPlan?: boolean;
   hasLockedStore?: boolean;
   hasDirectPlus?: boolean;
   inGracePeriod?: boolean;

@@ -187,10 +187,16 @@ class MarketplaceController extends Controller
         }
 
         $productPreviews = $products->map(fn (Product $product) => $this->formatProductPreview($product))->values();
+        $carouselProducts = $this->buildCarouselProducts(
+            category: $category,
+            excludedUserId: $excludedUserId,
+            excludedStoreIds: $excludedStoreIds,
+        );
 
         if ($request->expectsJson()) {
             return response()->json([
                 'products' => $productPreviews,
+                'carouselProducts' => $carouselProducts,
                 'pagination' => $pagination,
                 'categories' => Store::CATEGORIES,
                 'categoryImages' => $categoryImages,
@@ -201,6 +207,7 @@ class MarketplaceController extends Controller
 
         return Inertia::render('Marketplace/Stores', [
             'products' => $productPreviews,
+            'carouselProducts' => $carouselProducts,
             'pagination' => $pagination,
             'categories' => Store::CATEGORIES,
             'campusZones' => Store::CAMPUS_ZONES,
@@ -225,6 +232,103 @@ class MarketplaceController extends Controller
             'imageUrl' => url('/images/campus-store-logo.png'),
             'url' => route('stores.list'),
         ]);
+    }
+
+    /**
+     * Pick up to 5 dynamic carousel products from available marketplace products,
+     * prioritizing active discounts (highest % off first) and active promo tags.
+     * Returns an empty list if no products are available.
+     *
+     * @param  array<int, int>  $excludedStoreIds
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildCarouselProducts(
+        string $category,
+        ?int $excludedUserId,
+        array $excludedStoreIds,
+    ): array {
+        $candidates = $this->activeCatalogProductsQuery(
+            search: '',
+            category: $category,
+            hall: '',
+            businessType: '',
+            sort: 'featured',
+            inStock: false,
+            minPrice: null,
+            maxPrice: null,
+            excludedUserId: $excludedUserId,
+            excludedStoreIds: $excludedStoreIds,
+        )
+            ->reorder()
+            ->orderByRaw("CASE WHEN products.promo_price IS NOT NULL AND products.promo_price > 0 AND products.promo_price < products.price THEN 0 WHEN products.promo_tag IS NOT NULL AND products.promo_tag != '' THEN 1 ELSE 2 END")
+            ->orderByRaw("CASE WHEN stores.billing_tier = 'paid' AND stores.locked_at IS NULL THEN 0 ELSE 1 END")
+            ->latest('products.created_at')
+            ->limit(60)
+            ->get();
+
+        if ($candidates->isEmpty()) {
+            return [];
+        }
+
+        return $candidates
+            ->map(function (Product $product): array {
+                $basePrice = (float) $product->price;
+                $effectivePrice = $product->effectivePrice();
+                $hasDiscount = $basePrice > 0 && $effectivePrice < $basePrice;
+                $discountPercent = $hasDiscount
+                    ? max(1, min(99, (int) round((1 - ($effectivePrice / $basePrice)) * 100)))
+                    : 0;
+                $promoTag = $product->activePromoTag();
+                $hasPromo = $hasDiscount || $promoTag !== null;
+                $isPro = $product->store !== null
+                    ? $product->store->billing_tier === 'paid'
+                    : (bool) $product->seller?->hasActiveDirectPlusPlan();
+
+                return [
+                    'product' => $product,
+                    'hasDiscount' => $hasDiscount,
+                    'discountPercent' => $discountPercent,
+                    'savingsAmount' => $hasDiscount ? round($basePrice - $effectivePrice, 2) : 0.0,
+                    'hasPromo' => $hasPromo,
+                    'inStock' => (int) $product->stock > 0,
+                    'isPro' => $isPro,
+                ];
+            })
+            ->sort(function (array $a, array $b): int {
+                return [
+                    $b['hasDiscount'] ? 1 : 0,
+                    $b['discountPercent'],
+                    $b['hasPromo'] ? 1 : 0,
+                    $b['inStock'] ? 1 : 0,
+                    $b['isPro'] ? 1 : 0,
+                    (int) $b['product']->id,
+                ] <=> [
+                    $a['hasDiscount'] ? 1 : 0,
+                    $a['discountPercent'],
+                    $a['hasPromo'] ? 1 : 0,
+                    $a['inStock'] ? 1 : 0,
+                    $a['isPro'] ? 1 : 0,
+                    (int) $a['product']->id,
+                ];
+            })
+            ->take(5)
+            ->map(function (array $entry): array {
+                /** @var Product $product */
+                $product = $entry['product'];
+                $formatted = $this->formatProductPreview($product);
+                $resolvedCategory = in_array($product->category, Store::CATEGORIES, true)
+                    ? $product->category
+                    : ($product->store?->category ?: ($product->category ?: 'Campus Finds'));
+
+                return array_merge($formatted, [
+                    'category' => $resolvedCategory,
+                    'hasDiscount' => $entry['hasDiscount'],
+                    'discountPercent' => $entry['discountPercent'],
+                    'savingsAmount' => $entry['savingsAmount'],
+                ]);
+            })
+            ->values()
+            ->all();
     }
 
     public function shops(Request $request)
@@ -378,9 +482,9 @@ class MarketplaceController extends Controller
                         ->where('direct_sellers.is_suspended', false);
                 })->orWhere(function ($lockedStoreProduct) {
                     $lockedStoreProduct->whereNotNull('products.store_id')
-                        ->whereNotNull('stores.locked_at')
                         ->where('stores.is_demo', false)
                         ->whereNull('stores.suspended_at')
+                        ->where(fn ($s) => $s->whereNotNull('stores.locked_at')->orWhere('stores.status', 'draft'))
                         ->where('store_owners.is_suspended', false);
                 });
             })
@@ -542,9 +646,9 @@ class MarketplaceController extends Controller
                         $standaloneQuery->where('category', $category);
                     }
                 })->orWhereHas('store', function ($lockedStoreQuery) use ($category) {
-                    $lockedStoreQuery->whereNotNull('locked_at')
-                        ->where('is_demo', false)
+                    $lockedStoreQuery->where('is_demo', false)
                         ->whereNull('suspended_at')
+                        ->where(fn ($s) => $s->whereNotNull('locked_at')->orWhere('status', 'draft'))
                         ->whereHas('user', fn ($u) => $u->where('is_suspended', false));
 
                     if ($category !== '') {

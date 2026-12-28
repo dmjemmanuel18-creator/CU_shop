@@ -7,6 +7,7 @@ use App\Services\AdminDemoStoreService;
 use App\Services\PlanBenefitService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class SellerAdminContext
 {
@@ -48,9 +49,46 @@ class SellerAdminContext
                 : redirect()->route('selling-options.show');
         }
 
+        if ($user->hasActiveShopPlan()) {
+            return static::createDraftStoreForUser($user);
+        }
+
         return $request->session()->get('shop_setup_available') === true
             ? redirect()->route('stores.create')
             : redirect()->route('selling-options.show');
+    }
+
+    private static function createDraftStoreForUser($user): Store
+    {
+        $baseSlug = Str::slug($user->name . '-shop');
+        if (strlen($baseSlug) < 3 || in_array($baseSlug, Store::RESERVED_SLUGS, true)) {
+            $baseSlug = 'campus-shop';
+        }
+        $slug = substr($baseSlug, 0, 50) . '-' . Str::lower(Str::random(5));
+        while (Store::where('slug', $slug)->exists()) {
+            $slug = substr($baseSlug, 0, 50) . '-' . Str::lower(Str::random(5));
+        }
+
+        $displayName = trim((string) $user->name);
+        $storeName = $displayName !== '' ? "{$displayName}'s Shop" : 'My Campus Shop';
+
+        return $user->stores()->create([
+            'name' => $storeName,
+            'slug' => $slug,
+            'whatsapp_number' => $user->whatsapp_number ?: $user->phone,
+            'telegram_handle' => $user->telegram_handle,
+            'snapchat_handle' => $user->snapchat_handle,
+            'instagram_handle' => $user->instagram_handle,
+            'campus_zone' => $user->campus_zone,
+            'pickup_location' => $user->pickup_location,
+            'offers_pickup' => (bool) $user->offers_pickup,
+            'category' => Store::CATEGORIES[0],
+            'business_type' => 'products',
+            'status' => 'draft',
+            'billing_tier' => $user->hasActiveProPlan() ? 'paid' : 'basic',
+            'is_active' => false,
+            'verification_status' => 'pending',
+        ]);
     }
 
     public static function pageProps(Request $request, Store $activeStore): array

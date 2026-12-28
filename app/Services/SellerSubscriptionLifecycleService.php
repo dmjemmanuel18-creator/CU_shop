@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Support\StoreThemeCatalog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -616,13 +617,21 @@ class SellerSubscriptionLifecycleService
             }
         }
 
-        $hasEditorCustomizations = $store->layout_config !== null
+        $hasValidStarterPreset = is_string($store->color_preset)
+            && isset(StoreThemeCatalog::COLOR_PRESETS[$store->color_preset]);
+
+        $hasEditorCustomizations = (int) ($store->builder_version ?? 1) >= 2
+            || $store->layout_config !== null
+            || $store->draft_theme_config !== null
+            || $store->published_theme_config !== null
             || filled($store->announcement_banner)
-            || strtoupper((string) $store->background_color) !== '#F8FAFC'
-            || strtoupper((string) $store->surface_color) !== '#FFFFFF'
-            || strtoupper((string) $store->text_color) !== '#0F172A'
-            || strtoupper((string) $store->muted_text_color) !== '#64748B'
-            || strtoupper((string) $store->border_color) !== '#E2E8F0'
+            || (! $hasValidStarterPreset && (
+                strtoupper((string) $store->background_color) !== '#F8FAFC'
+                || strtoupper((string) $store->surface_color) !== '#FFFFFF'
+                || strtoupper((string) $store->text_color) !== '#0F172A'
+                || strtoupper((string) $store->muted_text_color) !== '#64748B'
+                || strtoupper((string) $store->border_color) !== '#E2E8F0'
+            ))
             || ($store->banner_style && $store->banner_style !== 'emerald')
             || ($store->layout_style && $store->layout_style !== 'grid');
 
@@ -641,6 +650,8 @@ class SellerSubscriptionLifecycleService
         if (is_array($archived)) {
             if ($archiveEditor && ! array_key_exists('background_color', $archived)) {
                 $archived = array_merge($archived, [
+                    'builder_version' => (int) ($store->builder_version ?? 1),
+                    'color_preset' => $store->color_preset,
                     'background_color' => $store->background_color,
                     'surface_color' => $store->surface_color,
                     'text_color' => $store->text_color,
@@ -649,6 +660,8 @@ class SellerSubscriptionLifecycleService
                     'banner_style' => $store->banner_style,
                     'layout_style' => $store->layout_style,
                     'layout_config' => $store->layout_config,
+                    'draft_theme_config' => $store->draft_theme_config,
+                    'published_theme_config' => $store->published_theme_config,
                     'announcement_banner' => $store->announcement_banner,
                 ]);
             }
@@ -695,7 +708,25 @@ class SellerSubscriptionLifecycleService
         ];
 
         if ($archiveEditor) {
-            $storeUpdates = array_merge(self::BASIC_DESIGN_DEFAULTS, $storeUpdates);
+            if ($hasValidStarterPreset) {
+                $preset = StoreThemeCatalog::COLOR_PRESETS[$store->color_preset];
+                $storeUpdates = array_merge([
+                    'builder_version' => 1,
+                    'background_color' => $preset['background_color'],
+                    'surface_color' => $preset['surface_color'],
+                    'text_color' => $preset['text_color'],
+                    'muted_text_color' => $preset['muted_text_color'],
+                    'border_color' => $preset['border_color'],
+                    'banner_style' => 'emerald',
+                    'layout_style' => 'grid',
+                    'layout_config' => null,
+                    'announcement_banner' => null,
+                ], $storeUpdates);
+            } else {
+                $storeUpdates = array_merge(self::BASIC_DESIGN_DEFAULTS, [
+                    'builder_version' => 1,
+                ], $storeUpdates);
+            }
         }
 
         if ($archiveVerification && $store->verification_status === 'verified') {
@@ -732,6 +763,8 @@ class SellerSubscriptionLifecycleService
 
         if (is_array($archived)) {
             foreach ([
+                'builder_version',
+                'color_preset',
                 'background_color',
                 'surface_color',
                 'text_color',
@@ -740,6 +773,8 @@ class SellerSubscriptionLifecycleService
                 'banner_style',
                 'layout_style',
                 'layout_config',
+                'draft_theme_config',
+                'published_theme_config',
                 'announcement_banner',
             ] as $field) {
                 if (array_key_exists($field, $archived)) {

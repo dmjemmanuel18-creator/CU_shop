@@ -46,38 +46,45 @@ class HandleInertiaRequests extends Middleware
             'appName' => config('app.name'),
             'paystackTestMode' => fn () => str_starts_with(trim((string) config('paystack.secret_key', '')), 'sk_test_'),
             'auth' => [
-                'user' => fn () => $user ? [
-                    ...$user->only('id', 'name', 'email', 'role'),
-                    'storeSlug' => $user->accessibleStores()
+                'user' => fn () => $user ? (function () use ($user) {
+                    $activeStoreSlug = $user->accessibleStores()
                         ->whereNull('locked_at')
                         ->where('status', 'active')
                         ->where('is_active', true)
-                        ->value('slug') ?? $user->accessibleStores()->whereNull('locked_at')->value('slug'),
-                    'hasLockedStore' => $user->stores()->where('is_demo', false)->whereNotNull('locked_at')->exists(),
-                    'hasDirectPlus' => $user->hasActiveDirectPlusPlan(),
-                    'inGracePeriod' => $user->isInSubscriptionGracePeriod(),
-                    'emailVerified' => $user->hasVerifiedEmail(),
-                    'twoFactorEnabled' => $user->hasTwoFactorEnabled(),
-                    'contactDefaults' => [
-                        'phone' => $user->phone ?: ($user->whatsapp_number ?: ''),
-                        'preferredChannel' => filled($user->whatsapp_number)
-                            ? 'whatsapp'
-                            : (filled($user->telegram_handle)
-                                ? 'telegram'
-                                : (filled($user->snapchat_handle)
-                                    ? 'snapchat'
-                                    : (filled($user->instagram_handle) ? 'instagram' : 'whatsapp'))),
-                        'preferredHandle' => filled($user->whatsapp_number)
-                            ? (string) $user->whatsapp_number
-                            : (filled($user->telegram_handle)
-                                ? (string) $user->telegram_handle
-                                : (filled($user->snapchat_handle)
-                                    ? (string) $user->snapchat_handle
-                                    : (filled($user->instagram_handle) ? (string) $user->instagram_handle : ''))),
-                        'billingHostel' => (string) ($user->billing_hostel ?? ''),
-                        'billingRoom' => (string) ($user->billing_room ?? ''),
-                    ],
-                ] : null,
+                        ->value('slug');
+                    $fallbackStoreSlug = $activeStoreSlug ?? $user->accessibleStores()->whereNull('locked_at')->value('slug');
+
+                    return [
+                        ...$user->only('id', 'name', 'email', 'role'),
+                        'storeSlug' => $fallbackStoreSlug,
+                        'storeIsPublished' => $activeStoreSlug !== null,
+                        'hasActiveShopPlan' => $user->hasActiveManagedShopAccess(),
+                        'hasLockedStore' => $user->stores()->where('is_demo', false)->whereNotNull('locked_at')->exists(),
+                        'hasDirectPlus' => $user->hasActiveDirectPlusPlan(),
+                        'inGracePeriod' => $user->isInSubscriptionGracePeriod(),
+                        'emailVerified' => $user->hasVerifiedEmail(),
+                        'twoFactorEnabled' => $user->hasTwoFactorEnabled(),
+                        'contactDefaults' => [
+                            'phone' => $user->phone ?: ($user->whatsapp_number ?: ''),
+                            'preferredChannel' => filled($user->whatsapp_number)
+                                ? 'whatsapp'
+                                : (filled($user->telegram_handle)
+                                    ? 'telegram'
+                                    : (filled($user->snapchat_handle)
+                                        ? 'snapchat'
+                                        : (filled($user->instagram_handle) ? 'instagram' : 'whatsapp'))),
+                            'preferredHandle' => filled($user->whatsapp_number)
+                                ? (string) $user->whatsapp_number
+                                : (filled($user->telegram_handle)
+                                    ? (string) $user->telegram_handle
+                                    : (filled($user->snapchat_handle)
+                                        ? (string) $user->snapchat_handle
+                                        : (filled($user->instagram_handle) ? (string) $user->instagram_handle : ''))),
+                            'billingHostel' => (string) ($user->billing_hostel ?? ''),
+                            'billingRoom' => (string) ($user->billing_room ?? ''),
+                        ],
+                    ];
+                })() : null,
             ],
             'favorites' => fn () => $user ? (function () use ($user) {
                 $rows = $user->favorites()->get(['favoritable_type', 'favoritable_id']);

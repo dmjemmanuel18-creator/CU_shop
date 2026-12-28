@@ -673,47 +673,191 @@
 
 .catalog-promo-track {
     display: flex;
-    width: 700%;
+    width: 100%;
     will-change: transform;
     transition: transform .72s cubic-bezier(.22, .78, .24, 1)
 }
 
 .catalog-promo-slide {
     --promo-main: #064e3b;
-    --promo-art: #7c3aed;
+    --promo-main-deep: #022c22;
+    --promo-art: #6d28d9;
+    --promo-art-2: #4c1d95;
     --promo-glow: #f59e0b;
+    --promo-pill-bg: #fbbf24;
+    --promo-pill-fg: #1c1917;
+    --promo-seal-bg: linear-gradient(135deg, #fde047, #f59e0b);
+    --promo-seal-fg: #1c1917;
+    --promo-ring: rgba(251, 191, 36, .58);
+    --promo-ribbon: rgba(251, 191, 36, .18);
+    position: relative;
     display: grid;
-    flex: 0 0 calc(100% / 7);
+    flex: 0 0 100%;
     grid-template-columns: minmax(0, 1.18fr) minmax(290px, .82fr);
     min-width: 0;
-    min-height: 354px;
+    min-height: 368px;
     overflow: hidden;
     color: white;
-    background: var(--promo-main)
+    background: linear-gradient(125deg, var(--promo-main) 0%, var(--promo-main-deep) 100%)
+}
+
+.catalog-promo-slide--apparel {
+    --promo-main: #064e3b;
+    --promo-main-deep: #022c22;
+    --promo-art: #7c3aed;
+    --promo-art-2: #4c1d95;
+    --promo-glow: #fbbf24;
+    --promo-pill-bg: #fde047;
+    --promo-pill-fg: #064e3b;
+    --promo-seal-bg: linear-gradient(135deg, #fef08a, #f59e0b);
+    --promo-seal-fg: #1c1917;
+    --promo-ring: rgba(253, 224, 71, .65);
+    --promo-ribbon: rgba(253, 224, 71, .2)
 }
 
 .catalog-promo-slide--food {
-    --promo-main: #b45309;
-    --promo-art: #fb7185;
-    --promo-glow: #fcd34d
+    --promo-main: #9a3412;
+    --promo-main-deep: #6c1f09;
+    --promo-art: #e11d48;
+    --promo-art-2: #9f1239;
+    --promo-glow: #fcd34d;
+    --promo-pill-bg: #fef08a;
+    --promo-pill-fg: #7c2d12;
+    --promo-seal-bg: linear-gradient(135deg, #fde047, #fb923c);
+    --promo-seal-fg: #431407;
+    --promo-ring: rgba(253, 224, 71, .7);
+    --promo-ribbon: rgba(254, 215, 170, .24)
 }
 
 .catalog-promo-slide--tech {
     --promo-main: #0f172a;
-    --promo-art: #0ea5e9;
-    --promo-glow: #a3e635
+    --promo-main-deep: #020617;
+    --promo-art: #0284c7;
+    --promo-art-2: #1d4ed8;
+    --promo-glow: #a3e635;
+    --promo-pill-bg: #bef264;
+    --promo-pill-fg: #0f172a;
+    --promo-seal-bg: linear-gradient(135deg, #bef264, #22d3ee);
+    --promo-seal-fg: #020617;
+    --promo-ring: rgba(163, 230, 53, .65);
+    --promo-ribbon: rgba(56, 189, 248, .22)
 }
 
 .catalog-promo-slide--study {
-    --promo-main: #4338ca;
-    --promo-art: #fbbf24;
-    --promo-glow: #a5f3fc
+    --promo-main: #312e81;
+    --promo-main-deep: #1e1b4b;
+    --promo-art: #d97706;
+    --promo-art-2: #b45309;
+    --promo-glow: #a5f3fc;
+    --promo-pill-bg: #67e8f9;
+    --promo-pill-fg: #1e1b4b;
+    --promo-seal-bg: linear-gradient(135deg, #fde68a, #f59e0b);
+    --promo-seal-fg: #1e1b4b;
+    --promo-ring: rgba(103, 232, 249, .62);
+    --promo-ribbon: rgba(165, 243, 252, .2)
 }
 
 .catalog-promo-slide--care {
-    --promo-main: #047857;
-    --promo-art: #e879f9;
-    --promo-glow: #fde68a
+    --promo-main: #065f46;
+    --promo-main-deep: #064e3b;
+    --promo-art: #c026d3;
+    --promo-art-2: #86198f;
+    --promo-glow: #fde68a;
+    --promo-pill-bg: #f5d0fe;
+    --promo-pill-fg: #581c87;
+    --promo-seal-bg: linear-gradient(135deg, #fbcfe8, #f0abfc);
+    --promo-seal-fg: #4a044e;
+    --promo-ring: rgba(245, 208, 254, .7);
+    --promo-ribbon: rgba(244, 114, 182, .22)
+}
+
+.catalog-promo-slide--hostel {
+    --promo-main: #115e59;
+    --promo-main-deep: #0f3d3a;
+    --promo-art: #ea580c;
+    --promo-art-2: #c2410c;
+    --promo-glow: #fed7aa;
+    --promo-pill-bg: #fed7aa;
+    --promo-pill-fg: #7c2d12;
+    --promo-seal-bg: linear-gradient(135deg, #fdba74, #f97316);
+    --promo-seal-fg: #fff7ed;
+    --promo-ring: rgba(253, 186, 116, .68);
+    --promo-ribbon: rgba(251, 146, 60, .24)
+}
+
+.catalog-promo-slide--services {
+    --promo-main: #1e3a8a;
+    --promo-main-deep: #172554;
+    --promo-art: #0d9488;
+    --promo-art-2: #0f766e;
+    --promo-glow: #7dd3fc;
+    --promo-pill-bg: #99f6e4;
+    --promo-pill-fg: #134e4a;
+    --promo-seal-bg: linear-gradient(135deg, #5eead4, #38bdf8);
+    --promo-seal-fg: #0f172a;
+    --promo-ring: rgba(94, 234, 212, .68);
+    --promo-ribbon: rgba(56, 189, 248, .22)
+}
+
+.catalog-promo-slide--default {
+    --promo-main: #064e3b;
+    --promo-main-deep: #022c22;
+    --promo-art: #0f766e;
+    --promo-art-2: #115e59;
+    --promo-glow: #fbbf24;
+    --promo-pill-bg: #fde047;
+    --promo-pill-fg: #064e3b;
+    --promo-seal-bg: linear-gradient(135deg, #fde047, #f59e0b);
+    --promo-seal-fg: #1c1917;
+    --promo-ring: rgba(251, 191, 36, .62);
+    --promo-ribbon: rgba(251, 191, 36, .2)
+}
+
+/* Special elevated promo styling when a slide has an active discount or promo tag */
+.catalog-promo-slide--discounted::before {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    content: '';
+    background:
+        radial-gradient(circle at 14% 18%, var(--promo-ribbon) 0%, transparent 46%),
+        radial-gradient(circle at 64% 88%, var(--promo-ribbon) 0%, transparent 48%),
+        repeating-linear-gradient(
+            -45deg,
+            rgba(255, 255, 255, .03) 0,
+            rgba(255, 255, 255, .03) 10px,
+            transparent 10px,
+            transparent 24px
+        )
+}
+
+.catalog-promo-slide--discounted.catalog-promo-slide--apparel {
+    background: linear-gradient(125deg, #064e3b 0%, #05382c 54%, #1e1b4b 100%)
+}
+
+.catalog-promo-slide--discounted.catalog-promo-slide--food {
+    background: linear-gradient(125deg, #b45309 0%, #9a3412 52%, #7f1d1d 100%)
+}
+
+.catalog-promo-slide--discounted.catalog-promo-slide--tech {
+    background: linear-gradient(125deg, #0b1120 0%, #0f172a 50%, #0c4a6e 100%)
+}
+
+.catalog-promo-slide--discounted.catalog-promo-slide--study {
+    background: linear-gradient(125deg, #3730a3 0%, #312e81 52%, #1e1b4b 100%)
+}
+
+.catalog-promo-slide--discounted.catalog-promo-slide--care {
+    background: linear-gradient(125deg, #047857 0%, #065f46 48%, #701a75 100%)
+}
+
+.catalog-promo-slide--discounted.catalog-promo-slide--hostel {
+    background: linear-gradient(125deg, #0f766e 0%, #115e59 50%, #9a3412 100%)
+}
+
+.catalog-promo-slide--discounted.catalog-promo-slide--services {
+    background: linear-gradient(125deg, #1d4ed8 0%, #1e3a8a 52%, #0f766e 100%)
 }
 
 .catalog-promo-copy {
@@ -724,66 +868,167 @@
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
-    padding: 39px clamp(28px, 5vw, 70px) 58px
+    padding: 36px clamp(28px, 5vw, 68px) 56px
+}
+
+.catalog-promo-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px
 }
 
 .catalog-promo-eyebrow {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    color: rgba(255, 255, 255, .78);
+    gap: 7px;
+    color: rgba(255, 255, 255, .86);
     font-size: 12px;
     font-weight: 800;
-    letter-spacing: .14em
+    letter-spacing: .12em;
+    text-transform: uppercase
 }
 
 .catalog-promo-eyebrow .site-icon {
     color: var(--promo-glow)
 }
 
+.catalog-promo-discount-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--promo-pill-bg);
+    color: var(--promo-pill-fg);
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: .06em;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .24)
+}
+
+.catalog-promo-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border: 1px solid rgba(255, 255, 255, .36);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    backdrop-filter: blur(6px)
+}
+
 .catalog-promo-copy h2 {
-    max-width: 640px;
-    margin: 17px 0 0;
+    display: -webkit-box;
+    max-width: 620px;
+    margin: 14px 0 0;
+    overflow: hidden;
     font-family: var(--display);
-    font-size: clamp(31px, 4.2vw, 52px);
+    font-size: clamp(28px, 3.8vw, 46px);
     font-weight: 800;
-    letter-spacing: -.06em;
-    line-height: 1.05
+    letter-spacing: -.05em;
+    line-height: 1.08;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical
 }
 
 .catalog-promo-copy p {
-    max-width: 440px;
-    margin: 13px 0 0;
-    color: rgba(255, 255, 255, .8);
-    font-size: 13px;
-    line-height: 1.65
+    display: -webkit-box;
+    max-width: 470px;
+    margin: 10px 0 0;
+    overflow: hidden;
+    color: rgba(255, 255, 255, .84);
+    font-size: 13.5px;
+    line-height: 1.55;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical
+}
+
+.catalog-promo-price-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 12px;
+    margin-top: 16px
+}
+
+.catalog-promo-price {
+    color: #fff;
+    font-family: var(--display);
+    font-size: clamp(22px, 2.5vw, 29px);
+    font-weight: 800;
+    letter-spacing: -.03em
+}
+
+.catalog-promo-slide--discounted .catalog-promo-price {
+    color: var(--promo-glow)
+}
+
+.catalog-promo-price-old {
+    color: rgba(255, 255, 255, .64);
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: line-through
+}
+
+.catalog-promo-save-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border: 1px solid var(--promo-ring);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .12);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800
+}
+
+.catalog-promo-shop-meta {
+    width: 100%;
+    color: rgba(255, 255, 255, .74);
+    font-size: 12.5px;
+    font-weight: 600
 }
 
 .catalog-promo-cta {
     display: inline-flex;
     align-items: center;
-    gap: 13px;
+    gap: 11px;
     min-height: 44px;
-    padding: 0 17px;
-    margin-top: 23px;
+    padding: 0 20px;
+    margin-top: 18px;
     border: 1px solid rgba(255, 255, 255, .45);
     border-radius: 999px;
-    background: rgba(255, 255, 255, .14);
+    background: rgba(255, 255, 255, .15);
     color: white;
     font-size: 13px;
     font-weight: 800;
-    transition: background .18s ease, transform .18s ease
+    transition: background .18s ease, transform .18s ease, box-shadow .18s ease
+}
+
+.catalog-promo-slide--discounted .catalog-promo-cta {
+    border-color: transparent;
+    background: var(--promo-pill-bg);
+    color: var(--promo-pill-fg);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .24)
 }
 
 .catalog-promo-cta:hover {
     transform: translateY(-2px);
-    background: rgba(255, 255, 255, .25)
+    background: rgba(255, 255, 255, .26)
+}
+
+.catalog-promo-slide--discounted .catalog-promo-cta:hover {
+    background: #fff;
+    color: var(--promo-main-deep)
 }
 
 .catalog-promo-count {
     position: absolute;
-    bottom: 22px;
-    left: clamp(28px, 5vw, 70px);
+    bottom: 20px;
+    left: clamp(28px, 5vw, 68px);
     color: rgba(255, 255, 255, .93);
     font-family: var(--display);
     font-size: 13px;
@@ -801,29 +1046,108 @@
     position: relative;
     display: grid;
     min-width: 0;
+    padding: 28px 28px 28px 46px;
     overflow: hidden;
     place-items: center;
     isolation: isolate;
-    background: var(--promo-art);
-    clip-path: polygon(15% 0, 100% 0, 100% 100%, 0 100%)
+    background: linear-gradient(145deg, var(--promo-art) 0%, var(--promo-art-2) 100%);
+    clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%)
 }
 
 .catalog-promo-art::before, .catalog-promo-art::after {
     position: absolute;
     z-index: -1;
-    border: 1px solid rgba(255, 255, 255, .24);
+    border: 1px solid rgba(255, 255, 255, .22);
     border-radius: 50%;
     content: ''
 }
 
 .catalog-promo-art::before {
-    width: 275px;
-    height: 275px
+    width: 285px;
+    height: 285px
 }
 
 .catalog-promo-art::after {
-    width: 355px;
-    height: 355px
+    width: 370px;
+    height: 370px
+}
+
+.catalog-promo-product-frame {
+    position: relative;
+    z-index: 1;
+    width: min(238px, 84%);
+    aspect-ratio: 4 / 4.4;
+    border: 2px solid rgba(255, 255, 255, .42);
+    border-radius: 26px;
+    background: rgba(15, 23, 42, .22);
+    box-shadow: 0 24px 48px rgba(15, 23, 42, .32);
+    transform: rotate(-2.5deg);
+    transition: transform .32s ease, box-shadow .32s ease
+}
+
+.catalog-promo-slide:hover .catalog-promo-product-frame {
+    transform: rotate(0deg) translateY(-3px)
+}
+
+.catalog-promo-product-frame.is-promo {
+    border-color: var(--promo-ring);
+    box-shadow: 0 24px 52px rgba(15, 23, 42, .38), 0 0 0 6px rgba(255, 255, 255, .1)
+}
+
+.catalog-promo-product-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 24px;
+    object-fit: cover
+}
+
+.catalog-promo-seal {
+    position: absolute;
+    top: -12px;
+    right: -12px;
+    z-index: 3;
+    display: grid;
+    min-width: 60px;
+    height: 60px;
+    padding: 0 8px;
+    place-items: center;
+    border: 2px solid rgba(255, 255, 255, .92);
+    border-radius: 999px;
+    background: var(--promo-seal-bg);
+    color: var(--promo-seal-fg);
+    font-family: var(--display);
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: -.02em;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, .28);
+    transform: rotate(9deg)
+}
+
+.catalog-promo-cat-chip {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, .68);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    backdrop-filter: blur(8px)
+}
+
+.catalog-promo-cat-chip .site-icon {
+    flex-shrink: 0;
+    color: var(--promo-glow)
 }
 
 .catalog-promo-icon {
@@ -980,21 +1304,45 @@
         border-radius: 24px
     }
     .catalog-promo-slide {
-        grid-template-columns: minmax(0, 1.1fr) minmax(190px, .9fr);
-        min-height: 315px
+        grid-template-columns: minmax(0, 1.15fr) minmax(195px, .85fr);
+        min-height: 332px
     }
     .catalog-promo-copy {
-        padding: 30px 25px 54px
+        padding: 28px 22px 54px
     }
     .catalog-promo-copy h2 {
-        font-size: clamp(25px, 5.2vw, 37px)
+        font-size: clamp(24px, 4.6vw, 34px)
     }
     .catalog-promo-copy p {
         font-size: 13px
     }
+    .catalog-promo-price {
+        font-size: 22px
+    }
     .catalog-promo-count {
-        bottom: 20px;
-        left: 25px
+        bottom: 18px;
+        left: 22px
+    }
+    .catalog-promo-art {
+        padding: 22px 18px 22px 32px
+    }
+    .catalog-promo-product-frame {
+        width: min(180px, 88%);
+        border-radius: 20px
+    }
+    .catalog-promo-product-frame img {
+        border-radius: 18px
+    }
+    .catalog-promo-seal {
+        top: -10px;
+        right: -10px;
+        min-width: 50px;
+        height: 50px;
+        font-size: 12.5px
+    }
+    .catalog-promo-cat-chip {
+        padding: 5px 8px;
+        font-size: 12px
     }
     .catalog-promo-icon {
         width: 118px;
@@ -1025,39 +1373,68 @@
         border-radius: 21px
     }
     .catalog-promo-slide {
-        grid-template-columns: minmax(0, 1fr) 34%;
-        min-height: 302px
-    }
-    .catalog-promo-copy {
-        padding: 28px 17px 53px
-    }
-    .catalog-promo-eyebrow {
-        gap: 5px;
-        font-size: 11px;
-        letter-spacing: .09em
-    }
-    .catalog-promo-eyebrow .site-icon {
-        width: 12px;
-        height: 12px
-    }
-    .catalog-promo-copy h2 {
-        margin-top: 13px;
-        font-size: clamp(24px, 7vw, 32px)
-    }
-    .catalog-promo-copy p {
-        margin-top: 9px;
-        font-size: 12px;
-        line-height: 1.5
-    }
-    .catalog-promo-cta {
-        min-height: 38px;
-        gap: 7px;
-        padding: 0 11px;
-        margin-top: 17px;
-        font-size: 11.5px
+        grid-template-columns: 1fr;
+        min-height: 0
     }
     .catalog-promo-art {
-        clip-path: polygon(25% 0, 100% 0, 100% 100%, 0 100%)
+        order: -1;
+        min-height: 188px;
+        padding: 20px 16px 16px;
+        clip-path: none
+    }
+    .catalog-promo-product-frame {
+        width: min(176px, 56%);
+        aspect-ratio: 4 / 3.8;
+        border-radius: 18px;
+        transform: rotate(-1.5deg)
+    }
+    .catalog-promo-product-frame img {
+        border-radius: 16px
+    }
+    .catalog-promo-seal {
+        top: -9px;
+        right: -9px;
+        min-width: 48px;
+        height: 48px;
+        font-size: 12px
+    }
+    .catalog-promo-copy {
+        padding: 20px 18px 56px
+    }
+    .catalog-promo-eyebrow {
+        gap: 6px;
+        font-size: 12px;
+        letter-spacing: .08em
+    }
+    .catalog-promo-eyebrow .site-icon {
+        width: 13px;
+        height: 13px
+    }
+    .catalog-promo-copy h2 {
+        margin-top: 10px;
+        font-size: clamp(22px, 6.4vw, 28px)
+    }
+    .catalog-promo-copy p {
+        margin-top: 8px;
+        font-size: 12.5px;
+        line-height: 1.5
+    }
+    .catalog-promo-price-row {
+        margin-top: 12px;
+        gap: 6px 10px
+    }
+    .catalog-promo-price {
+        font-size: 21px
+    }
+    .catalog-promo-cta {
+        min-height: 40px;
+        gap: 8px;
+        padding: 0 16px;
+        margin-top: 14px;
+        font-size: 12.5px
+    }
+    .catalog-promo-count {
+        display: none
     }
     .catalog-promo-icon {
         width: 80px;
@@ -1069,32 +1446,32 @@
         height: 39px
     }
     .catalog-promo-art::before {
-        width: 160px;
-        height: 160px
+        width: 175px;
+        height: 175px
     }
     .catalog-promo-art::after {
-        width: 215px;
-        height: 215px
+        width: 235px;
+        height: 235px
     }
     .catalog-promo-art-label {
         right: 11px;
         bottom: 16px;
-        font-size: 11px
+        font-size: 12px
     }
     .catalog-promo-spark {
-        top: 20px;
-        right: 12px;
-        font-size: 26px
+        top: 14px;
+        right: 16px;
+        font-size: 24px
     }
     .catalog-promo-dots {
-        bottom: 11px;
+        bottom: 12px;
         gap: 6px;
-        min-height: 24px;
-        padding: 0 8px
+        min-height: 26px;
+        padding: 0 10px
     }
     .catalog-promo-dots button {
-        width: 6px;
-        height: 6px
+        width: 7px;
+        height: 7px
     }
     .catalog-promo-dots button.is-active {
         width: 22px
@@ -1102,23 +1479,23 @@
     .catalog-promo-arrow {
         top: auto;
         bottom: 11px;
-        width: 30px;
-        height: 30px;
+        width: 32px;
+        height: 32px;
         transform: none
     }
     .catalog-promo-arrow:hover {
         transform: scale(1.05)
     }
     .catalog-promo-arrow--previous {
-        left: 10px
+        left: 12px
     }
     .catalog-promo-arrow--next {
-        right: 10px
+        right: 12px
     }
 }
 
 @media(prefers-reduced-motion:reduce) {
-    .catalog-promo-track, .catalog-promo-cta, .catalog-promo-dots button, .catalog-promo-arrow {
+    .catalog-promo-track, .catalog-promo-cta, .catalog-promo-dots button, .catalog-promo-arrow, .catalog-promo-product-frame {
         transition-duration: .01ms
     }
 }

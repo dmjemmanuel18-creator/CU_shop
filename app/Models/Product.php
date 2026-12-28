@@ -90,7 +90,10 @@ class Product extends Model
 
         $store = $this->relationLoaded('store') ? $this->store : $this->store()->first();
 
-        return $store !== null && $store->locked_at !== null;
+        return $store !== null
+            && ! $store->is_demo
+            && $store->suspended_at === null
+            && ($store->locked_at !== null || $store->status === 'draft');
     }
 
     public function resolveSeller(): ?User
@@ -109,9 +112,9 @@ class Product extends Model
         return $query->where(function (Builder $sub): void {
             $sub->whereNull('products.store_id')
                 ->orWhereHas('store', fn (Builder $store) => $store
-                    ->whereNotNull('stores.locked_at')
                     ->where('stores.is_demo', false)
-                    ->whereNull('stores.suspended_at'));
+                    ->whereNull('stores.suspended_at')
+                    ->where(fn (Builder $s) => $s->whereNotNull('stores.locked_at')->orWhere('stores.status', 'draft')));
         });
     }
 
@@ -123,9 +126,9 @@ class Product extends Model
                     ->where('products.user_id', $sellerId);
             })->orWhereHas('store', fn (Builder $store) => $store
                 ->where('stores.user_id', $sellerId)
-                ->whereNotNull('stores.locked_at')
                 ->where('stores.is_demo', false)
-                ->whereNull('stores.suspended_at'));
+                ->whereNull('stores.suspended_at')
+                ->where(fn (Builder $s) => $s->whereNotNull('stores.locked_at')->orWhere('stores.status', 'draft')));
         });
     }
 

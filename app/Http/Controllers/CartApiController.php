@@ -197,12 +197,16 @@ class CartApiController extends Controller
         if ($storeSlug !== '') {
             if (preg_match('/^seller-(\d+)$/', $storeSlug, $matches)) {
                 $sellerId = (int) $matches[1];
-                $lockedStoreIds = Store::where('user_id', $sellerId)->whereNotNull('locked_at')->pluck('id');
+                $standaloneStoreIds = Store::where('user_id', $sellerId)
+                    ->where('is_demo', false)
+                    ->whereNull('suspended_at')
+                    ->where(fn ($s) => $s->whereNotNull('locked_at')->orWhere('status', 'draft'))
+                    ->pluck('id');
                 CartItem::where('user_id', $userId)
-                    ->where(function ($q) use ($sellerId, $lockedStoreIds): void {
+                    ->where(function ($q) use ($sellerId, $standaloneStoreIds): void {
                         $q->where(fn ($d) => $d->whereNull('store_id')->where('seller_user_id', $sellerId));
-                        if ($lockedStoreIds->isNotEmpty()) {
-                            $q->orWhereIn('store_id', $lockedStoreIds);
+                        if ($standaloneStoreIds->isNotEmpty()) {
+                            $q->orWhereIn('store_id', $standaloneStoreIds);
                         }
                     })
                     ->delete();
@@ -679,8 +683,9 @@ class CartApiController extends Controller
             $product = $row->product;
             $store = $product?->store;
             $resolvedSeller = $product?->resolveSeller();
-            $isLockedStore = $store && $store->locked_at !== null && ! $store->is_demo && $store->suspended_at === null;
-            $isStandaloneListing = $product && ($product->store_id === null || $isLockedStore);
+            $isStandaloneStore = $store && ! $store->is_demo && $store->suspended_at === null
+                && ($store->locked_at !== null || $store->status === 'draft');
+            $isStandaloneListing = $product && ($product->store_id === null || $isStandaloneStore);
 
             $validStoreProduct = $product && $product->is_active && $product->moderation_status !== 'hidden'
                 && $store && $store->is_active && $store->status === 'active'

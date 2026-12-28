@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CartItem;
+use App\Models\Product;
+use App\Models\ServiceBooking;
 use App\Models\Store;
 use App\Services\ImageUploadService;
 use App\Services\PaystackService;
@@ -385,12 +388,50 @@ class StoreOnboardingController extends Controller
 
         $request->session()->forget('shop_setup_available');
 
+        $importedCount = $this->attachDirectListingsToStore($user, $store);
+
         if (! $request->expectsJson()) {
+            $message = $importedCount > 0
+                ? "Your shop is live! {$importedCount} existing " . ($importedCount === 1 ? 'listing was' : 'listings were') . ' automatically added to your storefront.'
+                : 'Your shop is live. Add your first product to complete the storefront.';
+
             return redirect()->route('dashboard.index', ['store' => $store->slug])
-                ->with('status', 'Your shop is live. Add your first product to complete the storefront.');
+                ->with('status', $message);
         }
 
-        return response()->json(['store' => $store], $draft ? 200 : 201);
+        return response()->json(['store' => $store, 'importedListingsCount' => $importedCount], $draft ? 200 : 201);
+    }
+
+    private function attachDirectListingsToStore($user, Store $store): int
+    {
+        $directProducts = Product::query()
+            ->where('user_id', $user->id)
+            ->whereNull('store_id')
+            ->get();
+
+        if ($directProducts->isEmpty()) {
+            return 0;
+        }
+
+        foreach ($directProducts as $directProduct) {
+            $slug = $directProduct->slug;
+            if ($store->products()->where('slug', $slug)->exists()) {
+                $slug = substr($slug, 0, 110) . '-' . Str::lower(Str::random(4));
+            }
+            $directProduct->update([
+                'store_id' => $store->id,
+                'slug' => $slug,
+            ]);
+            CartItem::where('product_id', $directProduct->id)->update([
+                'store_id' => $store->id,
+                'seller_user_id' => null,
+            ]);
+            ServiceBooking::where('product_id', $directProduct->id)
+                ->whereNull('store_id')
+                ->update(['store_id' => $store->id]);
+        }
+
+        return $directProducts->count();
     }
 
     public function updateImages(Request $request, Store $store): JsonResponse

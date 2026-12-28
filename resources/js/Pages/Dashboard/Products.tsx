@@ -106,6 +106,7 @@ export default function Products({ activeStore, stores, products, search, status
   };
 
   const listingLimitReached = listingLimit !== null && stats.total >= listingLimit;
+  const isUnpublished = !activeStore.isDemo && (!activeStore.isActive || activeStore.status !== 'active');
 
   return <AdminLayout
     title="Products"
@@ -129,6 +130,7 @@ export default function Products({ activeStore, stores, products, search, status
       </div>
     }
   >
+    {isUnpublished && <div className="admin-unpublished-banner" role="status"><div className="admin-unpublished-banner-copy"><Icon name="sparkles" size={16} /><span><strong>Live without a shop:</strong> Active listings here publish directly to the marketplace (<code>/items/...</code>) with your plan features and QR codes. When you finish shop onboarding, they appear inside your storefront automatically.</span></div><Link className="admin-button admin-button--outline" href="/stores/create">Finish shop setup</Link></div>}
     {listingLimit !== null && <div className={`seller-listing-notice${listingLimitReached ? ' is-full' : ''}`}><span><strong>{stats.total} of {listingLimit} Basic listings used</strong><small>{listingLimitReached ? 'Upgrade to Pro to add unlimited products.' : `${listingLimit - stats.total} listing${listingLimit - stats.total === 1 ? '' : 's'} remaining on Basic.`}</small>{form.errors.listing_limit && <small className="admin-field-error">{form.errors.listing_limit}</small>}</span>{listingLimitReached && <a className="admin-button admin-button--primary" href={`/seller-plan?from=seller-admin&store=${encodeURIComponent(activeStore.slug)}`}>Upgrade to Pro</a>}</div>}
     <section className="admin-stat-grid admin-stat-grid--compact"><article className="admin-stat-card"><span className="admin-stat-label">All products</span><strong>{stats.total}</strong><small>In your catalog</small></article><article className="admin-stat-card"><span className="admin-stat-label">Active</span><strong>{stats.active}</strong><small>Visible to buyers</small></article><article className="admin-stat-card"><span className="admin-stat-label">Out of stock</span><strong>{stats.outOfStock}</strong><small>Restock to sell again</small></article></section>
     <section className="admin-panel">
@@ -342,7 +344,7 @@ export default function Products({ activeStore, stores, products, search, status
               title={qrProduct.name}
               meta={`${formatNaira(qrProduct.price)} · ${qrProduct.stock} in stock`}
               description="Download this product's QR poster or copy its direct link to share on WhatsApp, flyers, or hostel boards."
-              url={productHref(activeStore.slug, qrProduct.slug)}
+              url={productHref(activeStore.slug, qrProduct.slug, isUnpublished)}
               fileSlug={`${activeStore.slug}-${qrProduct.slug}`}
             />
             <div className="share-qr-dialog-footer">

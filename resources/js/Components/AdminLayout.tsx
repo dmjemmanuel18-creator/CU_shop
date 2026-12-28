@@ -155,11 +155,15 @@ export default function AdminLayout({ title, active, stores, activeStore, subscr
     return formatDate(parsed);
   }, [subscriptionGrace?.endsAt]);
   const isLive = !isDemo && activeStore.isActive && activeStore.status === 'active';
+  const isUnpublished = !isDemo && !isLive;
+  const storefrontUrl = isUnpublished
+    ? `/${encodeURIComponent(activeStore.slug)}?preview_draft=1`
+    : `/${encodeURIComponent(activeStore.slug)}`;
   const statusLabel = isDemo
     ? 'Demo · Hidden'
-    : activeStore.verificationStatus === 'verified'
-      ? 'Verified'
-      : activeStore.status === 'draft' ? 'Draft' : 'Pending review';
+    : activeStore.status === 'draft' || !activeStore.isActive
+      ? 'Not published'
+      : 'Pending review';
 
   return (
     <div className="admin-shell">
@@ -207,7 +211,7 @@ export default function AdminLayout({ title, active, stores, activeStore, subscr
           {isPlatformAdmin && (
             <Link className="admin-nav-link" href="/admin"><Icon name="shield-check" size={18} /><span>Platform Admin</span></Link>
           )}
-          <a className="admin-nav-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer"><Icon name="external" size={18} /><span>{isDemo ? 'Preview demo store' : 'View storefront'}</span></a>
+          <a className="admin-nav-link" href={storefrontUrl} target="_blank" rel="noreferrer"><Icon name="external" size={18} /><span>{isDemo ? 'Preview demo store' : isUnpublished ? 'Preview draft' : 'View storefront'}</span></a>
           {!isPlatformAdmin && (
             <Link className="admin-nav-link" href="/stores/create?new=1"><Icon name="plus" size={18} /><span>Open another shop</span></Link>
           )}
@@ -223,7 +227,7 @@ export default function AdminLayout({ title, active, stores, activeStore, subscr
         <header className="admin-topbar">
           <button ref={mobileMenuBtnRef} className="admin-mobile-menu" type="button" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Icon name="menu" size={21} /></button>
           <button ref={searchTriggerRef} className="admin-command-trigger" type="button" onClick={() => setSearchOpen(true)}><Icon name="search" size={17} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
-          <div className="admin-topbar-actions"><NotificationBell /><span className={`admin-status-pill ${showGraceBanner ? 'is-demo' : 'is-live'}`}><Icon name={showGraceBanner ? 'lock' : activeStore.billingTier === 'paid' ? 'sparkles' : 'store'} size={13} />{showGraceBanner && subscriptionGrace ? `Basic · Grace (${subscriptionGrace.daysRemaining}d left)` : activeStore.billingTier === 'paid' ? 'Pro' : 'Basic'}</span><span className={`admin-status-pill ${isDemo ? 'is-demo' : isLive ? 'is-live' : 'is-draft'}`}><i />{isDemo ? 'Demo · Hidden' : isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={`/${encodeURIComponent(activeStore.slug)}`} target="_blank" rel="noreferrer">{isDemo ? 'Preview demo' : 'View store'} <Icon name="external" size={15} /></a></div>
+          <div className="admin-topbar-actions"><NotificationBell /><span className={`admin-status-pill ${showGraceBanner ? 'is-demo' : 'is-live'}`}><Icon name={showGraceBanner ? 'lock' : activeStore.billingTier === 'paid' ? 'sparkles' : 'store'} size={13} />{showGraceBanner && subscriptionGrace ? `Basic · Grace (${subscriptionGrace.daysRemaining}d left)` : activeStore.billingTier === 'paid' ? 'Pro' : 'Basic'}</span><span className={`admin-status-pill ${isDemo ? 'is-demo' : isLive ? 'is-live' : 'is-draft'}`}><i />{isDemo ? 'Demo · Hidden' : isLive ? 'Live' : statusLabel}</span><a className="admin-view-link" href={storefrontUrl} target="_blank" rel="noreferrer">{isDemo ? 'Preview demo' : isUnpublished ? 'Preview draft' : 'View store'} <Icon name="external" size={15} /></a></div>
         </header>
 
         <div className="admin-page-wrap">
@@ -236,6 +240,15 @@ export default function AdminLayout({ title, active, stores, activeStore, subscr
               {isPlatformAdmin && (
                 <Link className="admin-button admin-button--outline" href="/admin">Back to Platform Admin</Link>
               )}
+            </div>
+          )}
+          {isUnpublished && (
+            <div className="admin-unpublished-banner" role="status">
+              <div className="admin-unpublished-banner-copy">
+                <Icon name="store" size={16} />
+                <span><strong>Not published:</strong> Your shop is not live on the marketplace yet. Finish onboarding whenever you are ready to publish it.</span>
+              </div>
+              <Link className="admin-button admin-button--primary" href="/stores/create">Finish shop setup</Link>
             </div>
           )}
           {showGraceBanner && subscriptionGrace && (

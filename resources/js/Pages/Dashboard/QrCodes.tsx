@@ -30,6 +30,7 @@ type Props = {
 
 export default function QrCodes({ activeStore, stores, canUseQrCodes = false, products, search, statusFilter, stats }: Props) {
   const [query, setQuery] = useState(search);
+  const isUnpublished = !activeStore.isDemo && (!activeStore.isActive || activeStore.status !== 'active');
 
   function navigateFilters(next: { q?: string; status?: string }) {
     router.get('/seller-admin/qr-codes', {
@@ -67,9 +68,13 @@ export default function QrCodes({ activeStore, stores, canUseQrCodes = false, pr
           <section className="admin-panel" style={{ marginBottom: 18 }}>
             <ShareQrCard
               title={activeStore.name}
-              eyebrow="SHOP QR CODE"
-              description="Share your full storefront on WhatsApp status, hostel noticeboards, or printed fliers."
-              url={storeHref(activeStore.slug)}
+              eyebrow={isUnpublished ? 'SHOP QR CODE (PREVIEW)' : 'SHOP QR CODE'}
+              description={
+                isUnpublished
+                  ? 'Your shop storefront QR poster goes live to buyers once you finish onboarding. All individual product QR codes below are already live via direct listing links!'
+                  : 'Share your full storefront on WhatsApp status, hostel noticeboards, or printed fliers.'
+              }
+              url={isUnpublished ? `${storeHref(activeStore.slug)}?preview_draft=1` : storeHref(activeStore.slug)}
               fileSlug={`${activeStore.slug}-shop`}
             />
           </section>
@@ -114,7 +119,7 @@ export default function QrCodes({ activeStore, stores, canUseQrCodes = false, pr
                       meta={`${formatNaira(product.price)} · ${product.stock} in stock`}
                       badge={{ label: product.active ? 'Active' : 'Paused', tone: product.active ? 'live' : 'draft' }}
                       description=""
-                      url={productHref(activeStore.slug, product.slug)}
+                      url={productHref(activeStore.slug, product.slug, isUnpublished)}
                       fileSlug={`${activeStore.slug}-${product.slug}`}
                       qrSize={132}
                     />

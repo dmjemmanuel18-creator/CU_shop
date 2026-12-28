@@ -5,10 +5,19 @@ import Icon from '../../Components/Icon';
 import CategoryScroller from '../../Components/CategoryScroller';
 import ProductCard from '../../Components/ProductCard';
 import SiteLayout from '../../Components/SiteLayout';
+import { formatDate, formatNaira, productHref } from '../../lib/format';
 import type { ProductPreview } from '../../types';
+
+interface CarouselProduct extends ProductPreview {
+  category: string;
+  hasDiscount: boolean;
+  discountPercent: number;
+  savingsAmount: number;
+}
 
 interface StoresProps {
   products: ProductPreview[];
+  carouselProducts?: CarouselProduct[];
   pagination?: {
     currentPage: number;
     lastPage: number;
@@ -30,13 +39,31 @@ interface StoresProps {
   };
 }
 
-const promos = [
-  { category: 'Apparel', icon: 'shirt' as const, eyebrow: 'FIND YOUR CAMPUS FIT', title: 'Style for every day on campus.', copy: 'Explore apparel picked and shared by student sellers.', action: 'Browse apparel', tone: 'apparel' },
-  { category: 'Food & Snacks', icon: 'basket' as const, eyebrow: 'CAMPUS BREAK, SORTED', title: 'Make snack time the best part.', copy: 'Find bites and treats from around the Covenant community.', action: 'Browse food & snacks', tone: 'food' },
-  { category: 'Tech & Gadgets', icon: 'laptop' as const, eyebrow: 'READY FOR WHAT’S NEXT', title: 'Everyday tech, close by.', copy: 'Discover gadgets and useful gear from campus sellers.', action: 'Browse tech', tone: 'tech' },
-  { category: 'Books & Study', icon: 'book' as const, eyebrow: 'BUILT FOR STUDY DAYS', title: 'Find your next study essential.', copy: 'Browse books and study supplies available around campus.', action: 'Browse books & study', tone: 'study' },
-  { category: 'Beauty & Care', icon: 'sparkles' as const, eyebrow: 'A LITTLE CAMPUS SELF-CARE', title: 'Make room for a refresh.', copy: 'Explore beauty and care finds shared by student shops.', action: 'Browse beauty & care', tone: 'care' },
-];
+type CategoryVisualMeta = {
+  tone: 'apparel' | 'food' | 'tech' | 'study' | 'care' | 'hostel' | 'services' | 'default';
+  icon: 'shirt' | 'basket' | 'laptop' | 'book' | 'sparkles' | 'home' | 'clock' | 'bag';
+  promoHeadline: string;
+  featuredLabel: string;
+};
+
+const CATEGORY_VISUALS: Record<string, CategoryVisualMeta> = {
+  'Apparel': { tone: 'apparel', icon: 'shirt', promoHeadline: 'APPAREL STYLE DROP', featuredLabel: 'FEATURED IN APPAREL' },
+  'Food & Snacks': { tone: 'food', icon: 'basket', promoHeadline: 'HOT CAMPUS BITE DEAL', featuredLabel: 'FEATURED IN FOOD & SNACKS' },
+  'Tech & Gadgets': { tone: 'tech', icon: 'laptop', promoHeadline: 'TECH FLASH DROP', featuredLabel: 'FEATURED IN TECH & GADGETS' },
+  'Books & Study': { tone: 'study', icon: 'book', promoHeadline: 'STUDY SAVER DEAL', featuredLabel: 'FEATURED IN BOOKS & STUDY' },
+  'Beauty & Care': { tone: 'care', icon: 'sparkles', promoHeadline: 'GLOW-UP PROMO', featuredLabel: 'FEATURED IN BEAUTY & CARE' },
+  'Hostel & Essentials': { tone: 'hostel', icon: 'home', promoHeadline: 'DORM ESSENTIAL STEAL', featuredLabel: 'FEATURED IN HOSTEL & ESSENTIALS' },
+  'Campus Services': { tone: 'services', icon: 'clock', promoHeadline: 'CAMPUS SERVICE SPECIAL', featuredLabel: 'FEATURED IN CAMPUS SERVICES' },
+};
+
+function categoryVisualFor(category: string): CategoryVisualMeta {
+  return CATEGORY_VISUALS[category] ?? {
+    tone: 'default',
+    icon: 'bag',
+    promoHeadline: 'CAMPUS PROMO DEAL',
+    featuredLabel: 'FEATURED CAMPUS FIND',
+  };
+}
 
 function storesHref(search: string, category: string): string {
   const params = new URLSearchParams();
@@ -45,22 +72,43 @@ function storesHref(search: string, category: string): string {
   return `/stores${params.size ? `?${params.toString()}` : ''}`;
 }
 
-export default function Stores({ products, pagination, categories, campusZones = [], categoryImages, search, selectedCategory, filters }: StoresProps) {
+export default function Stores({
+  products,
+  carouselProducts = [],
+  pagination,
+  categories,
+  campusZones = [],
+  categoryImages,
+  search,
+  selectedCategory,
+  filters,
+}: StoresProps) {
+  const slides = carouselProducts.slice(0, 5);
+  const slideCount = slides.length;
+  const hasMultipleSlides = slideCount > 1;
+
   const [query, setQuery] = useState(search);
   const [hall, setHall] = useState(filters?.hall ?? '');
   const [minPrice, setMinPrice] = useState(filters?.min_price ?? '');
   const [maxPrice, setMaxPrice] = useState(filters?.max_price ?? '');
   const [inStock, setInStock] = useState(Boolean(filters?.in_stock));
   const [sort, setSort] = useState(filters?.sort ?? 'featured');
-  const [slide, setSlide] = useState(1);
+  const [slide, setSlide] = useState(hasMultipleSlides ? 1 : 0);
   const [transitioning, setTransitioning] = useState(true);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (paused) return;
+    setTransitioning(false);
+    setSlide(slideCount > 1 ? 1 : 0);
+    const timer = window.setTimeout(() => setTransitioning(true), 40);
+    return () => window.clearTimeout(timer);
+  }, [slideCount, selectedCategory]);
+
+  useEffect(() => {
+    if (paused || !hasMultipleSlides) return;
     const timer = window.setTimeout(() => setSlide((current) => current + 1), 5200);
     return () => window.clearTimeout(timer);
-  }, [paused, slide]);
+  }, [paused, slide, hasMultipleSlides]);
 
   function applyFilters(overrides: { q?: string; hall?: string; min_price?: string; max_price?: string; in_stock?: boolean; sort?: string } = {}) {
     const nextSort = overrides.sort ?? sort;
@@ -82,19 +130,24 @@ export default function Stores({ products, pagination, categories, campusZones =
   }
 
   function finishSlideTransition() {
+    if (!hasMultipleSlides) return;
     if (slide === 0) {
       setTransitioning(false);
-      setSlide(promos.length);
+      setSlide(slideCount);
       window.setTimeout(() => setTransitioning(true), 40);
-    } else if (slide === promos.length + 1) {
+    } else if (slide === slideCount + 1) {
       setTransitioning(false);
       setSlide(1);
       window.setTimeout(() => setTransitioning(true), 40);
     }
   }
 
-  const activePromo = (slide - 1 + promos.length) % promos.length;
-  const promoTrack = [promos[promos.length - 1], ...promos, promos[0]];
+  const activeSlideIndex = hasMultipleSlides
+    ? (slide - 1 + slideCount) % slideCount
+    : 0;
+  const slideTrack = hasMultipleSlides
+    ? [slides[slideCount - 1], ...slides, slides[0]]
+    : slides;
 
   return (
     <SiteLayout title="Shop products" headerVariant="stores">
@@ -108,35 +161,159 @@ export default function Stores({ products, pagination, categories, campusZones =
         </form>
       </section>
 
-      <section className="catalog-promo-section section-shell" aria-label="Featured campus collections">
-        <div className="catalog-promo-carousel" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false); }}>
-          <button className="catalog-promo-arrow catalog-promo-arrow--previous" type="button" aria-label="Previous promotion" onClick={() => setSlide((current) => Math.max(current - 1, 0))}><Icon name="arrow-left" size={18} /></button>
-          <div className="catalog-promo-window" role="region" aria-roledescription="carousel" aria-label="Campus product promotions" aria-live="off">
-            <div className="catalog-promo-track" style={{ transform: `translateX(-${slide * 100 / promoTrack.length}%)`, transition: transitioning ? undefined : 'none' }} onTransitionEnd={finishSlideTransition}>
-              {promoTrack.map((promo, index) => <article className={`catalog-promo-slide catalog-promo-slide--${promo.tone}`} role="group" aria-roledescription="slide" aria-label={`Promotion ${((index - 1 + promos.length) % promos.length) + 1} of ${promos.length}`} aria-hidden={index !== slide} key={`${promo.tone}-${index}`}>
-                <div className="catalog-promo-copy">
-                  <span className="catalog-promo-eyebrow"><Icon name="sparkles" size={14} />{promo.eyebrow}</span>
-                  <h2>{promo.title}</h2>
-                  <p>{promo.copy}</p>
-                  <Link className="catalog-promo-cta" href={storesHref('', promo.category)} tabIndex={index === slide ? undefined : -1}>{promo.action}<Icon name="arrow-right" size={16} /></Link>
-                  <span className="catalog-promo-count">0{(index - 1 + promos.length) % promos.length + 1} <i>/</i> 0{promos.length}</span>
-                </div>
-                <div className="catalog-promo-art" aria-hidden="true">
-                  <span className="catalog-promo-orbit catalog-promo-orbit--one" />
-                  <span className="catalog-promo-orbit catalog-promo-orbit--two" />
-                  <div className="catalog-promo-icon"><Icon name={promo.icon} size={62} /></div>
-                  <span className="catalog-promo-art-label">CAMPUS<br />FINDS</span>
-                  <span className="catalog-promo-spark">✳</span>
-                </div>
-              </article>)}
+      {slideCount > 0 && (
+        <section className="catalog-promo-section section-shell" aria-label="Featured campus products">
+          <div
+            className="catalog-promo-carousel"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onFocus={() => setPaused(true)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false);
+            }}
+          >
+            {hasMultipleSlides && (
+              <button
+                className="catalog-promo-arrow catalog-promo-arrow--previous"
+                type="button"
+                aria-label="Previous product highlight"
+                onClick={() => setSlide((current) => Math.max(current - 1, 0))}
+              >
+                <Icon name="arrow-left" size={18} />
+              </button>
+            )}
+            <div className="catalog-promo-window" role="region" aria-roledescription="carousel" aria-label="Featured campus products" aria-live="off">
+              <div
+                className="catalog-promo-track"
+                style={{
+                  width: `${slideTrack.length * 100}%`,
+                  transform: `translateX(-${slide * (100 / slideTrack.length)}%)`,
+                  transition: transitioning ? undefined : 'none',
+                }}
+                onTransitionEnd={finishSlideTransition}
+              >
+                {slideTrack.map((item, index) => {
+                  const visual = categoryVisualFor(item.category);
+                  const realIndex = hasMultipleSlides
+                    ? (index - 1 + slideCount) % slideCount
+                    : index;
+                  const isCurrentSlide = index === slide;
+                  const isPromoSlide = item.hasDiscount || Boolean(item.promoTag);
+                  const href = productHref(item.store.slug, item.slug, Boolean(item.store.isStandalone));
+                  const summary = item.description?.trim()
+                    ? (item.description.trim().length > 125
+                      ? `${item.description.trim().slice(0, 122)}...`
+                      : item.description.trim())
+                    : `Available now from ${item.store.name} on Campus Store.`;
+
+                  return (
+                    <article
+                      className={`catalog-promo-slide catalog-promo-slide--${visual.tone}${isPromoSlide ? ' catalog-promo-slide--discounted' : ''}`}
+                      style={{ flex: `0 0 ${100 / slideTrack.length}%` }}
+                      role="group"
+                      aria-roledescription="slide"
+                      aria-label={`Product ${realIndex + 1} of ${slideCount}: ${item.name}`}
+                      aria-hidden={!isCurrentSlide}
+                      key={`${item.id}-${index}`}
+                    >
+                      <div className="catalog-promo-copy">
+                        <div className="catalog-promo-badges">
+                          <span className="catalog-promo-eyebrow">
+                            <Icon name={visual.icon} size={14} />
+                            {isPromoSlide ? visual.promoHeadline : visual.featuredLabel}
+                          </span>
+                          {item.hasDiscount && (
+                            <span className="catalog-promo-discount-pill">
+                              <Icon name="sparkles" size={12} />
+                              {item.discountPercent}% OFF
+                            </span>
+                          )}
+                          {item.promoTag && (
+                            <span className="catalog-promo-tag-pill">{item.promoTag}</span>
+                          )}
+                        </div>
+
+                        <h2>{item.name}</h2>
+                        <p>{summary}</p>
+
+                        <div className="catalog-promo-price-row">
+                          <strong className="catalog-promo-price">{formatNaira(item.price)}</strong>
+                          {item.hasDiscount && item.originalPrice && (
+                            <span className="catalog-promo-price-old">{formatNaira(item.originalPrice)}</span>
+                          )}
+                          {item.hasDiscount && item.savingsAmount > 0 && (
+                            <span className="catalog-promo-save-pill">Save {formatNaira(item.savingsAmount)}</span>
+                          )}
+                          <span className="catalog-promo-shop-meta">
+                            By {item.store.name}
+                            {item.promoEndsAt ? ` · Ends ${formatDate(item.promoEndsAt)}` : ''}
+                          </span>
+                        </div>
+
+                        <Link className="catalog-promo-cta" href={href} tabIndex={isCurrentSlide ? undefined : -1}>
+                          {isPromoSlide ? 'Shop promo deal' : 'View product'}
+                          <Icon name="arrow-right" size={16} />
+                        </Link>
+
+                        {hasMultipleSlides && (
+                          <span className="catalog-promo-count">0{realIndex + 1} <i>/</i> 0{slideCount}</span>
+                        )}
+                      </div>
+
+                      <div className="catalog-promo-art" aria-hidden="true">
+                        <span className="catalog-promo-orbit catalog-promo-orbit--one" />
+                        <span className="catalog-promo-orbit catalog-promo-orbit--two" />
+                        <div className={`catalog-promo-product-frame${isPromoSlide ? ' is-promo' : ''}`}>
+                          <img
+                            src={item.imageUrl || '/images/product-placeholder.svg'}
+                            alt=""
+                            onError={(event) => {
+                              event.currentTarget.onerror = null;
+                              event.currentTarget.src = '/images/product-placeholder.svg';
+                            }}
+                          />
+                          {item.hasDiscount && (
+                            <span className="catalog-promo-seal">-{item.discountPercent}%</span>
+                          )}
+                          <span className="catalog-promo-cat-chip">
+                            <Icon name={visual.icon} size={13} />
+                            {item.category}
+                          </span>
+                        </div>
+                        <span className="catalog-promo-spark">✳</span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
+            {hasMultipleSlides && (
+              <button
+                className="catalog-promo-arrow catalog-promo-arrow--next"
+                type="button"
+                aria-label="Next product highlight"
+                onClick={() => setSlide((current) => Math.min(current + 1, slideCount + 1))}
+              >
+                <Icon name="arrow-right" size={18} />
+              </button>
+            )}
+            {hasMultipleSlides && (
+              <div className="catalog-promo-dots" aria-label="Choose a featured product">
+                {slides.map((item, index) => (
+                  <button
+                    className={activeSlideIndex === index ? 'is-active' : ''}
+                    type="button"
+                    aria-label={`Show product ${index + 1}: ${item.name}`}
+                    aria-current={activeSlideIndex === index ? 'true' : undefined}
+                    onClick={() => setSlide(index + 1)}
+                    key={item.id}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-          <button className="catalog-promo-arrow catalog-promo-arrow--next" type="button" aria-label="Next promotion" onClick={() => setSlide((current) => Math.min(current + 1, promos.length + 1))}><Icon name="arrow-right" size={18} /></button>
-          <div className="catalog-promo-dots" aria-label="Choose a promotion">
-            {promos.map((promo, index) => <button className={activePromo === index ? 'is-active' : ''} type="button" aria-label={`Show promotion ${index + 1}: ${promo.category}`} aria-current={activePromo === index ? 'true' : undefined} onClick={() => setSlide(index + 1)} key={promo.category} />)}
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <section className="market-page section-shell catalog-products-page">
         <div className="market-section-heading market-products-heading"><div><span className="eyebrow">THE STORE CATALOG</span><h2>{search ? 'Matching products' : 'Shop individual products'}</h2></div><span className="result-count">{products.length} {products.length === 1 ? 'item' : 'items'}</span></div>

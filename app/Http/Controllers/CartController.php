@@ -48,9 +48,9 @@ class CartController extends Controller
             ->where(function ($query): void {
                 $query->whereHas('standaloneProducts', fn ($q) => $q->where('is_active', true)->where('moderation_status', '!=', 'hidden'))
                     ->orWhereHas('stores', fn ($s) => $s
-                        ->whereNotNull('locked_at')
                         ->where('is_demo', false)
                         ->whereNull('suspended_at')
+                        ->where(fn ($q) => $q->whereNotNull('locked_at')->orWhere('status', 'draft'))
                         ->whereHas('products', fn ($q) => $q->where('is_active', true)->where('moderation_status', '!=', 'hidden')));
             })
             ->get();
