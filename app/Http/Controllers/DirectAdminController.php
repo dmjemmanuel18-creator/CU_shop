@@ -253,13 +253,14 @@ class DirectAdminController extends Controller
         ]);
     }
 
-    public function orders(Request $request, PaystackService $paystack): Response|RedirectResponse|JsonResponse
+    public function orders(Request $request, PaystackService $paystack, PayoutReconciliationService $reconciliation): Response|RedirectResponse|JsonResponse
     {
         if ($guard = $this->guardDirectPlus($request)) {
             return $guard;
         }
 
         $user = $request->user();
+        $commissionRate = $paystack->noShopCommissionPercentage($user);
         $search = trim((string) $request->query('q', ''));
         $orderStatus = trim((string) $request->query('order_status', 'all'));
 
@@ -294,6 +295,9 @@ class DirectAdminController extends Controller
                 'paymentMethod' => $order->payment_method,
                 'total' => (float) $order->total,
                 'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
+                'payoutBreakdown' => $order->payment_method === 'paystack'
+                    ? $reconciliation->orderBreakdown($order, $commissionRate)
+                    : null,
                 'fulfillmentType' => $order->fulfillment_type,
                 'pickupLocation' => $order->pickup_location,
                 'hasPickupCode' => $order->fulfillment_type === 'campus_pickup' && filled($order->pickup_code),

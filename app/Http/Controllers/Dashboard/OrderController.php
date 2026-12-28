@@ -9,6 +9,7 @@ use App\Models\RefundRequest;
 use App\Models\Store;
 use App\Services\NotificationDispatcher;
 use App\Services\OrderIssueService;
+use App\Services\PayoutReconciliationService;
 use App\Services\PaystackService;
 use App\Support\SellerAdminContext;
 use Illuminate\Http\RedirectResponse;
@@ -19,12 +20,14 @@ use Inertia\Inertia;
 
 class OrderController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, PaystackService $paystack, PayoutReconciliationService $reconciliation)
     {
         $store = SellerAdminContext::resolveStore($request);
         if ($store instanceof RedirectResponse) {
             return $store;
         }
+
+        $commissionRate = $paystack->checkoutCommissionPercentage($store);
 
         $filter = (string) $request->query('filter', 'all');
         $query = $store->orders()->with(['items', 'refundRequests', 'disputes', 'messages.sender:id,name'])->latest();
@@ -65,6 +68,9 @@ class OrderController extends Controller
             'pickupVerifiedAt' => $order->pickup_verified_at?->toIso8601String(),
             'total' => (float) $order->total,
             'paymentFee' => (float) $order->payment_fee,
+            'payoutBreakdown' => $order->payment_method === 'paystack'
+                ? $reconciliation->orderBreakdown($order, $commissionRate)
+                : null,
             'notes' => $order->notes,
             'createdAt' => $order->created_at?->toIso8601String(),
             'items' => $order->items->map(fn ($item) => [

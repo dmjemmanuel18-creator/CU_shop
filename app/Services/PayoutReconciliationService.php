@@ -15,6 +15,35 @@ class PayoutReconciliationService
         private readonly PaystackService $paystack,
     ) {}
 
+    /**
+     * Compute the exact seller-side revenue breakdown after commission and Paystack fees.
+     *
+     * @return array{grossTotal: float, buyerVat: float, sellerCommission: float, paymentFee: float, commissionRate: float, estimatedNetPayout: float}
+     */
+    public function orderBreakdown(Order $order, float $commissionRate): array
+    {
+        $grossTotal = (float) $order->total;
+        $sellerTotalKobo = (int) round($grossTotal * 100);
+        $fullCommissionKobo = (int) round($sellerTotalKobo * $commissionRate / 100, 0, PHP_ROUND_HALF_UP);
+        $buyerShareKobo = $order->payment_total !== null
+            ? max(0, (int) round((float) $order->payment_total * 100) - $sellerTotalKobo)
+            : (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);
+        $sellerShareKobo = max(0, $fullCommissionKobo - $buyerShareKobo);
+
+        $buyerVat = round($buyerShareKobo / 100, 2);
+        $sellerCommission = round($sellerShareKobo / 100, 2);
+        $paymentFee = (float) $order->payment_fee;
+
+        return [
+            'grossTotal' => round($grossTotal, 2),
+            'buyerVat' => $buyerVat,
+            'sellerCommission' => $sellerCommission,
+            'paymentFee' => round($paymentFee, 2),
+            'commissionRate' => $commissionRate,
+            'estimatedNetPayout' => round(max(0, $grossTotal - $sellerCommission - $paymentFee), 2),
+        ];
+    }
+
     public function forStore(Store $store): array
     {
         $orders = $store->orders()
@@ -106,22 +135,19 @@ class PayoutReconciliationService
                 'resolvedAt' => $chargeback->resolved_at?->toIso8601String(),
             ])->values(),
             'ledger' => $orders->take(30)->map(function (Order $order) use ($commissionRate) {
-                $buyerVat = $order->payment_total !== null
-                    ? round(max(0, (float) $order->payment_total - (float) $order->total), 2)
-                    : 0.0;
-                $sellerShare = round((float) $order->total * ($commissionRate / 2) / 100, 2);
+                $breakdown = $this->orderBreakdown($order, $commissionRate);
 
                 return [
                     'id' => (int) $order->id,
                     'orderNumber' => $order->order_number,
                     'paymentStatus' => $order->payment_status,
                     'paymentReference' => $order->payment_reference,
-                    'grossTotal' => (float) $order->total,
-                    'buyerVat' => $buyerVat,
-                    'sellerCommission' => $sellerShare,
-                    'paymentFee' => (float) $order->payment_fee,
+                    'grossTotal' => $breakdown['grossTotal'],
+                    'buyerVat' => $breakdown['buyerVat'],
+                    'sellerCommission' => $breakdown['sellerCommission'],
+                    'paymentFee' => $breakdown['paymentFee'],
                     'estimatedPayout' => $order->payment_status === 'paid'
-                        ? round(max(0, (float) $order->total - $sellerShare - (float) $order->payment_fee), 2)
+                        ? $breakdown['estimatedNetPayout']
                         : 0.0,
                     'paidAt' => $order->paid_at?->toIso8601String(),
                 ];
@@ -181,19 +207,19 @@ class PayoutReconciliationService
                 'accountLastFour' => $seller->account_number ? substr((string) $seller->account_number, -4) : null,
             ],
             'ledger' => $orders->take(30)->map(function (Order $order) use ($commissionRate) {
-                $buyerVat = $order->payment_total !== null
-                    ? round(max(0, (float) $order->payment_total - (float) $order->total), 2)
-                    : 0.0;
-                $sellerShare = round((float) $order->total * ($commissionRate / 2) / 100, 2);
+                $breakdown = $this->orderBreakdown($order, $commissionRate);
 
                 return [
                     'id' => (int) $order->id,
                     'orderNumber' => $order->order_number,
-                    'total' => (float) $order->total,
+                    'total' => $breakdown['grossTotal'],
                     'paymentTotal' => (float) ($order->payment_total ?? $order->total),
-                    'buyerVat' => $buyerVat,
-                    'sellerCommissionShare' => $sellerShare,
-                    'paymentFee' => (float) $order->payment_fee,
+                    'buyerVat' => $breakdown['buyerVat'],
+                    'sellerCommissionShare' => $breakdown['sellerCommission'],
+                    'paymentFee' => $breakdown['paymentFee'],
+                    'estimatedPayout' => $order->payment_status === 'paid'
+                        ? $breakdown['estimatedNetPayout']
+                        : 0.0,
                     'status' => $order->payment_status,
                     'paidAt' => $order->paid_at?->toIso8601String(),
                 ];

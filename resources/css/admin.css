@@ -4204,3 +4204,136 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* Paystack Payout Timing Notice & Per-Order Revenue Breakdown */
+.admin-payout-timing-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid #f5d08a;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef9e7 100%);
+  color: #78350f;
+}
+
+.admin-payout-timing-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 10px;
+  background: #fde68a;
+  color: #92400e;
+}
+
+.admin-payout-timing-notice strong {
+  display: block;
+  color: #78350f;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.admin-payout-timing-notice p {
+  margin: 3px 0 0;
+  color: #92400e;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.admin-order-total {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.admin-order-net-sub {
+  display: block;
+  color: #066d46;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-order-payout-breakdown {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 14px 15px;
+  border: 1px solid #cde8d9;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f3fbf6 0%, #ffffff 100%);
+}
+
+.admin-order-payout-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e1efe7;
+}
+
+.admin-order-payout-head strong {
+  color: #12332a;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.admin-order-payout-head span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e1f5ea;
+  color: #065f46;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-order-payout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #3a5149;
+  font-size: 12.5px;
+}
+
+.admin-order-payout-row b {
+  color: #16302a;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-order-payout-row.is-deduction b {
+  color: #b45309;
+}
+
+.admin-order-payout-row.is-net {
+  padding-top: 7px;
+  border-top: 1px dashed #c1e0cf;
+  color: #0b4c37;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.admin-order-payout-row.is-net strong {
+  color: #065f46;
+  font-size: 15px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.admin-order-payout-note {
+  color: #566e65;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+@media (max-width: 720px) {
+  .admin-order-total {
+    justify-items: start;
+  }
+}

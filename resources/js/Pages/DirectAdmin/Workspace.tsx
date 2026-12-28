@@ -8,6 +8,13 @@ import PaginationControls from '../../Components/PaginationControls';
 import ShareQrCard from '../../Components/ShareQrCard';
 import { formatDate, formatNaira, productHref } from '../../lib/format';
 import {
+  PRODUCT_IMAGE_ACCEPT,
+  firstProductImageError,
+  formatUploadSize,
+  prepareProductImage,
+  prepareProductImages,
+} from '../../lib/imageUpload';
+import {
   DEFAULT_MAX_UPLOAD_BYTES,
   DEFAULT_MAX_UPLOAD_LABEL,
   firstVerificationError,
@@ -57,6 +64,15 @@ interface DirectBooking {
   sellerNote: string | null;
 }
 
+interface PayoutBreakdown {
+  grossTotal: number;
+  buyerVat: number;
+  sellerCommission: number;
+  paymentFee: number;
+  commissionRate: number;
+  estimatedNetPayout: number;
+}
+
 interface DirectOrder {
   id: number;
   orderNumber: string;
@@ -67,6 +83,7 @@ interface DirectOrder {
   paymentMethod: string;
   total: number;
   amountPaid: number;
+  payoutBreakdown?: PayoutBreakdown | null;
   fulfillmentType: string;
   pickupLocation: string | null;
   hasPickupCode?: boolean;
@@ -97,6 +114,7 @@ interface PayoutSummary {
     buyerVat: number;
     sellerCommissionShare: number;
     paymentFee: number;
+    estimatedPayout?: number;
     status: string;
     paidAt: string | null;
   }[];
@@ -296,7 +314,52 @@ export default function Workspace({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<DirectProduct | null>(null);
   const [qrProduct, setQrProduct] = useState<DirectProduct | null>(null);
+  const [preparingImages, setPreparingImages] = useState(false);
+  const [clientPrimaryError, setClientPrimaryError] = useState<string | null>(null);
+  const [clientGalleryError, setClientGalleryError] = useState<string | null>(null);
   const productForm = useForm<ProductFormData>(emptyProductForm(defaultCategory));
+
+  async function handlePrimaryImage(file: File | null, input: HTMLInputElement) {
+    setClientPrimaryError(null);
+    if (!file) {
+      productForm.setData('image', null);
+      return;
+    }
+    setPreparingImages(true);
+    try {
+      const result = await prepareProductImage(file);
+      if (result.error) {
+        setClientPrimaryError(result.error);
+        productForm.setData('image', null);
+        input.value = '';
+      } else {
+        productForm.setData('image', result.file);
+      }
+    } finally {
+      setPreparingImages(false);
+    }
+  }
+
+  async function handleGalleryImages(files: File[], input: HTMLInputElement) {
+    setClientGalleryError(null);
+    if (!files.length) {
+      productForm.setData('images', []);
+      return;
+    }
+    setPreparingImages(true);
+    try {
+      const result = await prepareProductImages(files, 6);
+      if (result.error) {
+        setClientGalleryError(result.error);
+      }
+      productForm.setData('images', result.files);
+      if (!result.files.length) {
+        input.value = '';
+      }
+    } finally {
+      setPreparingImages(false);
+    }
+  }
 
   const settingsForm = useForm({
     phone: sellerSettings?.phone ?? '',
@@ -342,6 +405,8 @@ export default function Workspace({
 
   function openCreate() {
     setEditing(null);
+    setClientPrimaryError(null);
+    setClientGalleryError(null);
     productForm.clearErrors();
     productForm.setData(emptyProductForm(defaultCategory));
     setModalOpen(true);
@@ -349,6 +414,8 @@ export default function Workspace({
 
   function openEdit(product: DirectProduct) {
     setEditing(product);
+    setClientPrimaryError(null);
+    setClientGalleryError(null);
     productForm.clearErrors();
     productForm.setData({
       name: product.name,
@@ -650,6 +717,13 @@ export default function Workspace({
               <article className="admin-stat-card"><span className="admin-stat-label">Out of stock</span><strong>{productStats.outOfStock}</strong><small>Restock to sell again</small></article>
             </section>
           )}
+          <div className="admin-payout-timing-notice" role="note">
+            <span className="admin-payout-timing-icon" aria-hidden="true"><Icon name="wallet" size={18} /></span>
+            <div>
+              <strong>Paystack payout timing (T+1 business day)</strong>
+              <p>Online payments are split automatically to your bank account via Paystack, but funds are not instant - Paystack settles payouts on a <b>T+1 business day</b> schedule (excluding weekends and public holidays).</p>
+            </div>
+          </div>
           <section className="admin-panel">
             <div className="admin-list-toolbar">
               <div className="admin-filter-tabs">
@@ -833,6 +907,13 @@ export default function Workspace({
               <article className="admin-stat-card"><span className="admin-stat-label">Completed</span><strong>{orderStats.completed}</strong><small>Fulfilled orders</small></article>
             </section>
           )}
+          <div className="admin-payout-timing-notice" role="note">
+            <span className="admin-payout-timing-icon" aria-hidden="true"><Icon name="wallet" size={18} /></span>
+            <div>
+              <strong>Paystack payout timing (T+1 business day)</strong>
+              <p>Online payments are split automatically to your bank account via Paystack, but funds are not instant - Paystack settles payouts on a <b>T+1 business day</b> schedule (excluding weekends and public holidays).</p>
+            </div>
+          </div>
           <section className="admin-panel">
             <div className="admin-list-toolbar">
               <div className="admin-filter-tabs">
@@ -890,7 +971,20 @@ export default function Workspace({
                             <span className={`admin-tag admin-tag--${order.paymentStatus}`}>{order.paymentStatus.replaceAll('_', ' ')}</span>
                             <small className="direct-admin-submeta">{order.paymentMethod}</small>
                           </td>
-                          <td><strong>{formatNaira(order.total)}</strong></td>
+                          <td>
+                            <strong>{formatNaira(order.total)}</strong>
+                            {order.payoutBreakdown && (
+                              <>
+                                <small className="admin-order-net-sub">Net {formatNaira(order.payoutBreakdown.estimatedNetPayout)}</small>
+                                <small className="direct-admin-submeta">
+                                  Comm. −{formatNaira(order.payoutBreakdown.sellerCommission)}
+                                  {order.paymentStatus === 'paid' || order.payoutBreakdown.paymentFee > 0
+                                    ? ` · Fee −${formatNaira(order.payoutBreakdown.paymentFee)}`
+                                    : ''}
+                                </small>
+                              </>
+                            )}
+                          </td>
                           <td className="is-right">
                             {['contact_pending', 'paid'].includes(order.paymentStatus) ? (
                               <div className="pickup-code-inline pickup-code-inline--table">
@@ -1052,9 +1146,17 @@ export default function Workspace({
             </div>
           )}
 
+          <div className="admin-payout-timing-notice" role="note">
+            <span className="admin-payout-timing-icon" aria-hidden="true"><Icon name="wallet" size={18} /></span>
+            <div>
+              <strong>Paystack payout timing (T+1 business day)</strong>
+              <p>Online payments are split automatically to your connected bank account via Paystack, but payouts are <b>not instant</b>. Paystack settles paid transactions on a <b>T+1 business day</b> cycle (excluding weekends and public holidays). Estimated net amounts appear below as soon as payment is confirmed.</p>
+            </div>
+          </div>
+
           <section className="admin-panel">
             <div className="admin-section-heading">
-              <div><span className="admin-eyebrow">TRANSACTIONS</span><h2>Payout history</h2><p>Your online order payouts and settlements.</p></div>
+              <div><span className="admin-eyebrow">TRANSACTIONS</span><h2>Payout history</h2><p>Your online order payouts, commission deductions, and settlements.</p></div>
             </div>
             {payoutSummary.ledger.length > 0 ? (
               <div className="admin-table-wrap">
@@ -1065,7 +1167,9 @@ export default function Workspace({
                       <th scope="col">Order</th>
                       <th scope="col">Status</th>
                       <th scope="col">Gross</th>
+                      <th scope="col">Seller share</th>
                       <th scope="col">Fees</th>
+                      <th scope="col">Est. payout</th>
                       <th scope="col" className="is-right">Date</th>
                     </tr>
                   </thead>
@@ -1075,7 +1179,9 @@ export default function Workspace({
                         <td><strong>#{row.orderNumber}</strong></td>
                         <td><span className={`admin-tag admin-tag--${row.status}`}>{row.status}</span></td>
                         <td>{formatNaira(row.total)}</td>
+                        <td>{formatNaira(row.sellerCommissionShare)}</td>
                         <td>{formatNaira(row.paymentFee)}</td>
+                        <td><strong>{formatNaira(row.estimatedPayout ?? Math.max(0, row.total - row.sellerCommissionShare - row.paymentFee))}</strong></td>
                         <td className="is-right">{shortDate(row.paidAt)}</td>
                       </tr>
                     ))}
@@ -1390,9 +1496,56 @@ export default function Workspace({
             <textarea rows={2} value={productForm.data.useful_info} onChange={(e) => productForm.setData('useful_info', e.target.value)} placeholder="Meetup instructions, warranty, or care notes…" />
           </label>
           <label className="admin-field admin-field--wide">
-            Primary photo
-            <input type="file" accept="image/*" onChange={(e) => productForm.setData('image', e.target.files?.[0] ?? null)} />
+            Primary photo (JPG, PNG, or WebP - auto-resized)
+            <span className="admin-file-upload">
+              <Icon name="plus" size={17} />
+              <span>{preparingImages ? 'Preparing photo…' : productForm.data.image ? `${productForm.data.image.name} (${formatUploadSize(productForm.data.image.size)})` : 'Choose cover image (optional)'}</span>
+              <input type="file" accept={PRODUCT_IMAGE_ACCEPT} onChange={(e) => void handlePrimaryImage(e.target.files?.[0] ?? null, e.target)} />
+            </span>
+            {(clientPrimaryError || firstProductImageError(productForm.errors, 'image')) && (
+              <small className="admin-field-error" role="alert">{clientPrimaryError || firstProductImageError(productForm.errors, 'image')}</small>
+            )}
           </label>
+          <label className="admin-field admin-field--wide">
+            Additional gallery images (up to 6 - auto-resized)
+            <span className="admin-file-upload">
+              <Icon name="image" size={17} />
+              <span>{preparingImages ? 'Preparing photos…' : productForm.data.images.length > 0 ? `${productForm.data.images.length} gallery photo(s) queued` : 'Select multiple photos (optional)'}</span>
+              <input type="file" multiple accept={PRODUCT_IMAGE_ACCEPT} onChange={(e) => void handleGalleryImages(Array.from(e.target.files ?? []), e.target)} />
+            </span>
+            {(clientGalleryError || firstProductImageError(productForm.errors, 'images')) && (
+              <small className="admin-field-error" role="alert">{clientGalleryError || firstProductImageError(productForm.errors, 'images')}</small>
+            )}
+          </label>
+          {editing?.images && editing.images.length > 0 && (
+            <div className="admin-field admin-field--wide">
+              <span>Current gallery ({editing.images.length})</span>
+              <div className="admin-gallery-grid">
+                {editing.images.map((img) => {
+                  const markedRemoved = productForm.data.remove_image_ids.includes(img.id);
+                  const isPrimary = productForm.data.primary_image_id === img.id;
+                  return (
+                    <div key={img.id} className={`admin-gallery-card${markedRemoved ? ' is-removed' : ''}`}>
+                      <img src={img.url} alt="" />
+                      <div className="admin-gallery-actions">
+                        <button type="button" onClick={() => productForm.setData('primary_image_id', img.id)}>
+                          {isPrimary ? 'Primary' : 'Make primary'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => productForm.setData('remove_image_ids', markedRemoved
+                            ? productForm.data.remove_image_ids.filter((id) => id !== img.id)
+                            : [...productForm.data.remove_image_ids, img.id])}
+                        >
+                          {markedRemoved ? 'Undo' : 'Remove'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <label className="admin-checkbox-field admin-field--wide">
             <input type="checkbox" checked={productForm.data.is_service} onChange={(e) => productForm.setData('is_service', e.target.checked)} />
             <span><strong>Bookable campus service</strong><small>Allows buyers to request a date and time slot (e.g. tutoring, hair, laundry, repairs).</small></span>
@@ -1425,8 +1578,8 @@ export default function Workspace({
           </label>
           <div className="admin-form-actions admin-field--wide">
             <button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button>
-            <button type="submit" className="admin-button admin-button--primary" disabled={productForm.processing}>
-              {productForm.processing ? 'Saving…' : editing ? 'Save changes' : 'Publish listing'}
+            <button type="submit" className="admin-button admin-button--primary" disabled={productForm.processing || preparingImages}>
+              {preparingImages ? 'Preparing photos…' : productForm.processing ? 'Saving…' : editing ? 'Save changes' : 'Publish listing'}
             </button>
           </div>
         </form>

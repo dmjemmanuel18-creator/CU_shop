@@ -106,6 +106,14 @@ export default function Payouts({ activeStore, stores, summary, ledger, settleme
         </article>
       </section>
 
+      <div className="admin-payout-timing-notice" role="note">
+        <span className="admin-payout-timing-icon" aria-hidden="true"><Icon name="wallet" size={18} /></span>
+        <div>
+          <strong>Paystack payout timing (T+1 business day)</strong>
+          <p>Online payments are split automatically to your connected bank account via Paystack, but payouts are <b>not instant</b>. Paystack settles paid transactions on a <b>T+1 business day</b> cycle (excluding weekends and public holidays). Estimated net amounts appear below immediately after payment is confirmed.</p>
+        </div>
+      </div>
+
       <section className="admin-panel">
         <div className="admin-section-heading">
           <div>
