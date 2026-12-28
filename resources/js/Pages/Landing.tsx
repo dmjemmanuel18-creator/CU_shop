@@ -139,6 +139,47 @@ export default function Landing({ featuredStores, featuredProducts, trendingProd
         </div>
       </section>
 
+      <section className="telegram-channel-section" aria-labelledby="telegram-channel-heading">
+        <div className="section-shell">
+          <div className="telegram-channel-card">
+            <div className="telegram-channel-copy">
+              <div className="telegram-channel-eyebrow">
+                <span className="telegram-channel-badge" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M21.94 4.18a1.25 1.25 0 0 0-1.35-.2L2.78 11.12a1.25 1.25 0 0 0 .06 2.34l4.52 1.54 1.75 5.44a1.25 1.25 0 0 0 2.08.47l2.58-2.66 4.42 3.24a1.25 1.25 0 0 0 1.96-.75l2.55-15.22a1.25 1.25 0 0 0-.76-1.34ZM9.7 14.44l8.36-5.5-6.64 6.72-.28 2.94-1.26-3.92-.18-.24Z" />
+                  </svg>
+                </span>
+                <span>JOIN OUR TELEGRAM CHANNEL</span>
+              </div>
+              <h2 id="telegram-channel-heading">Never miss a campus drop.</h2>
+              <p>
+                Join <strong>@campusmarketplace</strong> on Telegram for flash deals, newly launched student shops, promo codes, and platform updates straight to your phone.
+              </p>
+              <div className="telegram-channel-perks">
+                <span><Icon name="sparkles" size={13} /> Flash deals &amp; promos</span>
+                <span><Icon name="store" size={13} /> New shop launches</span>
+                <span><Icon name="bell" size={13} /> Campus updates</span>
+              </div>
+            </div>
+            <div className="telegram-channel-cta">
+              <a
+                className="telegram-channel-btn"
+                href="https://t.me/campusmarketplace"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M21.94 4.18a1.25 1.25 0 0 0-1.35-.2L2.78 11.12a1.25 1.25 0 0 0 .06 2.34l4.52 1.54 1.75 5.44a1.25 1.25 0 0 0 2.08.47l2.58-2.66 4.42 3.24a1.25 1.25 0 0 0 1.96-.75l2.55-15.22a1.25 1.25 0 0 0-.76-1.34ZM9.7 14.44l8.36-5.5-6.64 6.72-.28 2.94-1.26-3.92-.18-.24Z" />
+                </svg>
+                <span>Join @campusmarketplace</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <small>t.me/campusmarketplace</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {!isSeller && (
         <section className="seller-cta"><div className="section-shell seller-cta-inner"><div><span className="eyebrow">HAVE SOMETHING TO SELL?</span><h2>Make room for your idea.</h2><p>Set up a storefront and let the CU community find you.</p></div><Link className="button button-dark" href={startSellingHref}><Icon name="store" size={16} />Open your shop</Link></div></section>
       )}

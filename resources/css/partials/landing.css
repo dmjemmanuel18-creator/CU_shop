@@ -762,3 +762,174 @@
 .category-links a {
     display: inline
 }
+
+/* Join Our Telegram Channel Section */
+.telegram-channel-section {
+    padding: 56px 0 20px;
+    background: var(--paper, #fffefa)
+}
+
+.telegram-channel-card {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+    padding: clamp(26px, 4vw, 42px);
+    border: 1px solid rgba(23, 59, 50, .12);
+    border-radius: 26px;
+    background:
+        radial-gradient(circle at 92% 18%, rgba(34, 158, 217, .16) 0%, transparent 45%),
+        radial-gradient(circle at 8% 85%, rgba(214, 238, 125, .28) 0%, transparent 48%),
+        linear-gradient(135deg, #f3faf6 0%, #fffefa 58%, #eef7fc 100%);
+    box-shadow: 0 18px 42px rgba(16, 43, 37, .06);
+    overflow: hidden
+}
+
+.telegram-channel-copy {
+    flex: 1 1 420px;
+    min-width: 0
+}
+
+.telegram-channel-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 12px 5px 6px;
+    border: 1px solid rgba(34, 158, 217, .26);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .86);
+    color: #0b5d42;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .07em
+}
+
+.telegram-channel-badge {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #2aabee, #229ed9);
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(34, 158, 217, .3)
+}
+
+.telegram-channel-copy h2 {
+    margin: 14px 0 8px;
+    color: var(--ink-deep, #102b25);
+    font-family: var(--display);
+    font-size: clamp(26px, 3.4vw, 38px);
+    font-weight: 850;
+    letter-spacing: -.035em;
+    line-height: 1.1
+}
+
+.telegram-channel-copy p {
+    margin: 0;
+    max-width: 540px;
+    color: var(--body, #45554e);
+    font-size: 15px;
+    line-height: 1.62
+}
+
+.telegram-channel-perks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px
+}
+
+.telegram-channel-perks span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid rgba(23, 59, 50, .1);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .82);
+    color: var(--ink, #173b32);
+    font-size: 12.5px;
+    font-weight: 700
+}
+
+.telegram-channel-cta {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    flex: 0 0 auto
+}
+
+.telegram-channel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 48px;
+    padding: 0 24px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #173b32 0%, #0b5a43 60%, #0d6e52 100%);
+    color: #fff;
+    font-size: 14.5px;
+    font-weight: 800;
+    letter-spacing: -.01em;
+    text-decoration: none;
+    box-shadow: 0 12px 26px rgba(11, 90, 67, .24);
+    transition: transform .18s cubic-bezier(.22, 1, .36, 1), box-shadow .18s ease, filter .18s ease
+}
+
+.telegram-channel-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 32px rgba(11, 90, 67, .3);
+    filter: brightness(1.06)
+}
+
+.telegram-channel-btn:active {
+    transform: scale(.97)
+}
+
+.telegram-channel-cta small {
+    color: var(--muted, #55645c);
+    font-size: 12.5px;
+    font-weight: 700
+}
+
+.footer-telegram-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 12px;
+    padding: 7px 14px;
+    border: 1px solid rgba(34, 158, 217, .3);
+    border-radius: 999px;
+    background: rgba(34, 158, 217, .09);
+    color: #0e6f9c;
+    font-size: 12.5px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: background-color .16s ease, border-color .16s ease, transform .16s ease
+}
+
+.footer-telegram-link:hover {
+    border-color: rgba(34, 158, 217, .55);
+    background: rgba(34, 158, 217, .16);
+    transform: translateY(-1px)
+}
+
+@media (max-width: 720px) {
+    .telegram-channel-section {
+        padding: 36px 0 14px
+    }
+
+    .telegram-channel-card {
+        padding: 24px 20px;
+        border-radius: 20px
+    }
+
+    .telegram-channel-cta,
+    .telegram-channel-btn {
+        width: 100%
+    }
+}
