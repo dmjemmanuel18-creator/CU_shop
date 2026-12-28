@@ -566,11 +566,11 @@ body {
         gap: 32px;
     }
 
-    .main-nav {
+    .main-nav:not(.storefront-main-nav) {
         display: none !important;
     }
 
-    .nav-mobile-toggle {
+    .site-header:not(.site-header--storefront) .nav-mobile-toggle {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -1664,7 +1664,7 @@ body {
         font-size: 11px;
     }
 
-    .site-header .main-nav {
+    .site-header:not(.site-header--storefront) .main-nav {
         margin-left: 16px;
         gap: 18px;
         font-size: 13.5px;
@@ -1690,7 +1690,7 @@ body {
 
 /* Medium Tablet (821px - 1024px): switch nav links into hamburger drawer so promo + actions never crowd */
 @media (max-width: 1024px) {
-    .site-header {
+    .site-header:not(.site-header--storefront) {
         height: 72px;
     }
 
@@ -1699,11 +1699,16 @@ body {
         gap: 12px;
     }
 
-    .site-header .main-nav {
+    .site-header:not(.site-header--storefront) .main-nav {
         display: none !important;
     }
 
-    .site-header .nav-mobile-toggle {
+    /* On tablet/mobile where the hamburger drawer is shown, avoid duplicating the profile menu in the header bar */
+    .site-header:not(.site-header--storefront) .nav-account {
+        display: none !important;
+    }
+
+    .site-header:not(.site-header--storefront) .nav-mobile-toggle {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -1715,6 +1720,30 @@ body {
         background: #fff;
         color: var(--ink, #173b32);
         cursor: pointer;
+    }
+
+    .site-header.site-header--storefront .nav-mobile-toggle {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 38px;
+        height: 38px;
+        border: 1px solid color-mix(in srgb, var(--shopfront-border, #e2e8f0) 90%, transparent);
+        border-radius: var(--shopfront-btn-radius, 999px);
+        background: color-mix(in srgb, var(--shopfront-background, #f8fafc) 65%, var(--shopfront-surface, #fff));
+        color: var(--shopfront-text, #0f172a);
+        cursor: pointer;
+    }
+
+    @media (max-width: 719px) {
+        .site-header.site-header--storefront .main-nav {
+            display: none !important;
+        }
+
+        .site-header.site-header--storefront .nav-mobile-toggle {
+            display: inline-flex;
+        }
     }
 
     .site-header .nav-actions {

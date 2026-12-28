@@ -10,8 +10,31 @@ import PromoTrialBanner, { PromoOfferHeaderTag, usePromoTrialBanner } from './Pr
 import TestModeBanner from './TestModeBanner';
 import { useCampusCart } from '../lib/cart';
 import { elementCss, type ElementAppearance } from '../lib/storefrontElements';
+import type { BuilderFooterConfig, BuilderHeaderConfig } from '../lib/storeBuilderTypes';
 
 type HeaderVariant = 'home' | 'explore' | 'stores' | 'shops' | 'cart' | 'profile' | 'auth' | 'dashboard' | 'shop-setup' | 'storefront';
+
+export interface StorefrontChromeConfig {
+  logoUrl: string | null;
+  shopName: string;
+  shopSlug: string;
+  activePageSlug?: string;
+  pages?: { title: string; slug: string; isHome: boolean; url: string }[];
+  header?: BuilderHeaderConfig;
+  footerConfig?: Omit<BuilderFooterConfig, 'copyrightText' | 'links'>;
+  hoursSummary?: {
+    isOpenNow?: boolean;
+    statusLabel?: string | null;
+    campusZone?: string | null;
+    pickupLocation?: string | null;
+  };
+  socialLinks?: { id: string; type: string; label: string; url: string }[];
+  copyrightText: string;
+  editorMode?: boolean;
+  v2BuilderMode?: boolean;
+  links: { id: string; type: string; label: string; url: string }[];
+  elements?: { target: string; style: Partial<ElementAppearance> }[];
+}
 
 interface SiteLayoutProps extends PropsWithChildren {
   title: string;
@@ -21,15 +44,7 @@ interface SiteLayoutProps extends PropsWithChildren {
   ogImage?: string;
   ogUrl?: string;
   themeStyle?: CSSProperties;
-  storefrontChrome?: {
-    logoUrl: string | null;
-    shopName: string;
-    shopSlug: string;
-    copyrightText: string;
-    editorMode?: boolean;
-    links: { id: string; type: string; label: string; url: string }[];
-    elements?: { target: string; style: Partial<ElementAppearance> }[];
-  };
+  storefrontChrome?: StorefrontChromeConfig;
 }
 
 export function Brand({ footer = false, compact = false, className = '' }: { footer?: boolean; compact?: boolean; className?: string }) {
@@ -44,7 +59,9 @@ export function Brand({ footer = false, compact = false, className = '' }: { foo
 export default function SiteLayout({ title, headerVariant, children, description, ogTitle, ogImage, ogUrl, themeStyle, storefrontChrome }: SiteLayoutProps) {
   const page = usePage<SharedProps>();
   const { auth, flash, promoTrialBanners } = page.props;
-  const pathname = (page.url || '/').split('?')[0].split('#')[0] || '/';
+  const rawUrl = page.url || '/';
+  const pathname = rawUrl.split('?')[0].split('#')[0] || '/';
+  const hasDraftQuery = rawUrl.includes('preview_draft=1') && !storefrontChrome?.editorMode;
   const { count: cartCount } = useCampusCart();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -95,7 +112,7 @@ export default function SiteLayout({ title, headerVariant, children, description
           ? 'Jump between your buyer orders, storefront tools, and campus policy guidelines.'
           : 'Track orders, revisit saved shops, and browse fresh finds across Covenant University.',
         primary: auth.user?.role === 'vendor'
-          ? (auth.user.storeSlug
+          ? (auth.user.storeSlug || auth.user.hasActiveShopPlan
             ? { label: 'Seller dashboard', href: '/seller-admin', icon: 'store' as const }
             : { label: 'Direct listings', href: '/sell', icon: 'box' as const })
           : { label: 'Explore marketplace', href: '/explore', icon: 'search' as const },
@@ -110,7 +127,7 @@ export default function SiteLayout({ title, headerVariant, children, description
           ? 'Manage your inventory, respond to campus orders, or customize your storefront anytime.'
           : 'Open a student storefront or list individual items directly to Covenant University buyers.',
         primary: auth.user?.role === 'vendor'
-          ? (auth.user.storeSlug
+          ? (auth.user.storeSlug || auth.user.hasActiveShopPlan
             ? { label: 'Open seller dashboard', href: '/seller-admin', icon: 'store' as const }
             : { label: 'Manage direct listings', href: '/sell', icon: 'box' as const })
           : { label: 'Start selling', href: auth.user ? '/seller-plan' : '/register', icon: 'store' as const },
@@ -184,6 +201,15 @@ export default function SiteLayout({ title, headerVariant, children, description
   });
   const captureStorefrontEditorClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (!storefrontChrome?.editorMode || window.parent === window) return;
+    if (storefrontChrome.v2BuilderMode) {
+      const clickedEl = event.target as HTMLElement;
+      const inShopCanvas = clickedEl.closest('.shopfront-page');
+      if (!inShopCanvas && clickedEl.closest('a, button')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
     const clicked = event.target as HTMLElement;
     const target = clicked.closest<HTMLElement>('[data-shop-editor-target]');
     const section = clicked.closest<HTMLElement>('[data-shop-editor-section]');
@@ -204,6 +230,20 @@ export default function SiteLayout({ title, headerVariant, children, description
     }, window.location.origin);
   };
 
+  const sfHeader = headerVariant === 'storefront' ? storefrontChrome?.header : undefined;
+  const sfHeaderVariant = sfHeader?.variant || 'classic';
+  const sfSticky = sfHeader?.sticky !== false;
+  const sfShowAllShops = sfHeader?.showAllShopsLink !== false;
+  const sfShowSearch = Boolean(sfHeader?.showSearch);
+  const sfPages = storefrontChrome?.pages ?? [];
+  const sfCustomNavLinks = sfHeader?.navLinks ?? [];
+  const sfHasNav = headerVariant === 'storefront' && (sfPages.length > 1 || sfCustomNavLinks.length > 0);
+  const withDraftParam = (url: string) => {
+    if (!hasDraftQuery || !url.startsWith('/') || url.includes('preview_draft=1')) return url;
+    const [base, hash] = url.split('#');
+    return `${base}${base.includes('?') ? '&' : '?'}preview_draft=1${hash ? `#${hash}` : ''}`;
+  };
+
   return (
     <div className={themeStyle ? 'site-layout site-layout--themed' : 'site-layout'} data-shop-editor-mode={storefrontChrome?.editorMode ? 'true' : undefined} style={themeStyle} onClickCapture={captureStorefrontEditorClick}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -219,14 +259,60 @@ export default function SiteLayout({ title, headerVariant, children, description
         <meta head-key="theme-color" name="theme-color" content="#F8FAFC" />
       </Head>
       {!storefrontChrome?.editorMode && <TestModeBanner />}
-      {showHeader && <header className={`site-header site-header--${headerVariant}`}>
+      {headerVariant === 'storefront' && sfHeader?.announcementText?.trim() ? (
+        <div
+          className="storefront-header-strip"
+          style={{
+            background: sfHeader.announcementBg || 'var(--shopfront-accent, #059669)',
+            color: sfHeader.announcementTextColor || '#FFFFFF',
+          }}
+        >
+          <span>{sfHeader.announcementText}</span>
+        </div>
+      ) : null}
+      {showHeader && <header className={`site-header site-header--${headerVariant}${headerVariant === 'storefront' ? ` site-header--sf-${sfHeaderVariant}${sfHasNav ? ' site-header--has-nav' : ' site-header--no-nav'}${!sfSticky ? ' site-header--unpinned' : ''}` : ''}`}>
         <div className="nav-shell">
           {headerVariant === 'storefront' && storefrontChrome ? (
-            <Link className="storefront-shell-brand" data-shop-editor-target={storefrontChrome.editorMode ? 'header:brand' : undefined} {...storefrontElementPositionProps('header:brand')} style={storefrontElementStyle('header:brand')} href={`/${encodeURIComponent(storefrontChrome.shopSlug)}`}>
+            <Link className="storefront-shell-brand" data-shop-editor-target={storefrontChrome.editorMode ? 'header:brand' : undefined} {...storefrontElementPositionProps('header:brand')} style={storefrontElementStyle('header:brand')} href={withDraftParam(`/${encodeURIComponent(storefrontChrome.shopSlug)}`)}>
               <img src={storefrontChrome.logoUrl || '/images/campus-store-logo.png'} alt="" />
               <span>{storefrontChrome.shopName}</span>
             </Link>
           ) : <Brand />}
+          {headerVariant === 'storefront' && sfHasNav && storefrontChrome ? (
+            <nav className="main-nav storefront-main-nav" aria-label={`${storefrontChrome.shopName} pages`}>
+              {sfPages.length > 1 && sfPages.map((pg) => {
+                const isCurr = storefrontChrome.activePageSlug
+                  ? storefrontChrome.activePageSlug === pg.slug
+                  : pathname === pg.url;
+                return (
+                  <Link
+                    key={pg.slug}
+                    href={withDraftParam(pg.url)}
+                    className={isCurr ? 'is-active' : undefined}
+                    aria-current={isCurr ? 'page' : undefined}
+                  >
+                    {pg.title}
+                  </Link>
+                );
+              })}
+              {sfCustomNavLinks.map((lnk) =>
+                lnk.url.startsWith('https://') || lnk.url.startsWith('#') ? (
+                  <a
+                    key={lnk.id}
+                    href={lnk.url}
+                    target={lnk.url.startsWith('https://') ? '_blank' : undefined}
+                    rel={lnk.url.startsWith('https://') ? 'noopener noreferrer' : undefined}
+                  >
+                    {lnk.label}
+                  </a>
+                ) : (
+                  <Link key={lnk.id} href={withDraftParam(lnk.url)}>
+                    {lnk.label}
+                  </Link>
+                ),
+              )}
+            </nav>
+          ) : null}
           {headerVariant !== 'storefront' && <nav className="main-nav" aria-label="Main navigation">
             {headerVariant === 'home' && <>
               <Link href="/explore">Explore</Link>
@@ -278,7 +364,17 @@ export default function SiteLayout({ title, headerVariant, children, description
               />
             )}
             <NotificationBell />
-            {headerVariant === 'storefront' && <Link className="storefront-shell-back" href="/shops"><Icon name="arrow-left" size={15} />All shops</Link>}
+            {headerVariant === 'storefront' && storefrontChrome && sfShowSearch && (
+              <a
+                className="storefront-shell-back storefront-shell-search"
+                href={withDraftParam(`/${encodeURIComponent(storefrontChrome.shopSlug)}#shopfront-products`)}
+                title={`Search ${storefrontChrome.shopName}`}
+              >
+                <Icon name="search" size={15} />
+                <span className="storefront-hide-sm">Search</span>
+              </a>
+            )}
+            {headerVariant === 'storefront' && sfShowAllShops && <Link className="storefront-shell-back" href="/shops"><Icon name="arrow-left" size={15} /><span className="storefront-hide-sm">All shops</span></Link>}
             {headerVariant !== 'cart' && <Link className="nav-cart" href="/cart" aria-label={`Cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : ''}`}>
               <Icon name="cart" size={19} />{cartCount > 0 && <span className="nav-cart-count">{cartCount > 99 ? '99+' : cartCount}</span>}
             </Link>}
@@ -326,16 +422,24 @@ export default function SiteLayout({ title, headerVariant, children, description
                       <span>Help &amp; Support</span>
                     </Link>
                     {isPublicPage && auth.user.role === 'vendor' && (
-                      auth.user.storeSlug ? (
+                      auth.user.storeSlug || auth.user.hasActiveShopPlan ? (
                         <>
                           <Link className="nav-account-item" href="/seller-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
                             <Icon name="store" size={15} />
                             <span>My dashboard</span>
+                            {!auth.user.storeIsPublished && (
+                              <span className="nav-account-status-tag">Not published</span>
+                            )}
                           </Link>
-                          {auth.user.hasDirectPlus && (
+                          {auth.user.hasDirectPlus ? (
                             <Link className="nav-account-item" href="/direct-admin" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
                               <Icon name="sparkles" size={15} />
                               <span>Direct dashboard</span>
+                            </Link>
+                          ) : (
+                            <Link className="nav-account-item" href="/sell" role="menuitem" onClick={() => setAccountMenuOpen(false)}>
+                              <Icon name="box" size={15} />
+                              <span>Direct listings</span>
                             </Link>
                           )}
                         </>
@@ -386,7 +490,7 @@ export default function SiteLayout({ title, headerVariant, children, description
                 <Link className="button button-small button-dark" href="/register">Sign up <span aria-hidden="true">↗</span></Link>
               </>
             )}
-            {headerVariant !== 'storefront' && (
+            {(headerVariant !== 'storefront' || sfHasNav) && (
               <button
                 ref={mobileToggleRef}
                 type="button"
@@ -405,7 +509,7 @@ export default function SiteLayout({ title, headerVariant, children, description
           </div>
         </div>
       </header>}
-      {showHeader && headerVariant !== 'storefront' && mobileNavOpen && (
+      {showHeader && (headerVariant !== 'storefront' || sfHasNav) && mobileNavOpen && (
         <>
           <button
             type="button"
@@ -413,9 +517,31 @@ export default function SiteLayout({ title, headerVariant, children, description
             aria-label="Close navigation menu"
             onClick={() => setMobileNavOpen(false)}
           />
-          <nav ref={mobileNavRef} id="site-mobile-nav" className="nav-mobile-drawer" aria-label="Mobile navigation">
-            <div className="nav-mobile-section-label">Browse</div>
+          <nav ref={mobileNavRef} id="site-mobile-nav" className={`nav-mobile-drawer${headerVariant === 'storefront' ? ' nav-mobile-drawer--storefront' : ''}`} aria-label="Mobile navigation">
+            <div className="nav-mobile-section-label">{headerVariant === 'storefront' && storefrontChrome ? storefrontChrome.shopName : 'Browse'}</div>
             <div className="nav-mobile-links">
+              {headerVariant === 'storefront' && storefrontChrome && <>
+                {sfPages.map((pg) => (
+                  <Link
+                    key={pg.slug}
+                    className={storefrontChrome.activePageSlug === pg.slug ? 'is-active' : undefined}
+                    href={withDraftParam(pg.url)}
+                    onClick={() => setMobileNavOpen(false)}
+                  >
+                    {pg.title}
+                  </Link>
+                ))}
+                {sfCustomNavLinks.map((lnk) => (
+                  <a
+                    key={lnk.id}
+                    href={lnk.url}
+                    onClick={() => setMobileNavOpen(false)}
+                  >
+                    {lnk.label}
+                  </a>
+                ))}
+                <Link href="/shops" onClick={() => setMobileNavOpen(false)}>All Campus Shops</Link>
+              </>}
               {headerVariant === 'home' && <>
                 <Link href="/explore" onClick={() => setMobileNavOpen(false)}>Explore</Link>
                 <Link href="/stores" onClick={() => setMobileNavOpen(false)}>All products</Link>
@@ -467,11 +593,18 @@ export default function SiteLayout({ title, headerVariant, children, description
                   <Link href="/redeem-code" onClick={() => setMobileNavOpen(false)}>Redeem promo code</Link>
                   <Link href="/notifications" onClick={() => setMobileNavOpen(false)}>Notifications</Link>
                   {isPublicPage && auth.user.role === 'vendor' && (
-                    auth.user.storeSlug ? (
+                    auth.user.storeSlug || auth.user.hasActiveShopPlan ? (
                       <>
-                        <Link href="/seller-admin" onClick={() => setMobileNavOpen(false)}>My dashboard</Link>
-                        {auth.user.hasDirectPlus && (
+                        <Link href="/seller-admin" onClick={() => setMobileNavOpen(false)}>
+                          <span>My dashboard</span>
+                          {!auth.user.storeIsPublished && (
+                            <span className="nav-account-status-tag">Not published</span>
+                          )}
+                        </Link>
+                        {auth.user.hasDirectPlus ? (
                           <Link href="/direct-admin" onClick={() => setMobileNavOpen(false)}>Direct dashboard</Link>
+                        ) : (
+                          <Link href="/sell" onClick={() => setMobileNavOpen(false)}>Direct listings</Link>
                         )}
                       </>
                     ) : (
@@ -537,32 +670,138 @@ export default function SiteLayout({ title, headerVariant, children, description
       )}
       {flash.status && <div className="flash-message" role="status">{flash.status}</div>}
       <main id="main-content" tabIndex={-1}>{children}</main>
-      {headerVariant === 'storefront' && storefrontChrome ? (
-        <footer className="site-footer shopfront-site-footer">
-          <div className="shopfront-footer-main section-shell">
-            <Link className="shopfront-footer-brand" data-shop-editor-target={storefrontChrome.editorMode ? 'footer:brand' : undefined} {...storefrontElementPositionProps('footer:brand')} style={storefrontElementStyle('footer:brand')} href={`/${encodeURIComponent(storefrontChrome.shopSlug)}`}>
-              <img src={storefrontChrome.logoUrl || '/images/campus-store-logo.png'} alt="" />
-              <strong>{storefrontChrome.shopName}</strong>
-            </Link>
-            <nav className="shopfront-footer-links" data-shop-editor-target={storefrontChrome.editorMode ? 'footer:links' : undefined} {...storefrontElementPositionProps('footer:links')} style={storefrontElementStyle('footer:links')} aria-label={`${storefrontChrome.shopName} social and policy links`}>
-              {storefrontChrome.links.map((link) => <a key={link.id} data-shop-editor-target={storefrontChrome.editorMode ? 'footer:links' : undefined} {...storefrontElementPositionProps('footer:links')} style={storefrontElementStyle('footer:links')} className={`shopfront-footer-link shopfront-footer-link--${link.type}`} href={link.url} target={link.url.startsWith('https://') ? '_blank' : undefined} rel={link.url.startsWith('https://') ? 'noopener noreferrer' : undefined}>{link.label}</a>)}
-            </nav>
-          </div>
-          <div className="shopfront-footer-bottom section-shell">
-            <p data-shop-editor-target={storefrontChrome.editorMode ? 'footer:copyright' : undefined} {...storefrontElementPositionProps('footer:copyright')} style={storefrontElementStyle('footer:copyright')}>{storefrontChrome.copyrightText}</p>
-            <div className="shopfront-footer-bottom-meta">
-              <Link href="/track-order">Track order</Link>
-              <span aria-hidden="true">·</span>
-              <Link href="/refund-policy">Refund policy</Link>
-              <span aria-hidden="true">·</span>
-              <span>Powered by <Link href="/">Campus Store</Link></span>
+      {headerVariant === 'storefront' && storefrontChrome ? (() => {
+        const fCfg = storefrontChrome.footerConfig;
+        const fLayout = fCfg?.layout || 'simple';
+        const footerInlineStyle: CSSProperties = {
+          ...(fCfg?.backgroundColor ? { background: fCfg.backgroundColor } : {}),
+          ...(fCfg?.textColor ? { color: fCfg.textColor, '--shopfront-text': fCfg.textColor, '--shopfront-muted': fCfg.textColor } as CSSProperties : {}),
+        };
+        const socialPills = fCfg?.showSocials === false ? [] : (storefrontChrome.socialLinks ?? storefrontChrome.links.filter((l) => l.type === 'social'));
+
+        return (
+          <footer className={`site-footer shopfront-site-footer shopfront-site-footer--${fLayout}`} style={footerInlineStyle}>
+            {fLayout !== 'simple' ? (
+              <div className={`shopfront-footer-columns shopfront-footer-columns--${fLayout} section-shell`}>
+                <div className="shopfront-footer-col shopfront-footer-col--brand">
+                  <Link
+                    className="shopfront-footer-brand"
+                    data-shop-editor-target={storefrontChrome.editorMode ? 'footer:brand' : undefined}
+                    {...storefrontElementPositionProps('footer:brand')}
+                    style={storefrontElementStyle('footer:brand')}
+                    href={withDraftParam(`/${encodeURIComponent(storefrontChrome.shopSlug)}`)}
+                  >
+                    <img src={storefrontChrome.logoUrl || '/images/campus-store-logo.png'} alt="" />
+                    <strong>{storefrontChrome.shopName}</strong>
+                  </Link>
+                  {fCfg?.tagline && <p className="shopfront-footer-tagline">{fCfg.tagline}</p>}
+                  {socialPills.length > 0 && (
+                    <div className="shopfront-footer-socials">
+                      {socialPills.map((s) => (
+                        <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer">
+                          {s.label}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {fCfg?.showPagesNav !== false && sfPages.length > 0 && (
+                  <div className="shopfront-footer-col">
+                    <h3>Store Pages</h3>
+                    <ul>
+                      {sfPages.map((pg) => (
+                        <li key={pg.slug}>
+                          <Link href={withDraftParam(pg.url)}>{pg.title}</Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {(fCfg?.columns ?? []).map((col) => (
+                  <div className="shopfront-footer-col" key={col.id}>
+                    {col.heading && <h3>{col.heading}</h3>}
+                    {col.text && <p>{col.text}</p>}
+                    {col.links.length > 0 && (
+                      <ul>
+                        {col.links.map((cl) => (
+                          <li key={cl.id}>
+                            {cl.url.startsWith('https://') || cl.url.startsWith('#') ? (
+                              <a
+                                href={cl.url}
+                                target={cl.url.startsWith('https://') ? '_blank' : undefined}
+                                rel={cl.url.startsWith('https://') ? 'noopener noreferrer' : undefined}
+                              >
+                                {cl.label}
+                              </a>
+                            ) : (
+                              <Link href={withDraftParam(cl.url)}>{cl.label}</Link>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+
+                {fCfg?.showHoursSummary !== false && storefrontChrome.hoursSummary && (
+                  <div className="shopfront-footer-col">
+                    <h3>Campus &amp; Hours</h3>
+                    <ul className="shopfront-footer-meta-list">
+                      {storefrontChrome.hoursSummary.statusLabel && (
+                        <li>
+                          <span className={`open-now-pill${storefrontChrome.hoursSummary.isOpenNow ? ' is-open' : ' is-closed'}`}>
+                            <i aria-hidden="true" />
+                            {storefrontChrome.hoursSummary.statusLabel}
+                          </span>
+                        </li>
+                      )}
+                      {storefrontChrome.hoursSummary.campusZone && (
+                        <li><Icon name="map-pin" size={13} /> {storefrontChrome.hoursSummary.campusZone}</li>
+                      )}
+                      {storefrontChrome.hoursSummary.pickupLocation && (
+                        <li><Icon name="shopping-bag" size={13} /> Pickup: {storefrontChrome.hoursSummary.pickupLocation}</li>
+                      )}
+                      <li><Link href="/track-order">Track a campus order</Link></li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="shopfront-footer-main section-shell">
+                <Link className="shopfront-footer-brand" data-shop-editor-target={storefrontChrome.editorMode ? 'footer:brand' : undefined} {...storefrontElementPositionProps('footer:brand')} style={storefrontElementStyle('footer:brand')} href={withDraftParam(`/${encodeURIComponent(storefrontChrome.shopSlug)}`)}>
+                  <img src={storefrontChrome.logoUrl || '/images/campus-store-logo.png'} alt="" />
+                  <strong>{storefrontChrome.shopName}</strong>
+                </Link>
+                <nav className="shopfront-footer-links" data-shop-editor-target={storefrontChrome.editorMode ? 'footer:links' : undefined} {...storefrontElementPositionProps('footer:links')} style={storefrontElementStyle('footer:links')} aria-label={`${storefrontChrome.shopName} social and policy links`}>
+                  {storefrontChrome.links.map((link) => <a key={link.id} data-shop-editor-target={storefrontChrome.editorMode ? 'footer:links' : undefined} {...storefrontElementPositionProps('footer:links')} style={storefrontElementStyle('footer:links')} className={`shopfront-footer-link shopfront-footer-link--${link.type}`} href={link.url} target={link.url.startsWith('https://') ? '_blank' : undefined} rel={link.url.startsWith('https://') ? 'noopener noreferrer' : undefined}>{link.label}</a>)}
+                </nav>
+              </div>
+            )}
+
+            <div className="shopfront-footer-bottom section-shell">
+              <p data-shop-editor-target={storefrontChrome.editorMode ? 'footer:copyright' : undefined} {...storefrontElementPositionProps('footer:copyright')} style={storefrontElementStyle('footer:copyright')}>{storefrontChrome.copyrightText}</p>
+              <div className="shopfront-footer-bottom-meta">
+                {fLayout !== 'simple' && storefrontChrome.links.filter((l) => l.type !== 'social').map((l) => (
+                  <span key={l.id}>
+                    <a href={l.url} target={l.url.startsWith('https://') ? '_blank' : undefined} rel={l.url.startsWith('https://') ? 'noopener noreferrer' : undefined}>{l.label}</a>
+                    <span aria-hidden="true"> · </span>
+                  </span>
+                ))}
+                <Link href="/track-order">Track order</Link>
+                <span aria-hidden="true">·</span>
+                <Link href="/refund-policy">Refund policy</Link>
+                <span aria-hidden="true">·</span>
+                <span>Powered by <Link href="/">Campus Store</Link></span>
+              </div>
             </div>
-          </div>
-          <div className="section-shell footer-storefront-review-wrap">
-            <FooterSiteReview variant="compact" pagePath={pathname} />
-          </div>
-        </footer>
-      ) : headerVariant === 'auth' ? (
+            <div className="section-shell footer-storefront-review-wrap">
+              <FooterSiteReview variant="compact" pagePath={pathname} />
+            </div>
+          </footer>
+        );
+      })() : headerVariant === 'auth' ? (
         <footer className="site-footer site-footer--compact">
           <div className="footer-shell footer-compact-bar">
             <div className="footer-compact-brand">
@@ -692,9 +931,9 @@ export default function SiteLayout({ title, headerVariant, children, description
                       <li><Link className={isActivePath('/favorites') ? 'is-current' : undefined} aria-current={isActivePath('/favorites') ? 'page' : undefined} href="/favorites">Saved favorites</Link></li>
                       <li><Link className={isActivePath('/profile') ? 'is-current' : undefined} aria-current={isActivePath('/profile') ? 'page' : undefined} href="/profile">Account profile</Link></li>
                       {auth.user.role === 'vendor' && (
-                        auth.user.storeSlug ? (
+                        auth.user.storeSlug || auth.user.hasActiveShopPlan ? (
                           <>
-                            <li><Link href="/seller-admin">My dashboard</Link></li>
+                            <li><Link href="/seller-admin">My dashboard{!auth.user.storeIsPublished ? ' (Not published)' : ''}</Link></li>
                             {auth.user.hasDirectPlus && (
                               <li><Link href="/direct-admin">Direct dashboard</Link></li>
                             )}
