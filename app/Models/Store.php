@@ -130,8 +130,16 @@ class Store extends Model
         'text_color',
         'muted_text_color',
         'border_color',
+        'heading_font',
+        'body_font',
         'layout_style',
+        'builder_version',
+        'color_preset',
         'layout_config',
+        'draft_theme_config',
+        'published_theme_config',
+        'builder_draft_saved_at',
+        'builder_published_at',
         'archived_pro_design',
         'announcement_banner',
         'instagram_handle',
@@ -200,7 +208,12 @@ class Store extends Model
             'delivery_zones' => 'array',
             'free_delivery_threshold' => 'decimal:2',
             'operating_hours' => 'array',
+            'builder_version' => 'integer',
             'layout_config' => 'array',
+            'draft_theme_config' => 'array',
+            'published_theme_config' => 'array',
+            'builder_draft_saved_at' => 'datetime',
+            'builder_published_at' => 'datetime',
             'archived_pro_design' => 'array',
             'offers_pickup' => 'boolean',
             'offers_delivery' => 'boolean',
@@ -248,6 +261,21 @@ class Store extends Model
     public function verificationRequests(): HasMany
     {
         return $this->hasMany(StoreVerificationRequest::class);
+    }
+
+    public function pages(): HasMany
+    {
+        return $this->hasMany(StorePage::class)->orderByDesc('is_home')->orderBy('nav_order')->orderBy('id');
+    }
+
+    public function designRevisions(): HasMany
+    {
+        return $this->hasMany(StoreDesignRevision::class)->latest();
+    }
+
+    public function mediaAssets(): HasMany
+    {
+        return $this->hasMany(StoreMediaAsset::class)->latest();
     }
 
     public function coupons(): HasMany

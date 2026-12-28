@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -9,13 +10,16 @@ use App\Models\ProductVariant;
 use App\Models\Review;
 use App\Models\ServiceBooking;
 use App\Models\Store;
+use App\Models\StorePage;
 use App\Models\User;
 use App\Services\CouponService;
 use App\Services\NotificationDispatcher;
 use App\Services\PaystackService;
+use App\Services\PlanBenefitService;
 use App\Support\ReceiptRenderer;
 use App\Support\StoreHours;
 use App\Support\StorefrontLayout;
+use App\Support\StoreThemeCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -29,9 +33,36 @@ class StorefrontController extends Controller
 {
     public function show(Request $request, Store $store, PaystackService $paystack)
     {
-        $editorPreview = $request->boolean('shop_editor_preview')
-            && $store->isManagedBy($request->user());
-        abort_unless($this->isStoreAccessible($store, $editorPreview, $request->user()), 404);
+        return $this->renderStorefrontPage($request, $store, $paystack, null);
+    }
+
+    public function page(Request $request, Store $store, string $pageSlug, PaystackService $paystack)
+    {
+        return $this->renderStorefrontPage($request, $store, $paystack, $pageSlug);
+    }
+
+    private function renderStorefrontPage(Request $request, Store $store, PaystackService $paystack, ?string $pageSlug)
+    {
+        $isManager = $store->isManagedBy($request->user());
+        $editorPreview = $request->boolean('shop_editor_preview') && $isManager;
+        $previewDraft = ($editorPreview || $request->boolean('preview_draft')) && $isManager;
+        abort_unless($this->isStoreAccessible($store, $previewDraft, $request->user()), 404);
+
+        $hasEditorBenefit = app(PlanBenefitService::class)->hasStorefrontEditor($store);
+        $useV2Builder = $hasEditorBenefit && ($previewDraft || (int) ($store->builder_version ?? 1) >= 2);
+
+        /** @var StorePage|null $targetPage */
+        $targetPage = null;
+        if ($pageSlug !== null) {
+            abort_unless($useV2Builder, 404);
+            $targetPage = $store->pages()->where('slug', $pageSlug)->firstOrFail();
+            if ($targetPage->is_home && ! $editorPreview && ! $previewDraft) {
+                return redirect()->route('storefront.show', ['store' => $store->slug]);
+            }
+            if (! $previewDraft && ! $targetPage->is_published) {
+                abort(404);
+            }
+        }
 
         $products = $store->products()
             ->with(['variants' => fn ($query) => $query->where('is_active', true)->orderBy('id'), 'images'])
@@ -52,6 +83,27 @@ class StorefrontController extends Controller
             ->selectRaw('COUNT(*) as review_count, COALESCE(AVG(rating), 0) as avg_rating')
             ->first();
 
+        if ($useV2Builder && $targetPage === null) {
+            $targetPage = $previewDraft
+                ? StorefrontLayout::ensureHomePage($store)
+                : $store->pages()->where('is_home', true)->first();
+        }
+
+        $pageUrl = ($targetPage && ! $targetPage->is_home)
+            ? route('storefront.page', ['store' => $store->slug, 'pageSlug' => $targetPage->slug])
+            : route('storefront.show', ['store' => $store->slug]);
+        $defaultTitle = ($targetPage && ! $targetPage->is_home)
+            ? $targetPage->title . ' - ' . $store->name . ' | Campus Store'
+            : $store->name . ' - Campus Store';
+        $defaultDescription = trim((string) $store->tagline) !== ''
+            ? $store->tagline
+            : (trim((string) $store->bio) !== ''
+                ? $store->bio
+                : 'Discover ' . $store->name . ' on Campus Store, the Campus Marketplace for Covenant University.');
+
+        $seoTitle = ($targetPage && filled($targetPage->seo_title)) ? $targetPage->seo_title : $defaultTitle;
+        $seoDescription = ($targetPage && filled($targetPage->seo_description)) ? $targetPage->seo_description : $defaultDescription;
+
         $rawOgImageUrl = $store->cover_image_url
             ?? $products->first()?->imageUrl()
             ?? $store->logo_url
@@ -63,21 +115,17 @@ class StorefrontController extends Controller
                 : url('/' . ltrim($rawOgImageUrl, '/')));
         $socialMeta = [
             'type' => 'website',
-            'title' => $store->name . ' - Campus Store',
-            'description' => trim((string) $store->tagline) !== ''
-                ? $store->tagline
-                : (trim((string) $store->bio) !== ''
-                    ? $store->bio
-                    : 'Discover ' . $store->name . ' on Campus Store, the Campus Marketplace for Covenant University.'),
+            'title' => $seoTitle,
+            'description' => $seoDescription,
             'imageUrl' => $ogImageUrl,
-            'url' => route('storefront.show', ['store' => $store->slug]),
+            'url' => $pageUrl,
             'jsonLd' => [
                 '@context' => 'https://schema.org',
                 '@type' => 'Store',
                 'name' => $store->name,
                 'url' => route('storefront.show', ['store' => $store->slug]),
                 'image' => $ogImageUrl,
-                'description' => $store->tagline ?: $store->bio,
+                'description' => $seoDescription,
                 'aggregateRating' => ((int) ($ratingStats?->review_count ?? 0)) > 0 ? [
                     '@type' => 'AggregateRating',
                     'ratingValue' => round((float) $ratingStats->avg_rating, 1),
@@ -109,11 +157,60 @@ class StorefrontController extends Controller
             && ! $hasReviewedStore;
 
         $hoursStatus = StoreHours::status($store->operating_hours);
+        $v2Tree = null;
+        $activeThemeConfig = null;
+
+        if ($useV2Builder) {
+            if ($targetPage) {
+                $rawTree = $previewDraft
+                    ? ($targetPage->draft_tree ?? $targetPage->published_tree)
+                    : ($targetPage->published_tree ?? $targetPage->draft_tree);
+                $v2Tree = StorefrontLayout::hydrateV2Tree($rawTree);
+            }
+
+            $activeThemeConfig = StorefrontLayout::themeConfigForStore($store, $previewDraft);
+        }
+
+        $now = now();
+        $activeCoupons = Coupon::query()
+            ->where('store_id', $store->id)
+            ->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', $now))
+            ->where(fn ($q) => $q->whereNull('max_uses')->orWhereColumn('used_count', '<', 'max_uses'))
+            ->orderByDesc('value')
+            ->take(6)
+            ->get()
+            ->map(fn (Coupon $c) => [
+                'code' => $c->code,
+                'type' => $c->type,
+                'value' => (float) $c->value,
+                'minOrderAmount' => $c->min_order_amount !== null ? (float) $c->min_order_amount : null,
+                'expiresAt' => $c->expires_at?->toIso8601String(),
+            ])
+            ->values();
+
+        $usedFonts = StorefrontLayout::collectUsedFonts($store, $v2Tree, $activeThemeConfig);
+        $googleFontsUrl = StoreThemeCatalog::googleFontsUrl($usedFonts);
+        $resolvedHeadingFont = (string) ($activeThemeConfig['headingFont'] ?? $store->heading_font ?: 'Manrope');
+        $resolvedBodyFont = (string) ($activeThemeConfig['bodyFont'] ?? $store->body_font ?: 'DM Sans');
+        $activePageSlug = $targetPage?->slug ?? 'home';
 
         return Inertia::render('Storefront/Show', [
             'editorPreview' => $editorPreview,
+            'previewDraft' => $previewDraft && ! $editorPreview,
+            'builderVersion' => $v2Tree !== null ? 2 : 1,
+            'v2Tree' => $v2Tree,
+            'themeConfig' => $activeThemeConfig,
+            'googleFontsUrl' => $googleFontsUrl,
+            'currentPage' => [
+                'slug' => $activePageSlug,
+                'title' => $targetPage?->title ?? 'Home',
+                'isHome' => $targetPage ? (bool) $targetPage->is_home : true,
+            ],
+            'activeCoupons' => $activeCoupons,
             'socialMeta' => $socialMeta,
-            'storefrontChrome' => StorefrontLayout::footerFor($store),
+            'storefrontChrome' => StorefrontLayout::footerFor($store, null, $activeThemeConfig, $previewDraft, $activePageSlug),
             'layout' => StorefrontLayout::forStore($store),
             'ratingSummary' => [
                 'average' => round((float) ($ratingStats?->avg_rating ?? 0), 1),
@@ -137,8 +234,8 @@ class StorefrontController extends Controller
                 'id' => (int) $store->id,
                 'name' => $store->name,
                 'slug' => $store->slug,
-                'tagline' => $store->tagline,
-                'bio' => $store->bio,
+                'tagline' => $activeThemeConfig['tagline'] ?? $store->tagline,
+                'bio' => $activeThemeConfig['bio'] ?? $store->bio,
                 'category' => $store->category,
                 'businessType' => $store->business_type,
                 'subcategories' => $store->subcategories ?? [],
@@ -147,17 +244,25 @@ class StorefrontController extends Controller
                 'billingTier' => $store->billing_tier,
                 'productsCount' => $products->count(),
                 'whatsappNumber' => $store->whatsapp_number,
-                'coverImageUrl' => $store->cover_image_url ?? $products->first()?->imageUrl(),
-                'logoUrl' => $store->logo_url,
-                'accentColor' => $store->accent_color,
-                'backgroundColor' => $store->background_color,
-                'surfaceColor' => $store->surface_color,
-                'textColor' => $store->text_color,
-                'mutedTextColor' => $store->muted_text_color,
-                'borderColor' => $store->border_color,
-                'bannerStyle' => $store->banner_style,
-                'layoutStyle' => $store->layout_style,
-                'announcementBanner' => $store->announcement_banner,
+                'coverImageUrl' => ($activeThemeConfig['coverImageUrl'] ?? $store->cover_image_url) ?? $products->first()?->imageUrl(),
+                'logoUrl' => $activeThemeConfig['logoUrl'] ?? $store->logo_url,
+                'colorPreset' => $activeThemeConfig['colorPreset'] ?? $store->color_preset,
+                'accentColor' => $activeThemeConfig['accentColor'] ?? $store->accent_color,
+                'backgroundColor' => $activeThemeConfig['backgroundColor'] ?? $store->background_color,
+                'surfaceColor' => $activeThemeConfig['surfaceColor'] ?? $store->surface_color,
+                'textColor' => $activeThemeConfig['textColor'] ?? $store->text_color,
+                'mutedTextColor' => $activeThemeConfig['mutedTextColor'] ?? $store->muted_text_color,
+                'borderColor' => $activeThemeConfig['borderColor'] ?? $store->border_color,
+                'headingFont' => $resolvedHeadingFont,
+                'bodyFont' => $resolvedBodyFont,
+                'headingFontStack' => StoreThemeCatalog::fontStackFor($resolvedHeadingFont, "'Manrope', sans-serif"),
+                'bodyFontStack' => StoreThemeCatalog::fontStackFor($resolvedBodyFont, "'DM Sans', sans-serif"),
+                'buttonRadius' => $activeThemeConfig['buttonRadius'] ?? 'pill',
+                'cardStyle' => $activeThemeConfig['cardStyle'] ?? 'elevated',
+                'containerWidth' => $activeThemeConfig['containerWidth'] ?? 'standard',
+                'bannerStyle' => $activeThemeConfig['bannerStyle'] ?? $store->banner_style,
+                'layoutStyle' => $activeThemeConfig['layoutStyle'] ?? $store->layout_style,
+                'announcementBanner' => $activeThemeConfig['announcementBanner'] ?? $store->announcement_banner,
                 'instagramHandle' => $store->instagram_handle,
                 'telegramHandle' => $store->telegram_handle,
                 'snapchatHandle' => $store->snapchat_handle,
@@ -303,9 +408,13 @@ class StorefrontController extends Controller
             ],
         ];
 
+        $productPageTheme = (app(PlanBenefitService::class)->hasStorefrontEditor($store) && (int) ($store->builder_version ?? 1) >= 2)
+            ? StorefrontLayout::themeConfigForStore($store, false)
+            : null;
+
         $storeData = [
             'logoUrl' => $store->logo_url,
-            'storefrontChrome' => StorefrontLayout::footerFor($store),
+            'storefrontChrome' => StorefrontLayout::footerFor($store, null, $productPageTheme, false, null),
             'name' => $store->name,
             'slug' => $store->slug,
             'category' => $store->category,
@@ -435,9 +544,13 @@ class StorefrontController extends Controller
     {
         abort_unless($this->isStoreAccessible($store, false, $request->user()), 404);
 
+        $productPageTheme = (app(PlanBenefitService::class)->hasStorefrontEditor($store) && (int) ($store->builder_version ?? 1) >= 2)
+            ? StorefrontLayout::themeConfigForStore($store, false)
+            : null;
+
         $storeData = [
             'logoUrl' => $store->logo_url,
-            'storefrontChrome' => StorefrontLayout::footerFor($store),
+            'storefrontChrome' => StorefrontLayout::footerFor($store, null, $productPageTheme, false, null),
             'name' => $store->name,
             'slug' => $store->slug,
             'category' => $store->category,

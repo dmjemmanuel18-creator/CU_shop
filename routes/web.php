@@ -35,6 +35,7 @@ use App\Http\Controllers\Dashboard\ProductBulkController;
 use App\Http\Controllers\Dashboard\ProductController;
 use App\Http\Controllers\Dashboard\QrCodeController;
 use App\Http\Controllers\Dashboard\SellerAdminController;
+use App\Http\Controllers\Dashboard\StoreBuilderController;
 use App\Http\Controllers\Dashboard\StoreSettingsController;
 use App\Http\Controllers\Dashboard\StoreVerificationController;
 use App\Http\Controllers\ExportController;
@@ -250,6 +251,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/stores/{store:slug}/payouts/statement', [ExportController::class, 'sellerPayoutStatement'])->name('payouts.statement');
         Route::post('/stores/{store:slug}/verification-request', [StoreVerificationController::class, 'submit'])->name('verification.submit');
         Route::post('/stores/{store:slug}/design', [StoreSettingsController::class, 'updateDesign'])->name('design.update');
+        Route::patch('/stores/{store:slug}/builder/draft', [StoreBuilderController::class, 'saveDraft'])->name('builder.draft');
+        Route::post('/stores/{store:slug}/builder/apply-template', [StoreBuilderController::class, 'applyTemplate'])->name('builder.apply-template');
+        Route::post('/stores/{store:slug}/builder/blank-canvas', [StoreBuilderController::class, 'startBlankCanvas'])->name('builder.blank-canvas');
+        Route::post('/stores/{store:slug}/builder/publish', [StoreBuilderController::class, 'publish'])->name('builder.publish');
+        Route::post('/stores/{store:slug}/builder/discard-draft', [StoreBuilderController::class, 'discardDraft'])->name('builder.discard');
+        Route::post('/stores/{store:slug}/builder/revisions', [StoreBuilderController::class, 'storeRevision'])->name('builder.revisions.store');
+        Route::post('/stores/{store:slug}/builder/revisions/{revision}/restore', [StoreBuilderController::class, 'restoreRevision'])->name('builder.revisions.restore');
+        Route::post('/stores/{store:slug}/builder/media', [StoreBuilderController::class, 'uploadMedia'])->name('builder.media.store');
+        Route::patch('/stores/{store:slug}/builder/media/{asset}', [StoreBuilderController::class, 'updateMedia'])->name('builder.media.update');
+        Route::delete('/stores/{store:slug}/builder/media/{asset}', [StoreBuilderController::class, 'destroyMedia'])->name('builder.media.destroy');
+        Route::post('/stores/{store:slug}/builder/pages', [StoreBuilderController::class, 'storePage'])->name('builder.pages.store');
+        Route::post('/stores/{store:slug}/builder/pages/reorder', [StoreBuilderController::class, 'reorderPages'])->name('builder.pages.reorder');
+        Route::patch('/stores/{store:slug}/builder/pages/{page}', [StoreBuilderController::class, 'updatePage'])->name('builder.pages.update');
+        Route::delete('/stores/{store:slug}/builder/pages/{page}', [StoreBuilderController::class, 'destroyPage'])->name('builder.pages.destroy');
         Route::put('/stores/{store:slug}/settings', [StoreSettingsController::class, 'updateSettings'])->name('settings.update');
     });
 
@@ -424,6 +439,7 @@ Route::get('/{store:slug}/checkout', [StorefrontController::class, 'checkout'])
 Route::post('/{store:slug}/coupons/validate', [StorefrontController::class, 'validateCoupon'])->name('storefront.coupons.validate');
 Route::post('/{store:slug}/products/{product}/bookings', [StorefrontController::class, 'createBooking'])->name('storefront.bookings.store');
 Route::get('/{store:slug}/products/{productSlug}', [StorefrontController::class, 'product'])->name('storefront.products.show');
+Route::get('/{store:slug}/p/{pageSlug}', [StorefrontController::class, 'page'])->name('storefront.page');
 Route::get('/{store:slug}', [StorefrontController::class, 'show'])->name('storefront.show');
 Route::post('/{store:slug}/orders', [StorefrontController::class, 'placeOrder'])
     ->middleware(['auth', 'verified'])

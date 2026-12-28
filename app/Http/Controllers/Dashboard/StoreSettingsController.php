@@ -4,12 +4,16 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\Store;
+use App\Models\StoreDesignRevision;
+use App\Models\StoreMediaAsset;
+use App\Models\StorePage;
 use App\Models\StoreVerificationRequest;
 use App\Services\ImageUploadService;
 use App\Services\PaystackService;
 use App\Services\PlanBenefitService;
 use App\Support\SellerAdminContext;
 use App\Support\StorefrontLayout;
+use App\Support\StoreThemeCatalog;
 use App\Support\UploadLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,13 +35,55 @@ class StoreSettingsController extends Controller
         if (! app(PlanBenefitService::class)->hasStorefrontEditor($store)) {
             return Inertia::render('Dashboard/FreeDesign', array_merge(
                 SellerAdminContext::pageProps($request, $store),
-                ['design' => ['accentColor' => $store->accent_color, 'logoUrl' => $store->logo_url]],
+                [
+                    'colorPresets' => StoreThemeCatalog::colorPresetsList(),
+                    'googleFonts' => StoreThemeCatalog::googleFontsList(),
+                    'fontPairings' => StoreThemeCatalog::FONT_PAIRINGS,
+                    'design' => [
+                        'accentColor' => $store->accent_color ?: '#059669',
+                        'colorPreset' => $store->color_preset,
+                        'headingFont' => $store->heading_font ?: 'Manrope',
+                        'bodyFont' => $store->body_font ?: 'DM Sans',
+                        'backgroundColor' => $store->background_color ?: '#F8FAFC',
+                        'surfaceColor' => $store->surface_color ?: '#FFFFFF',
+                        'textColor' => $store->text_color ?: '#0F172A',
+                        'mutedTextColor' => $store->muted_text_color ?: '#64748B',
+                        'borderColor' => $store->border_color ?: '#E2E8F0',
+                        'logoUrl' => $store->logo_url,
+                    ],
+                ],
             ));
         }
+
+        $homePage = StorefrontLayout::ensureHomePage($store);
+        $store->refresh();
+        $pages = $store->pages()->get();
+        $requestedSlug = trim((string) $request->query('page', ''));
+        $activePage = ($requestedSlug !== '' ? $pages->firstWhere('slug', $requestedSlug) : null) ?? $homePage;
+        $draftTheme = StorefrontLayout::themeConfigForStore($store, true);
 
         return Inertia::render('Dashboard/Design', array_merge(
             SellerAdminContext::pageProps($request, $store),
             [
+                'builderVersion' => 2,
+                'pages' => $pages->map(fn (StorePage $p) => StoreBuilderController::formatPageForBuilder($p))->values(),
+                'activePage' => StoreBuilderController::formatPageForBuilder($activePage),
+                'draftTheme' => $draftTheme,
+                'hasUnpublishedChanges' => StoreBuilderController::storeHasUnpublishedChanges($store, $activePage),
+                'subcategories' => $store->subcategories ?? [],
+                'draftSavedAt' => $store->builder_draft_saved_at?->toIso8601String(),
+                'publishedAt' => $store->builder_published_at?->toIso8601String(),
+                'revisions' => $store->designRevisions()->take(25)->get()
+                    ->map(fn (StoreDesignRevision $rev) => StoreBuilderController::formatRevisionForBuilder($rev))
+                    ->values(),
+                'mediaAssets' => $store->mediaAssets()->get()
+                    ->map(fn (StoreMediaAsset $asset) => $asset->toBuilderPayload())
+                    ->values(),
+                'mediaQuota' => StoreBuilderController::mediaQuotaForStore($store),
+                'mediaFolders' => StoreMediaAsset::FOLDERS,
+                'colorPresets' => StoreThemeCatalog::colorPresetsList(),
+                'googleFonts' => StoreThemeCatalog::googleFontsList(),
+                'fontPairings' => StoreThemeCatalog::FONT_PAIRINGS,
                 'bannerStyles' => Store::BANNER_STYLES,
                 'layoutStyles' => Store::LAYOUT_STYLES,
                 'layout' => StorefrontLayout::forStore($store),
@@ -57,12 +103,15 @@ class StoreSettingsController extends Controller
                 'design' => [
                     'tagline' => $store->tagline,
                     'bio' => $store->bio,
+                    'colorPreset' => $store->color_preset,
                     'accentColor' => $store->accent_color,
                     'backgroundColor' => $store->background_color,
                     'surfaceColor' => $store->surface_color,
                     'textColor' => $store->text_color,
                     'mutedTextColor' => $store->muted_text_color,
                     'borderColor' => $store->border_color,
+                    'headingFont' => $store->heading_font ?: 'Manrope',
+                    'bodyFont' => $store->body_font ?: 'DM Sans',
                     'bannerStyle' => $store->banner_style,
                     'layoutStyle' => $store->layout_style,
                     'announcementBanner' => $store->announcement_banner,
@@ -81,6 +130,9 @@ class StoreSettingsController extends Controller
         if (! app(PlanBenefitService::class)->hasStorefrontEditor($store)) {
             $validated = $request->validate([
                 'accent_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                'color_preset' => ['nullable', 'string', Rule::in(array_keys(StoreThemeCatalog::COLOR_PRESETS))],
+                'heading_font' => ['nullable', 'string', Rule::in(StoreThemeCatalog::allowedFontNames())],
+                'body_font' => ['nullable', 'string', Rule::in(StoreThemeCatalog::allowedFontNames())],
                 'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             ]);
             $previousLogo = $store->logo_path;
@@ -89,8 +141,31 @@ class StoreSettingsController extends Controller
                 ? $images->store($request->file('logo'), 'stores/logos', 512)
                 : null;
 
+            $presetKey = filled($validated['color_preset'] ?? null) ? $validated['color_preset'] : null;
+            $presetPalette = $presetKey !== null ? StoreThemeCatalog::COLOR_PRESETS[$presetKey] : null;
+
             try {
-                $store->accent_color = $validated['accent_color'];
+                $store->accent_color = strtoupper($validated['accent_color']);
+                $store->color_preset = $presetKey;
+                if ($presetPalette !== null) {
+                    $store->background_color = $presetPalette['background_color'];
+                    $store->surface_color = $presetPalette['surface_color'];
+                    $store->text_color = $presetPalette['text_color'];
+                    $store->muted_text_color = $presetPalette['muted_text_color'];
+                    $store->border_color = $presetPalette['border_color'];
+                } else {
+                    $store->background_color = '#F8FAFC';
+                    $store->surface_color = '#FFFFFF';
+                    $store->text_color = '#0F172A';
+                    $store->muted_text_color = '#64748B';
+                    $store->border_color = '#E2E8F0';
+                }
+                if (array_key_exists('heading_font', $validated)) {
+                    $store->heading_font = $validated['heading_font'] ?: 'Manrope';
+                }
+                if (array_key_exists('body_font', $validated)) {
+                    $store->body_font = $validated['body_font'] ?: 'DM Sans';
+                }
                 if ($newLogo) {
                     $store->logo_path = $newLogo;
                 }
