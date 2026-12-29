@@ -304,6 +304,89 @@ class FreeTrialService
     }
 
     /**
+     * Best currently claimable open (no-code) campaign promo applicable to the given plan key.
+     * Returns null for admins or users who already hold an active free-trial redemption.
+     */
+    public function bestOpenPromoForPlan(User $user, string $planKey): ?FreeTrial
+    {
+        if ($user->isAdmin() || $this->activeRedemptionForUser($user) !== null) {
+            return null;
+        }
+
+        $now = now();
+
+        return FreeTrial::query()
+            ->where('target_type', 'campaign')
+            ->where('status', 'active')
+            ->whereNull('code')
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
+            ->where(fn ($q) => $q->whereNull('claim_deadline_at')->orWhere('claim_deadline_at', '>', $now))
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+            ->orderByDesc('discount_percentage')
+            ->orderByDesc('auto_apply_on_signup')
+            ->orderByRaw('CASE WHEN ends_at IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('ends_at')
+            ->get()
+            ->first(fn (FreeTrial $trial) => $trial->supportsPlan($planKey) && $trial->isClaimableBy($user));
+    }
+
+    /**
+     * Idempotently record redemption of a discounted (<100%) promo once Paystack payment succeeds.
+     */
+    public function recordPaidPromoRedemption(FreeTrial $trial, User $user, string $planKey): FreeTrialRedemption
+    {
+        return DB::transaction(function () use ($trial, $user, $planKey): FreeTrialRedemption {
+            $discountPercent = max(1, min(99, (int) ($trial->discount_percentage ?? 0)));
+            $start = now();
+            $useCampaignEndDate = $trial->target_type === 'campaign'
+                && $trial->ends_at !== null
+                && $trial->ends_at->isFuture();
+            $end = ($useCampaignEndDate ? $trial->ends_at : $trial->computeEndsAt($start))->copy();
+
+            $existing = FreeTrialRedemption::query()
+                ->where('free_trial_id', $trial->id)
+                ->where('user_id', $user->id)
+                ->first();
+
+            $redemption = FreeTrialRedemption::updateOrCreate(
+                [
+                    'free_trial_id' => $trial->id,
+                    'user_id' => $user->id,
+                ],
+                [
+                    'plan_key' => $planKey,
+                    'discount_percentage' => $discountPercent,
+                    'started_at' => $existing?->started_at ?? $start,
+                    'ends_at' => $existing?->ends_at ?? $end,
+                    'status' => 'active',
+                ],
+            );
+
+            if (! $existing) {
+                $trial->increment('used_count');
+
+                if ($trial->notify_user) {
+                    $planLabel = $trial->planLabelFor($planKey);
+                    UserNotification::create([
+                        'user_id' => $user->id,
+                        'type' => 'promo_discount_applied',
+                        'title' => sprintf('%d%% %s promo applied', $discountPercent, $planLabel),
+                        'body' => sprintf(
+                            'Your payment used "%s" (%d%% off) on your %s plan.',
+                            $trial->name,
+                            $discountPercent,
+                            $planLabel,
+                        ),
+                        'action_url' => $planKey === 'direct_plus' ? '/direct-admin' : '/subscriptions',
+                    ]);
+                }
+            }
+
+            return $redemption;
+        });
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function availableOffersForUser(User $user): array

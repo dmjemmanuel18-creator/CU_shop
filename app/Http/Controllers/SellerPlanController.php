@@ -202,7 +202,7 @@ class SellerPlanController extends Controller
             ->with('status', "Your {$targetPlanLabel} free trial is active until {$redemption->ends_at->format('d/m/Y H:i')}! Set up your campus shop.");
     }
 
-    public function choose(Request $request, PaystackService $paystack): RedirectResponse|Response
+    public function choose(Request $request, PaystackService $paystack, FreeTrialService $trialService): RedirectResponse|Response
     {
         $user = $request->user();
         abort_unless(in_array($user->role, ['vendor', 'customer'], true) || $user->isAdmin(), 403);
@@ -283,6 +283,11 @@ class SellerPlanController extends Controller
                     ->with('status', 'Your Direct Plus plan is already active.');
             }
 
+            $openPromo = $trialService->bestOpenPromoForPlan($user, 'direct_plus');
+            if ($openPromo && $openPromo->isFreeTrial()) {
+                return $this->activateFreeTrialFromPlanChoice($request, $trialService, $openPromo, $user, 'direct_plus');
+            }
+
             $reference = 'CS-DPLUS-' . strtoupper(Str::random(24));
             $wasInGrace = $user->isInDirectGracePeriod();
             $user->forceFill([
@@ -291,7 +296,15 @@ class SellerPlanController extends Controller
             ])->save();
 
             try {
-                $payment = $paystack->initializeSubscription($user, 'direct_plus', $reference, $source);
+                $payment = $paystack->initializeSubscription(
+                    $user,
+                    'direct_plus',
+                    $reference,
+                    $source,
+                    null,
+                    $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->discount_percentage : null,
+                    $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->id : null,
+                );
             } catch (Throwable $exception) {
                 $user->forceFill([
                     'direct_paystack_pending_plan_reference' => null,
@@ -340,6 +353,11 @@ class SellerPlanController extends Controller
                 return $this->afterPlanActivation($request, $user, 'basic', null, $source, $storeSlug);
             }
 
+            $openPromo = $trialService->bestOpenPromoForPlan($user, 'basic');
+            if ($openPromo && $openPromo->isFreeTrial()) {
+                return $this->activateFreeTrialFromPlanChoice($request, $trialService, $openPromo, $user, 'basic');
+            }
+
             $reference = 'CS-BASIC-' . strtoupper(Str::random(24));
             $user->forceFill([
                 'paystack_pending_plan_reference' => $reference,
@@ -347,7 +365,15 @@ class SellerPlanController extends Controller
             ])->save();
 
             try {
-                $payment = $paystack->initializeSubscription($user, 'basic', $reference, $source, $storeSlug);
+                $payment = $paystack->initializeSubscription(
+                    $user,
+                    'basic',
+                    $reference,
+                    $source,
+                    $storeSlug,
+                    $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->discount_percentage : null,
+                    $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->id : null,
+                );
             } catch (Throwable $exception) {
                 $user->forceFill([
                     'paystack_pending_plan_reference' => null,
@@ -367,6 +393,11 @@ class SellerPlanController extends Controller
             return $this->afterPlanActivation($request, $user, 'paid', null, $source, $storeSlug);
         }
 
+        $openPromo = $trialService->bestOpenPromoForPlan($user, 'pro');
+        if ($openPromo && $openPromo->isFreeTrial()) {
+            return $this->activateFreeTrialFromPlanChoice($request, $trialService, $openPromo, $user, 'pro');
+        }
+
         $reference = 'CS-PRO-' . strtoupper(Str::random(24));
         $hadActiveBasic = $user->hasActiveBasicPlan();
         $user->forceFill([
@@ -375,7 +406,15 @@ class SellerPlanController extends Controller
         ])->save();
 
         try {
-            $payment = $paystack->initializeSubscription($user, 'pro', $reference, $source, $storeSlug);
+            $payment = $paystack->initializeSubscription(
+                $user,
+                'pro',
+                $reference,
+                $source,
+                $storeSlug,
+                $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->discount_percentage : null,
+                $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->id : null,
+            );
         } catch (Throwable $exception) {
             $user->forceFill([
                 'paystack_pending_plan_reference' => null,
@@ -491,6 +530,8 @@ class SellerPlanController extends Controller
                 );
             }
 
+            $this->recordTransactionPromoRedemption($transaction, $user, $tier);
+
             if (! Auth::check() && $matchedPendingUser?->is($user)) {
                 Auth::login($user);
                 $request->session()->regenerate();
@@ -554,6 +595,8 @@ class SellerPlanController extends Controller
                         } else {
                             $this->activatePlan($user, $tier, $subCode, $subscription['next_payment_date'] ?? null);
                         }
+
+                        $this->recordTransactionPromoRedemption($transaction, $user, $tier);
                     }
 
                     return;
@@ -707,7 +750,23 @@ class SellerPlanController extends Controller
             'basic' => (int) config('paystack.basic_plan_price', 2500) * 100,
             default => (int) config('paystack.pro_plan_price', 5000) * 100,
         };
-        $discountPercent = max(0, min(99, (int) ($user->next_subscription_discount_percent ?? data_get($transaction, 'metadata.subscription_discount_percent', 0))));
+        $planKey = $tier === 'paid' ? 'pro' : $tier;
+        $userDiscount = max(0, min(99, (int) ($user->next_subscription_discount_percent ?? 0)));
+        $verifiedPromoDiscount = 0;
+        $promoTrialId = data_get($transaction, 'metadata.promo_trial_id');
+        if (is_numeric($promoTrialId)) {
+            $promoTrial = FreeTrial::find((int) $promoTrialId);
+            if (
+                $promoTrial
+                && $promoTrial->target_type === 'campaign'
+                && blank($promoTrial->code)
+                && ! $promoTrial->isFreeTrial()
+                && $promoTrial->supportsPlan($planKey)
+            ) {
+                $verifiedPromoDiscount = max(0, min(99, (int) $promoTrial->discount_percentage));
+            }
+        }
+        $discountPercent = max($userDiscount, $verifiedPromoDiscount);
         $expectedAmount = $discountPercent > 0
             ? max(10000, (int) round($baseAmount * (100 - $discountPercent) / 100))
             : $baseAmount;
@@ -974,6 +1033,54 @@ class SellerPlanController extends Controller
             $user->direct_tier = 'free';
         }
         $user->save();
+    }
+
+    private function activateFreeTrialFromPlanChoice(
+        Request $request,
+        FreeTrialService $trialService,
+        FreeTrial $trial,
+        User $user,
+        string $planKey,
+    ): RedirectResponse {
+        $targetPlanLabel = $trial->planLabelFor($planKey);
+        $alreadyOnPlan = $trialService->isAlreadyOnTrialPlan($trial, $user, $planKey);
+        $redemption = $trialService->activateForUser($trial, $user, selectedPlanKey: $planKey);
+
+        if ($alreadyOnPlan) {
+            return redirect()->route('subscriptions.show')
+                ->with('status', "Applied {$trial->durationLabel()} free credit to your active {$targetPlanLabel} plan! Your next payment is now pushed to {$redemption->ends_at->format('d/m/Y H:i')}.");
+        }
+
+        if ($planKey === 'direct_plus') {
+            return redirect()->route('direct-admin.home')
+                ->with('status', "Your {$targetPlanLabel} free trial is active until {$redemption->ends_at->format('d/m/Y H:i')}!");
+        }
+
+        if ($user->stores()->where('is_demo', false)->exists()) {
+            return redirect()->route('seller-admin.home')
+                ->with('status', "Your {$targetPlanLabel} free trial is active until {$redemption->ends_at->format('d/m/Y H:i')}!");
+        }
+
+        $request->session()->put('shop_setup_available', true);
+
+        return redirect()->route('stores.create')
+            ->with('status', "Your {$targetPlanLabel} free trial is active until {$redemption->ends_at->format('d/m/Y H:i')}! Set up your campus shop.");
+    }
+
+    private function recordTransactionPromoRedemption(array $transaction, User $user, string $tier): void
+    {
+        $promoTrialId = data_get($transaction, 'metadata.promo_trial_id');
+        if (! is_numeric($promoTrialId)) {
+            return;
+        }
+
+        $trial = FreeTrial::find((int) $promoTrialId);
+        $planKey = $tier === 'paid' ? 'pro' : $tier;
+        if (! $trial || $trial->isFreeTrial() || ! $trial->supportsPlan($planKey)) {
+            return;
+        }
+
+        app(FreeTrialService::class)->recordPaidPromoRedemption($trial, $user, $planKey);
     }
 
     private function deactivateSubscription(User $user, string $status): void

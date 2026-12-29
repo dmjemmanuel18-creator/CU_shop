@@ -326,8 +326,15 @@ class PaystackService
         return $data;
     }
 
-    public function initializeSubscription(User $user, string $plan, string $reference, string $source = 'signup', ?string $storeSlug = null): array
-    {
+    public function initializeSubscription(
+        User $user,
+        string $plan,
+        string $reference,
+        string $source = 'signup',
+        ?string $storeSlug = null,
+        ?int $promoDiscountPercent = null,
+        ?int $promoTrialId = null,
+    ): array {
         $normalizedPlan = match ($plan) {
             'paid' => 'pro',
             'plus' => 'direct_plus',
@@ -357,7 +364,9 @@ class PaystackService
             });
         }
 
-        $discountPercent = max(0, min(99, (int) ($user->next_subscription_discount_percent ?? 0)));
+        $userDiscount = max(0, min(99, (int) ($user->next_subscription_discount_percent ?? 0)));
+        $campaignDiscount = $promoDiscountPercent !== null ? max(0, min(99, $promoDiscountPercent)) : 0;
+        $discountPercent = max($userDiscount, $campaignDiscount);
         $chargedAmount = $discountPercent > 0
             ? max(10000, (int) round($amount * (100 - $discountPercent) / 100))
             : $amount;
@@ -368,6 +377,7 @@ class PaystackService
             'source' => $source,
             'store_slug' => $storeSlug,
             'subscription_discount_percent' => $discountPercent > 0 ? $discountPercent : null,
+            'promo_trial_id' => ($campaignDiscount >= $userDiscount && $promoTrialId !== null) ? $promoTrialId : null,
         ], fn ($value) => $value !== null && $value !== '');
 
         $payload = [
@@ -378,7 +388,7 @@ class PaystackService
             'metadata' => $metadata,
         ];
 
-        // Only attach Paystack recurring plan code when charging full plan price; discounted referral cycle uses custom amount.
+        // Only attach Paystack recurring plan code when charging full plan price; discounted cycles use custom amount.
         if ($discountPercent === 0) {
             $payload['plan'] = $planCode;
         }

@@ -287,6 +287,16 @@ export default function SellerPlan({
   const basicPromo = resolvePlanPromo('basic', currentTier === 'basic' && planSelected);
   const proPromo = resolvePlanPromo('pro', currentTier === 'pro');
   const directPlusPromo = resolvePlanPromo('direct_plus', directPlusActive);
+  const basicFreeTrialOpen = Boolean(basicPromo?.isFreeTrial && !basicPromo.code);
+  const proFreeTrialOpen = Boolean(proPromo?.isFreeTrial && !proPromo.code);
+  const directPlusFreeTrialOpen = Boolean(directPlusPromo?.isFreeTrial && !directPlusPromo.code);
+  const promoChargeLabel = (basePrice: number, promo: CardPromoDisplay | null) => {
+    if (!promo || promo.isFreeTrial || promo.code) return null;
+    return `₦${computePromoPrice(basePrice, promo.discountPercent).toLocaleString('en-NG')}`;
+  };
+  const basicPromoCharge = promoChargeLabel(basicPrice, basicPromo);
+  const proPromoCharge = promoChargeLabel(proPrice, proPromo);
+  const directPlusPromoCharge = promoChargeLabel(directPlusPrice, directPlusPromo);
 
   return (
     <SiteLayout title={isDirectMode ? 'Choose your direct seller plan' : 'Choose your seller plan'} headerVariant="auth">
@@ -623,19 +633,23 @@ export default function SellerPlan({
                       <button
                         type="button"
                         className="button button-dark seller-plan-select"
-                        disabled={processing || !directPlusAvailable || directPlusActive}
+                        disabled={processing || (!directPlusAvailable && !directPlusFreeTrialOpen) || directPlusActive}
                         onClick={() => choose('direct_plus')}
                       >
                         {directPlusForm.processing
-                          ? 'Connecting to Paystack…'
+                          ? (directPlusFreeTrialOpen ? 'Activating free trial…' : 'Connecting to Paystack…')
                           : directPlusActive
                             ? 'Direct Plus active'
-                            : directPlusAvailable
-                              ? (directInGracePeriod ? 'Renew Direct Plus' : 'Upgrade to Plus')
-                              : 'Direct Plus checkout unavailable'}
-                        {!directPlusActive && directPlusAvailable && <Icon name="arrow-right" size={15} />}
+                            : directPlusFreeTrialOpen
+                              ? 'Continue with Plus (Free)'
+                              : directPlusAvailable
+                                ? (directInGracePeriod
+                                    ? (directPlusPromoCharge ? `Renew Direct Plus (${directPlusPromoCharge})` : 'Renew Direct Plus')
+                                    : (directPlusPromoCharge ? `Upgrade to Plus (${directPlusPromoCharge})` : 'Upgrade to Plus'))
+                                : 'Direct Plus checkout unavailable'}
+                        {!directPlusActive && (directPlusAvailable || directPlusFreeTrialOpen) && <Icon name="arrow-right" size={15} />}
                       </button>
-                      {!directPlusAvailable && <small className="seller-plan-unavailable">Direct Plus Paystack plan code is not configured yet.</small>}
+                      {!directPlusAvailable && !directPlusFreeTrialOpen && <small className="seller-plan-unavailable">Direct Plus Paystack plan code is not configured yet.</small>}
                     </article>
                   </div>
 
@@ -737,21 +751,25 @@ export default function SellerPlan({
                       <button
                         type="button"
                         className="button button-dark seller-plan-select"
-                        disabled={processing || !basicAvailable || (currentTier === 'basic' && planSelected) || currentTier === 'pro'}
+                        disabled={processing || (!basicAvailable && !basicFreeTrialOpen) || (currentTier === 'basic' && planSelected) || currentTier === 'pro'}
                         onClick={() => choose('basic')}
                       >
                         {basicForm.processing
-                          ? 'Connecting to Paystack…'
+                          ? (basicFreeTrialOpen ? 'Activating free trial…' : 'Connecting to Paystack…')
                           : currentTier === 'basic' && planSelected
                             ? 'Basic active'
                             : currentTier === 'pro'
                               ? 'Pro subscription active'
-                              : basicAvailable
-                                ? (inGracePeriod || hasLockedShop ? 'Renew on Basic' : 'Continue with Basic')
-                                : 'Basic checkout unavailable'}
-                        {(currentTier === 'none' || inGracePeriod) && basicAvailable && <Icon name="arrow-right" size={15} />}
+                              : basicFreeTrialOpen
+                                ? 'Continue with Basic (Free)'
+                                : basicAvailable
+                                  ? (inGracePeriod || hasLockedShop
+                                      ? (basicPromoCharge ? `Renew on Basic (${basicPromoCharge})` : 'Renew on Basic')
+                                      : (basicPromoCharge ? `Continue with Basic (${basicPromoCharge})` : 'Continue with Basic'))
+                                  : 'Basic checkout unavailable'}
+                        {(currentTier === 'none' || inGracePeriod) && (basicAvailable || basicFreeTrialOpen) && <Icon name="arrow-right" size={15} />}
                       </button>
-                      {!basicAvailable && <small className="seller-plan-unavailable">Basic Paystack checkout is currently unavailable.</small>}
+                      {!basicAvailable && !basicFreeTrialOpen && <small className="seller-plan-unavailable">Basic Paystack checkout is currently unavailable.</small>}
                     </article>
 
                     <article className={`seller-plan-card seller-plan-card-pro${currentTier === 'pro' || (currentTier === 'none' && preselectedTier === 'pro') ? ' is-current' : ''}${proPromo ? ' has-promo' : ''}`}>
@@ -781,23 +799,27 @@ export default function SellerPlan({
                       <button
                         type="button"
                         className="button button-dark seller-plan-select"
-                        disabled={processing || !proAvailable || currentTier === 'pro'}
+                        disabled={processing || (!proAvailable && !proFreeTrialOpen) || currentTier === 'pro'}
                         onClick={() => choose('pro')}
                       >
                         {proForm.processing
-                          ? 'Connecting to Paystack…'
+                          ? (proFreeTrialOpen ? 'Activating free trial…' : 'Connecting to Paystack…')
                           : currentTier === 'pro'
                             ? 'Pro active'
-                            : proAvailable
-                              ? (inGracePeriod || hasLockedShop
-                                  ? (hasArchivedProDesign ? 'Renew Pro & restore design' : 'Renew on Pro')
-                                  : currentTier === 'basic'
-                                    ? 'Upgrade to Pro'
-                                    : 'Continue with Pro')
-                              : 'Pro checkout unavailable'}
-                        {currentTier !== 'pro' && proAvailable && <Icon name="arrow-right" size={15} />}
+                            : proFreeTrialOpen
+                              ? 'Continue with Pro (Free)'
+                              : proAvailable
+                                ? (inGracePeriod || hasLockedShop
+                                    ? (hasArchivedProDesign
+                                        ? (proPromoCharge ? `Renew Pro (${proPromoCharge}) & restore` : 'Renew Pro & restore design')
+                                        : (proPromoCharge ? `Renew on Pro (${proPromoCharge})` : 'Renew on Pro'))
+                                    : currentTier === 'basic'
+                                      ? (proPromoCharge ? `Upgrade to Pro (${proPromoCharge})` : 'Upgrade to Pro')
+                                      : (proPromoCharge ? `Continue with Pro (${proPromoCharge})` : 'Continue with Pro'))
+                                : 'Pro checkout unavailable'}
+                        {currentTier !== 'pro' && (proAvailable || proFreeTrialOpen) && <Icon name="arrow-right" size={15} />}
                       </button>
-                      {!proAvailable && <small className="seller-plan-unavailable">Pro checkout is currently unavailable.</small>}
+                      {!proAvailable && !proFreeTrialOpen && <small className="seller-plan-unavailable">Pro checkout is currently unavailable.</small>}
                     </article>
                   </div>
 
