@@ -148,6 +148,10 @@ class BuyerOrderController extends Controller
                     ->all(),
             ] : null);
 
+        $amountPaid = round((float) ($order->payment_total ?? $order->total), 2);
+        $alreadyRefunded = round((float) $order->refundRequests->where('status', 'refunded')->sum('amount'), 2);
+        $remainingRefundable = round(max(0.0, $amountPaid - $alreadyRefunded), 2);
+
         return Inertia::render('Orders/Show', [
             'order' => [
                 'id' => (int) $order->id,
@@ -162,16 +166,19 @@ class BuyerOrderController extends Controller
                 'pickupCode' => $order->fulfillment_type === 'campus_pickup' ? $order->pickup_code : null,
                 'pickupVerifiedAt' => $order->pickup_verified_at?->toIso8601String(),
                 'subtotal' => (float) $order->subtotal,
+                'couponCode' => $order->coupon_code,
+                'discountAmount' => (float) $order->discount_amount,
                 'deliveryFee' => (float) ($order->payment_delivery_fee ?? $order->delivery_fee),
                 'vatAmount' => $vatAmount,
                 'paymentFee' => (float) $order->payment_fee,
                 'total' => (float) $order->total,
-                'amountPaid' => round((float) ($order->payment_total ?? $order->total), 2),
+                'amountPaid' => $amountPaid,
+                'remainingRefundable' => $remainingRefundable,
                 'notes' => $order->notes,
                 'createdAt' => $order->created_at?->toIso8601String(),
                 'paidAt' => $order->paid_at?->toIso8601String(),
                 'canCancel' => $order->isCancellableByBuyer(),
-                'canRequestRefund' => $order->isRefundable() && ! $order->refundRequests->whereIn('status', ['requested', 'approved', 'processing'])->isNotEmpty(),
+                'canRequestRefund' => $order->isRefundable() && $remainingRefundable > 0 && ! $order->refundRequests->whereIn('status', ['requested', 'approved', 'processing'])->isNotEmpty(),
                 'canReview' => $order->status === 'completed' || $order->payment_status === 'paid',
                 'receiptUrl' => $receiptUrl,
                 'store' => $sellerBlock,

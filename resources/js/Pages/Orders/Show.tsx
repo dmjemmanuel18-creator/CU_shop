@@ -21,11 +21,14 @@ type Props = {
     pickupCode?: string | null;
     pickupVerifiedAt?: string | null;
     subtotal: number;
+    couponCode?: string | null;
+    discountAmount?: number;
     deliveryFee: number;
     vatAmount: number;
     paymentFee: number;
     total: number;
     amountPaid: number;
+    remainingRefundable?: number;
     notes: string | null;
     createdAt: string | null;
     paidAt: string | null;
@@ -43,7 +46,8 @@ type Props = {
 
 export default function Show({ order }: Props) {
   const [cancelReason, setCancelReason] = useState('');
-  const refundForm = useForm({ reason: '', details: '', amount: String(order.amountPaid) });
+  const maxRefundable = order.remainingRefundable ?? order.amountPaid;
+  const refundForm = useForm({ reason: '', details: '', amount: String(maxRefundable) });
   const disputeForm = useForm({ reason: '', details: '' });
   const reviewForm = useForm({ product_id: String(order.items[0]?.productId ?? ''), rating: '5', title: '', body: '' });
 
@@ -143,9 +147,9 @@ export default function Show({ order }: Props) {
                   <b>{formatNaira(item.lineTotal)}</b>
                 </div>
               ))}
+              {(order.discountAmount ?? 0) > 0 && <div className="buyer-line-row"><span>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</span><b>−{formatNaira(order.discountAmount ?? 0)}</b></div>}
               {order.deliveryFee > 0 && <div className="buyer-line-row"><span>Delivery fee</span><b>{formatNaira(order.deliveryFee)}</b></div>}
               {order.vatAmount > 0 && <div className="buyer-line-row"><span>VAT</span><b>{formatNaira(order.vatAmount)}</b></div>}
-              {order.paymentFee > 0 && <div className="buyer-line-row"><span>Payment processing fee</span><b>{formatNaira(order.paymentFee)}</b></div>}
               <div className="buyer-line-row is-total"><span>Total</span><b>{formatNaira(order.amountPaid)}</b></div>
             </div>
 
@@ -161,7 +165,7 @@ export default function Show({ order }: Props) {
               <form className="buyer-inline-form" onSubmit={submitRefund}>
                 <h3>Request a refund</h3>
                 <input value={refundForm.data.reason} onChange={(e) => refundForm.setData('reason', e.target.value)} placeholder="Reason (e.g. Item out of stock / damaged)" required />
-                <input type="number" min="1" max={order.amountPaid} step="0.01" value={refundForm.data.amount} onChange={(e) => refundForm.setData('amount', e.target.value)} required />
+                <input type="number" min="1" max={maxRefundable} step="0.01" value={refundForm.data.amount} onChange={(e) => refundForm.setData('amount', e.target.value)} required />
                 <textarea rows={2} value={refundForm.data.details} onChange={(e) => refundForm.setData('details', e.target.value)} placeholder="Add details for the seller and admin team" />
                 {refundForm.errors.reason && <small className="account-field-error">{refundForm.errors.reason}</small>}
                 {refundForm.errors.amount && <small className="account-field-error">{refundForm.errors.amount}</small>}

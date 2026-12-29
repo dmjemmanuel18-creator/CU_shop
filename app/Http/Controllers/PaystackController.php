@@ -256,6 +256,18 @@ class PaystackController extends Controller
                             $products[$item->product_id]->decrement('stock', $item->quantity);
                         }
                     }
+
+                    // Re-count coupon redemption if payment completed after expiry/failure had released it.
+                    if (
+                        in_array($lockedOrder->payment_status, ['failed', 'expired'], true)
+                        && filled($lockedOrder->coupon_code)
+                        && $lockedOrder->store_id !== null
+                    ) {
+                        Coupon::query()
+                            ->where('store_id', $lockedOrder->store_id)
+                            ->where('code', $lockedOrder->coupon_code)
+                            ->increment('used_count');
+                    }
                 }
 
                 $lockedOrder->update([

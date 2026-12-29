@@ -294,7 +294,7 @@ class DirectAdminController extends Controller
                 'paymentStatus' => $order->payment_status,
                 'paymentMethod' => $order->payment_method,
                 'total' => (float) $order->total,
-                'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
+                'amountPaid' => round((float) ($order->payment_total ?? $order->total), 2),
                 'payoutBreakdown' => $order->payment_method === 'paystack'
                     ? $reconciliation->orderBreakdown($order, $commissionRate)
                     : null,
