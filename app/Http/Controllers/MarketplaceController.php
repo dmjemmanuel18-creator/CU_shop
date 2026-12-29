@@ -536,6 +536,7 @@ class MarketplaceController extends Controller
             'billingTier' => $store->billing_tier,
             'productsCount' => (int) $store->products_count,
             'coverImageUrl' => $store->cover_image_url,
+            'landingCardImageUrl' => $store->landing_card_image_url,
             'bannerStyle' => $store->banner_style ?? 'emerald',
             'accentColor' => $store->accent_color,
             'logoUrl' => $store->logo_url,

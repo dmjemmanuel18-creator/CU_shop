@@ -110,7 +110,7 @@ export default function Explore({ stores, products, trendingProducts = [], categ
               <Link className="shop-card-front" href={`/${encodeURIComponent(store.slug)}`} aria-label={`Open ${store.name}`}>
                 <ShopArtwork
                   name={store.name}
-                  imageUrl={store.coverImageUrl}
+                  imageUrl={store.landingCardImageUrl || store.coverImageUrl}
                   logoUrl={store.logoUrl}
                   bannerStyle={store.bannerStyle}
                   accentColor={store.accentColor}

@@ -543,7 +543,7 @@ export default function Create({
                       <span className="shop-upload-preview shop-upload-deck-preview" style={landingCardPreview ? { backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .48), rgba(15, 23, 42, .62)), url("${landingCardPreview}")` } : undefined}>
                         <img src={logoPreview || '/images/campus-store-logo.png'} alt="" />
                       </span>
-                      <b>Landing page card image</b><small>Optional portrait image for the “Meet your campus shops” card. JPG/PNG/WebP up to 5 MB.</small>
+                      <b>Shop card image</b><small>Optional photo for Explore, All Shops &amp; Landing cards. Leave blank to reuse your Cover banner. JPG/PNG/WebP up to 5 MB.</small>
                       <input id="shop-landing-card-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('landing_card_image', event.currentTarget, MAX_BANNER_BYTES)} />
                       {(uploadErrors.landing_card_image || form.errors.landing_card_image) && <small className="field-error">{uploadErrors.landing_card_image || form.errors.landing_card_image}</small>}
                     </label>

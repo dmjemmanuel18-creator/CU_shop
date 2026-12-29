@@ -322,7 +322,7 @@ class StoreBuilderValidator
             if (array_key_exists($key, $rawTheme)) {
                 $candidate = $rawTheme[$key];
                 if ($candidate === null || $candidate === '') {
-                    $brandPaths[$key] = $currentPath;
+                    $brandPaths[$key] = null;
                 } elseif (is_string($candidate) && ($candidate === $currentPath || in_array($candidate, $knownMediaPaths, true))) {
                     $brandPaths[$key] = $candidate;
                 } else {

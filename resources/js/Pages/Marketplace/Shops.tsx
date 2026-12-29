@@ -159,7 +159,7 @@ export default function Shops({ shops, pagination, categories, campusZones = [],
               <Link className="shop-card-front" href={`/${encodeURIComponent(shop.slug)}`} aria-label={`Open ${shop.name}`}>
                 <ShopArtwork
                   name={shop.name}
-                  imageUrl={shop.coverImageUrl}
+                  imageUrl={shop.landingCardImageUrl || shop.coverImageUrl}
                   logoUrl={shop.logoUrl}
                   bannerStyle={shop.bannerStyle}
                   accentColor={shop.accentColor}

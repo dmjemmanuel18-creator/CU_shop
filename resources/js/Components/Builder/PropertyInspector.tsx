@@ -2623,12 +2623,13 @@ export default function PropertyInspector({
             </label>
 
             {([
-              ['logo', 'Shop logo', theme.logoUrl, 'logos', 'logoPath', 'logoUrl'],
-              ['cover_image', 'Hero cover banner', theme.coverImageUrl, 'banners', 'coverImagePath', 'coverImageUrl'],
-              ['landing_card_image', 'Marketplace card cover', theme.landingCardImageUrl, 'banners', 'landingCardImagePath', 'landingCardImageUrl'],
-            ] as const).map(([fileKey, label, currentUrl, folder, pathProp, urlProp]) => (
+              ['logo', 'Shop logo', theme.logoUrl, 'logos', 'logoPath', 'logoUrl', 'Shown on your storefront and shop cards.'],
+              ['cover_image', 'Hero cover banner', theme.coverImageUrl, 'banners', 'coverImagePath', 'coverImageUrl', 'Large banner shown inside your shop above the logo.'],
+              ['landing_card_image', 'Shop card image (Explore, All Shops & Landing)', theme.landingCardImageUrl, 'banners', 'landingCardImagePath', 'landingCardImageUrl', 'Optional. Leave blank to reuse your Hero cover banner.'],
+            ] as const).map(([fileKey, label, currentUrl, folder, pathProp, urlProp, hint]) => (
               <div className="shop-editor-field" key={fileKey}>
                 <span>{label}</span>
+                <small style={{ color: '#64748b', fontSize: 12 }}>{hint}</small>
                 <div className="shop-editor-image-row">
                   {currentUrl && <img src={currentUrl} alt="" />}
                   <button
@@ -2654,6 +2655,17 @@ export default function PropertyInspector({
                       }}
                     />
                   </label>
+                  {currentUrl && (
+                    <button
+                      type="button"
+                      className="shop-editor-upload"
+                      onClick={() =>
+                        onUpdateTheme({ [pathProp]: null, [urlProp]: null } as Partial<BuilderThemeConfig>)
+                      }
+                    >
+                      {fileKey === 'landing_card_image' ? 'Use banner' : 'Remove'}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

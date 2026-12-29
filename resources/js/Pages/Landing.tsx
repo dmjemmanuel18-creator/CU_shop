@@ -118,7 +118,7 @@ export default function Landing({ featuredStores, featuredProducts, trendingProd
                     <Link className="shop-card-front" href={storeHref(store.slug)} aria-label={`Open ${store.name}`}>
                       <ShopArtwork
                         name={store.name}
-                        imageUrl={store.coverImageUrl}
+                        imageUrl={store.landingCardImageUrl || store.coverImageUrl}
                         logoUrl={store.logoUrl}
                         bannerStyle={store.bannerStyle}
                         accentColor={store.accentColor}
