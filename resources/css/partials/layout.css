@@ -1033,9 +1033,9 @@
         grid-template-columns: 1fr
     }
 
-    .auth-story {
-        min-height: 260px;
-        padding: 20px 23px
+    .auth-story,
+    .auth-story-register {
+        display: none
     }
 
     .auth-story-content {
@@ -1069,10 +1069,6 @@
 
     .register-perks>div {
         padding: 8px 0
-    }
-
-    .auth-story-register {
-        min-height: 340px
     }
 
     .auth-form-side, .auth-shell-register .auth-form-side {

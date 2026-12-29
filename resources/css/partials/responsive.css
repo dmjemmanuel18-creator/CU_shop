@@ -622,9 +622,9 @@ body {
         grid-template-columns: 1fr;
     }
 
-    .auth-story {
-        min-height: 240px;
-        padding: 24px;
+    .auth-story,
+    .auth-story-register {
+        display: none;
     }
 
     .market-product-grid {
