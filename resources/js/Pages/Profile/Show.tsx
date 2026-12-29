@@ -26,8 +26,10 @@ type ReferralSummary = {
   maxReferrals?: number;
   remainingReferrals?: number;
   isPaidPlanMember: boolean;
+  hasActivePromoOrTrial?: boolean;
   commissionFreeUntil: string | null;
   nextSubscriptionDiscountPercent: number;
+  referralDiscountCredits?: number;
   recent: { id: number; referredName: string; status: string; rewardType: string | null; rewardNote: string | null; createdAt: string | null }[];
 };
 type Props = { profile: ProfileData; orders: OrdersPage; shops: Shop[]; campusZones: string[]; referral?: ReferralSummary };
@@ -119,19 +121,23 @@ export default function Show({ profile, orders, shops, campusZones, referral }: 
                     <h2>Invite friends &amp; earn rewards</h2>
                     <p>
                       {referral.isPaidPlanMember
-                        ? 'Earn 50% off your next subscription payment whenever a student joins and verifies with your referral link.'
-                        : 'Earn a 7-day commission-free week whenever a student joins and verifies with your referral link.'}
+                        ? 'Earn 50% off your next due full subscription payment whenever a student joins and verifies with your referral link (up to 3 rewards; multiple rewards queue onto consecutive due full payments, including auto-renewals).'
+                        : 'Earn a 7-day commission-free week whenever a student joins and verifies with your referral link (up to 3 rewards).'}
                     </p>
                   </div>
                 </div>
 
-                {(referral.commissionFreeUntil || referral.nextSubscriptionDiscountPercent > 0) && (
+                {(referral.commissionFreeUntil || (referral.referralDiscountCredits ?? 0) > 0 || referral.nextSubscriptionDiscountPercent > 0) && (
                   <div className="referral-reward-banner" role="status">
                     <Icon name="shield-check" size={16} />
                     <span>
-                      {referral.nextSubscriptionDiscountPercent > 0
-                        ? `Active reward: ${referral.nextSubscriptionDiscountPercent}% off your next subscription checkout.`
-                        : `Active reward: Commission-free week active until ${formatDate(referral.commissionFreeUntil as string)}.`}
+                      {(referral.referralDiscountCredits ?? 0) > 0
+                        ? ((referral.referralDiscountCredits ?? 0) === 1
+                            ? `Active referral reward: Your next due full subscription payment${referral.hasActivePromoOrTrial ? ' (after your current trial/promo)' : ''} is 50% off (1 referral reward due).`
+                            : `Active referral rewards: Your next ${referral.referralDiscountCredits} due full subscription payments${referral.hasActivePromoOrTrial ? ' (after your current trial/promo)' : ''} are each 50% off (${referral.referralDiscountCredits} referral rewards due).`)
+                        : referral.nextSubscriptionDiscountPercent > 0
+                          ? `Active reward: ${referral.nextSubscriptionDiscountPercent}% off your next subscription checkout.`
+                          : `Active reward: Commission-free week active until ${formatDate(referral.commissionFreeUntil as string)}.`}
                     </span>
                   </div>
                 )}

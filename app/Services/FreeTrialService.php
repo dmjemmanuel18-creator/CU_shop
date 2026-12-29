@@ -190,7 +190,9 @@ class FreeTrialService
             $discountPercent = (int) ($redemption->discount_percentage ?? 100);
             if ($discountPercent < 100) {
                 if ((int) ($user->next_subscription_discount_percent ?? 0) === $discountPercent) {
-                    $user->forceFill(['next_subscription_discount_percent' => 0])->save();
+                    $user->forceFill([
+                        'next_subscription_discount_percent' => $user->hasReferralDiscountCredits() ? 50 : 0,
+                    ])->save();
                 }
 
                 return;

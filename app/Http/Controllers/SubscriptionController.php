@@ -65,6 +65,8 @@ class SubscriptionController extends Controller
 
         return Inertia::render('Subscriptions/Manage', [
             'plans' => $plans,
+            'referralDiscountCredits' => $user->referralDiscountCreditsCount(),
+            'nonReferralPromoDiscountPercent' => $user->nonReferralPromoDiscountPercent(),
         ]);
     }
 
@@ -119,7 +121,7 @@ class SubscriptionController extends Controller
                 return back()->with('status', "Your {$planLabel} free trial has been cancelled.");
             }
 
-            if ($code !== '' && $paystack->isConfigured()) {
+            if ($code !== '' && ! str_starts_with($code, 'REF-AUTO-') && $paystack->isConfigured()) {
                 try {
                     $subscription = $paystack->fetchSubscription($code);
                     $token = (string) ($subscription['email_token'] ?? '');
@@ -132,7 +134,10 @@ class SubscriptionController extends Controller
             }
 
             $paidThrough = $user->paystack_subscription_next_payment_at;
-            $user->forceFill(['paystack_subscription_status' => 'non_renewing'])->save();
+            $user->forceFill([
+                'paystack_subscription_status' => 'non_renewing',
+                'paystack_auto_renew' => false,
+            ])->save();
 
             UserNotification::create([
                 'user_id' => $user->id,
@@ -188,7 +193,7 @@ class SubscriptionController extends Controller
             return back()->with('status', 'Your Direct Plus free trial has been cancelled.');
         }
 
-        if ($code !== '' && $paystack->isConfigured()) {
+        if ($code !== '' && ! str_starts_with($code, 'REF-AUTO-') && $paystack->isConfigured()) {
             try {
                 $subscription = $paystack->fetchSubscription($code);
                 $token = (string) ($subscription['email_token'] ?? '');
@@ -201,7 +206,10 @@ class SubscriptionController extends Controller
         }
 
         $paidThrough = $user->direct_paystack_subscription_next_payment_at;
-        $user->forceFill(['direct_paystack_subscription_status' => 'non_renewing'])->save();
+        $user->forceFill([
+            'direct_paystack_subscription_status' => 'non_renewing',
+            'direct_paystack_auto_renew' => false,
+        ])->save();
 
         UserNotification::create([
             'user_id' => $user->id,

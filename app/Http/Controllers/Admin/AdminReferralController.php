@@ -76,7 +76,7 @@ class AdminReferralController extends Controller
             ->orderByDesc('rewarded_referrals')
             ->orderByDesc('total_referrals')
             ->take(10)
-            ->get(['id', 'name', 'email', 'role', 'referral_code', 'commission_free_until', 'next_subscription_discount_percent'])
+            ->get(['id', 'name', 'email', 'role', 'referral_code', 'commission_free_until', 'next_subscription_discount_percent', 'referral_discount_credits'])
             ->map(fn (User $ambassador) => [
                 'id' => (int) $ambassador->id,
                 'name' => $ambassador->name,
@@ -85,7 +85,8 @@ class AdminReferralController extends Controller
                 'totalReferrals' => (int) $ambassador->total_referrals,
                 'rewardedReferrals' => (int) $ambassador->rewarded_referrals,
                 'commissionFreeUntil' => $ambassador->hasActiveCommissionFreeWeek() ? $ambassador->commission_free_until?->toIso8601String() : null,
-                'nextSubscriptionDiscountPercent' => (int) ($ambassador->next_subscription_discount_percent ?? 0),
+                'nextSubscriptionDiscountPercent' => $ambassador->effectiveNextSubscriptionDiscountPercent(),
+                'referralDiscountCredits' => $ambassador->referralDiscountCreditsCount(),
             ])->values();
 
         return Inertia::render('Admin/Referrals', [

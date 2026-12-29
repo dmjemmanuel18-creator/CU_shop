@@ -31,6 +31,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'referred_by_user_id',
         'commission_free_until',
         'next_subscription_discount_percent',
+        'referral_discount_credits',
         'email',
         'student_id',
         'role',
@@ -70,11 +71,14 @@ class User extends Authenticatable implements MustVerifyEmail
         'paystack_subscription_next_payment_at',
         'subscription_grace_ends_at',
         'paystack_pending_plan_reference',
+        'paystack_authorization_code',
+        'paystack_auto_renew',
         'direct_tier',
         'direct_paystack_subscription_code',
         'direct_paystack_subscription_status',
         'direct_paystack_subscription_next_payment_at',
         'direct_paystack_pending_plan_reference',
+        'direct_paystack_auto_renew',
         'direct_subscription_grace_ends_at',
         'archived_direct_features',
         'direct_verification_status',
@@ -90,6 +94,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'password',
         'remember_token',
         'account_number',
+        'paystack_authorization_code',
         'two_factor_secret',
         'two_factor_recovery_codes',
         'billing_hostel',
@@ -122,6 +127,10 @@ class User extends Authenticatable implements MustVerifyEmail
             'direct_verification_reminder_7d_sent_at' => 'datetime',
             'commission_free_until' => 'datetime',
             'next_subscription_discount_percent' => 'integer',
+            'referral_discount_credits' => 'integer',
+            'paystack_authorization_code' => 'encrypted',
+            'paystack_auto_renew' => 'boolean',
+            'direct_paystack_auto_renew' => 'boolean',
             'is_suspended' => 'boolean',
             'suspended_at' => 'datetime',
             'notify_order_updates' => 'boolean',
@@ -191,9 +200,77 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->commission_free_until !== null && $this->commission_free_until->isFuture();
     }
 
+    public function referralDiscountCreditsCount(): int
+    {
+        return max(0, min(3, (int) ($this->referral_discount_credits ?? 0)));
+    }
+
+    public function hasReferralDiscountCredits(): bool
+    {
+        return $this->referralDiscountCreditsCount() > 0;
+    }
+
+    /**
+     * Separate non-referral promo discount percentage (e.g. a redeemed <100% promo code).
+     * When referral_discount_credits > 0 and next_subscription_discount_percent was only
+     * synced to 50 for backwards-compatibility, this returns 0 unless an active <100% promo
+     * redemption or a discount different from 50% exists.
+     */
+    public function nonReferralPromoDiscountPercent(): int
+    {
+        $raw = max(0, min(99, (int) ($this->next_subscription_discount_percent ?? 0)));
+        if ($raw <= 0) {
+            return 0;
+        }
+        if (! $this->hasReferralDiscountCredits()) {
+            return $raw;
+        }
+        if ($raw !== 50) {
+            return $raw;
+        }
+
+        $hasActiveDiscountPromo = FreeTrialRedemption::query()
+            ->where('user_id', $this->id)
+            ->where('status', 'active')
+            ->where('discount_percentage', '<', 100)
+            ->where('discount_percentage', '>', 0)
+            ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->exists();
+
+        return $hasActiveDiscountPromo ? $raw : 0;
+    }
+
+    public function effectiveNextSubscriptionDiscountPercent(): int
+    {
+        return max(
+            max(0, min(99, (int) ($this->next_subscription_discount_percent ?? 0))),
+            $this->hasReferralDiscountCredits() ? 50 : 0,
+        );
+    }
+
+    public function hasActivePromoOrTrial(): bool
+    {
+        $shopCode = (string) ($this->paystack_subscription_code ?? '');
+        $directCode = (string) ($this->direct_paystack_subscription_code ?? '');
+        if (str_starts_with($shopCode, 'TRIAL-') && $this->hasActiveShopPlan()) {
+            return true;
+        }
+        if (str_starts_with($directCode, 'TRIAL-') && $this->hasActiveDirectPlusPlan()) {
+            return true;
+        }
+
+        return FreeTrialRedemption::query()
+            ->where('user_id', $this->id)
+            ->where('status', 'active')
+            ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->exists();
+    }
+
     public function isPaidPlanMember(): bool
     {
-        return $this->hasActiveShopPlan() || $this->hasActiveDirectPlusPlan();
+        return $this->hasActiveShopPlan()
+            || $this->hasActiveDirectPlusPlan()
+            || $this->hasActivePromoOrTrial();
     }
 
     public function referralsMade(): HasMany

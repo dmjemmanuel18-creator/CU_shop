@@ -132,7 +132,17 @@ class AuthController extends Controller
             'tiktok_handle' => ['nullable', 'string', 'max:80'],
             'billing_hostel' => ['nullable', 'string', Rule::in(Store::CAMPUS_ZONES)],
             'billing_room' => ['nullable', 'string', 'max:40'],
-            'referral_code' => ['nullable', 'string', 'max:32'],
+            'referral_code' => [
+                'nullable',
+                'string',
+                'max:32',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $error = app(ReferralService::class)->validateCode(is_string($value) ? $value : null);
+                    if ($error !== null) {
+                        $fail($error);
+                    }
+                },
+            ],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [], [
             'student_id' => 'Matric/Reg No.',

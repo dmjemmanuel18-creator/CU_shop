@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -334,6 +335,7 @@ class PaystackService
         ?string $storeSlug = null,
         ?int $promoDiscountPercent = null,
         ?int $promoTrialId = null,
+        bool $useReferralCredit = false,
     ): array {
         $normalizedPlan = match ($plan) {
             'paid' => 'pro',
@@ -364,9 +366,20 @@ class PaystackService
             });
         }
 
-        $userDiscount = max(0, min(99, (int) ($user->next_subscription_discount_percent ?? 0)));
         $campaignDiscount = $promoDiscountPercent !== null ? max(0, min(99, $promoDiscountPercent)) : 0;
-        $discountPercent = max($userDiscount, $campaignDiscount);
+        $userPromoDiscount = $user->nonReferralPromoDiscountPercent();
+        $applyReferral = $useReferralCredit && $user->hasReferralDiscountCredits() && $campaignDiscount === 0 && $userPromoDiscount === 0;
+
+        if ($campaignDiscount > 0) {
+            $discountPercent = $campaignDiscount;
+        } elseif ($userPromoDiscount > 0) {
+            $discountPercent = $userPromoDiscount;
+        } elseif ($applyReferral) {
+            $discountPercent = 50;
+        } else {
+            $discountPercent = 0;
+        }
+
         $chargedAmount = $discountPercent > 0
             ? max(10000, (int) round($amount * (100 - $discountPercent) / 100))
             : $amount;
@@ -377,7 +390,9 @@ class PaystackService
             'source' => $source,
             'store_slug' => $storeSlug,
             'subscription_discount_percent' => $discountPercent > 0 ? $discountPercent : null,
-            'promo_trial_id' => ($campaignDiscount >= $userDiscount && $promoTrialId !== null) ? $promoTrialId : null,
+            'promo_trial_id' => ($campaignDiscount > 0 && $promoTrialId !== null) ? $promoTrialId : null,
+            'referral_credit_used' => $applyReferral ? true : null,
+            'promo_code_discount_used' => ($campaignDiscount === 0 && $userPromoDiscount > 0) ? true : null,
         ], fn ($value) => $value !== null && $value !== '');
 
         $payload = [
@@ -400,6 +415,90 @@ class PaystackService
         }
 
         return $data;
+    }
+
+    /**
+     * Charge a seller's saved reusable card authorization for an automated renewal cycle
+     * (e.g. 50% off when applying a queued referral reward credit).
+     *
+     * @param array<string, mixed> $extraMetadata
+     */
+    public function chargeAuthorization(
+        User $user,
+        string $plan,
+        string $reference,
+        int $discountPercent = 0,
+        array $extraMetadata = [],
+    ): array {
+        $normalizedPlan = match ($plan) {
+            'paid' => 'pro',
+            'plus' => 'direct_plus',
+            default => $plan,
+        };
+        if (! in_array($normalizedPlan, ['basic', 'pro', 'direct_plus'], true)) {
+            throw new RuntimeException('The selected seller subscription plan is not supported.');
+        }
+
+        $authCode = trim((string) ($user->paystack_authorization_code ?? ''));
+        if ($authCode === '') {
+            throw new RuntimeException('No reusable Paystack authorization code is saved for this user.');
+        }
+
+        $priceNaira = match ($normalizedPlan) {
+            'basic' => (int) config('paystack.basic_plan_price', 2500),
+            'pro' => (int) config('paystack.pro_plan_price', 5000),
+            'direct_plus' => (int) config('paystack.direct_plus_plan_price', 3000),
+        };
+        $baseAmount = $priceNaira * 100;
+        $clampedDiscount = max(0, min(99, $discountPercent));
+        $chargedAmount = $clampedDiscount > 0
+            ? max(10000, (int) round($baseAmount * (100 - $clampedDiscount) / 100))
+            : $baseAmount;
+
+        $metadata = array_merge([
+            'seller_plan' => $normalizedPlan,
+            'seller_user_id' => $user->id,
+            'auto_renewal' => true,
+            'subscription_discount_percent' => $clampedDiscount > 0 ? $clampedDiscount : null,
+        ], $extraMetadata);
+
+        $response = $this->client()->post('/transaction/charge_authorization', [
+            'authorization_code' => $authCode,
+            'email' => $user->email,
+            'amount' => $chargedAmount,
+            'reference' => $reference,
+            'metadata' => array_filter($metadata, fn ($v) => $v !== null && $v !== ''),
+        ])->throw();
+
+        return $response->json('data', []);
+    }
+
+    /**
+     * Re-enable standard Paystack recurring billing on a future billing date once queued referral credits finish.
+     */
+    public function createSubscription(User $user, string $plan, string $authorizationCode, Carbon $startDate): array
+    {
+        $normalizedPlan = match ($plan) {
+            'paid' => 'pro',
+            'plus' => 'direct_plus',
+            default => $plan,
+        };
+        $planCode = match ($normalizedPlan) {
+            'basic' => (string) config('paystack.basic_plan_code'),
+            'pro' => (string) config('paystack.pro_plan_code'),
+            'direct_plus' => (string) config('paystack.direct_plus_plan_code'),
+            default => '',
+        };
+        if ($planCode === '' || trim($authorizationCode) === '') {
+            throw new RuntimeException('Cannot create recurring Paystack subscription without plan code and authorization.');
+        }
+
+        return $this->client()->post('/subscription', [
+            'customer' => $user->email,
+            'plan' => $planCode,
+            'authorization' => trim($authorizationCode),
+            'start_date' => $startDate->toIso8601String(),
+        ])->throw()->json('data', []);
     }
 
     public function initializeProSubscription(User $user, string $reference, string $source = 'signup', ?string $storeSlug = null): array

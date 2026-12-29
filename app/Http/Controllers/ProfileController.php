@@ -103,8 +103,10 @@ class ProfileController extends Controller
                 'maxReferrals' => ReferralService::MAX_REWARDED_REFERRALS,
                 'remainingReferrals' => max(0, ReferralService::MAX_REWARDED_REFERRALS - $rewardedCount),
                 'isPaidPlanMember' => $user->isPaidPlanMember(),
+                'hasActivePromoOrTrial' => $user->hasActivePromoOrTrial(),
                 'commissionFreeUntil' => $user->hasActiveCommissionFreeWeek() ? $user->commission_free_until?->toIso8601String() : null,
-                'nextSubscriptionDiscountPercent' => (int) ($user->next_subscription_discount_percent ?? 0),
+                'nextSubscriptionDiscountPercent' => $user->effectiveNextSubscriptionDiscountPercent(),
+                'referralDiscountCredits' => $user->referralDiscountCreditsCount(),
                 'recent' => $recentReferrals,
             ],
         ]);

@@ -20,6 +20,8 @@ type PlanItem = {
 
 type Props = {
   plans: PlanItem[];
+  referralDiscountCredits?: number;
+  nonReferralPromoDiscountPercent?: number;
 };
 
 
@@ -31,7 +33,7 @@ function statusLabel(plan: PlanItem) {
   return 'Active';
 }
 
-export default function Manage({ plans }: Props) {
+export default function Manage({ plans, referralDiscountCredits = 0, nonReferralPromoDiscountPercent = 0 }: Props) {
   const [confirmPlan, setConfirmPlan] = useState<PlanItem | null>(null);
   const cancelForm = useForm({ plan_type: '' as '' | 'shop' | 'direct', reason: '' });
 
@@ -92,6 +94,27 @@ export default function Manage({ plans }: Props) {
             </article>
           </div>
 
+          {referralDiscountCredits > 0 && (
+            <div className="referral-reward-banner" role="status" style={{ marginBottom: 18 }}>
+              <Icon name="sparkles" size={16} />
+              <span>
+                {referralDiscountCredits === 1
+                  ? 'Referral reward queued: Your next due full payment (including auto-renewal) will automatically be 50% off (1 due referral reward).'
+                  : `Referral rewards queued: Your next ${referralDiscountCredits} due full payments (including auto-renewals) will each automatically be 50% off (${referralDiscountCredits} due referral rewards).`}
+              </span>
+            </div>
+          )}
+
+          {nonReferralPromoDiscountPercent > 0 && (
+            <div className="referral-reward-banner" role="status" style={{ marginBottom: 18 }}>
+              <Icon name="shield-check" size={16} />
+              <span>
+                Promo discount active: {nonReferralPromoDiscountPercent}% off your next subscription checkout.
+                {referralDiscountCredits > 0 ? ` Your ${referralDiscountCredits} referral ${referralDiscountCredits === 1 ? 'reward stays' : 'rewards stay'} saved for subsequent due full payments.` : ''}
+              </span>
+            </div>
+          )}
+
           {plans.length === 0 ? (
             <div className="sub-empty-card">
               <span className="sub-empty-icon" aria-hidden="true">
@@ -133,8 +156,20 @@ export default function Manage({ plans }: Props) {
                       </div>
                     </div>
                     <div className="sub-plan-price-box">
-                      <strong>{plan.isTrial ? '₦0' : formatNaira(plan.price)}</strong>
-                      <small>{plan.isTrial ? 'Free trial' : 'per month'}</small>
+                      <strong>
+                        {plan.isTrial
+                          ? '₦0'
+                          : referralDiscountCredits > 0 && plan.status === 'active'
+                            ? formatNaira(Math.max(100, Math.round(plan.price * 0.5)))
+                            : formatNaira(plan.price)}
+                      </strong>
+                      <small>
+                        {plan.isTrial
+                          ? 'Free trial'
+                          : referralDiscountCredits > 0 && plan.status === 'active'
+                            ? `50% off next payment (reg. ${formatNaira(plan.price)})`
+                            : 'per month'}
+                      </small>
                     </div>
                   </div>
 

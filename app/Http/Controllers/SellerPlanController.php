@@ -108,7 +108,8 @@ class SellerPlanController extends Controller
             'availableTrials' => app(FreeTrialService::class)->availableOffersForUser($user),
             'activeTrial' => app(FreeTrialService::class)->activeRedemptionForUser($user),
             'choosePromoPlan' => $request->session()->get('choose_promo_plan'),
-            'userDiscountPercent' => max(0, min(99, (int) ($user->next_subscription_discount_percent ?? 0))),
+            'userDiscountPercent' => $user->nonReferralPromoDiscountPercent(),
+            'referralDiscountCredits' => $user->referralDiscountCreditsCount(),
             'source' => $source,
             'storeSlug' => $storeSlug,
         ]);
@@ -296,6 +297,7 @@ class SellerPlanController extends Controller
             ])->save();
 
             try {
+                $useReferralCredit = ! $openPromo && $user->nonReferralPromoDiscountPercent() === 0 && $user->hasReferralDiscountCredits();
                 $payment = $paystack->initializeSubscription(
                     $user,
                     'direct_plus',
@@ -304,6 +306,7 @@ class SellerPlanController extends Controller
                     null,
                     $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->discount_percentage : null,
                     $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->id : null,
+                    $useReferralCredit,
                 );
             } catch (Throwable $exception) {
                 $user->forceFill([
@@ -365,6 +368,7 @@ class SellerPlanController extends Controller
             ])->save();
 
             try {
+                $useReferralCredit = ! $openPromo && $user->nonReferralPromoDiscountPercent() === 0 && $user->hasReferralDiscountCredits();
                 $payment = $paystack->initializeSubscription(
                     $user,
                     'basic',
@@ -373,6 +377,7 @@ class SellerPlanController extends Controller
                     $storeSlug,
                     $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->discount_percentage : null,
                     $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->id : null,
+                    $useReferralCredit,
                 );
             } catch (Throwable $exception) {
                 $user->forceFill([
@@ -406,6 +411,7 @@ class SellerPlanController extends Controller
         ])->save();
 
         try {
+            $useReferralCredit = ! $openPromo && $user->nonReferralPromoDiscountPercent() === 0 && $user->hasReferralDiscountCredits();
             $payment = $paystack->initializeSubscription(
                 $user,
                 'pro',
@@ -414,6 +420,7 @@ class SellerPlanController extends Controller
                 $storeSlug,
                 $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->discount_percentage : null,
                 $openPromo && ! $openPromo->isFreeTrial() ? (int) $openPromo->id : null,
+                $useReferralCredit,
             );
         } catch (Throwable $exception) {
             $user->forceFill([
@@ -512,24 +519,7 @@ class SellerPlanController extends Controller
                     ->withErrors(['tier' => "The {$planLabel} subscription payment could not be verified. No shop plan access was granted."]);
             }
 
-            $subscription = is_array($transaction['subscription'] ?? null) ? $transaction['subscription'] : [];
-            if ($tier === 'direct_plus') {
-                app(SellerSubscriptionLifecycleService::class)->activateDirectPlusPlan(
-                    $user,
-                    is_string($subscription['subscription_code'] ?? $subscription['code'] ?? null)
-                        ? (string) ($subscription['subscription_code'] ?? $subscription['code'])
-                        : null,
-                    $this->dateValue($subscription['next_payment_date'] ?? null) ?? now()->addMonth(),
-                );
-            } else {
-                $this->activatePlan(
-                    $user,
-                    $tier,
-                    $subscription['subscription_code'] ?? $subscription['code'] ?? null,
-                    $subscription['next_payment_date'] ?? null,
-                );
-            }
-
+            $this->activateVerifiedTransaction($transaction, $user, $tier);
             $this->recordTransactionPromoRedemption($transaction, $user, $tier);
 
             if (! Auth::check() && $matchedPendingUser?->is($user)) {
@@ -584,18 +574,7 @@ class SellerPlanController extends Controller
                     $transaction = $paystack->verify($reference);
                     $tier = $this->resolvePlanFromTransaction($transaction, $reference);
                     if ($this->validSubscriptionTransaction($transaction, $user, $reference, $tier)) {
-                        $subscription = is_array($transaction['subscription'] ?? null) ? $transaction['subscription'] : [];
-                        $subCode = is_string($subscription['subscription_code'] ?? $subscription['code'] ?? null)
-                            ? (string) ($subscription['subscription_code'] ?? $subscription['code'])
-                            : null;
-                        $nextPayment = $this->dateValue($subscription['next_payment_date'] ?? null) ?? now()->addMonth();
-
-                        if ($tier === 'direct_plus') {
-                            app(SellerSubscriptionLifecycleService::class)->activateDirectPlusPlan($user, $subCode, $nextPayment);
-                        } else {
-                            $this->activatePlan($user, $tier, $subCode, $subscription['next_payment_date'] ?? null);
-                        }
-
+                        $this->activateVerifiedTransaction($transaction, $user, $tier);
                         $this->recordTransactionPromoRedemption($transaction, $user, $tier);
                     }
 
@@ -751,7 +730,10 @@ class SellerPlanController extends Controller
             default => (int) config('paystack.pro_plan_price', 5000) * 100,
         };
         $planKey = $tier === 'paid' ? 'pro' : $tier;
-        $userDiscount = max(0, min(99, (int) ($user->next_subscription_discount_percent ?? 0)));
+        $userPromoDiscount = $user->nonReferralPromoDiscountPercent();
+        $referralCreditDiscount = ($user->hasReferralDiscountCredits() && (bool) data_get($transaction, 'metadata.referral_credit_used', false))
+            ? 50
+            : 0;
         $verifiedPromoDiscount = 0;
         $promoTrialId = data_get($transaction, 'metadata.promo_trial_id');
         if (is_numeric($promoTrialId)) {
@@ -766,7 +748,7 @@ class SellerPlanController extends Controller
                 $verifiedPromoDiscount = max(0, min(99, (int) $promoTrial->discount_percentage));
             }
         }
-        $discountPercent = max($userDiscount, $verifiedPromoDiscount);
+        $discountPercent = max($userPromoDiscount, $verifiedPromoDiscount, $referralCreditDiscount);
         $expectedAmount = $discountPercent > 0
             ? max(10000, (int) round($baseAmount * (100 - $discountPercent) / 100))
             : $baseAmount;
@@ -1065,6 +1047,76 @@ class SellerPlanController extends Controller
 
         return redirect()->route('stores.create')
             ->with('status', "Your {$targetPlanLabel} free trial is active until {$redemption->ends_at->format('d/m/Y H:i')}! Set up your campus shop.");
+    }
+
+    private function activateVerifiedTransaction(array $transaction, User $user, string $tier): void
+    {
+        $subscription = is_array($transaction['subscription'] ?? null) ? $transaction['subscription'] : [];
+        $subCode = is_string($subscription['subscription_code'] ?? $subscription['code'] ?? null)
+            ? (string) ($subscription['subscription_code'] ?? $subscription['code'])
+            : null;
+        $nextPayment = $this->dateValue($subscription['next_payment_date'] ?? null) ?? now()->addMonth();
+
+        $auth = is_array($transaction['authorization'] ?? null) ? $transaction['authorization'] : [];
+        $authCode = ((bool) ($auth['reusable'] ?? false) && is_string($auth['authorization_code'] ?? null) && trim($auth['authorization_code']) !== '')
+            ? trim($auth['authorization_code'])
+            : null;
+
+        $consumeReferralCredit = (bool) data_get($transaction, 'metadata.referral_credit_used', false)
+            && $user->hasReferralDiscountCredits();
+        $consumePromoDiscount = (bool) data_get($transaction, 'metadata.promo_code_discount_used', false);
+        $autoRenew = $subCode !== null || $authCode !== null;
+
+        $lifecycle = app(SellerSubscriptionLifecycleService::class);
+        if ($tier === 'direct_plus') {
+            $lifecycle->activateDirectPlusPlan(
+                $user,
+                $subCode ?: ($authCode ? 'REF-AUTO-' . $user->id . '-' . now()->timestamp : null),
+                $nextPayment,
+                consumeReferralCredit: $consumeReferralCredit,
+                consumePromoDiscount: $consumePromoDiscount,
+                authorizationCode: $authCode,
+                autoRenew: $autoRenew,
+            );
+        } else {
+            $lifecycle->activatePlan(
+                $user,
+                $tier,
+                $subCode ?: ($authCode ? 'REF-AUTO-' . $user->id . '-' . now()->timestamp : null),
+                $nextPayment,
+                consumeReferralCredit: $consumeReferralCredit,
+                consumePromoDiscount: $consumePromoDiscount,
+                authorizationCode: $authCode,
+                autoRenew: $autoRenew,
+            );
+        }
+
+        $freshUser = $user->fresh() ?? $user;
+
+        // If the user paid full price with a recurring Paystack subscription AND still has queued referral credits,
+        // or if they paid a discounted cycle with more credits remaining, ensure auto-renewal uses remaining credits.
+        if ($freshUser->hasReferralDiscountCredits()) {
+            app(ReferralService::class)->prepareAutoRenewalForReferralCredit($freshUser);
+        } elseif ($consumeReferralCredit && $authCode !== null && $subCode === null) {
+            // Final referral credit used on manual checkout: re-enable standard Paystack recurring for next month.
+            try {
+                $paystack = app(PaystackService::class);
+                if ($paystack->isConfigured()) {
+                    $planKey = $tier === 'paid' ? 'pro' : $tier;
+                    $created = $paystack->createSubscription($freshUser, $planKey, $authCode, $nextPayment);
+                    $createdCode = is_string($created['subscription_code'] ?? null) ? $created['subscription_code'] : null;
+                    if ($createdCode) {
+                        $freshUser->forceFill(
+                            $tier === 'direct_plus'
+                                ? ['direct_paystack_subscription_code' => $createdCode, 'direct_paystack_auto_renew' => true]
+                                : ['paystack_subscription_code' => $createdCode, 'paystack_auto_renew' => true]
+                        )->save();
+                    }
+                }
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
     }
 
     private function recordTransactionPromoRedemption(array $transaction, User $user, string $tier): void

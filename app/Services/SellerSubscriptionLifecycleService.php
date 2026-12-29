@@ -10,6 +10,8 @@ use App\Support\StoreThemeCatalog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Throwable;
 
 class SellerSubscriptionLifecycleService
 {
@@ -152,12 +154,33 @@ class SellerSubscriptionLifecycleService
         string $tier,
         ?string $subscriptionCode = null,
         ?Carbon $nextPaymentAt = null,
+        bool $consumeReferralCredit = false,
+        bool $consumePromoDiscount = false,
+        ?string $authorizationCode = null,
+        ?bool $autoRenew = null,
     ): void {
         $normalizedTier = $tier === 'paid' || $tier === 'pro' ? 'paid' : 'basic';
 
-        DB::transaction(function () use ($user, $normalizedTier, $subscriptionCode, $nextPaymentAt): void {
+        DB::transaction(function () use (
+            $user,
+            $normalizedTier,
+            $subscriptionCode,
+            $nextPaymentAt,
+            $consumeReferralCredit,
+            $consumePromoDiscount,
+            $authorizationCode,
+            $autoRenew,
+        ): void {
             if ($subscriptionCode !== null && $subscriptionCode !== '') {
                 $user->paystack_subscription_code = $subscriptionCode;
+            }
+            if ($authorizationCode !== null && trim($authorizationCode) !== '') {
+                $user->paystack_authorization_code = trim($authorizationCode);
+            }
+            if ($autoRenew !== null) {
+                $user->paystack_auto_renew = $autoRenew;
+            } elseif ($subscriptionCode !== null && $subscriptionCode !== '' && ! str_starts_with($subscriptionCode, 'TRIAL-')) {
+                $user->paystack_auto_renew = true;
             }
 
             $user->paystack_subscription_status = 'active';
@@ -167,9 +190,7 @@ class SellerSubscriptionLifecycleService
             $user->previous_seller_tier = null;
             $user->seller_plan_selected = true;
             $user->seller_tier = $normalizedTier;
-            if ((int) ($user->next_subscription_discount_percent ?? 0) > 0) {
-                $user->next_subscription_discount_percent = 0;
-            }
+            $this->applyConsumedDiscounts($user, $consumeReferralCredit, $consumePromoDiscount);
             $user->save();
 
             foreach ($user->stores()->where('is_demo', false)->get() as $store) {
@@ -267,10 +288,8 @@ class SellerSubscriptionLifecycleService
             $user->direct_paystack_subscription_next_payment_at = null;
             $user->direct_paystack_pending_plan_reference = null;
             $user->direct_subscription_grace_ends_at = null;
+            $user->direct_paystack_auto_renew = false;
             $user->archived_direct_features = $archived !== [] ? $archived : null;
-            if ((int) ($user->next_subscription_discount_percent ?? 0) > 0) {
-                $user->next_subscription_discount_percent = 0;
-            }
             if ($wasVerified) {
                 $user->direct_verification_status = 'pending';
                 $user->direct_verification_note = 'Verified badge paused while Direct Plus is inactive. Renew Direct Plus to restore it automatically.';
@@ -299,12 +318,32 @@ class SellerSubscriptionLifecycleService
         User $user,
         ?string $subscriptionCode = null,
         ?Carbon $nextPaymentAt = null,
+        bool $consumeReferralCredit = false,
+        bool $consumePromoDiscount = false,
+        ?string $authorizationCode = null,
+        ?bool $autoRenew = null,
     ): void {
-        DB::transaction(function () use ($user, $subscriptionCode, $nextPaymentAt): void {
+        DB::transaction(function () use (
+            $user,
+            $subscriptionCode,
+            $nextPaymentAt,
+            $consumeReferralCredit,
+            $consumePromoDiscount,
+            $authorizationCode,
+            $autoRenew,
+        ): void {
             $this->syncSharedDetailsFromStoresToUser($user);
 
             if ($subscriptionCode !== null && $subscriptionCode !== '') {
                 $user->direct_paystack_subscription_code = $subscriptionCode;
+            }
+            if ($authorizationCode !== null && trim($authorizationCode) !== '') {
+                $user->paystack_authorization_code = trim($authorizationCode);
+            }
+            if ($autoRenew !== null) {
+                $user->direct_paystack_auto_renew = $autoRenew;
+            } elseif ($subscriptionCode !== null && $subscriptionCode !== '' && ! str_starts_with($subscriptionCode, 'TRIAL-')) {
+                $user->direct_paystack_auto_renew = true;
             }
 
             $user->direct_tier = 'plus';
@@ -312,9 +351,7 @@ class SellerSubscriptionLifecycleService
             $user->direct_paystack_subscription_next_payment_at = $nextPaymentAt ?? now()->addMonth();
             $user->direct_paystack_pending_plan_reference = null;
             $user->direct_subscription_grace_ends_at = null;
-            if ((int) ($user->next_subscription_discount_percent ?? 0) > 0) {
-                $user->next_subscription_discount_percent = 0;
-            }
+            $this->applyConsumedDiscounts($user, $consumeReferralCredit, $consumePromoDiscount);
 
             $archived = $user->archived_direct_features;
             if (is_array($archived)) {
@@ -367,9 +404,39 @@ class SellerSubscriptionLifecycleService
         $shopsLocked = 0;
         $directGraceStarted = 0;
         $directReverted = 0;
+        $autoRenewed = 0;
         $verificationsExpired = 0;
         $directVerificationsExpired = 0;
         $verificationRemindersSent = 0;
+
+        // 0) Safety net: pause full-price Paystack subscriptions due within 36h if user has queued referral credits.
+        $referrals = app(ReferralService::class);
+        $upcomingCutoff = now()->addHours(36);
+        User::query()
+            ->where('referral_discount_credits', '>', 0)
+            ->where(function ($query) use ($upcomingCutoff): void {
+                $query->where(function ($q) use ($upcomingCutoff): void {
+                    $q->whereIn('seller_tier', ['basic', 'paid'])
+                        ->where('paystack_subscription_status', 'active')
+                        ->whereNotNull('paystack_subscription_next_payment_at')
+                        ->where('paystack_subscription_next_payment_at', '<=', $upcomingCutoff);
+                })->orWhere(function ($q) use ($upcomingCutoff): void {
+                    $q->where('direct_tier', 'plus')
+                        ->where('direct_paystack_subscription_status', 'active')
+                        ->whereNotNull('direct_paystack_subscription_next_payment_at')
+                        ->where('direct_paystack_subscription_next_payment_at', '<=', $upcomingCutoff);
+                });
+            })
+            ->orderBy('id')
+            ->chunkById(100, function ($users) use ($referrals): void {
+                foreach ($users as $user) {
+                    $referrals->prepareAutoRenewalForReferralCredit($user);
+                }
+            });
+
+        // 0b) Attempt automated renewal via saved reusable card authorization for due auto-renewing plans
+        // (charging 50% off automatically while referral_discount_credits > 0).
+        $autoRenewed += $this->processDueAutoRenewals();
 
         User::query()
             ->whereIn('seller_tier', ['basic', 'paid'])
@@ -547,6 +614,7 @@ class SellerSubscriptionLifecycleService
         $trialSummary = app(FreeTrialService::class)->processLifecycle();
 
         return [
+            'auto_renewed' => $autoRenewed,
             'grace_started' => $graceStarted,
             'shops_locked' => $shopsLocked,
             'direct_grace_started' => $directGraceStarted,
@@ -557,6 +625,211 @@ class SellerSubscriptionLifecycleService
             'expired_promos_cleared' => $expiredPromosCleared,
             ...$trialSummary,
         ];
+    }
+
+    /**
+     * Charge due auto-renewing Shop and Direct Plus subscriptions using a saved reusable Paystack authorization.
+     * Applies 1 queued referral reward credit (50% off) automatically per due renewal cycle.
+     */
+    public function processDueAutoRenewals(): int
+    {
+        $paystack = app(PaystackService::class);
+        if (! $paystack->isConfigured()) {
+            return 0;
+        }
+
+        $renewed = 0;
+
+        // Shop subscriptions due for automated renewal
+        User::query()
+            ->whereIn('seller_tier', ['basic', 'paid'])
+            ->where('paystack_subscription_status', 'active')
+            ->where('paystack_auto_renew', true)
+            ->whereNotNull('paystack_authorization_code')
+            ->whereNotNull('paystack_subscription_next_payment_at')
+            ->where('paystack_subscription_next_payment_at', '<=', now())
+            ->orderBy('id')
+            ->chunkById(50, function ($users) use ($paystack, &$renewed): void {
+                foreach ($users as $user) {
+                    $code = (string) ($user->paystack_subscription_code ?? '');
+                    if (str_starts_with($code, 'TRIAL-')) {
+                        continue;
+                    }
+                    if ($this->attemptAutoRenew($user, $paystack, 'shop')) {
+                        $renewed++;
+                    }
+                }
+            });
+
+        // Direct Plus subscriptions due for automated renewal
+        User::query()
+            ->where('direct_tier', 'plus')
+            ->where('direct_paystack_subscription_status', 'active')
+            ->where('direct_paystack_auto_renew', true)
+            ->whereNotNull('paystack_authorization_code')
+            ->whereNotNull('direct_paystack_subscription_next_payment_at')
+            ->where('direct_paystack_subscription_next_payment_at', '<=', now())
+            ->orderBy('id')
+            ->chunkById(50, function ($users) use ($paystack, &$renewed): void {
+                foreach ($users as $user) {
+                    $code = (string) ($user->direct_paystack_subscription_code ?? '');
+                    if (str_starts_with($code, 'TRIAL-')) {
+                        continue;
+                    }
+                    if ($this->attemptAutoRenew($user, $paystack, 'direct')) {
+                        $renewed++;
+                    }
+                }
+            });
+
+        return $renewed;
+    }
+
+    private function attemptAutoRenew(User $user, PaystackService $paystack, string $scope): bool
+    {
+        $planKey = $scope === 'direct'
+            ? 'direct_plus'
+            : ($user->seller_tier === 'paid' ? 'pro' : 'basic');
+        $planLabel = match ($planKey) {
+            'pro' => 'Shop Pro',
+            'basic' => 'Shop Basic',
+            default => 'Direct Plus',
+        };
+        $useReferral = $user->hasReferralDiscountCredits();
+        $promoDiscount = $useReferral ? 0 : $user->nonReferralPromoDiscountPercent();
+        $discountPercent = $useReferral ? 50 : $promoDiscount;
+
+        $prefix = match ($planKey) {
+            'pro' => 'CS-PRO-AUTO-',
+            'basic' => 'CS-BASIC-AUTO-',
+            default => 'CS-DPLUS-AUTO-',
+        };
+        $reference = $prefix . strtoupper(Str::random(18));
+
+        try {
+            $charge = $paystack->chargeAuthorization(
+                $user,
+                $planKey,
+                $reference,
+                $discountPercent,
+                [
+                    'referral_credit_used' => $useReferral ? true : null,
+                    'promo_code_discount_used' => (! $useReferral && $promoDiscount > 0) ? true : null,
+                ],
+            );
+
+            if (($charge['status'] ?? null) !== 'success') {
+                return false;
+            }
+
+            $nextDate = now()->addMonth();
+            $auth = is_array($charge['authorization'] ?? null) ? $charge['authorization'] : [];
+            $authCode = ((bool) ($auth['reusable'] ?? false) && is_string($auth['authorization_code'] ?? null))
+                ? trim($auth['authorization_code'])
+                : null;
+
+            if ($scope === 'direct') {
+                $this->activateDirectPlusPlan(
+                    $user,
+                    'REF-AUTO-' . $user->id . '-' . now()->timestamp,
+                    $nextDate,
+                    consumeReferralCredit: $useReferral,
+                    consumePromoDiscount: ! $useReferral && $promoDiscount > 0,
+                    authorizationCode: $authCode,
+                    autoRenew: true,
+                );
+            } else {
+                $this->activatePlan(
+                    $user,
+                    $planKey === 'pro' ? 'paid' : 'basic',
+                    'REF-AUTO-' . $user->id . '-' . now()->timestamp,
+                    $nextDate,
+                    consumeReferralCredit: $useReferral,
+                    consumePromoDiscount: ! $useReferral && $promoDiscount > 0,
+                    authorizationCode: $authCode,
+                    autoRenew: true,
+                );
+            }
+
+            $fresh = $user->fresh() ?? $user;
+            $remainingCredits = $fresh->referralDiscountCreditsCount();
+            $chargedNaira = number_format(((int) ($charge['amount'] ?? 0)) / 100, 0);
+
+            if ($useReferral) {
+                $remainingNote = $remainingCredits > 0
+                    ? sprintf(
+                        ' You still have %d referral %s queued for your next %d due full %s (50%% off each).',
+                        $remainingCredits,
+                        $remainingCredits === 1 ? 'reward' : 'rewards',
+                        $remainingCredits,
+                        $remainingCredits === 1 ? 'payment' : 'payments',
+                    )
+                    : ' All queued referral reward credits have been applied.';
+
+                UserNotification::create([
+                    'user_id' => $fresh->id,
+                    'type' => 'subscription_auto_renewed_discount',
+                    'title' => sprintf('%s auto-renewed at 50%% off (₦%s)', $planLabel, $chargedNaira),
+                    'body' => sprintf(
+                        'Your %s subscription automatically renewed at 50%% off (₦%s) using 1 referral reward credit. Next billing date: %s.%s',
+                        $planLabel,
+                        $chargedNaira,
+                        $nextDate->format('d/m/Y'),
+                        $remainingNote,
+                    ),
+                    'action_url' => '/subscriptions',
+                ]);
+            }
+
+            // Once all referral credits are used, seamlessly hand future full-price billing back to Paystack recurring.
+            if ($remainingCredits === 0 && filled($fresh->paystack_authorization_code)) {
+                try {
+                    $sub = $paystack->createSubscription(
+                        $fresh,
+                        $planKey,
+                        (string) $fresh->paystack_authorization_code,
+                        $nextDate,
+                    );
+                    $subCode = is_string($sub['subscription_code'] ?? null) ? $sub['subscription_code'] : null;
+                    if ($subCode) {
+                        $fresh->forceFill(
+                            $scope === 'direct'
+                                ? ['direct_paystack_subscription_code' => $subCode, 'direct_paystack_auto_renew' => true]
+                                : ['paystack_subscription_code' => $subCode, 'paystack_auto_renew' => true]
+                        )->save();
+                    }
+                } catch (Throwable $exception) {
+                    // Keep auto_renew = true so future cycles still bill cleanly via charge_authorization.
+                    report($exception);
+                }
+            }
+
+            return true;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
+    }
+
+    private function applyConsumedDiscounts(User $user, bool $consumeReferralCredit, bool $consumePromoDiscount): void
+    {
+        $existingNonReferralPromo = $user->nonReferralPromoDiscountPercent();
+
+        if ($consumeReferralCredit) {
+            $remaining = max(0, $user->referralDiscountCreditsCount() - 1);
+            $user->referral_discount_credits = $remaining;
+
+            if ($remaining > 0) {
+                $user->next_subscription_discount_percent = max($existingNonReferralPromo, 50);
+            } else {
+                $user->next_subscription_discount_percent = $existingNonReferralPromo;
+            }
+        }
+
+        if ($consumePromoDiscount) {
+            $user->next_subscription_discount_percent = $user->hasReferralDiscountCredits() ? 50 : 0;
+        }
     }
 
     /**

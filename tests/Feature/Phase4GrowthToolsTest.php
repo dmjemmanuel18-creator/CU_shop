@@ -2,15 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Models\FreeTrial;
 use App\Models\Product;
 use App\Models\Referral;
 use App\Models\Store;
 use App\Models\User;
+use App\Models\UserNotification;
+use App\Services\FreeTrialService;
 use App\Services\PaystackService;
 use App\Services\ReferralService;
 use App\Services\SellerSubscriptionLifecycleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -257,5 +261,136 @@ class Phase4GrowthToolsTest extends TestCase
             'password' => 'password123',
         ]);
         $this->assertNull($referrals->attributeSignup($fourthFriend, $freeCode));
+    }
+
+    public function test_referral_credits_queue_across_trials_and_auto_renewals_with_three_use_cap_and_updated_notices(): void
+    {
+        config([
+            'paystack.secret_key' => 'sk_test_referral_auto',
+            'paystack.base_url' => 'https://api.paystack.co',
+            'paystack.pro_plan_code' => 'PLN_pro_test',
+            'paystack.pro_plan_price' => 5000,
+        ]);
+
+        // Referrer starts on a 100% Free Trial (Shop Pro).
+        $referrer = $this->verifiedUser([
+            'name' => 'Trial Referrer',
+            'email' => 'trial-referrer@cushop.edu',
+            'role' => 'vendor',
+            'password' => 'password123',
+        ]);
+        $refCode = $referrer->ensureReferralCode();
+
+        $trial = FreeTrial::create([
+            'name' => 'Launch Free Trial',
+            'target_type' => 'campaign',
+            'plan_key' => 'pro',
+            'discount_percentage' => 100,
+            'duration_value' => 14,
+            'duration_unit' => 'days',
+            'status' => 'active',
+            'eligibility' => 'all',
+            'notify_user' => false,
+        ]);
+        app(FreeTrialService::class)->activateForUser($trial, $referrer);
+
+        $referrer->refresh();
+        $this->assertTrue($referrer->hasActiveProPlan());
+        $this->assertTrue($referrer->hasActivePromoOrTrial());
+
+        $referrals = app(ReferralService::class);
+
+        // Two friends use referrer's code in quick succession while referrer is on a free trial.
+        $friend1 = User::create(['name' => 'Buddy One', 'email' => 'buddy1@cushop.edu', 'role' => 'customer', 'password' => 'password123']);
+        $friend2 = User::create(['name' => 'Buddy Two', 'email' => 'buddy2@cushop.edu', 'role' => 'customer', 'password' => 'password123']);
+
+        $referrals->attributeSignup($friend1, $refCode);
+        $referrals->qualifyAndRewardForUser($friend1, 'Verified');
+        $referrer->refresh();
+
+        $this->assertSame(1, $referrer->referral_discount_credits);
+        $this->assertSame(0, $friend1->fresh()->referral_discount_credits); // Referrer gets reward, not friend
+        $notif1 = UserNotification::where('user_id', $referrer->id)->where('type', 'referral.rewarded')->latest('id')->first();
+        $this->assertNotNull($notif1);
+        $this->assertStringContainsString('50% off', $notif1->title);
+        $this->assertStringContainsString('after your current trial/promo', $notif1->body);
+
+        $referrals->attributeSignup($friend2, $refCode);
+        $referrals->qualifyAndRewardForUser($friend2, 'Verified');
+        $referrer->refresh();
+
+        $this->assertSame(2, $referrer->referral_discount_credits);
+        $notif2 = UserNotification::where('user_id', $referrer->id)->where('type', 'referral.rewarded')->latest('id')->first();
+        $this->assertStringContainsString('2 due payments at 50% off', $notif2->title);
+        $this->assertStringContainsString('next 2 due full subscription payments', $notif2->body);
+
+        // Extending or activating another free trial does NOT wipe queued referral credits!
+        app(FreeTrialService::class)->activateForUser($trial, $referrer);
+        $this->assertSame(2, $referrer->fresh()->referral_discount_credits);
+
+        // Referrer transitions to auto-renewing Pro plan with a saved reusable card authorization and due date now.
+        $referrer->forceFill([
+            'paystack_subscription_code' => 'REF-AUTO-' . $referrer->id,
+            'paystack_subscription_status' => 'active',
+            'paystack_subscription_next_payment_at' => now()->subMinute(),
+            'paystack_authorization_code' => 'AUTH_reusable_test',
+            'paystack_auto_renew' => true,
+        ])->save();
+
+        Http::fake([
+            'https://api.paystack.co/transaction/charge_authorization' => Http::response([
+                'status' => true,
+                'data' => [
+                    'status' => 'success',
+                    'amount' => 250000, // 50% of ₦5,000 in kobo
+                    'authorization' => [
+                        'authorization_code' => 'AUTH_reusable_test',
+                        'reusable' => true,
+                    ],
+                ],
+            ], 200),
+            'https://api.paystack.co/subscription' => Http::response([
+                'status' => true,
+                'data' => [
+                    'subscription_code' => 'SUB_restored_123',
+                ],
+            ], 200),
+        ]);
+
+        $lifecycle = app(SellerSubscriptionLifecycleService::class);
+
+        // 1st due auto-renewal: charges 50% off (250000 kobo), decrements credits 2 -> 1, notifies remaining credit.
+        $summary1 = $lifecycle->processExpirations();
+        $this->assertSame(1, $summary1['auto_renewed']);
+        $referrer->refresh();
+        $this->assertSame(1, $referrer->referral_discount_credits);
+        $this->assertSame(50, $referrer->next_subscription_discount_percent);
+        $this->assertTrue($referrer->paystack_subscription_next_payment_at->isFuture());
+
+        $autoNotif1 = UserNotification::where('user_id', $referrer->id)->where('type', 'subscription_auto_renewed_discount')->latest('id')->first();
+        $this->assertNotNull($autoNotif1);
+        $this->assertStringContainsString('50% off', $autoNotif1->title);
+        $this->assertStringContainsString('1 referral reward queued', $autoNotif1->body);
+
+        // 2nd due auto-renewal: charges 50% off again, decrements credits 1 -> 0, restores Paystack recurring SUB_restored_123.
+        $referrer->forceFill(['paystack_subscription_next_payment_at' => now()->subMinute()])->save();
+        $summary2 = $lifecycle->processExpirations();
+        $this->assertSame(1, $summary2['auto_renewed']);
+        $referrer->refresh();
+        $this->assertSame(0, $referrer->referral_discount_credits);
+        $this->assertSame(0, $referrer->next_subscription_discount_percent);
+        $this->assertSame('SUB_restored_123', $referrer->paystack_subscription_code);
+
+        // 3rd friend succeeds (reaches 3/3 cap); 4th friend is rejected by validateCode and attributeSignup!
+        $friend3 = User::create(['name' => 'Buddy Three', 'email' => 'buddy3@cushop.edu', 'role' => 'customer', 'password' => 'password123']);
+        $referrals->attributeSignup($friend3, $refCode);
+        $referrals->qualifyAndRewardForUser($friend3, 'Verified');
+        $referrer->refresh();
+        $this->assertSame(1, $referrer->referral_discount_credits);
+        $this->assertSame(3, $referrer->referralsMade()->where('status', 'rewarded')->count());
+
+        $this->assertNotNull($referrals->validateCode($refCode));
+        $friend4 = User::create(['name' => 'Buddy Four', 'email' => 'buddy4@cushop.edu', 'role' => 'customer', 'password' => 'password123']);
+        $this->assertNull($referrals->attributeSignup($friend4, $refCode));
     }
 }

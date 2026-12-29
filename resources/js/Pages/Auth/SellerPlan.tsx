@@ -71,6 +71,7 @@ type Props = {
     planOptions: { key: 'basic' | 'pro' | 'direct_plus'; label: string }[];
   } | null;
   userDiscountPercent?: number;
+  referralDiscountCredits?: number;
   source: 'signup' | 'seller-admin' | 'sell';
   storeSlug: string | null;
 };
@@ -111,6 +112,7 @@ export default function SellerPlan({
   activeTrial = null,
   choosePromoPlan = null,
   userDiscountPercent = 0,
+  referralDiscountCredits = 0,
   source,
   storeSlug,
 }: Props) {
@@ -218,29 +220,45 @@ export default function SellerPlan({
     candidates.sort((a, b) => b.discountPercent - a.discountPercent);
     const bestOffer = candidates[0] ?? null;
 
-    if (userDiscountPercent > 0 && (!bestOffer || (!bestOffer.isFreeTrial && userDiscountPercent >= bestOffer.discountPercent))) {
+    if (bestOffer) {
+      return {
+        isFreeTrial: bestOffer.isFreeTrial,
+        discountPercent: bestOffer.discountPercent,
+        offerName: bestOffer.name,
+        durationLabel: bestOffer.durationLabel,
+        code: bestOffer.code,
+        endsAt: bestOffer.endsAt,
+        appliedToAccount: false,
+      };
+    }
+
+    if (userDiscountPercent > 0) {
       return {
         isFreeTrial: false,
         discountPercent: userDiscountPercent,
-        offerName: bestOffer ? bestOffer.name : 'Account discount applied',
+        offerName: 'Promo discount applied',
         durationLabel: null,
         code: null,
-        endsAt: bestOffer?.endsAt ?? null,
+        endsAt: null,
         appliedToAccount: true,
       };
     }
 
-    if (!bestOffer) return null;
+    if (referralDiscountCredits > 0) {
+      return {
+        isFreeTrial: false,
+        discountPercent: 50,
+        offerName: referralDiscountCredits === 1
+          ? 'Referral reward (1 due payment)'
+          : `Referral reward (${referralDiscountCredits} due payments queued)`,
+        durationLabel: null,
+        code: null,
+        endsAt: null,
+        appliedToAccount: true,
+      };
+    }
 
-    return {
-      isFreeTrial: bestOffer.isFreeTrial,
-      discountPercent: bestOffer.discountPercent,
-      offerName: bestOffer.name,
-      durationLabel: bestOffer.durationLabel,
-      code: bestOffer.code,
-      endsAt: bestOffer.endsAt,
-      appliedToAccount: false,
-    };
+    return null;
   };
 
   const renderPlanPricing = (basePrice: number, promo: CardPromoDisplay | null) => {
@@ -360,6 +378,22 @@ export default function SellerPlan({
                   <Link className="button button-outline button-small seller-sub-manage-btn" href="/subscriptions">
                     Manage / cancel <Icon name="arrow-right" size={14} />
                   </Link>
+                </div>
+              )}
+
+              {referralDiscountCredits > 0 && (
+                <div className="seller-plan-alert-banner" role="status" style={{ marginBottom: 14, background: '#ecfdf5', borderColor: '#a7f3d0', color: '#065f46' }}>
+                  <Icon name="sparkles" size={17} />
+                  <div>
+                    <strong>
+                      {referralDiscountCredits === 1
+                        ? 'Referral reward active: 50% off your next due full payment (1 reward queued)'
+                        : `Referral rewards active: 50% off your next ${referralDiscountCredits} due full payments (${referralDiscountCredits} rewards queued)`}
+                    </strong>
+                    <p style={{ margin: '4px 0 0', fontSize: 12.5 }}>
+                      Applies automatically to your next due full payment (including auto-renewals). If you start a free trial or promo now, your referral {referralDiscountCredits === 1 ? 'reward stays' : 'rewards stay'} saved until your next due full payment.
+                    </p>
+                  </div>
                 </div>
               )}
 
