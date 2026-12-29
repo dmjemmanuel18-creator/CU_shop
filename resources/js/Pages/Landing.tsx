@@ -106,15 +106,23 @@ export default function Landing({ featuredStores, featuredProducts, trendingProd
                 {featuredStores.slice(0, 5).map((store, index) => (
                   <article className={`shop-card-stack shop-card-stack--${index + 1}`} key={store.id}>
                     <div className="shop-card-details">
-                      <span className="shop-card-category">{store.category}{store.verified ? ' · Verified' : ''}</span>
-                      {store.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}
+                      <div className="shop-card-meta-row">
+                        <span className="shop-card-category">{store.category}{store.verified ? ' · Verified' : ''}</span>
+                        {store.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}
+                      </div>
                       <h3>{store.name}</h3>
                       <p>{store.bio ?? 'Student-run finds, made for campus life.'}</p>
                       <span className="shop-card-item-count">{store.productsCount} {store.productsCount === 1 ? 'find' : 'finds'} on the shelf</span>
                       <Link className="shop-card-link" href={storeHref(store.slug)}><Icon name="shopping-bag" size={13} />Explore shop</Link>
                     </div>
                     <Link className="shop-card-front" href={storeHref(store.slug)} aria-label={`Open ${store.name}`}>
-                      <ShopArtwork name={store.name} imageUrl={store.landingCardImageUrl ?? store.coverImageUrl} logoUrl={store.logoUrl} />
+                      <ShopArtwork
+                        name={store.name}
+                        imageUrl={store.coverImageUrl}
+                        logoUrl={store.logoUrl}
+                        bannerStyle={store.bannerStyle}
+                        accentColor={store.accentColor}
+                      />
                     </Link>
                   </article>
                 ))}

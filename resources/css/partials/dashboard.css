@@ -116,14 +116,16 @@
 
 .shop-card-details {
     position: absolute;
-    inset: 200px 6px 0;
+    inset: 200px 4px -44px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 7px;
-    padding: 85px 15px 14px;
+    gap: 5px;
+    box-sizing: border-box;
+    padding: 68px 14px 14px;
+    overflow: hidden;
     border: 1px solid #e8e9de;
-    border-radius: 11px;
+    border-radius: 12px;
     background: #fffefa;
     box-shadow: 0 9px 22px rgba(29, 57, 44, .09);
     opacity: 0;
@@ -138,21 +140,53 @@
     transform: translateY(0)
 }
 
-.shop-card-category {
-    color: #71835c;
+.shop-card-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 6px;
+    width: 100%;
+    min-width: 0
+}
+
+.shop-card-details .pro-vendor-badge {
+    margin-left: 0;
+    font-size: 11px;
+    padding: 2px 7px;
+    white-space: nowrap
+}
+
+.shop-card-details .open-now-pill {
     font-size: 11.5px;
+    padding: 2px 7px;
+    gap: 5px;
+    white-space: nowrap
+}
+
+.shop-card-category {
+    color: #5d704a;
+    font-size: 12px;
     font-weight: 800;
-    letter-spacing: .11em;
-    text-transform: uppercase
+    letter-spacing: .04em;
+    line-height: 1.25;
+    text-transform: uppercase;
+    overflow-wrap: anywhere
 }
 
 .shop-card-details h3 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    width: 100%;
     margin: 0;
     color: var(--ink);
     font-family: var(--display);
-    font-size: 19px;
-    letter-spacing: -.55px;
-    line-height: 1.15
+    font-size: 16.5px;
+    letter-spacing: -.4px;
+    line-height: 1.2;
+    overflow-wrap: break-word
 }
 
 .shop-card-details p {
@@ -161,27 +195,30 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+    width: 100%;
     margin: 0;
-    color: #747d73;
+    color: #647067;
     font-size: 12px;
-    line-height: 1.55
+    line-height: 1.4
 }
 
 .shop-card-item-count {
-    color: #667463;
-    font-size: 11.5px;
-    font-weight: 700
+    color: #566454;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.25
 }
 
 .shop-card-link {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     margin-top: auto;
-    padding-top: 5px;
-    color: #315d3c;
-    font-size: 11.5px;
-    font-weight: 800
+    padding-top: 4px;
+    color: #1f5434;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap
 }
 
 .shop-card-link .site-icon {

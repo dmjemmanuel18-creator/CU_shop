@@ -211,8 +211,9 @@
 }
 
 .market-shop-card .shop-card-details {
-    inset: 138px 6px -112px;
-    padding: 94px 15px 14px
+    inset: 136px 6px -142px;
+    padding: 90px 16px 14px;
+    gap: 6px
 }
 
 .market-products-heading {

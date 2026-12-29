@@ -1640,6 +1640,10 @@ body {
         align-items: center;
         text-align: center;
     }
+
+    .shop-card-meta-row {
+        justify-content: center;
+    }
 }
 
 /* --------------------------------------------------------------------------

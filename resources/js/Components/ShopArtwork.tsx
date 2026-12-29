@@ -1,15 +1,26 @@
+import type { CSSProperties } from 'react';
+
 interface ShopArtworkProps {
   name: string;
   imageUrl?: string | null;
   logoUrl?: string | null;
+  bannerStyle?: string | null;
+  accentColor?: string | null;
 }
 
-export default function ShopArtwork({ name, imageUrl, logoUrl }: ShopArtworkProps) {
+export default function ShopArtwork({ name, imageUrl, logoUrl, bannerStyle = 'emerald', accentColor }: ShopArtworkProps) {
   const coverImage = '/images/shop-placeholder.svg';
   const brandLogo = '/images/campus-store-logo.png';
+  const normalizedBanner = bannerStyle === 'night' || bannerStyle === 'paper' ? bannerStyle : 'emerald';
+  const style = accentColor ? ({ '--shopfront-accent': accentColor } as CSSProperties) : undefined;
 
   return (
-    <div className={`shop-art${imageUrl ? '' : ' shop-art--empty'}`} role="img" aria-label={`${name} shop image`}>
+    <div
+      className={`shop-art shopfront-cover--${normalizedBanner}${imageUrl ? '' : ' shop-art--empty'}`}
+      style={style}
+      role="img"
+      aria-label={`${name} shop image`}
+    >
       <img
         className="shop-art-cover"
         src={imageUrl || coverImage}

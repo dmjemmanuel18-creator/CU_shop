@@ -102,6 +102,8 @@ export interface StorePreview {
   productsCount: number;
   coverImageUrl?: string | null;
   landingCardImageUrl?: string | null;
+  bannerStyle?: string | null;
+  accentColor?: string | null;
   logoUrl?: string | null;
   isOpenNow?: boolean;
   hoursStatusLabel?: string | null;

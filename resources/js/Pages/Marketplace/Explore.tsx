@@ -92,21 +92,29 @@ export default function Explore({ stores, products, trendingProducts = [], categ
           <div className="market-store-list">
             {stores.map((store) => <article className="shop-card-stack market-shop-card" key={store.id}>
               <div className="shop-card-details">
-                <span className="shop-card-category">{store.category}{store.verified ? ' · Verified' : ''}</span>
-                {store.hoursStatusLabel && (
-                  <span className={`open-now-pill${store.isOpenNow ? ' is-open' : ' is-closed'}`}>
-                    <i aria-hidden="true" />
-                    {store.hoursStatusLabel}
-                  </span>
-                )}
-                {store.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}
+                <div className="shop-card-meta-row">
+                  <span className="shop-card-category">{store.category}{store.verified ? ' · Verified' : ''}</span>
+                  {store.hoursStatusLabel && (
+                    <span className={`open-now-pill${store.isOpenNow ? ' is-open' : ' is-closed'}`}>
+                      <i aria-hidden="true" />
+                      {store.hoursStatusLabel}
+                    </span>
+                  )}
+                  {store.billingTier === 'paid' && <span className="pro-vendor-badge">Top Vendor</span>}
+                </div>
                 <h3>{store.name}</h3>
                 <p>{store.bio ?? 'Student-run finds, made for campus life.'}</p>
                 <span className="shop-card-item-count">{store.productsCount} {store.productsCount === 1 ? 'item' : 'items'} in the shop</span>
                 <Link className="shop-card-link" href={`/${encodeURIComponent(store.slug)}`}><Icon name="shopping-bag" size={13} />Visit shop</Link>
               </div>
               <Link className="shop-card-front" href={`/${encodeURIComponent(store.slug)}`} aria-label={`Open ${store.name}`}>
-                <ShopArtwork name={store.name} imageUrl={store.coverImageUrl} logoUrl={store.logoUrl} />
+                <ShopArtwork
+                  name={store.name}
+                  imageUrl={store.coverImageUrl}
+                  logoUrl={store.logoUrl}
+                  bannerStyle={store.bannerStyle}
+                  accentColor={store.accentColor}
+                />
               </Link>
             </article>)}
           </div>
