@@ -157,6 +157,24 @@ class StoreOnboardingController extends Controller
             ? $request->user()->stores()->where('status', 'draft')->latest()->first()
             : null;
 
+        $rawHours = $request->input('operating_hours');
+        if (is_array($rawHours)) {
+            $normalizedHours = [];
+            foreach ($rawHours as $day => $entry) {
+                if (! is_array($entry)) {
+                    $normalizedHours[$day] = $entry;
+                    continue;
+                }
+                foreach (['start', 'end'] as $timeKey) {
+                    if (isset($entry[$timeKey]) && is_string($entry[$timeKey]) && preg_match('/^\d{2}:\d{2}:\d{2}$/', $entry[$timeKey]) === 1) {
+                        $entry[$timeKey] = substr($entry[$timeKey], 0, 5);
+                    }
+                }
+                $normalizedHours[$day] = $entry;
+            }
+            $request->merge(['operating_hours' => $normalizedHours]);
+        }
+
         $request->merge([
             'slug' => Str::slug((string) $request->input('slug')),
         ]);
@@ -410,7 +428,7 @@ class StoreOnboardingController extends Controller
                 ? "Your shop is live! {$importedCount} existing " . ($importedCount === 1 ? 'listing was' : 'listings were') . ' automatically added to your storefront.'
                 : 'Your shop is live. Add your first product to complete the storefront.';
 
-            return redirect()->route('dashboard.index', ['store' => $store->slug])
+            return redirect()->route('seller-admin.home', ['store' => $store->slug])
                 ->with('status', $message);
         }
 

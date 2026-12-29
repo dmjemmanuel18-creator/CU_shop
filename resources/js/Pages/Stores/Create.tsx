@@ -1,10 +1,14 @@
 import { useForm } from '@inertiajs/react';
 import type { CSSProperties, KeyboardEvent } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout from '../../Components/SiteLayout';
 import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../../lib/phoneInput';
 import { formatNaira } from '../../lib/format';
+import { prepareProductImage } from '../../lib/imageUpload';
+
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+const MAX_BANNER_BYTES = 5 * 1024 * 1024;
 
 interface DailyHours {
   open: boolean;
@@ -129,6 +133,9 @@ export default function Create({
   const [policyCustom, setPolicyCustom] = useState(Boolean(draftStore?.returnPolicy && !returnPolicies.includes(draftStore.returnPolicy)));
   const [agreementError, setAgreementError] = useState('');
   const [stepError, setStepError] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [uploadErrors, setUploadErrors] = useState<{ logo?: string; cover_image?: string; landing_card_image?: string }>({});
+  const stagePanelRef = useRef<HTMLDivElement | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(draftStore?.logoUrl ?? null);
   const [coverPreview, setCoverPreview] = useState<string | null>(proPlan ? draftStore?.coverImageUrl ?? null : null);
   const [landingCardPreview, setLandingCardPreview] = useState<string | null>(proPlan ? draftStore?.landingCardImageUrl ?? null : null);
@@ -237,36 +244,96 @@ export default function Create({
 
   const previewStyle = { '--shop-accent': form.data.accent_color } as CSSProperties;
 
+  function scrollToStageTop() {
+    window.requestAnimationFrame(() => {
+      stagePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   function goTo(nextStage: number, nextDirection: 'forward' | 'backward') {
     setDirection(nextDirection);
     setStepError('');
+    setSubmitError('');
     setStage(nextStage);
+    scrollToStageTop();
+  }
+
+  async function handleImagePick(
+    field: 'logo' | 'cover_image' | 'landing_card_image',
+    input: HTMLInputElement,
+    maxBytes: number,
+  ) {
+    const file = input.files?.[0] ?? null;
+    if (!file) {
+      form.setData(field, null);
+      setUploadErrors((prev) => ({ ...prev, [field]: undefined }));
+      return;
+    }
+
+    const result = await prepareProductImage(file, maxBytes);
+    if (result.error || !result.file) {
+      input.value = '';
+      form.setData(field, null);
+      setUploadErrors((prev) => ({ ...prev, [field]: result.error ?? 'Could not read this image.' }));
+      return;
+    }
+
+    setUploadErrors((prev) => ({ ...prev, [field]: undefined }));
+    form.setData(field, result.file);
   }
 
   function continueWizard() {
     if (stage === 0) {
       if (!form.data.name.trim() || !form.data.category) {
         setStepError('Add a shop name and primary category to continue.');
+        scrollToStageTop();
         return;
       }
       if (!form.data.slug.trim() || slugCheck === 'taken' || slugCheck === 'invalid' || slugCheck === 'checking') {
         setStepError(slugCheck === 'checking' ? 'Wait for the shop URL check to finish.' : 'Choose a valid shop URL to continue.');
+        scrollToStageTop();
         return;
       }
+    }
+    if (stage === 1 && (uploadErrors.logo || uploadErrors.cover_image || uploadErrors.landing_card_image)) {
+      setStepError(uploadErrors.logo || uploadErrors.cover_image || uploadErrors.landing_card_image || 'Fix the image upload error to continue.');
+      scrollToStageTop();
+      return;
     }
     if (stage === 2) {
       const hasContactMethod = [form.data.whatsapp_number, form.data.telegram_handle, form.data.snapchat_handle, form.data.instagram_handle, form.data.tiktok_handle]
         .some((value) => value.trim().length > 0);
       if (!hasContactMethod) {
         setStepError('Add at least one contact method: WhatsApp, Telegram, Snapchat, Instagram, or TikTok.');
+        scrollToStageTop();
         return;
       }
       if (form.data.offers_pickup && !form.data.pickup_location.trim()) {
         setStepError('Add your pickup spot or turn off campus pickup.');
+        scrollToStageTop();
         return;
       }
       if (form.data.offers_delivery && form.data.delivery_zones.length === 0) {
         setStepError('Add at least one delivery zone or turn off campus delivery.');
+        scrollToStageTop();
+        return;
+      }
+    }
+    if (stage === 3 && form.data.accepts_online_payment && paystackAvailable) {
+      const hasSavedAccount = Boolean(draftStore?.payoutAccountLastFour || prefillDefaults?.payoutAccountLastFour);
+      if (!form.data.bank_code) {
+        setStepError('Choose your payout bank for Paystack online payments.');
+        scrollToStageTop();
+        return;
+      }
+      if (!hasSavedAccount && !/^\d{10}$/.test(form.data.account_number.trim())) {
+        setStepError('Enter your 10-digit account number to enable Paystack online payments.');
+        scrollToStageTop();
+        return;
+      }
+      if (form.data.account_number.trim() && !/^\d{10}$/.test(form.data.account_number.trim())) {
+        setStepError('Your payout account number must be exactly 10 digits.');
+        scrollToStageTop();
         return;
       }
     }
@@ -306,11 +373,25 @@ export default function Create({
 
   const errorEntries = Object.entries(form.errors).filter(([, msg]) => Boolean(msg));
   const stageForErrorField = (field: string): number => {
-    if (['name', 'slug', 'tagline', 'bio', 'category', 'business_type', 'subcategories'].includes(field)) return 0;
-    if (['logo', 'cover_image', 'landing_card_image', 'accent_color', 'banner_style', 'layout_style', 'announcement_banner'].includes(field)) return 1;
-    if (['contact_method', 'whatsapp_number', 'telegram_handle', 'snapchat_handle', 'instagram_handle', 'tiktok_handle', 'campus_zone', 'pickup_location', 'delivery_zones', 'offers_pickup', 'offers_delivery', 'prep_or_delivery_time', 'operating_hours'].includes(field)) return 2;
+    if (
+      ['name', 'slug', 'tagline', 'bio', 'category', 'business_type', 'subcategories'].includes(field)
+      || field.startsWith('subcategories.')
+    ) return 0;
+    if (['logo', 'logo_url', 'cover_image', 'cover_image_url', 'landing_card_image', 'landing_card_image_url', 'accent_color', 'banner_style', 'layout_style', 'announcement_banner'].includes(field)) return 1;
+    if (
+      ['contact_method', 'whatsapp_number', 'telegram_handle', 'snapchat_handle', 'instagram_handle', 'tiktok_handle', 'campus_zone', 'pickup_location', 'delivery_zones', 'offers_pickup', 'offers_delivery', 'prep_or_delivery_time', 'operating_hours'].includes(field)
+      || field.startsWith('delivery_zones.')
+      || field.startsWith('operating_hours.')
+    ) return 2;
     if (['accepts_online_payment', 'bank_code', 'account_number', 'return_policy', 'order_instructions'].includes(field)) return 3;
     return 4;
+  };
+
+  const fieldError = (prefix: string): string | undefined => {
+    const errors = form.errors as Record<string, string | undefined>;
+    if (errors[prefix]) return errors[prefix];
+    const nested = Object.keys(errors).find((key) => key.startsWith(`${prefix}.`) && errors[key]);
+    return nested ? errors[nested] : undefined;
   };
 
   function submitStore(status: 'draft' | 'active') {
@@ -320,6 +401,7 @@ export default function Create({
     }
     setAgreementError('');
     setStepError('');
+    setSubmitError('');
     form.transform((data) => ({ ...data, status }));
     form.post('/stores', {
       preserveScroll: true,
@@ -333,6 +415,28 @@ export default function Create({
           setStage(targetStage);
         }
         setStepError(firstMsg);
+        scrollToStageTop();
+      },
+      onHttpException: (response) => {
+        const code = response?.status;
+        const message = code === 413
+          ? 'Your uploaded images are too large for the server. Please pick smaller JPG/PNG photos and try again.'
+          : code === 419
+            ? 'Your session expired. Refresh this page and try again.'
+            : code === 403
+              ? 'You do not currently have permission to save this shop. Check your active seller plan and try again.'
+              : code === 429
+                ? 'Too many attempts. Please wait a moment and try again.'
+                : 'Something went wrong on the server while saving your shop. Please try again in a moment.';
+        setSubmitError(message);
+        setStepError(message);
+        return false;
+      },
+      onNetworkError: () => {
+        const message = 'Could not reach the server. Check your internet connection and try again.';
+        setSubmitError(message);
+        setStepError(message);
+        return false;
       },
       onFinish: () => form.transform((data) => data),
     });
@@ -374,7 +478,7 @@ export default function Create({
               ><span>{stage > index ? '✓' : index + 1}</span><small>{label}</small></button>)}
             </nav>
 
-            <div className={`shop-wizard-stage auth-form-wrap signup-stage-content${direction === 'backward' ? ' signup-stage-content-backward' : ''}`} key={stage}>
+            <div ref={stagePanelRef} className={`shop-wizard-stage auth-form-wrap signup-stage-content${direction === 'backward' ? ' signup-stage-content-backward' : ''}`} key={stage}>
               <div className="shop-wizard-stage-heading">
                 <span className="eyebrow">STAGE {stage + 1} OF 5</span>
                 <h1>{stage === 0 ? 'Give your shop a name.' : stage === 1 ? 'Make it feel like you.' : stage === 2 ? 'Set up campus logistics.' : stage === 3 ? 'Set buyer expectations.' : 'Review and launch.'}</h1>
@@ -426,20 +530,22 @@ export default function Create({
                     <label className="shop-upload-card" htmlFor="shop-logo-file">
                       <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
                       <b>Shop logo / avatar</b><small>Square image, JPG/PNG/WebP, up to 2 MB</small>
-                      <input id="shop-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('logo', event.currentTarget.files?.[0] ?? null)} />
+                      <input id="shop-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('logo', event.currentTarget, MAX_LOGO_BYTES)} />
+                      {(uploadErrors.logo || form.errors.logo) && <small className="field-error">{uploadErrors.logo || form.errors.logo}</small>}
                     </label>
                     <label className="shop-upload-card shop-upload-card-banner" htmlFor="shop-cover-file">
                       <span className={`shop-upload-preview shop-upload-banner shop-banner-${form.data.banner_style}`} style={{ backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .12), rgba(15, 23, 42, .35)), url("${coverPreview || '/images/shop-placeholder.svg'}")` }} />
                       <b>Cover banner</b><small>Wide image, 16:5 feel, JPG/PNG/WebP up to 5 MB</small>
-                      <input id="shop-cover-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('cover_image', event.currentTarget.files?.[0] ?? null)} />
+                      <input id="shop-cover-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('cover_image', event.currentTarget, MAX_BANNER_BYTES)} />
+                      {(uploadErrors.cover_image || form.errors.cover_image) && <small className="field-error">{uploadErrors.cover_image || form.errors.cover_image}</small>}
                     </label>
                     <label className="shop-upload-card shop-upload-card-deck" htmlFor="shop-landing-card-file">
                       <span className="shop-upload-preview shop-upload-deck-preview" style={landingCardPreview ? { backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .48), rgba(15, 23, 42, .62)), url("${landingCardPreview}")` } : undefined}>
                         <img src={logoPreview || '/images/campus-store-logo.png'} alt="" />
                       </span>
                       <b>Landing page card image</b><small>Optional portrait image for the “Meet your campus shops” card. JPG/PNG/WebP up to 5 MB.</small>
-                      <input id="shop-landing-card-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('landing_card_image', event.currentTarget.files?.[0] ?? null)} />
-                      {form.errors.landing_card_image && <small className="field-error">{form.errors.landing_card_image}</small>}
+                      <input id="shop-landing-card-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('landing_card_image', event.currentTarget, MAX_BANNER_BYTES)} />
+                      {(uploadErrors.landing_card_image || form.errors.landing_card_image) && <small className="field-error">{uploadErrors.landing_card_image || form.errors.landing_card_image}</small>}
                     </label>
                   </div>
                   <p className="shop-form-hint">No image yet? Your shop will use Campus Store artwork and the selected banner style.</p>
@@ -461,7 +567,8 @@ export default function Create({
                     <label className="shop-upload-card" htmlFor="shop-logo-file">
                       <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
                       <b>Shop logo / avatar</b><small>Square image, JPG/PNG/WebP, up to 2 MB</small>
-                      <input id="shop-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => form.setData('logo', event.currentTarget.files?.[0] ?? null)} />
+                      <input id="shop-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('logo', event.currentTarget, MAX_LOGO_BYTES)} />
+                      {(uploadErrors.logo || form.errors.logo) && <small className="field-error">{uploadErrors.logo || form.errors.logo}</small>}
                     </label>
                   </div>
                   <label htmlFor="accent-color">Brand accent color</label>
@@ -499,6 +606,7 @@ export default function Create({
                           <option value="">Choose a hall</option>
                           {campusZones.map((hall) => <option key={hall} value={hall}>{hall}</option>)}
                         </select>
+                        {form.errors.pickup_location && <small className="field-error">{form.errors.pickup_location}</small>}
                       </div>
                     )}
                   </div>
@@ -514,7 +622,7 @@ export default function Create({
                       <div className="shop-fulfillment-body shop-delivery-builder">
                         <div className="shop-zone-add-row"><input aria-label="Delivery area" value={zoneName} onChange={(event) => setZoneName(event.target.value)} placeholder="Hostel or delivery zone" /><label><span>₦</span><input aria-label="Delivery fee in naira" type="number" min="0" value={zoneFee} onChange={(event) => setZoneFee(event.target.value)} /></label><button type="button" onClick={addDeliveryZone}>Add zone</button></div>
                         <div className="shop-zone-list">{form.data.delivery_zones.map((zone) => <span key={zone.name}>{zone.name} · {zone.fee === 0 ? 'Free' : formatNaira(zone.fee)}<button type="button" aria-label={`Remove ${zone.name}`} onClick={() => form.setData('delivery_zones', form.data.delivery_zones.filter((item) => item.name !== zone.name))}>×</button></span>)}</div>
-                        {form.errors.delivery_zones && <small className="field-error">{form.errors.delivery_zones}</small>}
+                        {fieldError('delivery_zones') && <small className="field-error">{fieldError('delivery_zones')}</small>}
                       </div>
                     )}
                   </div>
@@ -525,6 +633,7 @@ export default function Create({
 
                 <div className="shop-hours-heading"><div><label>Weekly operating hours</label><small>Optional. Closed days are left off.</small></div><button type="button" onClick={applyMondayHours}>Apply Monday to Mon-Fri</button></div>
                 <div className="shop-hours-table">{weekdays.map((day) => <div className="shop-hours-row" key={day}><b>{day}</b><input type="checkbox" checked={form.data.operating_hours[day].open} onChange={(event) => updateHours(day, 'open', event.target.checked)} aria-label={`${day} open`} /><span>{form.data.operating_hours[day].open ? 'Open' : 'Closed'}</span><input type="time" disabled={!form.data.operating_hours[day].open} value={form.data.operating_hours[day].start} onChange={(event) => updateHours(day, 'start', event.target.value)} aria-label={`${day} opening time`} /><span>to</span><input type="time" disabled={!form.data.operating_hours[day].open} value={form.data.operating_hours[day].end} onChange={(event) => updateHours(day, 'end', event.target.value)} aria-label={`${day} closing time`} /></div>)}</div>
+                {fieldError('operating_hours') && <small className="field-error">{fieldError('operating_hours')}</small>}
               </div>}
 
               {stage === 3 && <div className="shop-wizard-fields">
@@ -591,8 +700,9 @@ export default function Create({
 
                 <label className="shop-agreement"><input type="checkbox" checked={form.data.agreement} onChange={(event) => { form.setData('agreement', event.target.checked); setAgreementError(''); }} /><span>I confirm I am a student or authorized campus vendor and my listings comply with campus guidelines.</span></label>
                 {(agreementError || form.errors.agreement) && <small className="field-error">{agreementError || form.errors.agreement}</small>}
-                {errorEntries.length > 0 && (
+                {(submitError || errorEntries.length > 0) && (
                   <div className="form-alert" role="alert">
+                    {submitError && <div>{submitError}</div>}
                     {errorEntries.map(([field, msg]) => (
                       <div key={field}>{msg}</div>
                     ))}

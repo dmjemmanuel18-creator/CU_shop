@@ -120,6 +120,7 @@ class Store extends Model
         'whatsapp_number',
         'telegram_handle',
         'snapchat_handle',
+        'tiktok_handle',
         'category',
         'business_type',
         'subcategories',

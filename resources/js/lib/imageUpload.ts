@@ -53,7 +53,11 @@ function replaceExtension(filename: string, ext: string): string {
  * Resize and compress large phone photos in the browser before upload so they reliably
  * pass PHP upload_max_filesize / post_max_size limits on shared hosting and upload fast.
  */
-export async function prepareProductImage(file: File): Promise<{ file: File | null; error: string | null }> {
+export async function prepareProductImage(
+  file: File,
+  maxBytes: number = MAX_PRODUCT_IMAGE_BYTES,
+): Promise<{ file: File | null; error: string | null }> {
+  const maxLabel = formatUploadSize(maxBytes);
   const lowerName = file.name.toLowerCase();
   const isHeic =
     file.type === 'image/heic' ||
@@ -82,7 +86,7 @@ export async function prepareProductImage(file: File): Promise<{ file: File | nu
   }
 
   // Already compact and supported - upload as-is
-  if (file.size <= COMPRESS_THRESHOLD_BYTES) {
+  if (file.size <= COMPRESS_THRESHOLD_BYTES && file.size <= maxBytes) {
     return { file, error: null };
   }
 
@@ -93,10 +97,10 @@ export async function prepareProductImage(file: File): Promise<{ file: File | nu
 
     if (!naturalWidth || !naturalHeight) {
       return {
-        file: file.size <= MAX_PRODUCT_IMAGE_BYTES ? file : null,
-        error: file.size <= MAX_PRODUCT_IMAGE_BYTES
+        file: file.size <= maxBytes ? file : null,
+        error: file.size <= maxBytes
           ? null
-          : `"${file.name}" is ${formatUploadSize(file.size)}. Please choose a photo under 4 MB.`,
+          : `"${file.name}" is ${formatUploadSize(file.size)}. Please choose a photo under ${maxLabel}.`,
       };
     }
 
@@ -113,8 +117,8 @@ export async function prepareProductImage(file: File): Promise<{ file: File | nu
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       return {
-        file: file.size <= MAX_PRODUCT_IMAGE_BYTES ? file : null,
-        error: file.size <= MAX_PRODUCT_IMAGE_BYTES ? null : `"${file.name}" is too large (${formatUploadSize(file.size)}). Max 4 MB.`,
+        file: file.size <= maxBytes ? file : null,
+        error: file.size <= maxBytes ? null : `"${file.name}" is too large (${formatUploadSize(file.size)}). Max ${maxLabel}.`,
       };
     }
 
@@ -141,8 +145,8 @@ export async function prepareProductImage(file: File): Promise<{ file: File | nu
 
     if (!blob) {
       return {
-        file: file.size <= MAX_PRODUCT_IMAGE_BYTES ? file : null,
-        error: file.size <= MAX_PRODUCT_IMAGE_BYTES ? null : `"${file.name}" is too large (${formatUploadSize(file.size)}). Max 4 MB.`,
+        file: file.size <= maxBytes ? file : null,
+        error: file.size <= maxBytes ? null : `"${file.name}" is too large (${formatUploadSize(file.size)}). Max ${maxLabel}.`,
       };
     }
 
@@ -154,21 +158,21 @@ export async function prepareProductImage(file: File): Promise<{ file: File | nu
     });
 
     const chosen = compressed.size < file.size ? compressed : file;
-    if (chosen.size > MAX_PRODUCT_IMAGE_BYTES) {
+    if (chosen.size > maxBytes) {
       return {
         file: null,
-        error: `"${file.name}" is still ${formatUploadSize(chosen.size)} after compression. Please pick a smaller photo (under 4 MB).`,
+        error: `"${file.name}" is still ${formatUploadSize(chosen.size)} after compression. Please pick a smaller photo (under ${maxLabel}).`,
       };
     }
 
     return { file: chosen, error: null };
   } catch {
-    if (file.size <= MAX_PRODUCT_IMAGE_BYTES) {
+    if (file.size <= maxBytes) {
       return { file, error: null };
     }
     return {
       file: null,
-      error: `"${file.name}" is ${formatUploadSize(file.size)} and could not be resized. Please choose a JPG, PNG, or WebP photo under 4 MB.`,
+      error: `"${file.name}" is ${formatUploadSize(file.size)} and could not be resized. Please choose a JPG, PNG, or WebP photo under ${maxLabel}.`,
     };
   }
 }
