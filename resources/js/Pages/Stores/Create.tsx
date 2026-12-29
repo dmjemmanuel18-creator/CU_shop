@@ -258,7 +258,7 @@ export default function Create({
       const hasContactMethod = [form.data.whatsapp_number, form.data.telegram_handle, form.data.snapchat_handle, form.data.instagram_handle, form.data.tiktok_handle]
         .some((value) => value.trim().length > 0);
       if (!hasContactMethod) {
-        setStepError('Add at least one contact method: WhatsApp, Telegram, Snapchat, or Instagram.');
+        setStepError('Add at least one contact method: WhatsApp, Telegram, Snapchat, Instagram, or TikTok.');
         return;
       }
       if (form.data.offers_pickup && !form.data.pickup_location.trim()) {
@@ -304,14 +304,38 @@ export default function Create({
     form.setData('operating_hours', updated);
   }
 
+  const errorEntries = Object.entries(form.errors).filter(([, msg]) => Boolean(msg));
+  const stageForErrorField = (field: string): number => {
+    if (['name', 'slug', 'tagline', 'bio', 'category', 'business_type', 'subcategories'].includes(field)) return 0;
+    if (['logo', 'cover_image', 'landing_card_image', 'accent_color', 'banner_style', 'layout_style', 'announcement_banner'].includes(field)) return 1;
+    if (['contact_method', 'whatsapp_number', 'telegram_handle', 'snapchat_handle', 'instagram_handle', 'tiktok_handle', 'campus_zone', 'pickup_location', 'delivery_zones', 'offers_pickup', 'offers_delivery', 'prep_or_delivery_time', 'operating_hours'].includes(field)) return 2;
+    if (['accepts_online_payment', 'bank_code', 'account_number', 'return_policy', 'order_instructions'].includes(field)) return 3;
+    return 4;
+  };
+
   function submitStore(status: 'draft' | 'active') {
     if (status === 'active' && !form.data.agreement) {
       setAgreementError('Confirm the campus vendor agreement before launching.');
       return;
     }
     setAgreementError('');
+    setStepError('');
     form.transform((data) => ({ ...data, status }));
-    form.post('/stores');
+    form.post('/stores', {
+      preserveScroll: true,
+      onError: (errors) => {
+        const firstField = Object.keys(errors)[0];
+        if (!firstField) return;
+        const firstMsg = String(errors[firstField] ?? 'Please review the highlighted fields and try again.');
+        const targetStage = stageForErrorField(firstField);
+        if (targetStage !== stage) {
+          setDirection('backward');
+          setStage(targetStage);
+        }
+        setStepError(firstMsg);
+      },
+      onFinish: () => form.transform((data) => data),
+    });
   }
 
   const businessTypeName = businessTypes[form.data.business_type] ?? 'Your shop';
@@ -567,6 +591,13 @@ export default function Create({
 
                 <label className="shop-agreement"><input type="checkbox" checked={form.data.agreement} onChange={(event) => { form.setData('agreement', event.target.checked); setAgreementError(''); }} /><span>I confirm I am a student or authorized campus vendor and my listings comply with campus guidelines.</span></label>
                 {(agreementError || form.errors.agreement) && <small className="field-error">{agreementError || form.errors.agreement}</small>}
+                {errorEntries.length > 0 && (
+                  <div className="form-alert" role="alert">
+                    {errorEntries.map(([field, msg]) => (
+                      <div key={field}>{msg}</div>
+                    ))}
+                  </div>
+                )}
               </div>}
 
               <div className="shop-wizard-actions">
