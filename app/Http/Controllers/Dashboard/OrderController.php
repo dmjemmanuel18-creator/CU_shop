@@ -164,7 +164,7 @@ class OrderController extends Controller
 
     public function approveRefund(Request $request, Store $store, RefundRequest $refundRequest, OrderIssueService $issues, PaystackService $paystack): RedirectResponse
     {
-        abort_unless($store->isManagedBy($request->user()) && $refundRequest->store_id === $store->id, 403);
+        abort_unless($store->isManagedBy($request->user()) && (int) $refundRequest->store_id === (int) $store->id, 403);
         $validated = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
         $issues->approveRefund($refundRequest, $request->user(), $paystack, $validated['note'] ?? null);
 
@@ -173,7 +173,7 @@ class OrderController extends Controller
 
     public function rejectRefund(Request $request, Store $store, RefundRequest $refundRequest, OrderIssueService $issues): RedirectResponse
     {
-        abort_unless($store->isManagedBy($request->user()) && $refundRequest->store_id === $store->id, 403);
+        abort_unless($store->isManagedBy($request->user()) && (int) $refundRequest->store_id === (int) $store->id, 403);
         $validated = $request->validate(['note' => ['required', 'string', 'max:500']]);
         $issues->rejectRefund($refundRequest, $request->user(), $validated['note']);
 
@@ -182,18 +182,15 @@ class OrderController extends Controller
 
     public function respondDispute(Request $request, Store $store, OrderDispute $dispute, NotificationDispatcher $notifications): RedirectResponse
     {
-        abort_unless($store->isManagedBy($request->user()) && $dispute->store_id === $store->id, 403);
+        abort_unless($store->isManagedBy($request->user()) && (int) $dispute->store_id === (int) $store->id, 403);
         $validated = $request->validate([
             'seller_response' => ['required', 'string', 'max:1500'],
-            'status' => ['nullable', Rule::in(['seller_responded', 'resolved'])],
         ]);
 
-        $nextStatus = $validated['status'] ?? 'seller_responded';
+        // Sellers may respond to disputes, while platform admins handle final resolution.
         $dispute->update([
             'seller_response' => $validated['seller_response'],
-            'status' => $nextStatus,
-            'resolved_by' => $nextStatus === 'resolved' ? $request->user()->id : $dispute->resolved_by,
-            'resolved_at' => $nextStatus === 'resolved' ? now() : $dispute->resolved_at,
+            'status' => $dispute->status === 'resolved' ? 'resolved' : 'seller_responded',
         ]);
 
         $notifications->notifyDisputeUpdated($dispute->fresh() ?? $dispute);
@@ -204,7 +201,7 @@ class OrderController extends Controller
     private function authorizeOrder(Request $request, Store $store, Order $order): void
     {
         abort_unless($store->isManagedBy($request->user()), 403);
-        abort_unless($order->store_id === $store->id, 404);
+        abort_unless((int) $order->store_id === (int) $store->id, 404);
     }
 
     private function buyerWhatsAppUrl(Order $order, string $storeName): ?string

@@ -803,6 +803,9 @@ class StorefrontController extends Controller
                 'payment_total' => $isPaystackCheckout
                     ? ($isFreePaystack ? 0.0 : $paystack->customerTotal($total, $store, $request->user()))
                     : null,
+                'commission_rate' => $isPaystackCheckout
+                    ? $paystack->checkoutCommissionPercentage($store)
+                    : null,
                 'notes' => $validated['notes'] ?? null,
             ]);
 

@@ -386,6 +386,7 @@ class CartApiController extends Controller
                         'discount_amount' => 0,
                         'total' => $subtotal,
                         'payment_total' => $isPaystack ? ($isFreePaystack ? 0.0 : $paystack->customerTotal($subtotal, $seller, $request->user())) : null,
+                        'commission_rate' => $isPaystack ? $paystack->checkoutCommissionPercentage($seller) : null,
                         'notes' => $shopCfg['notes'] ?? null,
                     ]);
 
@@ -549,6 +550,7 @@ class CartApiController extends Controller
                     'discount_amount' => $discountAmount,
                     'total' => $total,
                     'payment_total' => $isPaystack ? ($isFreePaystack ? 0.0 : $paystack->customerTotal($total, $store, $request->user())) : null,
+                    'commission_rate' => $isPaystack ? $paystack->checkoutCommissionPercentage($store) : null,
                     'notes' => $shopCfg['notes'] ?? null,
                 ]);
 

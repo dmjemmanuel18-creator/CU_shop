@@ -513,9 +513,14 @@ class PaystackService
             ->json('data', []);
     }
 
-    public function refund(string $reference): array
+    public function refund(string $reference, ?float $amount = null): array
     {
-        return $this->client()->post('/refund', ['transaction' => $reference])->throw()->json('data', []);
+        $payload = ['transaction' => $reference];
+        if ($amount !== null && $amount > 0) {
+            $payload['amount'] = (int) round($amount * 100);
+        }
+
+        return $this->client()->post('/refund', $payload)->throw()->json('data', []);
     }
 
     public function listSettlements(?string $subaccount = null, int $perPage = 50): array

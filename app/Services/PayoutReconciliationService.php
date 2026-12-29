@@ -22,9 +22,10 @@ class PayoutReconciliationService
      */
     public function orderBreakdown(Order $order, float $commissionRate): array
     {
+        $effectiveRate = $order->commission_rate !== null ? (float) $order->commission_rate : $commissionRate;
         $grossTotal = (float) $order->total;
         $sellerTotalKobo = (int) round($grossTotal * 100);
-        $fullCommissionKobo = (int) round($sellerTotalKobo * $commissionRate / 100, 0, PHP_ROUND_HALF_UP);
+        $fullCommissionKobo = (int) round($sellerTotalKobo * $effectiveRate / 100, 0, PHP_ROUND_HALF_UP);
         $buyerShareKobo = $order->payment_total !== null
             ? max(0, (int) round((float) $order->payment_total * 100) - $sellerTotalKobo)
             : (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);
@@ -39,7 +40,7 @@ class PayoutReconciliationService
             'buyerVat' => $buyerVat,
             'sellerCommission' => $sellerCommission,
             'paymentFee' => round($paymentFee, 2),
-            'commissionRate' => $commissionRate,
+            'commissionRate' => $effectiveRate,
             'estimatedNetPayout' => round(max(0, $grossTotal - $sellerCommission - $paymentFee), 2),
         ];
     }
@@ -50,7 +51,7 @@ class PayoutReconciliationService
             ->where('payment_method', 'paystack')
             ->whereIn('payment_status', ['paid', 'refund_pending', 'refunded'])
             ->latest()
-            ->get(['id', 'order_number', 'payment_status', 'payment_reference', 'total', 'payment_total', 'payment_fee', 'paid_at', 'created_at']);
+            ->get(['id', 'order_number', 'payment_status', 'payment_reference', 'total', 'payment_total', 'payment_fee', 'commission_rate', 'paid_at', 'created_at']);
 
         $paidOrders = $orders->where('payment_status', 'paid');
         $grossSales = round((float) $paidOrders->sum('total'), 2);
@@ -64,8 +65,9 @@ class PayoutReconciliationService
         $sellerCommissionShare = 0.0;
 
         foreach ($paidOrders as $order) {
+            $effectiveRate = $order->commission_rate !== null ? (float) $order->commission_rate : $commissionRate;
             $sellerTotalKobo = (int) round((float) $order->total * 100);
-            $fullCommissionKobo = (int) round($sellerTotalKobo * $commissionRate / 100, 0, PHP_ROUND_HALF_UP);
+            $fullCommissionKobo = (int) round($sellerTotalKobo * $effectiveRate / 100, 0, PHP_ROUND_HALF_UP);
             $buyerShareKobo = $order->payment_total !== null
                 ? max(0, (int) round((float) $order->payment_total * 100) - $sellerTotalKobo)
                 : (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);
@@ -161,7 +163,7 @@ class PayoutReconciliationService
             ->where('payment_method', 'paystack')
             ->whereIn('payment_status', ['paid', 'refund_pending', 'refunded'])
             ->latest()
-            ->get(['id', 'order_number', 'payment_status', 'payment_reference', 'total', 'payment_total', 'payment_fee', 'paid_at', 'created_at']);
+            ->get(['id', 'order_number', 'payment_status', 'payment_reference', 'total', 'payment_total', 'payment_fee', 'commission_rate', 'paid_at', 'created_at']);
 
         $paidOrders = $orders->where('payment_status', 'paid');
         $grossSales = round((float) $paidOrders->sum('total'), 2);
@@ -175,8 +177,9 @@ class PayoutReconciliationService
         $sellerCommissionShare = 0.0;
 
         foreach ($paidOrders as $order) {
+            $effectiveRate = $order->commission_rate !== null ? (float) $order->commission_rate : $commissionRate;
             $sellerTotalKobo = (int) round((float) $order->total * 100);
-            $fullCommissionKobo = (int) round($sellerTotalKobo * $commissionRate / 100, 0, PHP_ROUND_HALF_UP);
+            $fullCommissionKobo = (int) round($sellerTotalKobo * $effectiveRate / 100, 0, PHP_ROUND_HALF_UP);
             $buyerShareKobo = $order->payment_total !== null
                 ? max(0, (int) round((float) $order->payment_total * 100) - $sellerTotalKobo)
                 : (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);

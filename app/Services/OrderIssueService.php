@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -40,6 +41,14 @@ class OrderIssueService
 
                 $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
                 $product?->increment('stock', $item->quantity);
+            }
+
+            if (filled($locked->coupon_code) && $locked->store_id !== null) {
+                Coupon::query()
+                    ->where('store_id', $locked->store_id)
+                    ->where('code', $locked->coupon_code)
+                    ->where('used_count', '>', 0)
+                    ->decrement('used_count');
             }
 
             $locked->update([
@@ -102,31 +111,61 @@ class OrderIssueService
 
     public function approveRefund(RefundRequest $refund, User $reviewer, PaystackService $paystack, ?string $note = null): RefundRequest
     {
-        $refund->loadMissing(['order.store', 'order.items']);
-        $order = $refund->order;
+        [$lockedRefund, $order, $isPartial] = DB::transaction(function () use ($refund, $reviewer, $note): array {
+            $lockedRefund = RefundRequest::query()->whereKey($refund->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($lockedRefund->status, ['requested', 'failed'], true)) {
+                throw ValidationException::withMessages([
+                    'refund' => 'Only pending or failed refund requests can be approved.',
+                ]);
+            }
 
-        if (! in_array($refund->status, ['requested', 'failed'], true)) {
-            throw ValidationException::withMessages([
-                'refund' => 'Only pending or failed refund requests can be approved.',
-            ]);
-        }
+            $order = Order::with(['store', 'items'])->whereKey($lockedRefund->order_id)->lockForUpdate()->firstOrFail();
+            $retryablePending = $lockedRefund->status === 'failed' && $order->payment_status === 'refund_pending';
+            if ((! $retryablePending && $order->payment_status !== 'paid') || blank($order->payment_reference)) {
+                throw ValidationException::withMessages([
+                    'refund' => 'This order does not have a verified Paystack reference to refund.',
+                ]);
+            }
 
-        if ($order->payment_status !== 'paid' || blank($order->payment_reference)) {
-            throw ValidationException::withMessages([
-                'refund' => 'This order does not have a verified Paystack reference to refund.',
-            ]);
-        }
+            $maxRefundable = round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2);
+            $isPartial = (float) $lockedRefund->amount > 0 && (float) $lockedRefund->amount < ($maxRefundable - 0.009);
 
-        try {
-            $paystackResponse = $paystack->refund($order->payment_reference);
-        } catch (Throwable $exception) {
-            report($exception);
-            $refund->update([
-                'status' => 'failed',
+            // Atomically claim the refund before calling Paystack so concurrent clicks cannot double-refund.
+            $lockedRefund->update([
+                'status' => 'processing',
                 'reviewed_by' => $reviewer->id,
-                'review_note' => trim(($note ? $note . ' · ' : '') . 'Paystack refund failed: ' . $exception->getMessage()),
+                'review_note' => $note,
                 'reviewed_at' => now(),
             ]);
+            $order->update([
+                'status' => 'refund_pending',
+                'payment_status' => 'refund_pending',
+            ]);
+
+            return [$lockedRefund, $order, $isPartial];
+        });
+
+        try {
+            $paystackResponse = $paystack->refund(
+                $order->payment_reference,
+                $isPartial ? (float) $lockedRefund->amount : null,
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+            DB::transaction(function () use ($lockedRefund, $order, $reviewer, $note, $exception): void {
+                $lockedRefund->update([
+                    'status' => 'failed',
+                    'reviewed_by' => $reviewer->id,
+                    'review_note' => trim(($note ? $note . ' · ' : '') . 'Paystack refund failed: ' . $exception->getMessage()),
+                    'reviewed_at' => now(),
+                ]);
+                if ($order->fresh()?->payment_status === 'refund_pending') {
+                    $order->update([
+                        'status' => 'confirmed',
+                        'payment_status' => 'paid',
+                    ]);
+                }
+            });
 
             throw ValidationException::withMessages([
                 'refund' => 'Paystack could not initiate the refund right now. Check Paystack configuration and try again.',
@@ -136,8 +175,8 @@ class OrderIssueService
         $providerStatus = (string) ($paystackResponse['status'] ?? '');
         $succeeded = in_array($providerStatus, ['processed', 'success'], true);
 
-        DB::transaction(function () use ($refund, $order, $reviewer, $note, $paystackResponse, $succeeded): void {
-            $refund->update([
+        DB::transaction(function () use ($lockedRefund, $order, $reviewer, $note, $paystackResponse, $succeeded): void {
+            $lockedRefund->update([
                 'status' => $succeeded ? 'refunded' : 'processing',
                 'paystack_refund_reference' => (string) ($paystackResponse['id'] ?? $paystackResponse['refund_reference'] ?? $order->payment_reference),
                 'reviewed_by' => $reviewer->id,
@@ -152,7 +191,7 @@ class OrderIssueService
             ]);
         });
 
-        $fresh = $refund->fresh() ?? $refund;
+        $fresh = $lockedRefund->fresh() ?? $lockedRefund;
         $this->notifications->notifyRefundStatusChanged($fresh);
 
         return $fresh;
@@ -200,6 +239,9 @@ class OrderIssueService
                 $refunds = RefundRequest::where('order_id', $order->id)
                     ->where('status', 'processing')
                     ->get();
+                if ($refunds->isNotEmpty() && $order->payment_status === 'refund_pending') {
+                    $order->update(['payment_status' => 'paid', 'status' => 'confirmed']);
+                }
                 foreach ($refunds as $refund) {
                     $refund->update(['status' => 'failed']);
                     $this->notifications->notifyRefundStatusChanged($refund->fresh() ?? $refund);
