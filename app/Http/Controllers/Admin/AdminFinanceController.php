@@ -75,7 +75,7 @@ class AdminFinanceController extends Controller
             'discountAmount' => (float) $order->discount_amount,
             'total' => (float) $order->total,
             'paymentTotal' => $order->payment_total !== null ? (float) $order->payment_total : null,
-            'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
+            'amountPaid' => round((float) ($order->payment_total ?? $order->total), 2),
             'paymentFee' => (float) $order->payment_fee,
             'notes' => $order->notes,
             'itemsCount' => (int) $order->items_count,
@@ -382,7 +382,7 @@ class AdminFinanceController extends Controller
             ->with(['order.messages.sender:id,name', 'store:id,name,slug', 'user:id,name,email'])
             ->latest();
 
-        if (in_array($disputeStatus, ['open', 'investigating', 'resolved_refund', 'resolved_dismissed', 'closed'], true)) {
+        if (in_array($disputeStatus, ['open', 'seller_responded', 'resolved', 'closed'], true)) {
             $disputeQuery->where('status', $disputeStatus);
         } else {
             $disputeStatus = 'all';
@@ -431,15 +431,14 @@ class AdminFinanceController extends Controller
             'refundStatusFilter' => $refundStatus,
             'disputeStatusFilter' => $disputeStatus,
             'orderOptions' => Order::query()
-                ->with(['store:id,name', 'user:id,name,email'])
-                ->whereNotNull('store_id')
+                ->with(['store:id,name', 'seller:id,name', 'user:id,name,email'])
                 ->latest()
                 ->limit(150)
-                ->get(['id', 'store_id', 'user_id', 'order_number', 'buyer_name', 'total'])
+                ->get(['id', 'store_id', 'seller_user_id', 'user_id', 'order_number', 'buyer_name', 'total'])
                 ->map(fn (Order $o) => [
                     'id' => (int) $o->id,
                     'orderNumber' => $o->order_number,
-                    'storeName' => $o->store?->name ?? 'Shop',
+                    'storeName' => $o->store?->name ?? ($o->seller ? $o->seller->name . ' · Direct' : 'Direct'),
                     'buyerName' => $o->buyer_name,
                     'total' => (float) $o->total,
                 ])->values(),
@@ -458,9 +457,6 @@ class AdminFinanceController extends Controller
         ]);
 
         $order = Order::findOrFail($validated['order_id']);
-        if (! $order->store_id) {
-            throw ValidationException::withMessages(['order_id' => 'Choose a store order for refund record creation.']);
-        }
 
         $refund = RefundRequest::create([
             'order_id' => $order->id,
@@ -560,9 +556,6 @@ class AdminFinanceController extends Controller
         ]);
 
         $order = Order::findOrFail($validated['order_id']);
-        if (! $order->store_id) {
-            throw ValidationException::withMessages(['order_id' => 'Choose a store order for dispute creation.']);
-        }
 
         $dispute = OrderDispute::create([
             'order_id' => $order->id,

@@ -16,8 +16,7 @@ class ReceiptRenderer
             ? max(0.0, round((float) $order->payment_total - (float) $order->total, 2))
             : 0.0;
         $deliveryFee = (float) ($order->payment_delivery_fee ?? $order->delivery_fee);
-        $paymentFee = (float) $order->payment_fee;
-        $amountPaid = round((float) ($order->payment_total ?? $order->total) + $paymentFee, 2);
+        $amountPaid = round((float) ($order->payment_total ?? $order->total), 2);
         $date = ($order->paid_at ?? $order->created_at)?->timezone('Africa/Lagos')->format('d/m/Y · H:i') ?? '';
         $fulfillment = $order->fulfillment_type === 'hostel_delivery'
             ? 'Delivery · ' . ($order->delivery_zone ?: 'Campus')
@@ -40,9 +39,6 @@ class ReceiptRenderer
             : '';
         $vatRow = $vatAmount > 0
             ? '<tr><td>VAT</td><td class="amt">' . e($formatNaira($vatAmount)) . '</td></tr>'
-            : '';
-        $feeRow = $paymentFee > 0
-            ? '<tr><td>Paystack charges</td><td class="amt">' . e($formatNaira($paymentFee)) . '</td></tr>'
             : '';
         $referenceRow = filled($order->payment_reference)
             ? '<div class="meta-row"><span>Payment reference</span><strong>' . e($order->payment_reference) . '</strong></div>'
@@ -81,7 +77,6 @@ class ReceiptRenderer
             . $discountRow
             . $deliveryRow
             . $vatRow
-            . $feeRow
             . '<tr class="total"><td>Total paid</td><td class="amt">' . e($formatNaira($amountPaid)) . '</td></tr>'
             . '</tbody></table>'
             . '<p class="foot">Thank you for shopping on Campus Store · Covenant University</p>'

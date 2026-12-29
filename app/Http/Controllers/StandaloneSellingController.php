@@ -148,7 +148,7 @@ class StandaloneSellingController extends Controller
                 'paymentStatus' => $order->payment_status,
                 'paymentMethod' => $order->payment_method,
                 'total' => (float) $order->total,
-                'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
+                'amountPaid' => round((float) ($order->payment_total ?? $order->total), 2),
                 'fulfillmentType' => $order->fulfillment_type,
                 'pickupLocation' => $order->pickup_location,
                 'hasPickupCode' => $order->fulfillment_type === 'campus_pickup' && filled($order->pickup_code),
@@ -752,6 +752,12 @@ class StandaloneSellingController extends Controller
         if (! in_array($order->payment_status, ['contact_pending', 'paid'], true)) {
             throw ValidationException::withMessages([
                 'status' => 'Only confirmed orders can be updated for fulfillment.',
+            ]);
+        }
+
+        if ($validated['status'] === 'cancelled' && $order->payment_status === 'paid') {
+            throw ValidationException::withMessages([
+                'status' => 'Paid orders cannot be cancelled here. Approve a refund request or contact support.',
             ]);
         }
 

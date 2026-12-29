@@ -343,7 +343,7 @@ class CartApiController extends Controller
                             $product->decrement('stock', $qty);
                             $lowStockAlerts[] = [$product->fresh(), null];
 
-                            $unitPrice = (float) $product->price;
+                            $unitPrice = $product->effectivePrice();
                             $lineTotal = round($unitPrice * $qty, 2);
                             $subtotal += $lineTotal;
                             $preparedItems[] = [
@@ -567,7 +567,13 @@ class CartApiController extends Controller
         });
 
         foreach ($createdOrders as $order) {
-            $notifications->notifyOrderPlaced($order);
+            // Defer seller notifications for unpaid Paystack orders until payment is confirmed.
+            if ($order->payment_method !== 'paystack' || $order->payment_status === 'paid') {
+                $notifications->notifyOrderPlaced($order);
+            }
+            if ($order->payment_method === 'paystack' && $order->payment_status === 'paid') {
+                $notifications->notifyPaymentConfirmed($order->fresh(['store.user', 'seller', 'user']) ?? $order);
+            }
         }
         foreach ($lowStockAlerts as [$lowProduct, $lowVariant]) {
             if ($lowProduct) {
@@ -635,7 +641,7 @@ class CartApiController extends Controller
                     'discountAmount' => (float) $order->discount_amount,
                     'deliveryFee' => (float) $order->delivery_fee,
                     'total' => (float) $order->total,
-                    'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
+                    'amountPaid' => round((float) ($order->payment_total ?? $order->total), 2),
                     'contactUrl' => $contactLinks[0]['url'] ?? null,
                     'contactLabel' => $contactLinks[0]['label'] ?? 'Seller',
                     'contacts' => $contactLinks,

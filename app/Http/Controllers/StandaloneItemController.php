@@ -393,6 +393,7 @@ class StandaloneItemController extends Controller
 
             $subtotal = round($subtotal, 2);
             $pickupLocation = $seller->effectivePickupLocation();
+            $isFreePaystack = $isPaystack && $subtotal <= 0.0;
 
             $order = Order::create([
                 'store_id' => null,
@@ -402,12 +403,13 @@ class StandaloneItemController extends Controller
                 'buyer_name' => $validated['buyer_name'],
                 'buyer_phone' => $validated['buyer_phone'],
                 'buyer_email' => $validated['buyer_email'] ?? $request->user()?->email,
-                'status' => $isPaystack ? 'awaiting_payment' : 'pending',
+                'status' => $isFreePaystack ? 'confirmed' : ($isPaystack ? 'awaiting_payment' : 'pending'),
                 'payment_method' => $validated['payment_method'],
-                'payment_status' => $isPaystack ? 'pending' : 'contact_pending',
-                'payment_reference' => $isPaystack ? 'CS-PAY-' . strtoupper(Str::random(24)) : null,
-                'checkout_expires_at' => $isPaystack ? now()->addMinutes(max(5, (int) config('paystack.checkout_expiry_minutes', 60))) : null,
-                'stock_reserved' => $isPaystack,
+                'payment_status' => $isFreePaystack ? 'paid' : ($isPaystack ? 'pending' : 'contact_pending'),
+                'payment_reference' => ($isPaystack && ! $isFreePaystack) ? 'CS-PAY-' . strtoupper(Str::random(24)) : null,
+                'checkout_expires_at' => ($isPaystack && ! $isFreePaystack) ? now()->addMinutes(max(5, (int) config('paystack.checkout_expiry_minutes', 60))) : null,
+                'paid_at' => $isFreePaystack ? now() : null,
+                'stock_reserved' => $isPaystack && ! $isFreePaystack,
                 'fulfillment_type' => 'campus_pickup',
                 'pickup_location' => $pickupLocation,
                 'delivery_zone' => null,
@@ -416,7 +418,7 @@ class StandaloneItemController extends Controller
                 'discount_amount' => 0,
                 'coupon_code' => null,
                 'total' => $subtotal,
-                'payment_total' => $isPaystack ? $paystack->customerTotal($subtotal, $seller, $request->user()) : null,
+                'payment_total' => $isPaystack ? ($isFreePaystack ? 0.0 : $paystack->customerTotal($subtotal, $seller, $request->user())) : null,
                 'commission_rate' => $isPaystack ? $paystack->checkoutCommissionPercentage($seller) : null,
                 'notes' => $validated['notes'] ?? null,
             ]);
@@ -427,6 +429,25 @@ class StandaloneItemController extends Controller
 
             return $order->load(['items', 'seller', 'user']);
         });
+
+        if ($isPaystack && $order->payment_status === 'paid') {
+            $notifications->notifyOrderPlaced($order);
+            $notifications->notifyPaymentConfirmed($order->fresh(['seller', 'user', 'items.product']) ?? $order);
+            foreach ($lowStockTargets as [$lowProduct, $lowVariant]) {
+                if ($lowProduct) {
+                    $notifications->notifyLowStock($lowProduct, $lowVariant);
+                }
+            }
+
+            return response()->json([
+                'order_number' => $order->order_number,
+                'payment_method' => 'paystack',
+                'confirmation_url' => route('items.order-confirmation', [
+                    'productSlug' => $primaryProduct->slug,
+                    'orderNumber' => $order->order_number,
+                ]),
+            ], 201);
+        }
 
         if ($isPaystack) {
             try {
@@ -468,7 +489,6 @@ class StandaloneItemController extends Controller
                 ], 502);
             }
 
-            $notifications->notifyOrderPlaced($order);
             foreach ($lowStockTargets as [$lowProduct, $lowVariant]) {
                 if ($lowProduct) {
                     $notifications->notifyLowStock($lowProduct, $lowVariant);
@@ -544,7 +564,7 @@ class StandaloneItemController extends Controller
                 'discountAmount' => (float) $order->discount_amount,
                 'vatAmount' => $vatAmount,
                 'paymentFee' => (float) $order->payment_fee,
-                'amountPaid' => round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2),
+                'amountPaid' => round((float) ($order->payment_total ?? $order->total), 2),
                 'deliveryFee' => (float) $order->delivery_fee,
                 'fulfillmentType' => $order->fulfillment_type,
                 'pickupLocation' => $order->pickup_location,

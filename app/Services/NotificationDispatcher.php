@@ -658,6 +658,38 @@ class NotificationDispatcher
         );
     }
 
+    public function notifyStandaloneChargebackReceived(User $seller, PaystackChargeback $chargeback): void
+    {
+        if (blank($seller->email)) {
+            return;
+        }
+
+        $this->dispatchMail(
+            user: $seller,
+            recipient: $seller->email,
+            eventType: 'seller.chargeback_received',
+            idempotencyKey: "seller.chargeback:{$chargeback->id}:{$chargeback->status}",
+            subject: "Paystack dispute alert ({$chargeback->status}) for your direct sale",
+            headline: "Paystack chargeback update ({$chargeback->paystack_dispute_id})",
+            lines: array_values(array_filter([
+                'Amount: ₦' . number_format((float) $chargeback->amount, 2) . " ({$chargeback->status}).",
+                $chargeback->reason ? "Reason: {$chargeback->reason}" : null,
+                $chargeback->payment_reference ? "Reference: {$chargeback->payment_reference}" : null,
+            ])),
+            actionLabel: 'View Direct Payouts',
+            actionUrl: route('sell.index'),
+        );
+
+        $this->dispatchInstantAlerts(
+            user: $seller,
+            whatsappPhone: $seller->whatsapp_number ?: $seller->phone,
+            telegramChatId: $seller->telegram_chat_id,
+            eventType: 'seller.chargeback_received',
+            idempotencyBase: "seller.chargeback:{$chargeback->id}:{$chargeback->status}",
+            message: "Campus Store chargeback alert for your direct sale: ₦" . number_format((float) $chargeback->amount, 2) . " ({$chargeback->status}).",
+        );
+    }
+
     public function notifyOrderMessage(Order $order, OrderMessage $message): void
     {
         $order->loadMissing(['store.user', 'seller', 'user']);

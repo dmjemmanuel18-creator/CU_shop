@@ -88,12 +88,12 @@ class ExportController extends Controller
 
     public function adminOrdersCsv(Request $request): StreamedResponse
     {
-        $orders = Order::with('store:id,name,slug')->latest()->get();
+        $orders = Order::with(['store:id,name,slug', 'seller:id,name'])->latest()->get();
         $rows = [];
         foreach ($orders as $order) {
             $rows[] = [
                 $order->order_number,
-                $order->store?->name ?? '',
+                $order->store?->name ?? ($order->seller ? $order->seller->name . ' (Direct)' : ''),
                 $order->store?->slug ?? '',
                 $order->buyer_name,
                 $order->status,

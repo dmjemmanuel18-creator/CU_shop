@@ -238,7 +238,7 @@ class PayoutReconciliationService
         ])
             ->where('payment_method', 'paystack')
             ->where('payment_status', 'paid')
-            ->get(['id', 'store_id', 'seller_user_id', 'total', 'payment_total', 'payment_fee']);
+            ->get(['id', 'store_id', 'seller_user_id', 'total', 'payment_total', 'payment_fee', 'commission_rate']);
 
         $grossSales = round((float) $paidOrders->sum('total'), 2);
         $buyerVat = round((float) $paidOrders->sum(fn (Order $order) => $order->payment_total !== null
@@ -246,15 +246,16 @@ class PayoutReconciliationService
             : 0), 2);
         $paystackFees = round((float) $paidOrders->sum('payment_fee'), 2);
         $platformCommission = round((float) $paidOrders->sum(function (Order $order) {
+            $fallbackRate = 0.0;
             if ($order->store) {
-                return $this->paystack->transactionCharge((float) $order->total, $order->store) / 100;
+                $fallbackRate = $this->paystack->checkoutCommissionPercentage($order->store);
+            } elseif ($order->seller) {
+                $fallbackRate = $this->paystack->checkoutCommissionPercentage($order->seller);
             }
 
-            if ($order->seller) {
-                return $this->paystack->transactionCharge((float) $order->total, $order->seller) / 100;
-            }
+            $breakdown = $this->orderBreakdown($order, $fallbackRate);
 
-            return 0;
+            return $breakdown['buyerVat'] + $breakdown['sellerCommission'];
         }), 2);
         $refundsTotal = round((float) RefundRequest::where('status', 'refunded')->sum('amount'), 2);
 

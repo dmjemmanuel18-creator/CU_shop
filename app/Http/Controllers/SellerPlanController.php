@@ -362,9 +362,10 @@ class SellerPlanController extends Controller
             }
 
             $reference = 'CS-BASIC-' . strtoupper(Str::random(24));
+            $wasInGrace = $user->isInSubscriptionGracePeriod();
             $user->forceFill([
                 'paystack_pending_plan_reference' => $reference,
-                'paystack_subscription_status' => 'pending',
+                ...(! $wasInGrace ? ['paystack_subscription_status' => 'pending'] : []),
             ])->save();
 
             try {
@@ -382,7 +383,7 @@ class SellerPlanController extends Controller
             } catch (Throwable $exception) {
                 $user->forceFill([
                     'paystack_pending_plan_reference' => null,
-                    'paystack_subscription_status' => null,
+                    ...(! $wasInGrace ? ['paystack_subscription_status' => null] : []),
                 ])->save();
                 report($exception);
 
@@ -999,7 +1000,9 @@ class SellerPlanController extends Controller
     private function failPendingPlan(User $user): void
     {
         $user->paystack_pending_plan_reference = null;
-        if (! $user->hasActiveShopPlan()) {
+        if ($user->isInSubscriptionGracePeriod()) {
+            $user->paystack_subscription_status = 'grace_period';
+        } elseif (! $user->hasActiveShopPlan()) {
             $user->paystack_subscription_status = 'failed';
             $user->seller_tier = 'none';
             $user->seller_plan_selected = false;
@@ -1010,7 +1013,9 @@ class SellerPlanController extends Controller
     private function failPendingDirectPlan(User $user): void
     {
         $user->direct_paystack_pending_plan_reference = null;
-        if (! $user->hasActiveDirectPlusPlan()) {
+        if ($user->isInDirectGracePeriod()) {
+            $user->direct_paystack_subscription_status = 'grace_period';
+        } elseif (! $user->hasActiveDirectPlusPlan()) {
             $user->direct_paystack_subscription_status = 'failed';
             $user->direct_tier = 'free';
         }

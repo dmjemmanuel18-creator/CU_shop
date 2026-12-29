@@ -979,7 +979,7 @@ class StorefrontController extends Controller
         $vatAmount = $order->payment_total !== null
             ? max(0.0, round((float) $order->payment_total - (float) $order->total, 2))
             : 0.0;
-        $amountPaid = round((float) ($order->payment_total ?? $order->total) + (float) $order->payment_fee, 2);
+        $amountPaid = round((float) ($order->payment_total ?? $order->total), 2);
 
         $data = [
             'store' => [

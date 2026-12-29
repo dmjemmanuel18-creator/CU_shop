@@ -311,7 +311,8 @@ class ReferralService
                 $updates['paystack_authorization_code'] = $authCode;
             }
 
-            if ($emailToken !== '') {
+            $hasReusableAuth = filled($user->paystack_authorization_code) || ($reusable && $authCode !== '');
+            if ($emailToken !== '' && $hasReusableAuth) {
                 $paystack->disableSubscription($subscriptionCode, $emailToken);
                 if ($scope === 'direct') {
                     $updates['direct_paystack_subscription_code'] = 'REF-AUTO-' . $user->id . '-' . now()->timestamp;
@@ -319,6 +320,22 @@ class ReferralService
                 } else {
                     $updates['paystack_subscription_code'] = 'REF-AUTO-' . $user->id . '-' . now()->timestamp;
                     $updates['paystack_auto_renew'] = true;
+                }
+            } elseif (! $hasReusableAuth) {
+                $actionUrl = $scope === 'direct' ? '/seller-plan?mode=direct' : '/seller-plan';
+                $alreadyNotified = UserNotification::query()
+                    ->where('user_id', $user->id)
+                    ->where('type', 'referral.manual_renewal_needed')
+                    ->where('created_at', '>=', now()->subDays(7))
+                    ->exists();
+                if (! $alreadyNotified) {
+                    UserNotification::create([
+                        'user_id' => $user->id,
+                        'type' => 'referral.manual_renewal_needed',
+                        'title' => 'Action needed to use your 50% off referral reward',
+                        'body' => 'Your current Paystack payment method is not reusable for automatic discounted renewals. Renew manually from your plan page before your billing date so your 50% off referral credit applies automatically.',
+                        'action_url' => $actionUrl,
+                    ]);
                 }
             }
 

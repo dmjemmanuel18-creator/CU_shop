@@ -114,10 +114,16 @@ class OrderIssuesAndPayoutsTest extends TestCase
         ])->assertRedirect();
         $this->assertSame('seller_responded', $dispute->fresh()->status);
 
-        // Request refund + seller approval -> Paystack refund API + webhook reconciliation.
+        // Refund above buyer's payment_total (11000) must be rejected even though seller fee is 200.
+        $this->actingAs($buyer)->post("/orders/{$order->order_number}/refund-request", [
+            'reason' => 'Over-refund attempt',
+            'amount' => 11200,
+        ])->assertSessionHasErrors('amount');
+
+        // Request refund for actual amount paid + seller approval -> Paystack refund API + webhook reconciliation.
         $this->actingAs($buyer)->post("/orders/{$order->order_number}/refund-request", [
             'reason' => 'Buyer requested refund',
-            'amount' => 11200,
+            'amount' => 11000,
         ])->assertRedirect();
 
         $refund = RefundRequest::firstOrFail();

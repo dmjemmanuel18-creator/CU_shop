@@ -70,7 +70,7 @@ class PaystackController extends Controller
 
         $event = $request->input('event');
         $data = $request->input('data', []);
-        $reference = $event === 'refund.processed'
+        $reference = in_array($event, ['refund.processed', 'refund.failed'], true)
             ? (string) (data_get($data, 'transaction.reference') ?? data_get($data, 'reference', ''))
             : (string) data_get($data, 'reference', '');
 
@@ -118,7 +118,7 @@ class PaystackController extends Controller
 
         $txReference = (string) (data_get($data, 'transaction.reference') ?? data_get($data, 'reference') ?? '');
         $order = $txReference !== ''
-            ? Order::with('store')->where('payment_reference', $txReference)->first()
+            ? Order::with(['store', 'seller'])->where('payment_reference', $txReference)->first()
             : null;
 
         $status = strtolower((string) ($data['status'] ?? ($event === 'charge.dispute.resolve' ? 'resolved' : 'awaiting-merchant-feedback')));
@@ -139,6 +139,8 @@ class PaystackController extends Controller
 
         if ($order?->store) {
             app(NotificationDispatcher::class)->notifyChargebackReceived($order->store, $chargeback);
+        } elseif ($order?->seller) {
+            app(NotificationDispatcher::class)->notifyStandaloneChargebackReceived($order->seller, $chargeback);
         }
     }
 

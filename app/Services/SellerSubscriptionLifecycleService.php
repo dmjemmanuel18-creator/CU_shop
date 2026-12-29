@@ -438,11 +438,20 @@ class SellerSubscriptionLifecycleService
         // (charging 50% off automatically while referral_discount_credits > 0).
         $autoRenewed += $this->processDueAutoRenewals();
 
+        $retryCutoff = now()->subHours(6);
+
         User::query()
             ->whereIn('seller_tier', ['basic', 'paid'])
             ->whereIn('paystack_subscription_status', ['active', 'non_renewing'])
             ->whereNotNull('paystack_subscription_next_payment_at')
             ->where('paystack_subscription_next_payment_at', '<=', now())
+            ->where(function ($query) use ($retryCutoff): void {
+                // Allow a 6-hour retry window for transient Paystack outages on reusable auto-renewals.
+                $query->where('paystack_auto_renew', false)
+                    ->orWhereNull('paystack_authorization_code')
+                    ->orWhere('paystack_subscription_status', 'non_renewing')
+                    ->orWhere('paystack_subscription_next_payment_at', '<=', $retryCutoff);
+            })
             ->orderBy('id')
             ->chunkById(100, function ($users) use (&$graceStarted): void {
                 foreach ($users as $user) {
@@ -468,6 +477,12 @@ class SellerSubscriptionLifecycleService
             ->whereIn('direct_paystack_subscription_status', ['active', 'non_renewing'])
             ->whereNotNull('direct_paystack_subscription_next_payment_at')
             ->where('direct_paystack_subscription_next_payment_at', '<=', now())
+            ->where(function ($query) use ($retryCutoff): void {
+                $query->where('direct_paystack_auto_renew', false)
+                    ->orWhereNull('paystack_authorization_code')
+                    ->orWhere('direct_paystack_subscription_status', 'non_renewing')
+                    ->orWhere('direct_paystack_subscription_next_payment_at', '<=', $retryCutoff);
+            })
             ->orderBy('id')
             ->chunkById(100, function ($users) use (&$directGraceStarted): void {
                 foreach ($users as $user) {
@@ -705,6 +720,12 @@ class SellerSubscriptionLifecycleService
             default => 'CS-DPLUS-AUTO-',
         };
         $reference = $prefix . strtoupper(Str::random(18));
+
+        // Persist the pending reference before charging so webhook charge.success can reconcile timeouts.
+        $pendingColumn = $scope === 'direct'
+            ? 'direct_paystack_pending_plan_reference'
+            : 'paystack_pending_plan_reference';
+        $user->forceFill([$pendingColumn => $reference])->save();
 
         try {
             $charge = $paystack->chargeAuthorization(
