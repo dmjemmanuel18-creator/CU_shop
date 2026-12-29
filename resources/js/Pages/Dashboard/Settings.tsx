@@ -1,9 +1,10 @@
 import { formatDate } from '../../lib/format';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
 import Icon from '../../Components/Icon';
 import { PHONE_INPUT_PROPS, sanitizePhoneInput } from '../../lib/phoneInput';
+import { prepareProductImage } from '../../lib/imageUpload';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
@@ -13,10 +14,18 @@ import {
   validateVerificationFile,
 } from '../../lib/verificationUpload';
 
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+const MAX_BANNER_BYTES = 5 * 1024 * 1024;
+
 type Zone = { name: string; fee: number | string };
 type Hours = { open: boolean; start: string; end: string };
 type SettingsData = {
-  name: string; whatsapp_number: string; accepts_whatsapp_orders: boolean; telegram_handle: string; snapchat_handle: string; instagram_handle: string; tiktok_handle: string;
+  name: string; tagline: string; bio: string; category: string; business_type: string; subcategories: string[];
+  announcement_banner: string; banner_style: string;
+  logo: File | null; remove_logo: boolean;
+  cover_image: File | null; remove_cover_image: boolean;
+  landing_card_image: File | null; remove_landing_card_image: boolean;
+  whatsapp_number: string; accepts_whatsapp_orders: boolean; telegram_handle: string; snapchat_handle: string; instagram_handle: string; tiktok_handle: string;
   campus_zone: string; offers_pickup: boolean; pickup_location: string; offers_delivery: boolean; delivery_zones: Zone[]; free_delivery_threshold: string; prep_or_delivery_time: string;
   operating_hours: Record<string, Hours>; accepts_online_payment: boolean; bank_code: string; account_number: string; return_policy: string; order_instructions: string;
 };
@@ -50,17 +59,23 @@ type DeleteStoreInfo = {
   openRefundCount: number;
   openDisputeCount: number;
 };
-type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; campusZones: string[]; prepTimes: string[]; documentTypes: Record<string, string>; studentEmailDomains: string[]; verification: VerificationInfo; deleteStore: DeleteStoreInfo; settings: {
-  name: string; whatsappNumber: string | null; acceptsWhatsappOrders: boolean; telegramHandle: string | null; snapchatHandle: string | null; instagramHandle: string | null; tiktokHandle?: string | null;
+type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; campusZones: string[]; storeCategories: string[]; businessTypes: Record<string, string>; bannerStyles: Record<string, string>; isProPlan?: boolean; prepTimes: string[]; documentTypes: Record<string, string>; studentEmailDomains: string[]; verification: VerificationInfo; deleteStore: DeleteStoreInfo; settings: {
+  name: string; tagline?: string | null; bio?: string | null; category?: string; businessType?: string; subcategories?: string[]; announcementBanner?: string | null; bannerStyle?: string; logoUrl?: string | null; coverImageUrl?: string | null; landingCardImageUrl?: string | null;
+  whatsappNumber: string | null; acceptsWhatsappOrders: boolean; telegramHandle: string | null; snapchatHandle: string | null; instagramHandle: string | null; tiktokHandle?: string | null;
   campusZone: string | null; offersPickup: boolean; pickupLocation: string | null; offersDelivery: boolean; deliveryZones: Zone[]; freeDeliveryThreshold: number | null; prepOrDeliveryTime: string | null;
   operatingHours: Record<string, Hours>; acceptsOnlinePayment: boolean; onlineCheckoutAvailable: boolean; paystackSubaccountConnected: boolean; bankName: string | null; payoutAccountLastFour: string | null; paystackConfigured: boolean; paystackBanks: { name: string; code: string }[]; platformCommissionPercentage: number; returnPolicy: string | null; orderInstructions: string | null;
 } };
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const defaultHours = Object.fromEntries(weekdays.map((day) => [day.toLowerCase(), { open: false, start: '09:00', end: '17:00' }])) as Record<string, Hours>;
 
-export default function Settings({ activeStore, stores, campusZones, prepTimes, documentTypes, studentEmailDomains, verification, deleteStore, settings }: Props) {
+export default function Settings({ activeStore, stores, campusZones, storeCategories = [], businessTypes = {}, bannerStyles = {}, isProPlan = false, prepTimes, documentTypes, studentEmailDomains, verification, deleteStore, settings }: Props) {
   const [verifyMethod, setVerifyMethod] = useState<'student_email' | 'document'>('student_email');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [tagInput, setTagInput] = useState('');
+  const [brandImageErrors, setBrandImageErrors] = useState<{ logo?: string; cover_image?: string; landing_card_image?: string }>({});
+  const [logoPreview, setLogoPreview] = useState<string | null>(settings.logoUrl ?? null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(settings.coverImageUrl ?? null);
+  const [landingCardPreview, setLandingCardPreview] = useState<string | null>(settings.landingCardImageUrl ?? null);
   const deleteForm = useForm({ confirm_slug: '' });
   const verificationForm = useForm<{
     method: 'student_email' | 'document';
@@ -80,7 +95,21 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
   });
 
   const form = useForm<SettingsData>({
-    name: settings.name, whatsapp_number: settings.whatsappNumber ?? '', accepts_whatsapp_orders: settings.acceptsWhatsappOrders,
+    name: settings.name,
+    tagline: settings.tagline ?? '',
+    bio: settings.bio ?? '',
+    category: settings.category ?? '',
+    business_type: settings.businessType ?? 'products',
+    subcategories: settings.subcategories ?? [],
+    announcement_banner: settings.announcementBanner ?? '',
+    banner_style: settings.bannerStyle ?? 'emerald',
+    logo: null,
+    remove_logo: false,
+    cover_image: null,
+    remove_cover_image: false,
+    landing_card_image: null,
+    remove_landing_card_image: false,
+    whatsapp_number: settings.whatsappNumber ?? '', accepts_whatsapp_orders: settings.acceptsWhatsappOrders,
     telegram_handle: settings.telegramHandle ?? '', snapchat_handle: settings.snapchatHandle ?? '', instagram_handle: settings.instagramHandle ?? '', tiktok_handle: settings.tiktokHandle ?? '',
     campus_zone: settings.campusZone ?? '', offers_pickup: settings.offersPickup, pickup_location: settings.pickupLocation ?? '', offers_delivery: settings.offersDelivery,
     delivery_zones: settings.deliveryZones?.length ? settings.deliveryZones : (settings.offersDelivery ? [{ name: '', fee: '' }] : []),
@@ -90,10 +119,114 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
     bank_code: '', account_number: '',
     return_policy: settings.returnPolicy ?? '', order_instructions: settings.orderInstructions ?? '',
   });
+  useEffect(() => {
+    if (form.data.remove_logo) {
+      setLogoPreview(null);
+      return;
+    }
+    if (!form.data.logo) {
+      setLogoPreview(settings.logoUrl ?? null);
+      return;
+    }
+    const url = URL.createObjectURL(form.data.logo);
+    setLogoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [form.data.logo, form.data.remove_logo, settings.logoUrl]);
+
+  useEffect(() => {
+    if (form.data.remove_cover_image) {
+      setCoverPreview(null);
+      return;
+    }
+    if (!form.data.cover_image) {
+      setCoverPreview(settings.coverImageUrl ?? null);
+      return;
+    }
+    const url = URL.createObjectURL(form.data.cover_image);
+    setCoverPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [form.data.cover_image, form.data.remove_cover_image, settings.coverImageUrl]);
+
+  useEffect(() => {
+    if (form.data.remove_landing_card_image) {
+      setLandingCardPreview(null);
+      return;
+    }
+    if (!form.data.landing_card_image) {
+      setLandingCardPreview(settings.landingCardImageUrl ?? null);
+      return;
+    }
+    const url = URL.createObjectURL(form.data.landing_card_image);
+    setLandingCardPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [form.data.landing_card_image, form.data.remove_landing_card_image, settings.landingCardImageUrl]);
+
+  const handleBrandImagePick = async (
+    field: 'logo' | 'cover_image' | 'landing_card_image',
+    input: HTMLInputElement,
+    maxBytes: number,
+  ) => {
+    const file = input.files?.[0] ?? null;
+    if (!file) return;
+    const result = await prepareProductImage(file, maxBytes);
+    if (result.error || !result.file) {
+      input.value = '';
+      setBrandImageErrors((prev) => ({ ...prev, [field]: result.error ?? 'Could not read this image.' }));
+      return;
+    }
+    setBrandImageErrors((prev) => ({ ...prev, [field]: undefined }));
+    const removeKey = field === 'logo' ? 'remove_logo' : field === 'cover_image' ? 'remove_cover_image' : 'remove_landing_card_image';
+    form.setData((prev) => ({ ...prev, [field]: result.file, [removeKey]: false }));
+  };
+
+  const addTag = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const value = tagInput.trim();
+    if (!value || form.data.subcategories.length >= 5 || form.data.subcategories.includes(value)) return;
+    form.setData('subcategories', [...form.data.subcategories, value]);
+    setTagInput('');
+  };
+
   const maxUploadBytes = verification.maxUploadBytes ?? DEFAULT_MAX_UPLOAD_BYTES;
   const maxUploadLabel = verification.maxUploadLabel ?? DEFAULT_MAX_UPLOAD_LABEL;
   const [clientVerifyError, setClientVerifyError] = useState<string | null>(null);
-  const submit = (event: FormEvent) => { event.preventDefault(); form.put(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/settings`); };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const hasFile = Boolean(form.data.logo || form.data.cover_image || form.data.landing_card_image);
+    const url = `/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/settings`;
+    if (hasFile) {
+      form.transform((data) => ({ ...data, _method: 'put' }));
+      form.post(url, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+          form.setData((prev) => ({
+            ...prev,
+            logo: null,
+            remove_logo: false,
+            cover_image: null,
+            remove_cover_image: false,
+            landing_card_image: null,
+            remove_landing_card_image: false,
+          }));
+        },
+        onFinish: () => form.transform((data) => data),
+      });
+      return;
+    }
+    form.put(url, {
+      preserveScroll: true,
+      onSuccess: () => {
+        form.setData((prev) => ({
+          ...prev,
+          remove_logo: false,
+          remove_cover_image: false,
+          remove_landing_card_image: false,
+        }));
+      },
+    });
+  };
   const handleVerifyFile = (field: 'document' | 'selfie', file: File | null) => {
     setClientVerifyError(null);
     verificationForm.clearErrors(field);
@@ -167,7 +300,91 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
 
   return <AdminLayout title="Settings" active="settings" stores={stores} activeStore={activeStore}>
     <form className="admin-settings-form" onSubmit={submit}>
-      <section className="admin-panel admin-settings-section"><div className="admin-settings-section-icon"><Icon name="store" size={20} /></div><div className="admin-settings-section-body"><span className="admin-eyebrow">SHOP PROFILE</span><h2>Basic information</h2><p>Keep your public shop details accurate and easy to recognize.</p><div className="admin-form-grid"><label className="admin-field admin-field--wide">Shop name<input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} required maxLength={100} />{form.errors.name && <small className="admin-field-error">{form.errors.name}</small>}</label><label className="admin-field">Campus zone<select value={form.data.campus_zone} onChange={(event) => form.setData('campus_zone', event.target.value)}><option value="">Choose a hall</option>{campusZones.map((zone) => <option key={zone}>{zone}</option>)}</select>{form.errors.campus_zone && <small className="admin-field-error">{form.errors.campus_zone}</small>}</label><label className="admin-field">Preparation / delivery time<select value={form.data.prep_or_delivery_time} onChange={(event) => form.setData('prep_or_delivery_time', event.target.value)}><option value="">Choose an estimate</option>{prepTimes.map((time) => <option key={time}>{time}</option>)}</select>{form.errors.prep_or_delivery_time && <small className="admin-field-error">{form.errors.prep_or_delivery_time}</small>}</label></div></div></section>
+      <section className="admin-panel admin-settings-section"><div className="admin-settings-section-icon"><Icon name="store" size={20} /></div><div className="admin-settings-section-body"><span className="admin-eyebrow">SHOP PROFILE</span><h2>Basic information</h2><p>Keep your public shop details accurate and editable anytime without opening the Shop Editor.</p><div className="admin-form-grid">
+        <label className="admin-field admin-field--wide">Shop name<input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} required maxLength={100} />{form.errors.name && <small className="admin-field-error">{form.errors.name}</small>}</label>
+        <label className="admin-field admin-field--wide">Short tagline <small>(max 100 characters)</small><input value={form.data.tagline} onChange={(event) => form.setData('tagline', event.target.value)} maxLength={100} placeholder="e.g. Good finds, made for campus life." />{form.errors.tagline && <small className="admin-field-error">{form.errors.tagline}</small>}</label>
+        <label className="admin-field admin-field--wide">About your shop <small>(max 500 characters)</small><textarea rows={3} value={form.data.bio} onChange={(event) => form.setData('bio', event.target.value)} maxLength={500} placeholder="Tell students what makes your shop special." />{form.errors.bio && <small className="admin-field-error">{form.errors.bio}</small>}</label>
+        {storeCategories.length > 0 && <label className="admin-field">Primary category<select value={form.data.category} onChange={(event) => form.setData('category', event.target.value)} required>{storeCategories.map((category) => <option key={category} value={category}>{category}</option>)}</select>{form.errors.category && <small className="admin-field-error">{form.errors.category}</small>}</label>}
+        {Object.keys(businessTypes).length > 0 && <label className="admin-field">Business type<select value={form.data.business_type} onChange={(event) => form.setData('business_type', event.target.value)}>{Object.entries(businessTypes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>{form.errors.business_type && <small className="admin-field-error">{form.errors.business_type}</small>}</label>}
+        <label className="admin-field">Campus zone<select value={form.data.campus_zone} onChange={(event) => form.setData('campus_zone', event.target.value)}><option value="">Choose a hall</option>{campusZones.map((zone) => <option key={zone}>{zone}</option>)}</select>{form.errors.campus_zone && <small className="admin-field-error">{form.errors.campus_zone}</small>}</label>
+        <label className="admin-field">Preparation / delivery time<select value={form.data.prep_or_delivery_time} onChange={(event) => form.setData('prep_or_delivery_time', event.target.value)}><option value="">Choose an estimate</option>{prepTimes.map((time) => <option key={time}>{time}</option>)}</select>{form.errors.prep_or_delivery_time && <small className="admin-field-error">{form.errors.prep_or_delivery_time}</small>}</label>
+        <div className="admin-field admin-field--wide">
+          <span>Tags / subcategories <small>(up to 5 - press Enter to add)</small></span>
+          <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={addTag} placeholder="Type a tag and press Enter" disabled={form.data.subcategories.length >= 5} />
+          {form.data.subcategories.length > 0 && (
+            <div className="shop-tag-list" style={{ marginTop: 8 }}>
+              {form.data.subcategories.map((tag) => (
+                <button type="button" key={tag} onClick={() => form.setData('subcategories', form.data.subcategories.filter((item) => item !== tag))}>
+                  {tag}<span aria-hidden="true">×</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {form.errors.subcategories && <small className="admin-field-error">{form.errors.subcategories}</small>}
+        </div>
+        {isProPlan && (
+          <>
+            <label className="admin-field admin-field--wide">Storefront announcement <small>(optional, max 140 characters)</small><input value={form.data.announcement_banner} onChange={(event) => form.setData('announcement_banner', event.target.value)} maxLength={140} placeholder="e.g. Free delivery to Peter Hall today!" />{form.errors.announcement_banner && <small className="admin-field-error">{form.errors.announcement_banner}</small>}</label>
+            {Object.keys(bannerStyles).length > 0 && (
+              <label className="admin-field admin-field--wide">Banner fallback style<select value={form.data.banner_style} onChange={(event) => form.setData('banner_style', event.target.value)}>{Object.entries(bannerStyles).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>{form.errors.banner_style && <small className="admin-field-error">{form.errors.banner_style}</small>}</label>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="shop-upload-grid" style={{ marginTop: 18 }}>
+        <div className="shop-upload-card">
+          <label htmlFor="settings-logo-file" style={{ cursor: 'pointer', display: 'grid', justifyItems: 'center', gap: 6, width: '100%' }}>
+            <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
+            <b>Shop logo / avatar</b>
+            <small>JPG/PNG/WebP up to 2 MB</small>
+            <input id="settings-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleBrandImagePick('logo', event.currentTarget, MAX_LOGO_BYTES)} />
+          </label>
+          {logoPreview && (
+            <button type="button" className="admin-text-link" style={{ marginTop: 6 }} onClick={() => form.setData((prev) => ({ ...prev, logo: null, remove_logo: true }))}>
+              Remove logo
+            </button>
+          )}
+          {(brandImageErrors.logo || form.errors.logo) && <small className="admin-field-error">{brandImageErrors.logo || form.errors.logo}</small>}
+        </div>
+
+        {isProPlan && (
+          <>
+            <div className="shop-upload-card shop-upload-card-banner">
+              <label htmlFor="settings-cover-file" style={{ cursor: 'pointer', display: 'grid', justifyItems: 'center', gap: 6, width: '100%' }}>
+                <span className={`shop-upload-preview shop-upload-banner shop-banner-${form.data.banner_style}`} style={{ backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .12), rgba(15, 23, 42, .35)), url("${coverPreview || '/images/shop-placeholder.svg'}")` }} />
+                <b>Hero cover banner</b>
+                <small>Shown inside your shop above the logo. Up to 5 MB.</small>
+                <input id="settings-cover-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleBrandImagePick('cover_image', event.currentTarget, MAX_BANNER_BYTES)} />
+              </label>
+              {coverPreview && (
+                <button type="button" className="admin-text-link" style={{ marginTop: 6 }} onClick={() => form.setData((prev) => ({ ...prev, cover_image: null, remove_cover_image: true }))}>
+                  Remove banner
+                </button>
+              )}
+              {(brandImageErrors.cover_image || form.errors.cover_image) && <small className="admin-field-error">{brandImageErrors.cover_image || form.errors.cover_image}</small>}
+            </div>
+
+            <div className="shop-upload-card shop-upload-card-deck">
+              <label htmlFor="settings-landing-card-file" style={{ cursor: 'pointer', display: 'grid', justifyItems: 'center', gap: 6, width: '100%' }}>
+                <span className="shop-upload-preview shop-upload-deck-preview" style={landingCardPreview ? { backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .48), rgba(15, 23, 42, .62)), url("${landingCardPreview}")` } : undefined}>
+                  <img src={logoPreview || '/images/campus-store-logo.png'} alt="" />
+                </span>
+                <b>Shop card image</b>
+                <small>Optional for Explore, All Shops &amp; Landing. Leave blank to reuse Hero cover banner.</small>
+                <input id="settings-landing-card-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleBrandImagePick('landing_card_image', event.currentTarget, MAX_BANNER_BYTES)} />
+              </label>
+              {landingCardPreview && (
+                <button type="button" className="admin-text-link" style={{ marginTop: 6 }} onClick={() => form.setData((prev) => ({ ...prev, landing_card_image: null, remove_landing_card_image: true }))}>
+                  Use hero banner
+                </button>
+              )}
+              {(brandImageErrors.landing_card_image || form.errors.landing_card_image) && <small className="admin-field-error">{brandImageErrors.landing_card_image || form.errors.landing_card_image}</small>}
+            </div>
+          </>
+        )}
+      </div>
+      </div></section>
 
       <section className="admin-panel admin-settings-section"><div className="admin-settings-section-icon"><Icon name="message" size={20} /></div><div className="admin-settings-section-body"><span className="admin-eyebrow">BUYER CONTACT</span><h2>How buyers reach you</h2><p>At least one contact method must be available for orders.</p><div className="admin-settings-contact-grid"><label className="admin-field">WhatsApp number<input name="whatsapp_number" {...PHONE_INPUT_PROPS} value={form.data.whatsapp_number} onChange={(event) => form.setData('whatsapp_number', sanitizePhoneInput(event.target.value))} placeholder="+234 800 000 0000" maxLength={24} />{form.errors.whatsapp_number && <small className="admin-field-error">{form.errors.whatsapp_number}</small>}</label><label className="admin-toggle-card"><span><strong>Accept WhatsApp orders</strong><small>Show WhatsApp as a contact option.</small></span><input type="checkbox" checked={form.data.accepts_whatsapp_orders} onChange={(event) => form.setData('accepts_whatsapp_orders', event.target.checked)} /></label>
           <label className="admin-field">Telegram username<input value={form.data.telegram_handle} onChange={(event) => form.setData('telegram_handle', event.target.value)} placeholder="@username" />{form.errors.telegram_handle && <small className="admin-field-error">{form.errors.telegram_handle}</small>}</label><label className="admin-field">Instagram username<input value={form.data.instagram_handle} onChange={(event) => form.setData('instagram_handle', event.target.value)} placeholder="@username" />{form.errors.instagram_handle && <small className="admin-field-error">{form.errors.instagram_handle}</small>}</label><label className="admin-field">Snapchat username<input value={form.data.snapchat_handle} onChange={(event) => form.setData('snapchat_handle', event.target.value)} placeholder="username" />{form.errors.snapchat_handle && <small className="admin-field-error">{form.errors.snapchat_handle}</small>}</label><label className="admin-field">TikTok handle<input value={form.data.tiktok_handle} onChange={(event) => form.setData('tiktok_handle', event.target.value)} placeholder="@username" />{form.errors.tiktok_handle && <small className="admin-field-error">{form.errors.tiktok_handle}</small>}</label></div><span className={`admin-contact-count${contactCount ? '' : ' is-error'}`}>{contactCount} contact method{contactCount === 1 ? '' : 's'} available</span></div></section>

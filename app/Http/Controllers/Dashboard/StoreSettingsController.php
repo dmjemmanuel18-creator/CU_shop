@@ -359,6 +359,10 @@ class StoreSettingsController extends Controller
             SellerAdminContext::pageProps($request, $store),
             [
                 'campusZones' => Store::CAMPUS_ZONES,
+                'storeCategories' => Store::CATEGORIES,
+                'businessTypes' => Store::BUSINESS_TYPES,
+                'bannerStyles' => Store::BANNER_STYLES,
+                'isProPlan' => $store->billing_tier === 'paid' || $request->user()->hasActiveProPlan() || $request->user()->isAdmin(),
                 'prepTimes' => Store::PREP_TIMES,
                 'documentTypes' => StoreVerificationRequest::DOCUMENT_TYPES,
                 'studentEmailDomains' => config('campus.student_email_domains', ['stu.cu.edu.ng']),
@@ -383,6 +387,16 @@ class StoreSettingsController extends Controller
                 ], UploadLimits::verificationProps()),
                 'settings' => [
                     'name' => $store->name,
+                    'tagline' => $store->tagline,
+                    'bio' => $store->bio,
+                    'category' => $store->category,
+                    'businessType' => $store->business_type ?? 'products',
+                    'subcategories' => $store->subcategories ?? [],
+                    'announcementBanner' => $store->announcement_banner,
+                    'bannerStyle' => $store->banner_style ?? 'emerald',
+                    'logoUrl' => $store->logo_url,
+                    'coverImageUrl' => $store->cover_image_url,
+                    'landingCardImageUrl' => $store->landing_card_image_url,
                     'whatsappNumber' => $store->whatsapp_number,
                     'acceptsWhatsappOrders' => (bool) $store->accepts_whatsapp_orders,
                     'telegramHandle' => $store->telegram_handle,
@@ -430,8 +444,42 @@ class StoreSettingsController extends Controller
     {
         $this->authorizeStore($request, $store);
 
+        $rawHours = $request->input('operating_hours');
+        if (is_array($rawHours)) {
+            $normalizedHours = [];
+            foreach ($rawHours as $day => $entry) {
+                if (! is_array($entry)) {
+                    $normalizedHours[$day] = $entry;
+                    continue;
+                }
+                foreach (['start', 'end'] as $timeKey) {
+                    if (isset($entry[$timeKey]) && is_string($entry[$timeKey]) && preg_match('/^\d{2}:\d{2}:\d{2}$/', $entry[$timeKey]) === 1) {
+                        $entry[$timeKey] = substr($entry[$timeKey], 0, 5);
+                    }
+                }
+                $normalizedHours[$day] = $entry;
+            }
+            $request->merge(['operating_hours' => $normalizedHours]);
+        }
+
+        $isPro = $store->billing_tier === 'paid' || $request->user()->hasActiveProPlan() || $request->user()->isAdmin();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
+            'tagline' => ['nullable', 'string', 'max:100'],
+            'bio' => ['nullable', 'string', 'max:500'],
+            'category' => ['sometimes', 'required', 'string', Rule::in(Store::CATEGORIES)],
+            'business_type' => ['sometimes', 'string', Rule::in(array_keys(Store::BUSINESS_TYPES))],
+            'subcategories' => ['nullable', 'array', 'max:5'],
+            'subcategories.*' => ['required', 'string', 'max:60'],
+            'announcement_banner' => ['nullable', 'string', 'max:140'],
+            'banner_style' => ['sometimes', Rule::in(array_keys(Store::BANNER_STYLES))],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_logo' => ['sometimes', 'boolean'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'remove_cover_image' => ['sometimes', 'boolean'],
+            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'remove_landing_card_image' => ['sometimes', 'boolean'],
             'whatsapp_number' => ['nullable', 'string', 'max:30'],
             'accepts_whatsapp_orders' => ['sometimes', 'boolean'],
             'telegram_handle' => ['nullable', 'string', 'max:50'],
@@ -547,8 +595,97 @@ class StoreSettingsController extends Controller
             }
         }
 
-        $store->update(array_merge([
+        $images = app(ImageUploadService::class);
+        $oldFilesToDelete = [];
+        $imageUpdates = [];
+
+        if ($request->boolean('remove_logo')) {
+            if ($store->logo_path) {
+                $oldFilesToDelete[] = $store->logo_path;
+            }
+            $imageUpdates['logo_path'] = null;
+        } elseif ($request->hasFile('logo')) {
+            if ($store->logo_path) {
+                $oldFilesToDelete[] = $store->logo_path;
+            }
+            $imageUpdates['logo_path'] = $images->store($request->file('logo'), 'stores/logos', 512);
+        }
+
+        if ($isPro) {
+            if ($request->boolean('remove_cover_image')) {
+                if ($store->cover_image_path) {
+                    $oldFilesToDelete[] = $store->cover_image_path;
+                }
+                $imageUpdates['cover_image_path'] = null;
+            } elseif ($request->hasFile('cover_image')) {
+                if ($store->cover_image_path) {
+                    $oldFilesToDelete[] = $store->cover_image_path;
+                }
+                $imageUpdates['cover_image_path'] = $images->store($request->file('cover_image'), 'stores/covers', 1600);
+            }
+
+            if ($request->boolean('remove_landing_card_image')) {
+                if ($store->landing_card_image_path) {
+                    $oldFilesToDelete[] = $store->landing_card_image_path;
+                }
+                $imageUpdates['landing_card_image_path'] = null;
+            } elseif ($request->hasFile('landing_card_image')) {
+                if ($store->landing_card_image_path) {
+                    $oldFilesToDelete[] = $store->landing_card_image_path;
+                }
+                $imageUpdates['landing_card_image_path'] = $images->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
+            }
+        }
+
+        $detailsUpdate = [
             'name' => $validated['name'],
+            'tagline' => array_key_exists('tagline', $validated) ? ($validated['tagline'] ?: null) : $store->tagline,
+            'bio' => array_key_exists('bio', $validated) ? ($validated['bio'] ?: null) : $store->bio,
+            'category' => $validated['category'] ?? $store->category,
+            'business_type' => $validated['business_type'] ?? $store->business_type,
+            'subcategories' => array_key_exists('subcategories', $validated) ? ($validated['subcategories'] ?? []) : $store->subcategories,
+        ];
+
+        if ($isPro) {
+            if (array_key_exists('announcement_banner', $validated)) {
+                $detailsUpdate['announcement_banner'] = $validated['announcement_banner'] ?: null;
+            }
+            if (array_key_exists('banner_style', $validated)) {
+                $detailsUpdate['banner_style'] = $validated['banner_style'];
+            }
+        }
+
+        $themeSyncUpdates = [];
+        foreach (['draft_theme_config', 'published_theme_config'] as $themeCol) {
+            $cfg = $store->{$themeCol};
+            if (! is_array($cfg)) {
+                continue;
+            }
+            if (array_key_exists('tagline', $detailsUpdate)) {
+                $cfg['tagline'] = (string) ($detailsUpdate['tagline'] ?? '');
+            }
+            if (array_key_exists('bio', $detailsUpdate)) {
+                $cfg['bio'] = (string) ($detailsUpdate['bio'] ?? '');
+            }
+            if (array_key_exists('announcement_banner', $detailsUpdate)) {
+                $cfg['announcementBanner'] = (string) ($detailsUpdate['announcement_banner'] ?? '');
+            }
+            if (array_key_exists('banner_style', $detailsUpdate)) {
+                $cfg['bannerStyle'] = (string) $detailsUpdate['banner_style'];
+            }
+            if (array_key_exists('logo_path', $imageUpdates)) {
+                $cfg['logoPath'] = $imageUpdates['logo_path'];
+            }
+            if (array_key_exists('cover_image_path', $imageUpdates)) {
+                $cfg['coverImagePath'] = $imageUpdates['cover_image_path'];
+            }
+            if (array_key_exists('landing_card_image_path', $imageUpdates)) {
+                $cfg['landingCardImagePath'] = $imageUpdates['landing_card_image_path'];
+            }
+            $themeSyncUpdates[$themeCol] = $cfg;
+        }
+
+        $store->update(array_merge($detailsUpdate, [
             'whatsapp_number' => $validated['whatsapp_number'] ?? null,
             'accepts_whatsapp_orders' => $acceptsWhatsapp,
             'telegram_handle' => $validated['telegram_handle'] ?? null,
@@ -566,7 +703,11 @@ class StoreSettingsController extends Controller
             'accepts_online_payment' => $request->boolean('accepts_online_payment'),
             'return_policy' => $validated['return_policy'] ?? null,
             'order_instructions' => $validated['order_instructions'] ?? null,
-        ], $payoutUpdate ?? []));
+        ], $imageUpdates, $themeSyncUpdates, $payoutUpdate ?? []));
+
+        foreach ($oldFilesToDelete as $oldPath) {
+            $images->delete($oldPath);
+        }
 
         return redirect()->route('seller-admin.settings', ['store' => $store->slug])
             ->with('status', 'Shop settings saved.');
