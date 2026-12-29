@@ -266,6 +266,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/stores/{store:slug}/builder/pages/{page}', [StoreBuilderController::class, 'updatePage'])->name('builder.pages.update');
         Route::delete('/stores/{store:slug}/builder/pages/{page}', [StoreBuilderController::class, 'destroyPage'])->name('builder.pages.destroy');
         Route::put('/stores/{store:slug}/settings', [StoreSettingsController::class, 'updateSettings'])->name('settings.update');
+        Route::delete('/stores/{store:slug}', [StoreSettingsController::class, 'destroy'])->name('stores.destroy');
     });
 
     Route::get('/dashboard', fn (\Illuminate\Http\Request $request) => redirect()->route('seller-admin.home', $request->only('store')))

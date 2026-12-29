@@ -3,21 +3,30 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Models\CartItem;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\Review;
+use App\Models\ServiceBooking;
 use App\Models\Store;
 use App\Models\StoreDesignRevision;
 use App\Models\StoreMediaAsset;
 use App\Models\StorePage;
 use App\Models\StoreVerificationRequest;
+use App\Services\AuditLogger;
 use App\Services\ImageUploadService;
 use App\Services\PaystackService;
 use App\Services\PlanBenefitService;
+use App\Services\SellerSubscriptionLifecycleService;
 use App\Support\SellerAdminContext;
 use App\Support\StorefrontLayout;
 use App\Support\StoreThemeCatalog;
 use App\Support\UploadLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -403,6 +412,16 @@ class StoreSettingsController extends Controller
                     'returnPolicy' => $store->return_policy,
                     'orderInstructions' => $store->order_instructions,
                 ],
+                'deleteStore' => [
+                    'canDelete' => $request->user()->isAdmin()
+                        || ((int) $store->user_id === (int) $request->user()->id && ! $store->is_demo),
+                    'isOwner' => (int) $store->user_id === (int) $request->user()->id,
+                    'isDemo' => (bool) $store->is_demo,
+                    'productCount' => (int) $store->products()->count(),
+                    'activeOrderCount' => (int) $store->orders()->whereNotIn('status', ['completed', 'cancelled', 'refunded'])->count(),
+                    'openRefundCount' => (int) $store->refundRequests()->whereIn('status', ['requested', 'pending'])->count(),
+                    'openDisputeCount' => (int) $store->disputes()->whereIn('status', ['open', 'seller_responded'])->count(),
+                ],
             ],
         ));
     }
@@ -551,6 +570,174 @@ class StoreSettingsController extends Controller
 
         return redirect()->route('seller-admin.settings', ['store' => $store->slug])
             ->with('status', 'Shop settings saved.');
+    }
+
+    public function destroy(
+        Request $request,
+        Store $store,
+        SellerSubscriptionLifecycleService $lifecycle,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $user = $request->user();
+        $isOwner = (int) $store->user_id === (int) $user->id;
+        abort_unless($user->isAdmin() || $isOwner, 403);
+
+        if ($store->is_demo && ! $user->isAdmin()) {
+            throw ValidationException::withMessages([
+                'confirm_slug' => 'Demo shops can only be deleted by a platform administrator.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'confirm_slug' => ['required', 'string', 'max:120'],
+        ], [
+            'confirm_slug.required' => 'Type your shop URL handle to confirm deletion.',
+        ]);
+
+        if (mb_strtolower(trim($validated['confirm_slug'])) !== mb_strtolower($store->slug)) {
+            throw ValidationException::withMessages([
+                'confirm_slug' => "Confirmation does not match \"{$store->slug}\".",
+            ]);
+        }
+
+        $activeOrderCount = $store->orders()
+            ->whereNotIn('status', ['completed', 'cancelled', 'refunded'])
+            ->count();
+        $openRefundCount = $store->refundRequests()
+            ->whereIn('status', ['requested', 'pending'])
+            ->count();
+        $openDisputeCount = $store->disputes()
+            ->whereIn('status', ['open', 'seller_responded'])
+            ->count();
+
+        if ($activeOrderCount > 0 || $openRefundCount > 0 || $openDisputeCount > 0) {
+            $blockers = [];
+            if ($activeOrderCount > 0) {
+                $blockers[] = "{$activeOrderCount} active " . ($activeOrderCount === 1 ? 'order' : 'orders');
+            }
+            if ($openRefundCount > 0) {
+                $blockers[] = "{$openRefundCount} pending " . ($openRefundCount === 1 ? 'refund request' : 'refund requests');
+            }
+            if ($openDisputeCount > 0) {
+                $blockers[] = "{$openDisputeCount} open " . ($openDisputeCount === 1 ? 'dispute' : 'disputes');
+            }
+
+            throw ValidationException::withMessages([
+                'confirm_slug' => 'Resolve ' . implode(', ', $blockers) . ' before deleting this shop.',
+            ]);
+        }
+
+        $owner = $store->user;
+        $ownerId = $owner?->id ?? $store->user_id;
+        $storeId = (int) $store->id;
+        $storeName = $store->name;
+        $storeSlug = $store->slug;
+        $storeCategory = $store->category;
+        $mediaPaths = [];
+        $detachedCount = 0;
+
+        DB::transaction(function () use (
+            $store,
+            $owner,
+            $ownerId,
+            $storeCategory,
+            $lifecycle,
+            &$mediaPaths,
+            &$detachedCount,
+        ): void {
+            if ($owner) {
+                $lifecycle->syncSharedDetailsFromStoresToUser($owner);
+            }
+
+            $mediaPaths = array_values(array_filter(array_merge(
+                [$store->logo_path, $store->cover_image_path, $store->landing_card_image_path],
+                $store->mediaAssets()->pluck('path')->all(),
+            )));
+
+            $products = Product::query()->where('store_id', $store->id)->get();
+            $detachedCount = $products->count();
+
+            foreach ($products as $product) {
+                $updates = [
+                    'store_id' => null,
+                    'user_id' => $product->user_id ?: $ownerId,
+                ];
+                if (blank($product->category) && filled($storeCategory)) {
+                    $updates['category'] = $storeCategory;
+                }
+                if (Product::whereKeyNot($product->id)->where('slug', $product->slug)->exists()) {
+                    $updates['slug'] = Str::limit($product->slug, 105, '') . '-' . $product->id;
+                }
+                $product->forceFill($updates)->save();
+            }
+
+            Order::query()
+                ->where('store_id', $store->id)
+                ->update([
+                    'store_id' => null,
+                    'seller_user_id' => DB::raw('COALESCE(seller_user_id, ' . (int) $ownerId . ')'),
+                ]);
+
+            CartItem::query()
+                ->where('store_id', $store->id)
+                ->update([
+                    'store_id' => null,
+                    'seller_user_id' => DB::raw('COALESCE(seller_user_id, ' . (int) $ownerId . ')'),
+                ]);
+
+            ServiceBooking::query()
+                ->where('store_id', $store->id)
+                ->update([
+                    'store_id' => null,
+                    'seller_user_id' => DB::raw('COALESCE(seller_user_id, ' . (int) $ownerId . ')'),
+                ]);
+
+            Review::query()
+                ->where('store_id', $store->id)
+                ->whereNotNull('product_id')
+                ->update(['store_id' => null]);
+
+            $store->delete();
+        });
+
+        $images = app(ImageUploadService::class);
+        foreach ($mediaPaths as $path) {
+            if (is_string($path) && $path !== '') {
+                $images->delete($path);
+            }
+        }
+
+        $audit->log(
+            actor: $user,
+            action: 'store.deleted_by_seller',
+            targetType: 'store',
+            targetId: $storeId,
+            reason: 'Seller deleted shop while preserving listings as standalone items',
+            before: [
+                'name' => $storeName,
+                'slug' => $storeSlug,
+                'owner_id' => $ownerId,
+                'detached_products' => $detachedCount,
+            ],
+            request: $request,
+        );
+
+        $listingsNote = $detachedCount > 0
+            ? " All {$detachedCount} " . ($detachedCount === 1 ? 'listing was' : 'listings were') . ' kept safe under Direct Selling and will automatically move back if you open a new shop later.'
+            : '';
+
+        $nextStore = $user->accessibleStores()->latest()->first();
+        if ($nextStore) {
+            return redirect()->route('seller-admin.home', ['store' => $nextStore->slug])
+                ->with('status', "Shop \"{$storeName}\" has been deleted.{$listingsNote}");
+        }
+
+        if ($user->hasActiveShopPlan()) {
+            $request->session()->put('shop_setup_available', true);
+        }
+
+        return redirect()->route('sell.index')
+            ->with('status', "Shop \"{$storeName}\" has been deleted.{$listingsNote}");
     }
 
     private function authorizeStore(Request $request, Store $store): void

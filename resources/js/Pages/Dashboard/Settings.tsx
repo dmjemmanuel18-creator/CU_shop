@@ -41,7 +41,16 @@ type VerificationInfo = {
     createdAt: string | null;
   } | null;
 };
-type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; campusZones: string[]; prepTimes: string[]; documentTypes: Record<string, string>; studentEmailDomains: string[]; verification: VerificationInfo; settings: {
+type DeleteStoreInfo = {
+  canDelete: boolean;
+  isOwner: boolean;
+  isDemo: boolean;
+  productCount: number;
+  activeOrderCount: number;
+  openRefundCount: number;
+  openDisputeCount: number;
+};
+type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; campusZones: string[]; prepTimes: string[]; documentTypes: Record<string, string>; studentEmailDomains: string[]; verification: VerificationInfo; deleteStore: DeleteStoreInfo; settings: {
   name: string; whatsappNumber: string | null; acceptsWhatsappOrders: boolean; telegramHandle: string | null; snapchatHandle: string | null; instagramHandle: string | null; tiktokHandle?: string | null;
   campusZone: string | null; offersPickup: boolean; pickupLocation: string | null; offersDelivery: boolean; deliveryZones: Zone[]; freeDeliveryThreshold: number | null; prepOrDeliveryTime: string | null;
   operatingHours: Record<string, Hours>; acceptsOnlinePayment: boolean; onlineCheckoutAvailable: boolean; paystackSubaccountConnected: boolean; bankName: string | null; payoutAccountLastFour: string | null; paystackConfigured: boolean; paystackBanks: { name: string; code: string }[]; platformCommissionPercentage: number; returnPolicy: string | null; orderInstructions: string | null;
@@ -49,8 +58,10 @@ type Props = { activeStore: ActiveAdminStore; stores: AdminStore[]; campusZones:
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const defaultHours = Object.fromEntries(weekdays.map((day) => [day.toLowerCase(), { open: false, start: '09:00', end: '17:00' }])) as Record<string, Hours>;
 
-export default function Settings({ activeStore, stores, campusZones, prepTimes, documentTypes, studentEmailDomains, verification, settings }: Props) {
+export default function Settings({ activeStore, stores, campusZones, prepTimes, documentTypes, studentEmailDomains, verification, deleteStore, settings }: Props) {
   const [verifyMethod, setVerifyMethod] = useState<'student_email' | 'document'>('student_email');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const deleteForm = useForm({ confirm_slug: '' });
   const verificationForm = useForm<{
     method: 'student_email' | 'document';
     student_email: string;
@@ -141,6 +152,18 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
   const setHour = (day: string, key: keyof Hours, value: string | boolean) => form.setData('operating_hours', { ...form.data.operating_hours, [day]: { ...form.data.operating_hours[day], [key]: value } });
   const setZone = (index: number, key: keyof Zone, value: string) => form.setData('delivery_zones', form.data.delivery_zones.map((zone, current) => current === index ? { ...zone, [key]: value } : zone));
   const contactCount = [form.data.accepts_whatsapp_orders && form.data.whatsapp_number, form.data.telegram_handle, form.data.snapchat_handle, form.data.instagram_handle, form.data.tiktok_handle].filter(Boolean).length;
+
+  const deleteBlockers = [
+    deleteStore.activeOrderCount > 0 ? `${deleteStore.activeOrderCount} active ${deleteStore.activeOrderCount === 1 ? 'order' : 'orders'}` : null,
+    deleteStore.openRefundCount > 0 ? `${deleteStore.openRefundCount} pending ${deleteStore.openRefundCount === 1 ? 'refund request' : 'refund requests'}` : null,
+    deleteStore.openDisputeCount > 0 ? `${deleteStore.openDisputeCount} open ${deleteStore.openDisputeCount === 1 ? 'dispute' : 'disputes'}` : null,
+  ].filter(Boolean) as string[];
+  const submitDeleteStore = (event: FormEvent) => {
+    event.preventDefault();
+    deleteForm.delete(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}`, {
+      preserveScroll: true,
+    });
+  };
 
   return <AdminLayout title="Settings" active="settings" stores={stores} activeStore={activeStore}>
     <form className="admin-settings-form" onSubmit={submit}>
@@ -327,6 +350,90 @@ export default function Settings({ activeStore, stores, campusZones, prepTimes, 
               </div>
             </form>
           </div>
+        )}
+      </div>
+    </section>
+
+    <section className="admin-panel admin-settings-section" style={{ marginTop: 18, borderColor: '#fecaca' }}>
+      <div className="admin-settings-section-icon" style={{ background: '#fef2f2', color: '#b91c1c' }}>
+        <Icon name="trash" size={20} />
+      </div>
+      <div className="admin-settings-section-body">
+        <span className="admin-eyebrow" style={{ color: '#b91c1c' }}>DANGER ZONE</span>
+        <h2>Delete this shop</h2>
+        <p>
+          Permanently remove the <strong>{activeStore.name}</strong> storefront, pages, design, and coupons.{' '}
+          <strong>
+            {deleteStore.productCount > 0
+              ? `Your ${deleteStore.productCount} ${deleteStore.productCount === 1 ? 'listing will NOT be deleted' : 'listings will NOT be deleted'}`
+              : 'Any listings will NOT be deleted'}
+          </strong>{' '}
+          - they stay live as standalone items under Direct Selling (with product reviews and order history kept intact) and automatically move back if you open a new shop later.
+        </p>
+
+        {!deleteStore.canDelete ? (
+          <p style={{ marginTop: 10, fontSize: 12.5, color: '#64748b' }}>
+            {deleteStore.isDemo
+              ? 'Demo shops can only be deleted by a platform administrator.'
+              : 'Only the shop owner can delete this shop.'}
+          </p>
+        ) : deleteBlockers.length > 0 ? (
+          <div className="admin-flash is-error" role="alert" style={{ marginTop: 12 }}>
+            Resolve {deleteBlockers.join(', ')} before deleting this shop.
+          </div>
+        ) : !confirmingDelete ? (
+          <div className="admin-form-actions" style={{ marginTop: 14 }}>
+            <button
+              type="button"
+              className="admin-button"
+              style={{ background: '#fff', border: '1px solid #fca5a5', color: '#b91c1c' }}
+              onClick={() => {
+                deleteForm.clearErrors();
+                deleteForm.setData('confirm_slug', '');
+                setConfirmingDelete(true);
+              }}
+            >
+              Delete shop
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={submitDeleteStore} className="admin-form-grid" style={{ marginTop: 14 }}>
+            <label className="admin-field admin-field--wide">
+              Type <strong>{activeStore.slug}</strong> to confirm deleting this shop
+              <input
+                value={deleteForm.data.confirm_slug}
+                onChange={(event) => deleteForm.setData('confirm_slug', event.target.value)}
+                placeholder={activeStore.slug}
+                autoComplete="off"
+                required
+              />
+              {deleteForm.errors.confirm_slug && (
+                <small className="admin-field-error" role="alert">{deleteForm.errors.confirm_slug}</small>
+              )}
+            </label>
+            <div className="admin-form-actions admin-field--wide" style={{ gap: 10 }}>
+              <button
+                type="submit"
+                className="admin-button"
+                style={{ background: '#b91c1c', border: '1px solid #b91c1c', color: '#fff' }}
+                disabled={deleteForm.processing || deleteForm.data.confirm_slug.trim().toLowerCase() !== activeStore.slug.toLowerCase()}
+              >
+                {deleteForm.processing ? 'Deleting…' : 'Permanently delete shop'}
+              </button>
+              <button
+                type="button"
+                className="admin-button"
+                onClick={() => {
+                  setConfirmingDelete(false);
+                  deleteForm.reset();
+                  deleteForm.clearErrors();
+                }}
+                disabled={deleteForm.processing}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         )}
       </div>
     </section>
