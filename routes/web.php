@@ -71,8 +71,12 @@ Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::post('/cart/checkout-multi', [CartApiController::class, 'checkoutMulti'])
     ->middleware(['auth', 'verified'])
     ->name('cart.checkout-multi');
-Route::get('/checkout-groups/{groupId}', [CartApiController::class, 'showGroup'])->name('checkout-groups.show');
-Route::post('/checkout-groups/{groupId}/orders/{orderNumber}/pay', [CartApiController::class, 'startGroupOrderPayment'])->name('checkout-groups.pay');
+Route::get('/checkout-groups/{groupId}', [CartApiController::class, 'showGroup'])
+    ->middleware('auth')
+    ->name('checkout-groups.show');
+Route::post('/checkout-groups/{groupId}/orders/{orderNumber}/pay', [CartApiController::class, 'startGroupOrderPayment'])
+    ->middleware('auth')
+    ->name('checkout-groups.pay');
 Route::post('/site-reviews', [SiteReviewController::class, 'store'])
     ->middleware('throttle:6,1')
     ->name('site-reviews.store');

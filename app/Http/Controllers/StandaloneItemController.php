@@ -416,7 +416,7 @@ class StandaloneItemController extends Controller
                 'discount_amount' => 0,
                 'coupon_code' => null,
                 'total' => $subtotal,
-                'payment_total' => $isPaystack ? $paystack->customerTotal($subtotal, $seller) : null,
+                'payment_total' => $isPaystack ? $paystack->customerTotal($subtotal, $seller, $request->user()) : null,
                 'notes' => $validated['notes'] ?? null,
             ]);
 

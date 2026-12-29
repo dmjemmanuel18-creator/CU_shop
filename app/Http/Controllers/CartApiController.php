@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CartItem;
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -359,6 +360,7 @@ class CartApiController extends Controller
 
                     $subtotal = round($subtotal, 2);
                     $isPaystack = $paymentMethod === 'paystack';
+                    $isFreePaystack = $isPaystack && $subtotal <= 0.0;
                     $order = Order::create([
                         'store_id' => null,
                         'seller_user_id' => $seller->id,
@@ -368,12 +370,13 @@ class CartApiController extends Controller
                         'buyer_name' => $validated['buyer_name'],
                         'buyer_phone' => $validated['buyer_phone'],
                         'buyer_email' => $validated['buyer_email'] ?? $request->user()?->email,
-                        'status' => $isPaystack ? 'awaiting_payment' : 'pending',
+                        'status' => $isFreePaystack ? 'confirmed' : ($isPaystack ? 'awaiting_payment' : 'pending'),
                         'payment_method' => $paymentMethod,
-                        'payment_status' => $isPaystack ? 'pending' : 'contact_pending',
-                        'payment_reference' => $isPaystack ? 'CS-PAY-' . strtoupper(Str::random(24)) : null,
-                        'checkout_expires_at' => $isPaystack ? now()->addMinutes(max(5, (int) config('paystack.checkout_expiry_minutes', 60))) : null,
-                        'stock_reserved' => $isPaystack,
+                        'payment_status' => $isFreePaystack ? 'paid' : ($isPaystack ? 'pending' : 'contact_pending'),
+                        'payment_reference' => ($isPaystack && ! $isFreePaystack) ? 'CS-PAY-' . strtoupper(Str::random(24)) : null,
+                        'checkout_expires_at' => ($isPaystack && ! $isFreePaystack) ? now()->addMinutes(max(5, (int) config('paystack.checkout_expiry_minutes', 60))) : null,
+                        'paid_at' => $isFreePaystack ? now() : null,
+                        'stock_reserved' => $isPaystack && ! $isFreePaystack,
                         'fulfillment_type' => 'campus_pickup',
                         'pickup_location' => $seller->effectivePickupLocation(),
                         'delivery_zone' => null,
@@ -382,7 +385,7 @@ class CartApiController extends Controller
                         'coupon_code' => null,
                         'discount_amount' => 0,
                         'total' => $subtotal,
-                        'payment_total' => $isPaystack ? $paystack->customerTotal($subtotal, $seller) : null,
+                        'payment_total' => $isPaystack ? ($isFreePaystack ? 0.0 : $paystack->customerTotal($subtotal, $seller, $request->user())) : null,
                         'notes' => $shopCfg['notes'] ?? null,
                     ]);
 
@@ -490,7 +493,7 @@ class CartApiController extends Controller
                         $product->decrement('stock', $qty);
                         $lowStockAlerts[] = [$product->fresh(), null];
 
-                        $unitPrice = (float) $product->price;
+                        $unitPrice = $product->effectivePrice();
                         $lineTotal = round($unitPrice * $qty, 2);
                         $subtotal += $lineTotal;
                         $preparedItems[] = [
@@ -521,6 +524,7 @@ class CartApiController extends Controller
 
                 $total = max(0.0, round($subtotal - $discountAmount + $deliveryFee, 2));
                 $isPaystack = $paymentMethod === 'paystack';
+                $isFreePaystack = $isPaystack && $total <= 0.0;
                 $order = Order::create([
                     'store_id' => $store->id,
                     'user_id' => $request->user()?->id,
@@ -529,12 +533,13 @@ class CartApiController extends Controller
                     'buyer_name' => $validated['buyer_name'],
                     'buyer_phone' => $validated['buyer_phone'],
                     'buyer_email' => $validated['buyer_email'] ?? $request->user()?->email,
-                    'status' => $isPaystack ? 'awaiting_payment' : 'pending',
+                    'status' => $isFreePaystack ? 'confirmed' : ($isPaystack ? 'awaiting_payment' : 'pending'),
                     'payment_method' => $paymentMethod,
-                    'payment_status' => $isPaystack ? 'pending' : 'contact_pending',
-                    'payment_reference' => $isPaystack ? 'CS-PAY-' . strtoupper(Str::random(24)) : null,
-                    'checkout_expires_at' => $isPaystack ? now()->addMinutes(max(5, (int) config('paystack.checkout_expiry_minutes', 60))) : null,
-                    'stock_reserved' => $isPaystack,
+                    'payment_status' => $isFreePaystack ? 'paid' : ($isPaystack ? 'pending' : 'contact_pending'),
+                    'payment_reference' => ($isPaystack && ! $isFreePaystack) ? 'CS-PAY-' . strtoupper(Str::random(24)) : null,
+                    'checkout_expires_at' => ($isPaystack && ! $isFreePaystack) ? now()->addMinutes(max(5, (int) config('paystack.checkout_expiry_minutes', 60))) : null,
+                    'paid_at' => $isFreePaystack ? now() : null,
+                    'stock_reserved' => $isPaystack && ! $isFreePaystack,
                     'fulfillment_type' => $fulfillment,
                     'pickup_location' => $fulfillment === 'campus_pickup' ? $store->pickup_location : null,
                     'delivery_zone' => $deliveryZone['name'] ?? null,
@@ -543,7 +548,7 @@ class CartApiController extends Controller
                     'coupon_code' => $appliedCoupon?->code,
                     'discount_amount' => $discountAmount,
                     'total' => $total,
-                    'payment_total' => $isPaystack ? $paystack->customerTotal($total, $store) : null,
+                    'payment_total' => $isPaystack ? ($isFreePaystack ? 0.0 : $paystack->customerTotal($total, $store, $request->user())) : null,
                     'notes' => $shopCfg['notes'] ?? null,
                 ]);
 
@@ -579,7 +584,7 @@ class CartApiController extends Controller
         ], 201);
     }
 
-    public function showGroup(string $groupId): Response
+    public function showGroup(Request $request, string $groupId): Response
     {
         $orders = Order::with(['store', 'seller', 'items.product'])
             ->where('checkout_group_id', $groupId)
@@ -587,6 +592,13 @@ class CartApiController extends Controller
             ->get();
 
         abort_if($orders->isEmpty(), 404);
+
+        $user = $request->user();
+        $firstOrder = $orders->first();
+        abort_unless(
+            $user && ($user->isAdmin() || ($firstOrder->user_id !== null && (int) $firstOrder->user_id === (int) $user->id)),
+            403,
+        );
 
         return Inertia::render('Orders/CheckoutGroup', [
             'groupId' => $groupId,
@@ -641,15 +653,33 @@ class CartApiController extends Controller
         ]);
     }
 
-    public function startGroupOrderPayment(string $groupId, string $orderNumber, PaystackService $paystack): JsonResponse
+    public function startGroupOrderPayment(Request $request, string $groupId, string $orderNumber, PaystackService $paystack): JsonResponse
     {
         $order = Order::with(['store', 'seller'])
             ->where('checkout_group_id', $groupId)
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
-        if ($order->payment_method !== 'paystack' || $order->payment_status === 'paid') {
+        $user = $request->user();
+        abort_unless(
+            $user && ($user->isAdmin() || ($order->user_id !== null && (int) $order->user_id === (int) $user->id)),
+            403,
+        );
+
+        if (
+            $order->payment_method !== 'paystack'
+            || $order->payment_status !== 'pending'
+            || in_array($order->status, ['expired', 'cancelled', 'payment_failed', 'refunded', 'refund_pending'], true)
+        ) {
             return response()->json(['message' => 'This order is not awaiting Paystack payment.'], 422);
+        }
+
+        if ($order->checkout_expires_at && $order->checkout_expires_at->isPast()) {
+            return response()->json(['message' => 'This checkout has expired. Please place a new order.'], 422);
+        }
+
+        if ((float) ($order->payment_total ?? $order->total) <= 0.0) {
+            return response()->json(['message' => 'This order has no balance due.'], 422);
         }
 
         $target = $order->store ?? $order->seller;

@@ -262,8 +262,8 @@ class StandaloneSellingTest extends TestCase
         $this->assertEquals(1000.0, $sellerSummary['summary']['buyerVatCollected']);
         $this->assertEquals(2000.0, $sellerSummary['summary']['platformCommission']);
         $this->assertEquals(1000.0, $sellerSummary['summary']['sellerCommissionShare']);
-        $this->assertEquals(0.0, $sellerSummary['summary']['paystackFees']);
-        $this->assertEquals(9000.0, $sellerSummary['summary']['estimatedNetSellerPayout']);
+        $this->assertEquals(250.0, $sellerSummary['summary']['paystackFees']);
+        $this->assertEquals(8750.0, $sellerSummary['summary']['estimatedNetSellerPayout']);
         $this->assertEquals(20.0, $sellerSummary['summary']['commissionRate']);
 
         $platformSummary = $reconciliation->forPlatform();

@@ -240,6 +240,11 @@ export default function StorefrontCheckout({
         return;
       }
 
+      if (data.confirmation_url) {
+        window.location.assign(data.confirmation_url);
+        return;
+      }
+
       setContactResult({
         orderNumber: data.order_number,
         method: data.contact_method,

@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\PaystackChargeback;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\User;
+use App\Models\UserNotification;
 use App\Services\NotificationDispatcher;
 use App\Services\OrderIssueService;
 use App\Services\PaystackService;
@@ -82,6 +85,8 @@ class PaystackController extends Controller
 
                     return response()->json(['received' => false], 500);
                 }
+
+                return response()->json(['received' => true]);
             }
         }
 
@@ -186,7 +191,7 @@ class PaystackController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (in_array($lockedOrder->payment_status, ['paid', 'refunded'], true)) {
+            if (in_array($lockedOrder->payment_status, ['paid', 'refunded', 'refund_pending'], true)) {
                 return ['refund' => false];
             }
 
@@ -254,7 +259,7 @@ class PaystackController extends Controller
                 $lockedOrder->update([
                     'status' => 'confirmed',
                     'payment_status' => 'paid',
-                    'payment_fee' => $transactionAmount > $expectedAmount ? round($transactionFee / 100, 2) : 0,
+                    'payment_fee' => $transactionFee > 0 ? round($transactionFee / 100, 2) : 0,
                     'paid_at' => now(),
                     'stock_reserved' => false,
                 ]);
@@ -264,6 +269,13 @@ class PaystackController extends Controller
 
             if (in_array($transaction['status'] ?? null, ['failed', 'abandoned'], true)) {
                 $this->releaseReservedStock($lockedOrder);
+                if (filled($lockedOrder->coupon_code) && $lockedOrder->store_id !== null) {
+                    Coupon::query()
+                        ->where('store_id', $lockedOrder->store_id)
+                        ->where('code', $lockedOrder->coupon_code)
+                        ->where('used_count', '>', 0)
+                        ->decrement('used_count');
+                }
                 $lockedOrder->update([
                     'status' => 'payment_failed',
                     'payment_status' => 'failed',
@@ -290,6 +302,17 @@ class PaystackController extends Controller
                     'reference' => $order->payment_reference,
                     'message' => $exception->getMessage(),
                 ]);
+
+                $admins = User::query()->where('role', 'admin')->where('is_suspended', false)->get(['id']);
+                foreach ($admins as $admin) {
+                    UserNotification::create([
+                        'user_id' => $admin->id,
+                        'type' => 'payment.refund_failed',
+                        'title' => "Manual refund required for {$order->order_number}",
+                        'body' => "Automatic Paystack refund failed for out-of-stock order {$order->order_number} (ref: {$order->payment_reference}). Review in Orders & Payments.",
+                        'action_url' => '/admin/orders',
+                    ]);
+                }
             }
         }
     }

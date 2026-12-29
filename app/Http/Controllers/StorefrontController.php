@@ -774,7 +774,8 @@ class StorefrontController extends Controller
             }
 
             $total = max(0.0, round($subtotal - $discountAmount + $deliveryFee, 2));
-            $reference = $isPaystackCheckout ? 'CS-PAY-' . strtoupper(Str::random(24)) : null;
+            $isFreePaystack = $isPaystackCheckout && $total <= 0.0;
+            $reference = ($isPaystackCheckout && ! $isFreePaystack) ? 'CS-PAY-' . strtoupper(Str::random(24)) : null;
             $order = Order::create([
                 'store_id' => $store->id,
                 'user_id' => $request->user()?->id,
@@ -782,14 +783,15 @@ class StorefrontController extends Controller
                 'buyer_name' => $validated['buyer_name'],
                 'buyer_phone' => $validated['buyer_phone'],
                 'buyer_email' => $validated['buyer_email'] ?? $request->user()?->email,
-                'status' => $isPaystackCheckout ? 'awaiting_payment' : 'pending',
+                'status' => $isFreePaystack ? 'confirmed' : ($isPaystackCheckout ? 'awaiting_payment' : 'pending'),
                 'payment_method' => $validated['payment_method'],
-                'payment_status' => $isPaystackCheckout ? 'pending' : 'contact_pending',
+                'payment_status' => $isFreePaystack ? 'paid' : ($isPaystackCheckout ? 'pending' : 'contact_pending'),
                 'payment_reference' => $reference,
-                'checkout_expires_at' => $isPaystackCheckout
+                'checkout_expires_at' => ($isPaystackCheckout && ! $isFreePaystack)
                     ? now()->addMinutes(max(5, (int) config('paystack.checkout_expiry_minutes', 60)))
                     : null,
-                'stock_reserved' => $isPaystackCheckout,
+                'paid_at' => $isFreePaystack ? now() : null,
+                'stock_reserved' => $isPaystackCheckout && ! $isFreePaystack,
                 'fulfillment_type' => $validated['fulfillment_type'],
                 'pickup_location' => $validated['fulfillment_type'] === 'campus_pickup' ? $store->pickup_location : null,
                 'delivery_zone' => $deliveryZone['name'] ?? null,
@@ -798,7 +800,9 @@ class StorefrontController extends Controller
                 'coupon_code' => $appliedCoupon?->code,
                 'discount_amount' => $discountAmount,
                 'total' => $total,
-                'payment_total' => $isPaystackCheckout ? $paystack->customerTotal($total, $store) : null,
+                'payment_total' => $isPaystackCheckout
+                    ? ($isFreePaystack ? 0.0 : $paystack->customerTotal($total, $store, $request->user()))
+                    : null,
                 'notes' => $validated['notes'] ?? null,
             ]);
 
@@ -809,16 +813,31 @@ class StorefrontController extends Controller
             return $order->load(['items', 'store']);
         });
 
-        $notifications->notifyOrderPlaced($order);
         foreach ($lowStockAlerts as [$lowProduct, $lowVariant]) {
             if ($lowProduct) {
                 $notifications->notifyLowStock($lowProduct, $lowVariant);
             }
         }
 
+        if ($isPaystackCheckout && $order->payment_status === 'paid') {
+            $notifications->notifyOrderPlaced($order);
+            $notifications->notifyPaymentConfirmed($order->fresh(['store.user', 'user']) ?? $order);
+
+            return response()->json([
+                'payment_method' => 'paystack',
+                'order_number' => $order->order_number,
+                'confirmation_url' => route('storefront.order-confirmation', [
+                    'store' => $store->slug,
+                    'order' => $order->order_number,
+                ]),
+            ], 201);
+        }
+
         if ($isPaystackCheckout) {
             try {
                 $payment = $paystack->initialize($order, $store, (string) $order->buyer_email);
+
+                $notifications->notifyOrderPlaced($order);
 
                 return response()->json([
                     'payment_method' => 'paystack',
@@ -848,12 +867,22 @@ class StorefrontController extends Controller
                         Product::query()->whereKey($item->product_id)->lockForUpdate()->first()?->increment('stock', $item->quantity);
                     }
 
+                    if (filled($locked->coupon_code) && $locked->store_id !== null) {
+                        Coupon::query()
+                            ->where('store_id', $locked->store_id)
+                            ->where('code', $locked->coupon_code)
+                            ->where('used_count', '>', 0)
+                            ->decrement('used_count');
+                    }
+
                     $locked->update(['status' => 'payment_failed', 'payment_status' => 'failed', 'stock_reserved' => false]);
                 });
 
                 return response()->json(['message' => 'Paystack could not start this payment. Your stock has been released; please try again.'], 503);
             }
         }
+
+        $notifications->notifyOrderPlaced($order);
 
         $contactMethod = $validated['contact_method'];
         $summary = $order->contactSummaryText();

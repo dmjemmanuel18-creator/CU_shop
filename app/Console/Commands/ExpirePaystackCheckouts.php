@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -43,6 +44,14 @@ class ExpirePaystackCheckouts extends Command
 
                             $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
                             $product?->increment('stock', $item->quantity);
+                        }
+
+                        if (filled($locked->coupon_code) && $locked->store_id !== null) {
+                            Coupon::query()
+                                ->where('store_id', $locked->store_id)
+                                ->where('code', $locked->coupon_code)
+                                ->where('used_count', '>', 0)
+                                ->decrement('used_count');
                         }
 
                         $locked->update([
