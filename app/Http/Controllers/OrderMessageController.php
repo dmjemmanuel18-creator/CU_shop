@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderMessage;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
+use App\Support\UploadLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,9 +38,11 @@ class OrderMessageController extends Controller
         $user = $request->user();
         $this->authorizeOrderChat($user, $order);
 
+        UploadLimits::guardIncomingPostSize($request, 'attachment', 4 * 1024 * 1024);
+
         $validated = $request->validate([
             'body' => ['required', 'string', 'min:1', 'max:2000'],
-            'attachment' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'attachment' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:4096'],
         ]);
 
         $attachmentPath = $request->hasFile('attachment')
@@ -71,7 +74,15 @@ class OrderMessageController extends Controller
         $this->authorizeOrderChat($request->user(), $message->order);
         abort_unless(Storage::disk('local')->exists((string) $message->attachment_path), 404);
 
-        return response()->file(Storage::disk('local')->path((string) $message->attachment_path));
+        $fullPath = Storage::disk('local')->path((string) $message->attachment_path);
+        $filename = basename($fullPath);
+        $mime = Storage::disk('local')->mimeType((string) $message->attachment_path) ?: 'application/octet-stream';
+
+        return response()->file($fullPath, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function authorizeOrderChat(User $user, Order $order): void

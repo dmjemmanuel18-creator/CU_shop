@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
+import { prepareProductImage, PRODUCT_IMAGE_ACCEPT } from '../../lib/imageUpload';
 import type { BuilderMediaAsset, BuilderMediaQuota } from '../../lib/storeBuilderTypes';
 
 interface MediaLibraryModalProps {
@@ -62,8 +63,13 @@ export default function MediaLibraryModal({
 
     try {
       for (const file of Array.from(files)) {
+        const prepared = await prepareProductImage(file, 5 * 1024 * 1024);
+        if (!prepared.file) {
+          setError(prepared.error || 'Could not process this image.');
+          break;
+        }
         const fd = new FormData();
-        fd.append('image', file);
+        fd.append('image', prepared.file);
         fd.append('folder', uploadFolder);
         const res = await fetch(`/seller-admin/stores/${encodeURIComponent(storeSlug)}/builder/media`, {
           method: 'POST',
@@ -225,7 +231,7 @@ export default function MediaLibraryModal({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept={PRODUCT_IMAGE_ACCEPT}
                 multiple
                 disabled={uploading}
                 onChange={(e) => void handleUpload(e.target.files)}

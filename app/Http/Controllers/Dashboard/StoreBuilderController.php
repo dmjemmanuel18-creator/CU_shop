@@ -11,6 +11,7 @@ use App\Services\ImageUploadService;
 use App\Services\PlanBenefitService;
 use App\Support\StoreBuilderValidator;
 use App\Support\StorefrontLayout;
+use App\Support\UploadLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -539,38 +540,53 @@ class StoreBuilderController extends Controller
     public function uploadMedia(Request $request, Store $store, ImageUploadService $images): JsonResponse
     {
         $this->authorizeEditor($request, $store);
+        UploadLimits::guardIncomingPostSize($request, 'image', 5 * 1024 * 1024);
 
         $validated = $request->validate([
-            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:5120'],
             'folder' => ['nullable', 'string', Rule::in(array_keys(StoreMediaAsset::FOLDERS))],
             'alt_text' => ['nullable', 'string', 'max:180'],
         ]);
 
-        $currentCount = $store->mediaAssets()->count();
-        if ($currentCount >= StoreMediaAsset::MAX_ASSETS_PER_STORE) {
-            throw ValidationException::withMessages([
-                'image' => 'Media library limit reached (' . StoreMediaAsset::MAX_ASSETS_PER_STORE . ' images). Delete an unused image before uploading a new one.',
-            ]);
-        }
-
-        $currentBytes = (int) $store->mediaAssets()->sum('size_bytes');
         $file = $request->file('image');
         $estimatedBytes = (int) $file->getSize();
-        if ($currentBytes + $estimatedBytes > StoreMediaAsset::MAX_BYTES_PER_STORE) {
-            throw ValidationException::withMessages([
-                'image' => 'Your 50 MB shop media storage quota is full. Delete unused files to free up space.',
-            ]);
-        }
-
         $folder = $validated['folder'] ?? 'general';
-        $storedPath = $images->store($file, "stores/media/{$store->id}/{$folder}", 1800);
-        $asset = $this->registerMediaAssetFromStoredPath(
-            $store,
-            $storedPath,
-            $file->getClientOriginalName(),
-            $folder,
-            $validated['alt_text'] ?? null,
-        );
+        $storedPath = null;
+
+        try {
+            $asset = DB::transaction(function () use ($store, $images, $file, $estimatedBytes, $folder, $validated, &$storedPath): StoreMediaAsset {
+                $lockedStore = Store::query()->whereKey($store->id)->lockForUpdate()->firstOrFail();
+
+                $currentCount = $lockedStore->mediaAssets()->count();
+                if ($currentCount >= StoreMediaAsset::MAX_ASSETS_PER_STORE) {
+                    throw ValidationException::withMessages([
+                        'image' => 'Media library limit reached (' . StoreMediaAsset::MAX_ASSETS_PER_STORE . ' images). Delete an unused image before uploading a new one.',
+                    ]);
+                }
+
+                $currentBytes = (int) $lockedStore->mediaAssets()->sum('size_bytes');
+                if ($currentBytes + $estimatedBytes > StoreMediaAsset::MAX_BYTES_PER_STORE) {
+                    throw ValidationException::withMessages([
+                        'image' => 'Your 50 MB shop media storage quota is full. Delete unused files to free up space.',
+                    ]);
+                }
+
+                $storedPath = $images->store($file, "stores/media/{$lockedStore->id}/{$folder}", 1800);
+
+                return $this->registerMediaAssetFromStoredPath(
+                    $lockedStore,
+                    $storedPath,
+                    $file->getClientOriginalName(),
+                    $folder,
+                    $validated['alt_text'] ?? null,
+                );
+            });
+        } catch (\Throwable $exception) {
+            if ($storedPath) {
+                $images->delete($storedPath);
+            }
+            throw $exception;
+        }
 
         return response()->json([
             'ok' => true,

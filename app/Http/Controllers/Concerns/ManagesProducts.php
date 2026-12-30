@@ -123,12 +123,13 @@ trait ManagesProducts
         if (! is_array($uploadedFiles)) {
             $uploadedFiles = $uploadedFiles ? [$uploadedFiles] : [];
         }
+        $imageCount = $product->images()->count();
         $maxOrder = (int) ($product->images()->max('sort_order') ?? 0);
         foreach ($uploadedFiles as $file) {
             if (! $file) {
                 continue;
             }
-            if ($product->images()->count() >= 6) {
+            if ($imageCount >= 6) {
                 break;
             }
             $maxOrder++;
@@ -136,8 +137,9 @@ trait ManagesProducts
             $product->images()->create([
                 'path' => $path,
                 'sort_order' => $maxOrder,
-                'is_primary' => $product->images()->count() === 0,
+                'is_primary' => $imageCount === 0,
             ]);
+            $imageCount++;
         }
 
         // Only honor an explicit primary_image_id choice when the seller did not just upload a new cover image.

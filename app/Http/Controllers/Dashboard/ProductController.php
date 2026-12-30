@@ -11,6 +11,7 @@ use App\Models\Store;
 use App\Services\ImageUploadService;
 use App\Services\PlanBenefitService;
 use App\Support\SellerAdminContext;
+use App\Support\UploadLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -133,21 +134,25 @@ class ProductController extends Controller
     public function store(Request $request, Store $store): JsonResponse|RedirectResponse
     {
         $this->authorizeStore($request, $store);
+        UploadLimits::guardIncomingPostSize($request, 'image', 4 * 1024 * 1024);
 
         $validated = $this->validateProduct($request, $store);
 
-        $product = DB::transaction(function () use ($request, $store, $validated): Product {
-            $lockedStore = Store::query()->whereKey($store->id)->lockForUpdate()->firstOrFail();
-            $limit = app(PlanBenefitService::class)->listingLimit($lockedStore);
-            if ($limit !== null && $lockedStore->products()->count() >= $limit) {
-                throw ValidationException::withMessages([
-                    'listing_limit' => "Your current plan allows up to {$limit} products. Upgrade to Pro for unlimited listings.",
-                ]);
-            }
+        $uploadedImagePath = null;
+        try {
+            $product = DB::transaction(function () use ($request, $store, $validated, &$uploadedImagePath): Product {
+                $lockedStore = Store::query()->whereKey($store->id)->lockForUpdate()->firstOrFail();
+                $limit = app(PlanBenefitService::class)->listingLimit($lockedStore);
+                if ($limit !== null && $lockedStore->products()->count() >= $limit) {
+                    throw ValidationException::withMessages([
+                        'listing_limit' => "Your current plan allows up to {$limit} products. Upgrade to Pro for unlimited listings.",
+                    ]);
+                }
 
-            $imagePath = $request->hasFile('image')
-                ? app(ImageUploadService::class)->store($request->file('image'), 'products', 1400)
-                : null;
+                $imagePath = $request->hasFile('image')
+                    ? app(ImageUploadService::class)->store($request->file('image'), 'products', 1400)
+                    : null;
+                $uploadedImagePath = $imagePath;
 
             $specifications = $this->normalizeSpecifications($validated['specifications'] ?? null);
 
@@ -182,6 +187,12 @@ class ProductController extends Controller
 
             return $product->load(['variants', 'images']);
         });
+        } catch (\Throwable $exception) {
+            if ($uploadedImagePath) {
+                app(ImageUploadService::class)->delete($uploadedImagePath);
+            }
+            throw $exception;
+        }
 
         if (! $request->expectsJson()) {
             return redirect()->route('seller-admin.products.index', ['store' => $store->slug])
@@ -196,6 +207,7 @@ class ProductController extends Controller
     public function update(Request $request, Store $store, Product $product): JsonResponse|RedirectResponse
     {
         $this->authorizeProduct($request, $store, $product);
+        UploadLimits::guardIncomingPostSize($request, 'image', 4 * 1024 * 1024);
 
         $validated = $this->validateProduct($request, $store);
 

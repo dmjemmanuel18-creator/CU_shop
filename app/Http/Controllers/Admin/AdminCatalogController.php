@@ -140,7 +140,7 @@ class AdminCatalogController extends Controller
             'preorder_date' => ['nullable', 'date'],
             'moderation_status' => ['required', Rule::in(['approved', 'flagged', 'hidden'])],
             'moderation_reason' => ['nullable', 'string', 'max:500'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:4096'],
             'variants' => ['nullable', 'array', 'max:40'],
             'variants.*.id' => ['nullable', 'integer'],
             'variants.*.name' => ['required', 'string', 'max:120'],
@@ -151,12 +151,15 @@ class AdminCatalogController extends Controller
             'variants.*.low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
 
-        $product = DB::transaction(function () use ($request, $validated, $listingType): Product {
-            $store = $listingType === 'store' ? Store::findOrFail($validated['store_id']) : null;
-            $ownerId = $store ? (int) $store->user_id : (int) $validated['user_id'];
-            $imagePath = $request->hasFile('image')
-                ? app(ImageUploadService::class)->store($request->file('image'), 'products', 1400)
-                : null;
+        $uploadedImagePath = null;
+        try {
+            $product = DB::transaction(function () use ($request, $validated, $listingType, &$uploadedImagePath): Product {
+                $store = $listingType === 'store' ? Store::findOrFail($validated['store_id']) : null;
+                $ownerId = $store ? (int) $store->user_id : (int) $validated['user_id'];
+                $imagePath = $request->hasFile('image')
+                    ? app(ImageUploadService::class)->store($request->file('image'), 'products', 1400)
+                    : null;
+                $uploadedImagePath = $imagePath;
             $specifications = $this->normalizeSpecifications($validated['specifications'] ?? null);
 
             $product = Product::create([
@@ -189,6 +192,12 @@ class AdminCatalogController extends Controller
 
             return $product;
         });
+        } catch (\Throwable $exception) {
+            if ($uploadedImagePath) {
+                app(ImageUploadService::class)->delete($uploadedImagePath);
+            }
+            throw $exception;
+        }
 
         $audit->log(
             actor: $request->user(),
@@ -226,7 +235,7 @@ class AdminCatalogController extends Controller
             'preorder_date' => ['nullable', 'date'],
             'moderation_status' => ['required', Rule::in(['approved', 'flagged', 'hidden'])],
             'moderation_reason' => ['nullable', 'string', 'max:500'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:4096'],
             'variants' => ['nullable', 'array', 'max:40'],
             'variants.*.id' => ['nullable', 'integer'],
             'variants.*.name' => ['required', 'string', 'max:120'],

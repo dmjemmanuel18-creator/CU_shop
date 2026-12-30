@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
+import { PRODUCT_IMAGE_ACCEPT } from '../../lib/imageUpload';
 import AccessibleDialog from '../../Components/AccessibleDialog';
 import PlatformAdminLayout, { AdminReasonModal, type AdminBadges } from '../../Components/PlatformAdminLayout';
 import { formatNaira } from '../../lib/format';
@@ -326,7 +327,7 @@ export default function Catalog({ badges, products, search, moderationFilter, ca
                 ))}
               </div>
 
-              <label className="admin-field admin-field--wide">Image upload<input type="file" accept="image/*" onChange={(e) => form.setData('image', e.target.files?.[0] ?? null)} /></label>
+              <label className="admin-field admin-field--wide">Image upload<input type="file" accept={PRODUCT_IMAGE_ACCEPT} onChange={(e) => form.setData('image', e.target.files?.[0] ?? null)} /></label>
               <label className="admin-checkbox-field"><input type="checkbox" checked={form.data.is_active} onChange={(e) => form.setData('is_active', e.target.checked)} /><span><strong>Active</strong></span></label>
               <label className="admin-checkbox-field"><input type="checkbox" checked={form.data.is_service} onChange={(e) => form.setData('is_service', e.target.checked)} /><span><strong>Bookable service</strong></span></label>
               <label className="admin-checkbox-field"><input type="checkbox" checked={form.data.is_preorder} onChange={(e) => form.setData('is_preorder', e.target.checked)} /><span><strong>Pre-order listing</strong></span></label>

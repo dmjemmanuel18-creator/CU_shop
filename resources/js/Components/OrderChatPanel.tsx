@@ -1,4 +1,5 @@
 import { formatDateTime } from '../lib/format';
+import { prepareProductImage, PRODUCT_IMAGE_ACCEPT } from '../lib/imageUpload';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router } from '@inertiajs/react';
@@ -112,8 +113,24 @@ export default function OrderChatPanel({ orderNumber, messages: initialMessages,
             <input
               type="file"
               aria-label="Attach an image"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setAttachment(e.target.files?.[0] ?? null)}
+              accept={PRODUCT_IMAGE_ACCEPT}
+              onChange={(e) => {
+                const raw = e.target.files?.[0] ?? null;
+                if (!raw) {
+                  setAttachment(null);
+                  return;
+                }
+                setError('');
+                void prepareProductImage(raw).then((prepared) => {
+                  if (!prepared.file) {
+                    setAttachment(null);
+                    setError(prepared.error || 'Could not process this attachment.');
+                    e.target.value = '';
+                    return;
+                  }
+                  setAttachment(prepared.file);
+                });
+              }}
             />
             <button type="submit" className="admin-button admin-button--primary" disabled={sending}>
               {sending ? 'Sending…' : 'Send message'}

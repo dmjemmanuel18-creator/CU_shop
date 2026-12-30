@@ -872,7 +872,16 @@ class AdminStoreController extends Controller
         $path = $fileType === 'document' ? $verificationRequest->document_path : $verificationRequest->selfie_path;
         abort_unless(filled($path) && Storage::disk('local')->exists((string) $path), 404);
 
-        return response()->file(Storage::disk('local')->path((string) $path));
+        $fullPath = Storage::disk('local')->path((string) $path);
+        $filename = basename($fullPath);
+        $mime = Storage::disk('local')->mimeType((string) $path)
+            ?: (str_ends_with(strtolower($filename), '.pdf') ? 'application/pdf' : 'application/octet-stream');
+
+        return response()->file($fullPath, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function suspend(Request $request, Store $store, AuditLogger $audit, NotificationDispatcher $notifications): RedirectResponse

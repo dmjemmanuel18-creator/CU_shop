@@ -4,6 +4,7 @@ import type { CSSProperties, FormEvent } from 'react';
 import Icon from '../../Components/Icon';
 import StyleInfoTip from '../../Components/StyleInfoTip';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
+import { prepareProductImage, PRODUCT_IMAGE_ACCEPT } from '../../lib/imageUpload';
 import {
   buildGoogleFontsUrl,
   resolveFontStack,
@@ -91,10 +92,26 @@ export default function FreeDesign({
     }));
   };
 
-  const onLogoChange = (file: File | null) => {
+  const onLogoChange = async (file: File | null, input?: HTMLInputElement | null) => {
+    form.clearErrors('logo');
     if (logoPreview) URL.revokeObjectURL(logoPreview);
-    setLogoPreview(file ? URL.createObjectURL(file) : null);
-    form.setData('logo', file);
+    if (!file) {
+      setLogoPreview(null);
+      form.setData('logo', null);
+      return;
+    }
+
+    const prepared = await prepareProductImage(file, 2 * 1024 * 1024);
+    if (!prepared.file) {
+      setLogoPreview(null);
+      form.setData('logo', null);
+      form.setError('logo', prepared.error || 'Could not process this logo image.');
+      if (input) input.value = '';
+      return;
+    }
+
+    setLogoPreview(URL.createObjectURL(prepared.file));
+    form.setData('logo', prepared.file);
   };
 
   const submit = (event: FormEvent) => {
@@ -265,8 +282,8 @@ export default function FreeDesign({
                   <span>{form.data.logo?.name || 'Choose a logo image (PNG, JPG or WebP)'}</span>
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(event) => onLogoChange(event.target.files?.[0] ?? null)}
+                    accept={PRODUCT_IMAGE_ACCEPT}
+                    onChange={(event) => void onLogoChange(event.target.files?.[0] ?? null, event.currentTarget)}
                   />
                 </span>
                 {form.errors.logo && <small className="admin-field-error">{form.errors.logo}</small>}

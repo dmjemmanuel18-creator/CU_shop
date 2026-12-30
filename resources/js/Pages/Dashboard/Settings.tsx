@@ -338,7 +338,7 @@ export default function Settings({ activeStore, stores, campusZones, storeCatego
             <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
             <b>Shop logo / avatar</b>
             <small>JPG/PNG/WebP up to 2 MB</small>
-            <input id="settings-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleBrandImagePick('logo', event.currentTarget, MAX_LOGO_BYTES)} />
+            <input id="settings-logo-file" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => void handleBrandImagePick('logo', event.currentTarget, MAX_LOGO_BYTES)} />
           </label>
           {logoPreview && (
             <button type="button" className="admin-text-link" style={{ marginTop: 6 }} onClick={() => form.setData((prev) => ({ ...prev, logo: null, remove_logo: true }))}>
@@ -355,7 +355,7 @@ export default function Settings({ activeStore, stores, campusZones, storeCatego
                 <span className={`shop-upload-preview shop-upload-banner shop-banner-${form.data.banner_style}`} style={{ backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .12), rgba(15, 23, 42, .35)), url("${coverPreview || '/images/shop-placeholder.svg'}")` }} />
                 <b>Hero cover banner</b>
                 <small>Shown inside your shop above the logo. Up to 5 MB.</small>
-                <input id="settings-cover-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleBrandImagePick('cover_image', event.currentTarget, MAX_BANNER_BYTES)} />
+                <input id="settings-cover-file" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => void handleBrandImagePick('cover_image', event.currentTarget, MAX_BANNER_BYTES)} />
               </label>
               {coverPreview && (
                 <button type="button" className="admin-text-link" style={{ marginTop: 6 }} onClick={() => form.setData((prev) => ({ ...prev, cover_image: null, remove_cover_image: true }))}>
@@ -372,7 +372,7 @@ export default function Settings({ activeStore, stores, campusZones, storeCatego
                 </span>
                 <b>Shop card image</b>
                 <small>Optional for Explore, All Shops &amp; Landing. Leave blank to reuse Hero cover banner.</small>
-                <input id="settings-landing-card-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleBrandImagePick('landing_card_image', event.currentTarget, MAX_BANNER_BYTES)} />
+                <input id="settings-landing-card-file" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => void handleBrandImagePick('landing_card_image', event.currentTarget, MAX_BANNER_BYTES)} />
               </label>
               {landingCardPreview && (
                 <button type="button" className="admin-text-link" style={{ marginTop: 6 }} onClick={() => form.setData((prev) => ({ ...prev, landing_card_image: null, remove_landing_card_image: true }))}>

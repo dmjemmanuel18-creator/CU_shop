@@ -571,22 +571,26 @@ class StandaloneSellingController extends Controller
     {
         $user = $request->user();
         abort_unless($user->isAdmin() || $user->role === 'vendor', 403);
+        UploadLimits::guardIncomingPostSize($request, 'image', 4 * 1024 * 1024);
 
         $validated = $this->validateStandaloneProduct($request);
         $limit = $user->directListingLimit();
 
-        $product = DB::transaction(function () use ($request, $user, $validated, $limit): Product {
-            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+        $uploadedImagePath = null;
+        try {
+            $product = DB::transaction(function () use ($request, $user, $validated, $limit, &$uploadedImagePath): Product {
+                User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-            if ($limit !== null && Product::query()->availableAsStandaloneForSeller($user->id)->count() >= $limit) {
-                throw ValidationException::withMessages([
-                    'listing_limit' => "Direct Free sellers can list up to {$limit} items. Upgrade to Direct Plus for unlimited listings, or open a Basic or Pro shop.",
-                ]);
-            }
+                if ($limit !== null && Product::query()->availableAsStandaloneForSeller($user->id)->count() >= $limit) {
+                    throw ValidationException::withMessages([
+                        'listing_limit' => "Direct Free sellers can list up to {$limit} items. Upgrade to Direct Plus for unlimited listings, or open a Basic or Pro shop.",
+                    ]);
+                }
 
-            $imagePath = $request->hasFile('image')
-                ? app(ImageUploadService::class)->store($request->file('image'), 'products', 1400)
-                : null;
+                $imagePath = $request->hasFile('image')
+                    ? app(ImageUploadService::class)->store($request->file('image'), 'products', 1400)
+                    : null;
+                $uploadedImagePath = $imagePath;
 
             $specifications = $this->normalizeSpecifications($validated['specifications'] ?? null);
 
@@ -618,6 +622,12 @@ class StandaloneSellingController extends Controller
 
             return $product->load(['variants', 'images']);
         });
+        } catch (\Throwable $exception) {
+            if ($uploadedImagePath) {
+                app(ImageUploadService::class)->delete($uploadedImagePath);
+            }
+            throw $exception;
+        }
 
         if (! $request->expectsJson()) {
             return $this->redirectAfterMutation($request, 'Your standalone item is live on Campus Store.');
@@ -629,6 +639,7 @@ class StandaloneSellingController extends Controller
     public function updateProduct(Request $request, Product $product): JsonResponse|RedirectResponse
     {
         $this->authorizeStandaloneProduct($request, $product);
+        UploadLimits::guardIncomingPostSize($request, 'image', 4 * 1024 * 1024);
         $validated = $this->validateStandaloneProduct($request);
 
         $imagePath = $product->image_path;

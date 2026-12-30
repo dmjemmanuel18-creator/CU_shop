@@ -69,20 +69,32 @@ class UploadLimits
     }
 
     /**
+     * Surface a clear error when a multipart request exceeds PHP post_max_size and wipes $_POST/$_FILES.
+     */
+    public static function guardIncomingPostSize(
+        Request $request,
+        string $field = 'image',
+        int $appCapBytes = self::APP_VERIFICATION_MAX_BYTES,
+    ): void {
+        $maxLabel = self::formatBytes(self::effectiveMaxBytes($appCapBytes));
+        $postMax = self::parseIniBytes(ini_get('post_max_size'));
+        $contentLength = (int) $request->server('CONTENT_LENGTH', 0);
+
+        if ($postMax > 0 && $contentLength > $postMax && empty($_POST) && empty($_FILES)) {
+            throw ValidationException::withMessages([
+                $field => "Your upload is too large for this server (maximum total request size: {$maxLabel}). Compress your file(s) or upload smaller JPG, PNG, or WebP images.",
+            ]);
+        }
+    }
+
+    /**
      * Surface clear human-readable errors when PHP rejects uploads before Laravel runs validation
      * (e.g. post_max_size overflow wipes $_POST/$_FILES, or UPLOAD_ERR_INI_SIZE leaves an invalid file).
      */
     public static function guardIncomingVerificationUpload(Request $request): void
     {
         $maxLabel = self::formatBytes(self::effectiveMaxBytes());
-        $postMax = self::parseIniBytes(ini_get('post_max_size'));
-        $contentLength = (int) $request->server('CONTENT_LENGTH', 0);
-
-        if ($postMax > 0 && $contentLength > $postMax && empty($_POST) && empty($_FILES)) {
-            throw ValidationException::withMessages([
-                'document' => "Your upload is too large for this server (maximum total request size: {$maxLabel}). Compress your file or upload a smaller JPG, PNG, WebP, or PDF.",
-            ]);
-        }
+        self::guardIncomingPostSize($request, 'document', self::APP_VERIFICATION_MAX_BYTES);
 
         foreach (['document' => 'Student document', 'selfie' => 'Selfie photo'] as $field => $label) {
             $fileError = $_FILES[$field]['error'] ?? null;

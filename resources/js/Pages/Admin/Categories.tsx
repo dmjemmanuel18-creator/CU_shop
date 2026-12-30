@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
+import { PRODUCT_IMAGE_ACCEPT } from '../../lib/imageUpload';
 import AccessibleDialog from '../../Components/AccessibleDialog';
 import PlatformAdminLayout, { type AdminBadges } from '../../Components/PlatformAdminLayout';
 import PaginationControls from '../../Components/PaginationControls';
@@ -117,7 +118,7 @@ export default function Categories({ badges, artworks, search, defaultCategories
             </div>
             <form onSubmit={submitForm} className="admin-form-grid">
               <label className="admin-field admin-field--wide">Category name<input value={form.data.category} onChange={(e) => form.setData('category', e.target.value)} required placeholder="e.g. Tech & Gadgets" />{form.errors.category && <small className="admin-field-error">{form.errors.category}</small>}</label>
-              <label className="admin-field admin-field--wide">Upload image<input type="file" accept="image/*" onChange={(e) => form.setData('image', e.target.files?.[0] ?? null)} /></label>
+              <label className="admin-field admin-field--wide">Upload image<input type="file" accept={PRODUCT_IMAGE_ACCEPT} onChange={(e) => form.setData('image', e.target.files?.[0] ?? null)} /></label>
               <label className="admin-field admin-field--wide">Or image path / URL<input value={form.data.image_path} onChange={(e) => form.setData('image_path', e.target.value)} placeholder="/images/categories/tech.jpg" />{form.errors.image_path && <small className="admin-field-error">{form.errors.image_path}</small>}</label>
               <div className="admin-form-actions admin-field--wide">
                 <button type="button" className="admin-button admin-button--outline" onClick={() => setModalOpen(false)}>Cancel</button>

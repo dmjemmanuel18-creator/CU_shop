@@ -530,13 +530,13 @@ export default function Create({
                     <label className="shop-upload-card" htmlFor="shop-logo-file">
                       <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
                       <b>Shop logo / avatar</b><small>Square image, JPG/PNG/WebP, up to 2 MB</small>
-                      <input id="shop-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('logo', event.currentTarget, MAX_LOGO_BYTES)} />
+                      <input id="shop-logo-file" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('logo', event.currentTarget, MAX_LOGO_BYTES)} />
                       {(uploadErrors.logo || form.errors.logo) && <small className="field-error">{uploadErrors.logo || form.errors.logo}</small>}
                     </label>
                     <label className="shop-upload-card shop-upload-card-banner" htmlFor="shop-cover-file">
                       <span className={`shop-upload-preview shop-upload-banner shop-banner-${form.data.banner_style}`} style={{ backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, .12), rgba(15, 23, 42, .35)), url("${coverPreview || '/images/shop-placeholder.svg'}")` }} />
                       <b>Cover banner</b><small>Wide image, 16:5 feel, JPG/PNG/WebP up to 5 MB</small>
-                      <input id="shop-cover-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('cover_image', event.currentTarget, MAX_BANNER_BYTES)} />
+                      <input id="shop-cover-file" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('cover_image', event.currentTarget, MAX_BANNER_BYTES)} />
                       {(uploadErrors.cover_image || form.errors.cover_image) && <small className="field-error">{uploadErrors.cover_image || form.errors.cover_image}</small>}
                     </label>
                     <label className="shop-upload-card shop-upload-card-deck" htmlFor="shop-landing-card-file">
@@ -544,7 +544,7 @@ export default function Create({
                         <img src={logoPreview || '/images/campus-store-logo.png'} alt="" />
                       </span>
                       <b>Shop card image</b><small>Optional photo for Explore, All Shops &amp; Landing cards. Leave blank to reuse your Cover banner. JPG/PNG/WebP up to 5 MB.</small>
-                      <input id="shop-landing-card-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('landing_card_image', event.currentTarget, MAX_BANNER_BYTES)} />
+                      <input id="shop-landing-card-file" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('landing_card_image', event.currentTarget, MAX_BANNER_BYTES)} />
                       {(uploadErrors.landing_card_image || form.errors.landing_card_image) && <small className="field-error">{uploadErrors.landing_card_image || form.errors.landing_card_image}</small>}
                     </label>
                   </div>
@@ -567,7 +567,7 @@ export default function Create({
                     <label className="shop-upload-card" htmlFor="shop-logo-file">
                       <span className="shop-upload-preview shop-upload-logo"><img src={logoPreview || '/images/campus-store-logo.png'} alt="Shop logo preview" /></span>
                       <b>Shop logo / avatar</b><small>Square image, JPG/PNG/WebP, up to 2 MB</small>
-                      <input id="shop-logo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('logo', event.currentTarget, MAX_LOGO_BYTES)} />
+                      <input id="shop-logo-file" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => void handleImagePick('logo', event.currentTarget, MAX_LOGO_BYTES)} />
                       {(uploadErrors.logo || form.errors.logo) && <small className="field-error">{uploadErrors.logo || form.errors.logo}</small>}
                     </label>
                   </div>

@@ -13,6 +13,7 @@ use App\Services\ImageUploadService;
 use App\Support\AdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -402,21 +403,33 @@ class AdminCommerceController extends Controller
         $validated = $request->validate([
             'category' => ['required', 'string', 'max:100', 'unique:category_artworks,category'],
             'image_path' => ['nullable', 'string', 'max:500'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:4096'],
         ]);
 
-        $path = $request->hasFile('image')
-            ? '/storage/' . app(ImageUploadService::class)->store($request->file('image'), 'categories', 1000)
-            : trim((string) ($validated['image_path'] ?? ''));
+        $images = app(ImageUploadService::class);
+        $storedPath = null;
+        if ($request->hasFile('image')) {
+            $storedPath = $images->store($request->file('image'), 'categories', 1000);
+            $path = Storage::disk($images->diskName())->url($storedPath);
+        } else {
+            $path = trim((string) ($validated['image_path'] ?? ''));
+        }
 
         if ($path === '') {
             throw ValidationException::withMessages(['image_path' => 'Provide an image upload or image path.']);
         }
 
-        $artwork = CategoryArtwork::create([
-            'category' => trim($validated['category']),
-            'image_path' => $path,
-        ]);
+        try {
+            $artwork = CategoryArtwork::create([
+                'category' => trim($validated['category']),
+                'image_path' => $path,
+            ]);
+        } catch (\Throwable $exception) {
+            if ($storedPath) {
+                $images->delete($storedPath);
+            }
+            throw $exception;
+        }
 
         $audit->log(
             actor: $request->user(),
@@ -436,18 +449,38 @@ class AdminCommerceController extends Controller
         $validated = $request->validate([
             'category' => ['required', 'string', 'max:100', Rule::unique('category_artworks', 'category')->ignore($categoryArtwork->id)],
             'image_path' => ['nullable', 'string', 'max:500'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:4096'],
         ]);
 
-        $path = $request->hasFile('image')
-            ? '/storage/' . app(ImageUploadService::class)->store($request->file('image'), 'categories', 1000)
-            : trim((string) ($validated['image_path'] ?? $categoryArtwork->image_path));
+        $images = app(ImageUploadService::class);
+        $previousImagePath = $categoryArtwork->image_path;
+        $storedPath = null;
+        if ($request->hasFile('image')) {
+            $storedPath = $images->store($request->file('image'), 'categories', 1000);
+            $path = Storage::disk($images->diskName())->url($storedPath);
+        } else {
+            $path = trim((string) ($validated['image_path'] ?? $categoryArtwork->image_path));
+        }
 
         $before = ['category' => $categoryArtwork->category, 'image_path' => $categoryArtwork->image_path];
-        $categoryArtwork->update([
-            'category' => trim($validated['category']),
-            'image_path' => $path ?: $categoryArtwork->image_path,
-        ]);
+        try {
+            $categoryArtwork->update([
+                'category' => trim($validated['category']),
+                'image_path' => $path ?: $categoryArtwork->image_path,
+            ]);
+        } catch (\Throwable $exception) {
+            if ($storedPath) {
+                $images->delete($storedPath);
+            }
+            throw $exception;
+        }
+
+        if ($storedPath && is_string($previousImagePath) && str_contains($previousImagePath, '/storage/categories/')) {
+            $oldRel = ltrim(Str::after($previousImagePath, '/storage/'), '/');
+            if ($oldRel !== '' && $oldRel !== $storedPath) {
+                $images->delete($oldRel);
+            }
+        }
 
         $audit->log(
             actor: $request->user(),

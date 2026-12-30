@@ -382,16 +382,28 @@ class StoreOnboardingController extends Controller
             'landing_card_image_path' => $proPlan ? ($validated['landing_card_image_url'] ?? $draft?->landing_card_image_path) : null,
         ];
 
+        $images = app(ImageUploadService::class);
+        $oldBrandPaths = [];
+
         if ($proPlan && $request->hasFile('cover_image')) {
-            $storeData['cover_image_path'] = app(ImageUploadService::class)->store($request->file('cover_image'), 'stores/covers', 1600);
+            if ($draft?->cover_image_path) {
+                $oldBrandPaths[] = $draft->cover_image_path;
+            }
+            $storeData['cover_image_path'] = $images->store($request->file('cover_image'), 'stores/covers', 1600);
         }
 
         if ($proPlan && $request->hasFile('landing_card_image')) {
-            $storeData['landing_card_image_path'] = app(ImageUploadService::class)->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
+            if ($draft?->landing_card_image_path) {
+                $oldBrandPaths[] = $draft->landing_card_image_path;
+            }
+            $storeData['landing_card_image_path'] = $images->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
         }
 
         if ($request->hasFile('logo')) {
-            $storeData['logo_path'] = app(ImageUploadService::class)->store($request->file('logo'), 'stores/logos', 512);
+            if ($draft?->logo_path) {
+                $oldBrandPaths[] = $draft->logo_path;
+            }
+            $storeData['logo_path'] = $images->store($request->file('logo'), 'stores/logos', 512);
         }
 
         if ($draft) {
@@ -399,6 +411,10 @@ class StoreOnboardingController extends Controller
             $store = $draft->fresh();
         } else {
             $store = $request->user()->stores()->create($storeData);
+        }
+
+        foreach ($oldBrandPaths as $oldPath) {
+            $images->delete($oldPath);
         }
 
         app(SellerSubscriptionLifecycleService::class)->syncSharedDetailsFromUserToStore($user, $store);
@@ -481,29 +497,60 @@ class StoreOnboardingController extends Controller
             'logo_url' => ['nullable', 'url', 'max:2048'],
         ]);
 
+        $images = app(ImageUploadService::class);
+        $oldBrandPaths = [];
+
         if ($proPlan && $request->hasFile('cover_image')) {
-            $store->cover_image_path = app(ImageUploadService::class)->store($request->file('cover_image'), 'stores/covers', 1600);
+            if ($store->cover_image_path) {
+                $oldBrandPaths[] = $store->cover_image_path;
+            }
+            $store->cover_image_path = $images->store($request->file('cover_image'), 'stores/covers', 1600);
         } elseif ($proPlan && isset($validated['cover_image_url'])) {
+            if ($store->cover_image_path && $store->cover_image_path !== $validated['cover_image_url']) {
+                $oldBrandPaths[] = $store->cover_image_path;
+            }
             $store->cover_image_path = $validated['cover_image_url'];
         }
 
         if ($proPlan && $request->hasFile('landing_card_image')) {
-            $store->landing_card_image_path = app(ImageUploadService::class)->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
+            if ($store->landing_card_image_path) {
+                $oldBrandPaths[] = $store->landing_card_image_path;
+            }
+            $store->landing_card_image_path = $images->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
         } elseif ($proPlan && isset($validated['landing_card_image_url'])) {
+            if ($store->landing_card_image_path && $store->landing_card_image_path !== $validated['landing_card_image_url']) {
+                $oldBrandPaths[] = $store->landing_card_image_path;
+            }
             $store->landing_card_image_path = $validated['landing_card_image_url'];
         }
 
         if ($request->hasFile('logo')) {
-            $store->logo_path = app(ImageUploadService::class)->store($request->file('logo'), 'stores/logos', 512);
+            if ($store->logo_path) {
+                $oldBrandPaths[] = $store->logo_path;
+            }
+            $store->logo_path = $images->store($request->file('logo'), 'stores/logos', 512);
         } elseif (isset($validated['logo_url'])) {
+            if ($store->logo_path && $store->logo_path !== $validated['logo_url']) {
+                $oldBrandPaths[] = $store->logo_path;
+            }
             $store->logo_path = $validated['logo_url'];
         }
         if (! $proPlan) {
+            if ($store->cover_image_path) {
+                $oldBrandPaths[] = $store->cover_image_path;
+            }
+            if ($store->landing_card_image_path) {
+                $oldBrandPaths[] = $store->landing_card_image_path;
+            }
             $store->cover_image_path = null;
             $store->landing_card_image_path = null;
         }
 
         $store->save();
+
+        foreach ($oldBrandPaths as $oldPath) {
+            $images->delete($oldPath);
+        }
 
         return response()->json([
             'store' => $store->fresh(),
