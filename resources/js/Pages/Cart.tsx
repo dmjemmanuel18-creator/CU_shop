@@ -108,11 +108,16 @@ export default function Cart({ stores, recentOrders = [] }: CartProps) {
   );
 
   const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
-  const estimatedOnlineVat = checkoutableGroups.reduce((vatTotal, [slug, storeItems]) => {
+  const buyerCommissionWaived = Boolean(auth.user?.hasCommissionFreeWeek);
+  const estimatedOnlineVat = buyerCommissionWaived ? 0 : checkoutableGroups.reduce((vatTotal, [slug, storeItems]) => {
     const store = storeBySlug.get(slug);
     if (!store?.onlineCheckoutAvailable || !store.paystackCommissionPercentage) return vatTotal;
-    const shopSubtotalKobo = Math.round(storeItems.reduce((sum, item) => sum + item.price * item.quantity, 0) * 100);
-    const fullCommissionKobo = Math.round(shopSubtotalKobo * store.paystackCommissionPercentage / 100);
+    const shopSubtotal = storeItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const needsDelivery = !store.offersPickup && store.offersDelivery && store.deliveryZones.length > 0;
+    const qualifiesFree = store.freeDeliveryThreshold != null && store.freeDeliveryThreshold > 0 && shopSubtotal >= store.freeDeliveryThreshold;
+    const estimatedDelivery = needsDelivery && !qualifiesFree ? Number(store.deliveryZones[0]?.fee ?? 0) : 0;
+    const sellerTotalKobo = Math.round((shopSubtotal + estimatedDelivery) * 100);
+    const fullCommissionKobo = Math.round(sellerTotalKobo * store.paystackCommissionPercentage / 100);
     return vatTotal + Math.round(fullCommissionKobo / 2) / 100;
   }, 0);
 
@@ -244,8 +249,11 @@ export default function Cart({ stores, recentOrders = [] }: CartProps) {
               const matchedOrder = activeOrderByGroup.get(slug);
               const shopName = store?.name ?? storeItems[0].store.name;
               const shopSubtotal = storeItems.reduce((total, item) => total + item.price * item.quantity, 0);
-              const buyerRate = store?.onlineCheckoutAvailable ? store.paystackCommissionPercentage / 2 : 0;
-              const shopSubtotalKobo = Math.round(shopSubtotal * 100);
+              const buyerRate = !buyerCommissionWaived && store?.onlineCheckoutAvailable ? store.paystackCommissionPercentage / 2 : 0;
+              const needsDelivery = Boolean(store && !store.offersPickup && store.offersDelivery && store.deliveryZones.length > 0);
+              const qualifiesFree = Boolean(store && store.freeDeliveryThreshold != null && store.freeDeliveryThreshold > 0 && shopSubtotal >= store.freeDeliveryThreshold);
+              const estimatedDelivery = needsDelivery && !qualifiesFree ? Number(store?.deliveryZones[0]?.fee ?? 0) : 0;
+              const shopSubtotalKobo = Math.round((shopSubtotal + estimatedDelivery) * 100);
               const shopBuyerVat = buyerRate > 0 ? Math.round(Math.round(shopSubtotalKobo * (store?.paystackCommissionPercentage ?? 0) / 100) / 2) / 100 : 0;
 
               return <section className="campus-cart-shop" key={slug}>

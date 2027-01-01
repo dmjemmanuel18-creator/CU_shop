@@ -120,16 +120,19 @@ export default function StorefrontCheckout({
   const discountAmount = appliedCoupon ? Math.min(subtotal, appliedCoupon.discount) : 0;
   const sellerTotal = Math.max(0, subtotal - discountAmount + deliveryFee);
   const sellerTotalKobo = Math.round(sellerTotal * 100);
+  const buyerCommissionWaived = Boolean(auth.user?.hasCommissionFreeWeek);
   const fullCommissionKobo = Math.round(sellerTotalKobo * paystackCommissionPercentage / 100);
-  const buyerCommissionKobo = Math.round(fullCommissionKobo / 2);
-  const buyerCommissionPercentage = paystackCommissionPercentage / 2;
+  const buyerCommissionKobo = buyerCommissionWaived ? 0 : Math.round(fullCommissionKobo / 2);
+  const buyerCommissionPercentage = buyerCommissionWaived ? 0 : paystackCommissionPercentage / 2;
   const commissionAmount = paymentMethod === 'paystack' ? buyerCommissionKobo / 100 : 0;
   const total = (sellerTotalKobo + (paymentMethod === 'paystack' ? buyerCommissionKobo : 0)) / 100;
   const paystackDescription = !onlineCheckoutAvailable
     ? onlineCheckoutMessage || `Online checkout is not configured for ${isStandalone ? 'this seller' : 'this shop'} yet.`
-    : buyerCommissionPercentage > 0
-      ? `Includes your ${formatPercent(buyerCommissionPercentage)}% buyer fee (VAT: ${formatNaira(buyerCommissionKobo / 100)}) added to the online checkout total.`
-      : 'Secure card, bank transfer, or USSD checkout.';
+    : buyerCommissionWaived
+      ? 'Buyer VAT waived during your active commission-free week!'
+      : buyerCommissionPercentage > 0
+        ? `Includes your ${formatPercent(buyerCommissionPercentage)}% buyer fee (VAT: ${formatNaira(buyerCommissionKobo / 100)}) added to the online checkout total.`
+        : 'Secure card, bank transfer, or USSD checkout.';
 
   async function applyCouponCode() {
     const trimmed = couponInput.trim().toUpperCase();

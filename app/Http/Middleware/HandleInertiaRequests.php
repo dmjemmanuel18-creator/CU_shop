@@ -87,6 +87,7 @@ class HandleInertiaRequests extends Middleware
                         'inGracePeriod' => $user->isInSubscriptionGracePeriod(),
                         'emailVerified' => $user->hasVerifiedEmail(),
                         'twoFactorEnabled' => $user->hasTwoFactorEnabled(),
+                        'hasCommissionFreeWeek' => $user->hasActiveCommissionFreeWeek(),
                         'contactDefaults' => [
                             'phone' => $user->phone ?: ($user->whatsapp_number ?: ''),
                             'preferredChannel' => filled($user->whatsapp_number)

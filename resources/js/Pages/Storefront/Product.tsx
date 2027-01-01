@@ -173,7 +173,7 @@ export default function ProductDetail({
   const activeStock = selectedVariant ? selectedVariant.stock : product.stock;
   const activePrice = selectedVariant && selectedVariant.price !== null ? selectedVariant.price : product.price;
   const inStock = activeStock > 0;
-  const buyerCommissionPercentage = store.paystackCommissionPercentage / 2;
+  const buyerCommissionPercentage = auth.user?.hasCommissionFreeWeek ? 0 : store.paystackCommissionPercentage / 2;
   const isFavorited = (favorites?.products ?? []).includes(product.id);
 
   function addToCart() {

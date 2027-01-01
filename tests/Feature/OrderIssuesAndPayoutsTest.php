@@ -154,4 +154,87 @@ class OrderIssuesAndPayoutsTest extends TestCase
         $this->assertSame('refunded', $refund->fresh()->status);
         $this->assertSame('refunded', $order->fresh()->payment_status);
     }
+
+    public function test_commission_free_week_waivers_do_not_double_charge_sellers(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        config([
+            'paystack.secret_key' => 'sk_test_commission_secret',
+            'paystack.tier_commission_percentages.free' => 20,
+            'paystack.direct_free_commission_percentage' => 20,
+        ]);
+
+        $buyer = User::where('email', 'daniel.okafor@cushop.edu')->firstOrFail();
+        $seller = User::where('email', 'maya.lin@cushop.edu')->firstOrFail();
+        $store = Store::where('slug', 'cu-tees')->firstOrFail();
+        $store->update([
+            'paystack_subaccount_code' => 'ACCT_cu_tees_waiver',
+        ]);
+
+        // Buyer commission-free week: payment_total === total (0 buyer VAT), seller still owes ONLY half (10% = 1000).
+        Order::create([
+            'store_id' => $store->id,
+            'user_id' => $buyer->id,
+            'order_number' => 'CS-WAIVE-BUYER',
+            'buyer_name' => $buyer->name,
+            'buyer_phone' => '08011112222',
+            'buyer_email' => $buyer->email,
+            'status' => 'confirmed',
+            'payment_method' => 'paystack',
+            'payment_status' => 'paid',
+            'payment_reference' => 'CS-PAY-WAIVE-BUYER',
+            'paid_at' => now(),
+            'fulfillment_type' => 'campus_pickup',
+            'pickup_location' => 'Student Union',
+            'subtotal' => 10000,
+            'delivery_fee' => 0,
+            'total' => 10000,
+            'payment_total' => 10000,
+            'payment_fee' => 200,
+            'commission_rate' => 20,
+            'seller_commission_waived' => false,
+        ]);
+
+        $this->actingAs($seller)->get("/seller-admin/payouts?store={$store->slug}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard/Payouts')
+                ->where('summary.grossSales', 10000)
+                ->where('summary.buyerVatCollected', 0)
+                ->where('summary.sellerCommissionShare', 1000)
+                ->where('summary.platformCommission', 1000)
+                ->where('summary.estimatedNetSellerPayout', 8800));
+
+        // Direct-Free seller commission-free week: seller_commission_waived = true => 0 seller commission.
+        $standaloneOrder = Order::create([
+            'store_id' => null,
+            'seller_user_id' => $seller->id,
+            'user_id' => $buyer->id,
+            'order_number' => 'CS-WAIVE-SELLER',
+            'buyer_name' => $buyer->name,
+            'buyer_phone' => '08011112222',
+            'buyer_email' => $buyer->email,
+            'status' => 'confirmed',
+            'payment_method' => 'paystack',
+            'payment_status' => 'paid',
+            'payment_reference' => 'CS-PAY-WAIVE-SELLER',
+            'paid_at' => now(),
+            'fulfillment_type' => 'campus_pickup',
+            'pickup_location' => 'Student Union',
+            'subtotal' => 10000,
+            'delivery_fee' => 0,
+            'total' => 10000,
+            'payment_total' => 11000,
+            'payment_fee' => 200,
+            'commission_rate' => 20,
+            'seller_commission_waived' => true,
+        ]);
+
+        $breakdown = app(\App\Services\PayoutReconciliationService::class)->orderBreakdown($standaloneOrder, 20);
+        $this->assertSame(1000.0, $breakdown['buyerVat']);
+        $this->assertSame(0.0, $breakdown['sellerCommission']);
+        $this->assertSame(0.0, $breakdown['sellerCommissionRate']);
+        $this->assertTrue($breakdown['sellerCommissionWaived']);
+        $this->assertSame(9800.0, $breakdown['estimatedNetPayout']);
+    }
 }

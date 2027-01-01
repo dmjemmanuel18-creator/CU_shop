@@ -18,7 +18,7 @@ class PayoutReconciliationService
     /**
      * Compute the exact seller-side revenue breakdown after commission and Paystack fees.
      *
-     * @return array{grossTotal: float, buyerVat: float, sellerCommission: float, paymentFee: float, commissionRate: float, estimatedNetPayout: float}
+     * @return array{grossTotal: float, buyerVat: float, sellerCommission: float, paymentFee: float, commissionRate: float, sellerCommissionRate: float, sellerCommissionWaived: bool, estimatedNetPayout: float}
      */
     public function orderBreakdown(Order $order, float $commissionRate): array
     {
@@ -26,10 +26,13 @@ class PayoutReconciliationService
         $grossTotal = (float) $order->total;
         $sellerTotalKobo = (int) round($grossTotal * 100);
         $fullCommissionKobo = (int) round($sellerTotalKobo * $effectiveRate / 100, 0, PHP_ROUND_HALF_UP);
+        // Never shift a waived buyer commission-free week onto the seller's share.
+        $standardBuyerShareKobo = (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);
+        $sellerWaived = (bool) $order->seller_commission_waived;
+        $sellerShareKobo = $sellerWaived ? 0 : max(0, $fullCommissionKobo - $standardBuyerShareKobo);
         $buyerShareKobo = $order->payment_total !== null
             ? max(0, (int) round((float) $order->payment_total * 100) - $sellerTotalKobo)
-            : (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);
-        $sellerShareKobo = max(0, $fullCommissionKobo - $buyerShareKobo);
+            : $standardBuyerShareKobo;
 
         $buyerVat = round($buyerShareKobo / 100, 2);
         $sellerCommission = round($sellerShareKobo / 100, 2);
@@ -41,6 +44,8 @@ class PayoutReconciliationService
             'sellerCommission' => $sellerCommission,
             'paymentFee' => round($paymentFee, 2),
             'commissionRate' => $effectiveRate,
+            'sellerCommissionRate' => $sellerWaived ? 0.0 : round($effectiveRate / 2, 2),
+            'sellerCommissionWaived' => $sellerWaived,
             'estimatedNetPayout' => round(max(0, $grossTotal - $sellerCommission - $paymentFee), 2),
         ];
     }
@@ -51,31 +56,25 @@ class PayoutReconciliationService
             ->where('payment_method', 'paystack')
             ->whereIn('payment_status', ['paid', 'refund_pending', 'refunded'])
             ->latest()
-            ->get(['id', 'order_number', 'payment_status', 'payment_reference', 'total', 'payment_total', 'payment_fee', 'commission_rate', 'paid_at', 'created_at']);
+            ->get(['id', 'order_number', 'payment_status', 'payment_reference', 'total', 'payment_total', 'payment_fee', 'commission_rate', 'seller_commission_waived', 'paid_at', 'created_at']);
 
         $paidOrders = $orders->where('payment_status', 'paid');
         $grossSales = round((float) $paidOrders->sum('total'), 2);
-        $buyerVatCollected = round((float) $paidOrders->sum(fn (Order $order) => $order->payment_total !== null
-            ? max(0, (float) $order->payment_total - (float) $order->total)
-            : 0), 2);
         $paystackFees = round((float) $paidOrders->sum('payment_fee'), 2);
 
         $commissionRate = $this->paystack->checkoutCommissionPercentage($store);
+        $buyerVatCollected = 0.0;
         $fullPlatformCommission = 0.0;
         $sellerCommissionShare = 0.0;
 
         foreach ($paidOrders as $order) {
-            $effectiveRate = $order->commission_rate !== null ? (float) $order->commission_rate : $commissionRate;
-            $sellerTotalKobo = (int) round((float) $order->total * 100);
-            $fullCommissionKobo = (int) round($sellerTotalKobo * $effectiveRate / 100, 0, PHP_ROUND_HALF_UP);
-            $buyerShareKobo = $order->payment_total !== null
-                ? max(0, (int) round((float) $order->payment_total * 100) - $sellerTotalKobo)
-                : (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);
-            $sellerShareKobo = max(0, $fullCommissionKobo - $buyerShareKobo);
-
-            $fullPlatformCommission += $fullCommissionKobo / 100;
-            $sellerCommissionShare += $sellerShareKobo / 100;
+            $breakdown = $this->orderBreakdown($order, $commissionRate);
+            $buyerVatCollected += $breakdown['buyerVat'];
+            $sellerCommissionShare += $breakdown['sellerCommission'];
+            $fullPlatformCommission += $breakdown['buyerVat'] + $breakdown['sellerCommission'];
         }
+        $buyerVatCollected = round($buyerVatCollected, 2);
+        $sellerCommissionShare = round($sellerCommissionShare, 2);
 
         $refundsTotal = round((float) RefundRequest::where('store_id', $store->id)
             ->where('status', 'refunded')
@@ -163,31 +162,25 @@ class PayoutReconciliationService
             ->where('payment_method', 'paystack')
             ->whereIn('payment_status', ['paid', 'refund_pending', 'refunded'])
             ->latest()
-            ->get(['id', 'order_number', 'payment_status', 'payment_reference', 'total', 'payment_total', 'payment_fee', 'commission_rate', 'paid_at', 'created_at']);
+            ->get(['id', 'order_number', 'payment_status', 'payment_reference', 'total', 'payment_total', 'payment_fee', 'commission_rate', 'seller_commission_waived', 'paid_at', 'created_at']);
 
         $paidOrders = $orders->where('payment_status', 'paid');
         $grossSales = round((float) $paidOrders->sum('total'), 2);
-        $buyerVatCollected = round((float) $paidOrders->sum(fn (Order $order) => $order->payment_total !== null
-            ? max(0, (float) $order->payment_total - (float) $order->total)
-            : 0), 2);
         $paystackFees = round((float) $paidOrders->sum('payment_fee'), 2);
 
         $commissionRate = $this->paystack->noShopCommissionPercentage($seller);
+        $buyerVatCollected = 0.0;
         $fullPlatformCommission = 0.0;
         $sellerCommissionShare = 0.0;
 
         foreach ($paidOrders as $order) {
-            $effectiveRate = $order->commission_rate !== null ? (float) $order->commission_rate : $commissionRate;
-            $sellerTotalKobo = (int) round((float) $order->total * 100);
-            $fullCommissionKobo = (int) round($sellerTotalKobo * $effectiveRate / 100, 0, PHP_ROUND_HALF_UP);
-            $buyerShareKobo = $order->payment_total !== null
-                ? max(0, (int) round((float) $order->payment_total * 100) - $sellerTotalKobo)
-                : (int) round($fullCommissionKobo / 2, 0, PHP_ROUND_HALF_UP);
-            $sellerShareKobo = max(0, $fullCommissionKobo - $buyerShareKobo);
-
-            $fullPlatformCommission += $fullCommissionKobo / 100;
-            $sellerCommissionShare += $sellerShareKobo / 100;
+            $breakdown = $this->orderBreakdown($order, $commissionRate);
+            $buyerVatCollected += $breakdown['buyerVat'];
+            $sellerCommissionShare += $breakdown['sellerCommission'];
+            $fullPlatformCommission += $breakdown['buyerVat'] + $breakdown['sellerCommission'];
         }
+        $buyerVatCollected = round($buyerVatCollected, 2);
+        $sellerCommissionShare = round($sellerCommissionShare, 2);
 
         $refundsTotal = round((float) RefundRequest::whereIn('order_id', $orders->pluck('id'))
             ->where('status', 'refunded')
@@ -238,7 +231,7 @@ class PayoutReconciliationService
         ])
             ->where('payment_method', 'paystack')
             ->where('payment_status', 'paid')
-            ->get(['id', 'store_id', 'seller_user_id', 'total', 'payment_total', 'payment_fee', 'commission_rate']);
+            ->get(['id', 'store_id', 'seller_user_id', 'total', 'payment_total', 'payment_fee', 'commission_rate', 'seller_commission_waived']);
 
         $grossSales = round((float) $paidOrders->sum('total'), 2);
         $buyerVat = round((float) $paidOrders->sum(fn (Order $order) => $order->payment_total !== null

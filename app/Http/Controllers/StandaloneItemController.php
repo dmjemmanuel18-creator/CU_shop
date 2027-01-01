@@ -420,6 +420,7 @@ class StandaloneItemController extends Controller
                 'total' => $subtotal,
                 'payment_total' => $isPaystack ? ($isFreePaystack ? 0.0 : $paystack->customerTotal($subtotal, $seller, $request->user())) : null,
                 'commission_rate' => $isPaystack ? $paystack->checkoutCommissionPercentage($seller) : null,
+                'seller_commission_waived' => $isPaystack && ! $isFreePaystack && $seller->effectiveDirectTier() === 'free' && $seller->hasActiveCommissionFreeWeek(),
                 'notes' => $validated['notes'] ?? null,
             ]);
 

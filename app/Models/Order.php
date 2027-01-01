@@ -55,6 +55,7 @@ class Order extends Model
         'payment_total',
         'payment_fee',
         'commission_rate',
+        'seller_commission_waived',
         'notes',
     ];
 
@@ -68,6 +69,7 @@ class Order extends Model
             'payment_total' => 'decimal:2',
             'payment_fee' => 'decimal:2',
             'commission_rate' => 'decimal:2',
+            'seller_commission_waived' => 'boolean',
             'paid_at' => 'datetime',
             'pickup_verified_at' => 'datetime',
             'checkout_expires_at' => 'datetime',

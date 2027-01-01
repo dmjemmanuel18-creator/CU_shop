@@ -3,7 +3,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
 import AdminLayout, { type ActiveAdminStore, type AdminStore } from '../../Components/AdminLayout';
 import OrderChatPanel, { type OrderChatMessage } from '../../Components/OrderChatPanel';
-import { formatDateTime, formatNaira } from '../../lib/format';
+import { formatDateTime, formatNaira, formatPercent } from '../../lib/format';
 import type { SharedProps } from '../../types';
 
 type PayoutBreakdown = {
@@ -12,6 +12,8 @@ type PayoutBreakdown = {
   sellerCommission: number;
   paymentFee: number;
   commissionRate: number;
+  sellerCommissionRate?: number;
+  sellerCommissionWaived?: boolean;
   estimatedNetPayout: number;
 };
 
@@ -88,8 +90,12 @@ export default function Orders({ activeStore, stores, orders, filter, search }: 
                 <b>{formatNaira(order.payoutBreakdown.grossTotal)}</b>
               </div>
               <div className="admin-order-payout-row is-deduction">
-                <span>Seller commission share ({order.payoutBreakdown.commissionRate}% tier split)</span>
-                <b>−{formatNaira(order.payoutBreakdown.sellerCommission)}</b>
+                <span>
+                  {order.payoutBreakdown.sellerCommissionWaived
+                    ? 'Seller commission share (waived)'
+                    : `Seller commission share (${formatPercent(order.payoutBreakdown.sellerCommissionRate ?? order.payoutBreakdown.commissionRate / 2)}% - half of ${formatPercent(order.payoutBreakdown.commissionRate)}% split)`}
+                </span>
+                <b>{order.payoutBreakdown.sellerCommissionWaived ? '₦0.00' : `−${formatNaira(order.payoutBreakdown.sellerCommission)}`}</b>
               </div>
               <div className="admin-order-payout-row is-deduction">
                 <span>Paystack processing fee</span>

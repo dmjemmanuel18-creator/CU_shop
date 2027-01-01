@@ -13,6 +13,7 @@ export interface UserSummary {
   inGracePeriod?: boolean;
   emailVerified?: boolean;
   twoFactorEnabled?: boolean;
+  hasCommissionFreeWeek?: boolean;
   contactDefaults?: {
     phone: string;
     preferredChannel: 'whatsapp' | 'telegram' | 'snapchat' | 'instagram' | 'tiktok';

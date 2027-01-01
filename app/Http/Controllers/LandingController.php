@@ -144,7 +144,7 @@ class LandingController extends Controller
                 'description' => $product->description,
                 'price' => $effectivePrice,
                 'originalPrice' => $originalPrice,
-                'buyerPrice' => $target ? $paystack->customerTotal($effectivePrice, $target) : $effectivePrice,
+                'buyerPrice' => $target ? $paystack->customerTotal($effectivePrice, $target, $request->user()) : $effectivePrice,
                 'stock' => (int) $product->stock,
                 'imageUrl' => $product->imageUrl(),
                 'promoTag' => $isStandalone ? null : $product->activePromoTag(),

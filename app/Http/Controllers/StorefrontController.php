@@ -806,6 +806,7 @@ class StorefrontController extends Controller
                 'commission_rate' => $isPaystackCheckout
                     ? $paystack->checkoutCommissionPercentage($store)
                     : null,
+                'seller_commission_waived' => false,
                 'notes' => $validated['notes'] ?? null,
             ]);
 

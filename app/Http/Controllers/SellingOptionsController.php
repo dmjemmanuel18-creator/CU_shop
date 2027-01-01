@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PaystackService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -9,7 +10,7 @@ use Inertia\Inertia;
 
 class SellingOptionsController extends Controller
 {
-    public function show(Request $request)
+    public function show(Request $request, PaystackService $paystack)
     {
         $shop = $request->user()->stores()
             ->where('status', 'active')
@@ -22,8 +23,8 @@ class SellingOptionsController extends Controller
 
         return Inertia::render('Auth/SellingOptions', [
             'directFreeListingLimit' => max(1, (int) config('paystack.direct_free_product_limit', 10)),
-            'directFreeCommissionPercentage' => (float) config('paystack.direct_free_commission_percentage', 20),
-            'directPlusCommissionPercentage' => (float) config('paystack.direct_plus_commission_percentage', 15),
+            'directFreeCommissionPercentage' => $paystack->directCommissionPercentageForTier('free'),
+            'directPlusCommissionPercentage' => $paystack->directCommissionPercentageForTier('plus'),
             'directPlusPrice' => (int) config('paystack.direct_plus_plan_price', 3000),
         ]);
     }
