@@ -525,6 +525,7 @@
 
 .create-shop-page {
     min-height: calc(100vh - 175px);
+    min-height: calc(100dvh - 175px);
     display: flex;
     justify-content: center;
     padding: 48px 24px 64px;
@@ -640,6 +641,7 @@
 
 .shop-wizard-page {
     min-height: calc(100vh - 112px);
+    min-height: calc(100dvh - 112px);
     padding: 28px clamp(18px, 4vw, 58px) 64px;
     background: var(--background, #F8FAFC)
 }
@@ -1639,6 +1641,7 @@
 
 .seller-dashboard-page {
     min-height: calc(100vh - 82px);
+    min-height: calc(100dvh - 82px);
     padding: 46px 24px 72px;
     background: #f8fafc
 }
