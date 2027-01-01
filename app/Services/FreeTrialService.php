@@ -7,13 +7,23 @@ use App\Models\FreeTrialRedemption;
 use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class FreeTrialService
 {
+    public const BANNER_CACHE_KEY = 'promo:active_campaigns_list';
+
     public function __construct(
         private readonly SellerSubscriptionLifecycleService $lifecycle,
     ) {}
+
+    public function forgetBannerCache(): void
+    {
+        Cache::forget(self::BANNER_CACHE_KEY);
+    }
 
     public function resolvePlanKeyForClaim(FreeTrial $trial, ?string $selectedPlanKey = null): string
     {
@@ -55,41 +65,72 @@ class FreeTrialService
         bool $incrementUsage = true,
         ?string $selectedPlanKey = null,
     ): FreeTrialRedemption {
-        return DB::transaction(function () use ($trial, $user, $startsAt, $endsAt, $incrementUsage, $selectedPlanKey): FreeTrialRedemption {
-            $planKey = $this->resolvePlanKeyForClaim($trial, $selectedPlanKey);
-            $planLabel = $trial->planLabelFor($planKey);
-            $discountPercent = max(1, min(100, (int) ($trial->discount_percentage ?? 100)));
-            $isFreeTrial = $discountPercent >= 100;
-            $alreadyOnPlan = $isFreeTrial && $endsAt === null && $this->isAlreadyOnTrialPlan($trial, $user, $planKey);
+        $subscriptionToPause = null;
 
-            if ($isFreeTrial && $user->role === 'customer') {
-                $user->forceFill(['role' => 'vendor'])->save();
+        $redemption = DB::transaction(function () use ($trial, $user, $startsAt, $endsAt, $incrementUsage, $selectedPlanKey, &$subscriptionToPause): FreeTrialRedemption {
+            $lockedTrial = FreeTrial::query()->whereKey($trial->id)->lockForUpdate()->firstOrFail();
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            $existing = FreeTrialRedemption::query()
+                ->where('free_trial_id', $lockedTrial->id)
+                ->where('user_id', $lockedUser->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($incrementUsage && $existing) {
+                throw ValidationException::withMessages([
+                    'code' => 'Your account has already claimed this promo offer.',
+                ]);
+            }
+
+            if ($incrementUsage && $lockedTrial->target_type === 'campaign' && $lockedTrial->max_uses !== null && (int) $lockedTrial->used_count >= (int) $lockedTrial->max_uses) {
+                throw ValidationException::withMessages([
+                    'code' => 'This promo offer has reached its maximum number of redemptions.',
+                ]);
+            }
+
+            $planKey = $this->resolvePlanKeyForClaim($lockedTrial, $selectedPlanKey);
+            $planLabel = $lockedTrial->planLabelFor($planKey);
+            $discountPercent = max(1, min(100, (int) ($lockedTrial->discount_percentage ?? 100)));
+            $isFreeTrial = $discountPercent >= 100;
+            $alreadyOnPlan = $isFreeTrial && $endsAt === null && $this->isAlreadyOnTrialPlan($lockedTrial, $lockedUser, $planKey);
+
+            if ($isFreeTrial && $lockedUser->role === 'customer') {
+                $lockedUser->forceFill(['role' => 'vendor'])->save();
             }
 
             if (! $isFreeTrial) {
                 $start = ($startsAt ?? now())->copy();
                 $useCampaignEndDate = $endsAt === null
-                    && $trial->target_type === 'campaign'
-                    && $trial->ends_at !== null
-                    && $trial->ends_at->isFuture();
-                $end = ($endsAt ?? ($useCampaignEndDate ? $trial->ends_at : $trial->computeEndsAt($start)))->copy();
+                    && $lockedTrial->target_type === 'campaign'
+                    && $lockedTrial->ends_at !== null
+                    && $lockedTrial->ends_at->isFuture();
+                $end = ($endsAt ?? ($useCampaignEndDate ? $lockedTrial->ends_at : $lockedTrial->computeEndsAt($start)))->copy();
 
-                $newDiscount = max((int) ($user->next_subscription_discount_percent ?? 0), $discountPercent);
-                $user->forceFill([
+                $newDiscount = max((int) ($lockedUser->next_subscription_discount_percent ?? 0), $discountPercent);
+                $lockedUser->forceFill([
                     'next_subscription_discount_percent' => min(99, $newDiscount),
                 ])->save();
             } elseif ($alreadyOnPlan) {
                 if ($planKey === 'direct_plus') {
-                    $baseDate = $user->direct_paystack_subscription_next_payment_at->copy();
-                    $end = $trial->computeEndsAt($baseDate);
-                    $user->forceFill([
+                    $existingCode = (string) ($lockedUser->direct_paystack_subscription_code ?? '');
+                    if ($existingCode !== '' && ! str_starts_with($existingCode, 'TRIAL-') && ! str_starts_with($existingCode, 'REF-AUTO-')) {
+                        $subscriptionToPause = ['scope' => 'direct', 'code' => $existingCode, 'user_id' => (int) $lockedUser->id];
+                    }
+                    $baseDate = $lockedUser->direct_paystack_subscription_next_payment_at->copy();
+                    $end = $lockedTrial->computeEndsAt($baseDate);
+                    $lockedUser->forceFill([
                         'direct_paystack_subscription_next_payment_at' => $end,
                     ])->save();
                     $start = $baseDate;
                 } else {
-                    $baseDate = $user->paystack_subscription_next_payment_at->copy();
-                    $end = $trial->computeEndsAt($baseDate);
-                    $user->forceFill([
+                    $existingCode = (string) ($lockedUser->paystack_subscription_code ?? '');
+                    if ($existingCode !== '' && ! str_starts_with($existingCode, 'TRIAL-') && ! str_starts_with($existingCode, 'REF-AUTO-')) {
+                        $subscriptionToPause = ['scope' => 'shop', 'code' => $existingCode, 'user_id' => (int) $lockedUser->id];
+                    }
+                    $baseDate = $lockedUser->paystack_subscription_next_payment_at->copy();
+                    $end = $lockedTrial->computeEndsAt($baseDate);
+                    $lockedUser->forceFill([
                         'paystack_subscription_next_payment_at' => $end,
                     ])->save();
                     $start = $baseDate;
@@ -97,28 +138,31 @@ class FreeTrialService
             } else {
                 $start = ($startsAt ?? now())->copy();
                 $useCampaignEndDate = $endsAt === null
-                    && $trial->target_type === 'campaign'
-                    && $trial->ends_at !== null
-                    && $trial->ends_at->isFuture();
-                $end = ($endsAt ?? ($useCampaignEndDate ? $trial->ends_at : $trial->computeEndsAt($start)))->copy();
-                $trialCode = $trial->subscriptionCodeForUser($user);
+                    && $lockedTrial->target_type === 'campaign'
+                    && $lockedTrial->ends_at !== null
+                    && $lockedTrial->ends_at->isFuture();
+                $end = ($endsAt ?? ($useCampaignEndDate ? $lockedTrial->ends_at : $lockedTrial->computeEndsAt($start)))->copy();
+                $trialCode = $lockedTrial->subscriptionCodeForUser($lockedUser);
                 if ($planKey === 'direct_plus') {
-                    $this->lifecycle->activateDirectPlusPlan($user, $trialCode, $end);
+                    $existingCode = (string) ($lockedUser->direct_paystack_subscription_code ?? '');
+                    if ($existingCode !== '' && ! str_starts_with($existingCode, 'TRIAL-') && ! str_starts_with($existingCode, 'REF-AUTO-')) {
+                        $subscriptionToPause = ['scope' => 'direct', 'code' => $existingCode, 'user_id' => (int) $lockedUser->id];
+                    }
+                    $this->lifecycle->activateDirectPlusPlan($lockedUser, $trialCode, $end);
                 } else {
+                    $existingCode = (string) ($lockedUser->paystack_subscription_code ?? '');
+                    if ($existingCode !== '' && ! str_starts_with($existingCode, 'TRIAL-') && ! str_starts_with($existingCode, 'REF-AUTO-')) {
+                        $subscriptionToPause = ['scope' => 'shop', 'code' => $existingCode, 'user_id' => (int) $lockedUser->id];
+                    }
                     $tier = $planKey === 'pro' ? 'paid' : 'basic';
-                    $this->lifecycle->activatePlan($user, $tier, $trialCode, $end);
+                    $this->lifecycle->activatePlan($lockedUser, $tier, $trialCode, $end);
                 }
             }
 
-            $existing = FreeTrialRedemption::query()
-                ->where('free_trial_id', $trial->id)
-                ->where('user_id', $user->id)
-                ->first();
-
             $redemption = FreeTrialRedemption::updateOrCreate(
                 [
-                    'free_trial_id' => $trial->id,
-                    'user_id' => $user->id,
+                    'free_trial_id' => $lockedTrial->id,
+                    'user_id' => $lockedUser->id,
                 ],
                 [
                     'plan_key' => $planKey,
@@ -130,16 +174,16 @@ class FreeTrialService
             );
 
             if ($incrementUsage && ! $existing) {
-                $trial->increment('used_count');
+                $lockedTrial->increment('used_count');
             }
 
-            if ($trial->notify_user) {
+            if ($lockedTrial->notify_user) {
                 if (! $isFreeTrial) {
                     $actionUrl = $planKey === 'direct_plus' ? '/seller-plan?mode=direct' : '/seller-plan';
                     $title = sprintf('%d%% %s promo applied', $discountPercent, $planLabel);
                     $body = sprintf(
                         'Your promo "%s" (%d%% off) has been applied to your account. You will receive %d%% off your next %s subscription payment.',
-                        $trial->name,
+                        $lockedTrial->name,
                         $discountPercent,
                         $discountPercent,
                         $planLabel,
@@ -149,8 +193,8 @@ class FreeTrialService
                     $title = sprintf('%s credit applied to your next payment', $planLabel);
                     $body = sprintf(
                         'Your "%s" free trial (%s) was applied to your active %s plan. Your next billing date is now %s.',
-                        $trial->name,
-                        $trial->durationLabel(),
+                        $lockedTrial->name,
+                        $lockedTrial->durationLabel(),
                         $planLabel,
                         $end->format('d/m/Y H:i'),
                     );
@@ -159,14 +203,14 @@ class FreeTrialService
                     $title = sprintf('%s free trial activated', $planLabel);
                     $body = sprintf(
                         'Your free trial "%s" for %s is now active and expires on %s.',
-                        $trial->name,
+                        $lockedTrial->name,
                         $planLabel,
                         $end->format('d/m/Y H:i'),
                     );
                 }
 
                 UserNotification::create([
-                    'user_id' => $user->id,
+                    'user_id' => $lockedUser->id,
                     'type' => $isFreeTrial ? 'free_trial_activated' : 'promo_discount_applied',
                     'title' => $title,
                     'body' => $body,
@@ -176,6 +220,50 @@ class FreeTrialService
 
             return $redemption;
         });
+
+        $this->forgetBannerCache();
+
+        if ($subscriptionToPause !== null) {
+            $pausedUser = User::find($subscriptionToPause['user_id']);
+            if ($pausedUser) {
+                $this->pauseActivePaystackSubscriptionForTrial($pausedUser, $subscriptionToPause['scope'], $subscriptionToPause['code']);
+            }
+        }
+
+        return $redemption;
+    }
+
+    /**
+     * Disable an existing Paystack recurring subscription when a free trial overrides or extends it
+     * so Paystack does not bill the seller on the old schedule. Saves reusable auth for auto-renew.
+     */
+    private function pauseActivePaystackSubscriptionForTrial(User $user, string $scope, string $subscriptionCode): void
+    {
+        $paystack = app(PaystackService::class);
+        if (! $paystack->isConfigured()) {
+            return;
+        }
+
+        try {
+            $subscription = $paystack->fetchSubscription($subscriptionCode);
+            $emailToken = (string) ($subscription['email_token'] ?? '');
+            $auth = is_array($subscription['authorization'] ?? null) ? $subscription['authorization'] : [];
+            $reusable = (bool) ($auth['reusable'] ?? false);
+            $authCode = is_string($auth['authorization_code'] ?? null) ? trim($auth['authorization_code']) : '';
+
+            $updates = [];
+            if ($reusable && $authCode !== '' && blank($user->paystack_authorization_code)) {
+                $updates['paystack_authorization_code'] = $authCode;
+            }
+            if ($emailToken !== '') {
+                $paystack->disableSubscription($subscriptionCode, $emailToken);
+            }
+            if ($updates !== []) {
+                $user->forceFill($updates)->save();
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     public function revokeRedemption(FreeTrialRedemption $redemption, string $status = 'revoked'): void
@@ -189,11 +277,20 @@ class FreeTrialService
 
             $discountPercent = (int) ($redemption->discount_percentage ?? 100);
             if ($discountPercent < 100) {
-                if ((int) ($user->next_subscription_discount_percent ?? 0) === $discountPercent) {
-                    $user->forceFill([
-                        'next_subscription_discount_percent' => $user->hasReferralDiscountCredits() ? 50 : 0,
-                    ])->save();
-                }
+                $remainingBest = (int) (FreeTrialRedemption::query()
+                    ->where('user_id', $user->id)
+                    ->where('status', 'active')
+                    ->where('discount_percentage', '<', 100)
+                    ->where('discount_percentage', '>', 0)
+                    ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                    ->max('discount_percentage') ?? 0);
+
+                $user->forceFill([
+                    'next_subscription_discount_percent' => max(
+                        $remainingBest,
+                        $user->hasReferralDiscountCredits() ? 50 : 0,
+                    ),
+                ])->save();
 
                 return;
             }
@@ -210,6 +307,8 @@ class FreeTrialService
                 }
             }
         });
+
+        $this->forgetBannerCache();
     }
 
     public function syncExtendedEndDate(FreeTrial $trial, Carbon $newEndsAt): void
@@ -245,6 +344,8 @@ class FreeTrialService
                 }
             }
         });
+
+        $this->forgetBannerCache();
     }
 
     public function revokeAllForTrial(FreeTrial $trial, string $status = 'revoked'): int
@@ -298,6 +399,10 @@ class FreeTrialService
             ->where('ends_at', '<=', $now)
             ->update(['status' => 'expired']);
 
+        if ($activated > 0 || $expiredTrials > 0 || $expiredRedemptions > 0) {
+            $this->forgetBannerCache();
+        }
+
         return [
             'trials_activated' => $activated,
             'trials_expired' => $expiredTrials,
@@ -337,7 +442,7 @@ class FreeTrialService
      */
     public function recordPaidPromoRedemption(FreeTrial $trial, User $user, string $planKey): FreeTrialRedemption
     {
-        return DB::transaction(function () use ($trial, $user, $planKey): FreeTrialRedemption {
+        $redemption = DB::transaction(function () use ($trial, $user, $planKey): FreeTrialRedemption {
             $discountPercent = max(1, min(99, (int) ($trial->discount_percentage ?? 0)));
             $start = now();
             $useCampaignEndDate = $trial->target_type === 'campaign'
@@ -386,6 +491,10 @@ class FreeTrialService
 
             return $redemption;
         });
+
+        $this->forgetBannerCache();
+
+        return $redemption;
     }
 
     /**
@@ -457,8 +566,8 @@ class FreeTrialService
                 ->all();
         }
 
-        $activeCampaigns = \Illuminate\Support\Facades\Cache::remember(
-            'promo:active_campaigns_list',
+        $activeCampaigns = Cache::remember(
+            self::BANNER_CACHE_KEY,
             60,
             fn () => FreeTrial::query()
                 ->where('target_type', 'campaign')
@@ -547,6 +656,7 @@ class FreeTrialService
         $redemption = FreeTrialRedemption::query()
             ->with('trial:id,name,plan_key,duration_value,duration_unit')
             ->where('user_id', $user->id)
+            ->where('discount_percentage', '>=', 100)
             ->where('status', 'active')
             ->where('ends_at', '>', now())
             ->latest('ends_at')

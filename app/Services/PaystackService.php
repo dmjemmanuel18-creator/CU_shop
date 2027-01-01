@@ -367,7 +367,7 @@ class PaystackService
         }
 
         $campaignDiscount = $promoDiscountPercent !== null ? max(0, min(99, $promoDiscountPercent)) : 0;
-        $userPromoDiscount = $user->nonReferralPromoDiscountPercent();
+        $userPromoDiscount = $user->nonReferralPromoDiscountPercent($normalizedPlan);
         $applyReferral = $useReferralCredit && $user->hasReferralDiscountCredits() && $campaignDiscount === 0 && $userPromoDiscount === 0;
 
         if ($campaignDiscount > 0) {

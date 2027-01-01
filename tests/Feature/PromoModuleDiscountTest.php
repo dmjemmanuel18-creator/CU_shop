@@ -213,4 +213,37 @@ class PromoModuleDiscountTest extends TestCase
             ->assertRedirect(route('stores.create'));
         $this->assertTrue($userB->fresh()->hasActiveProPlan());
     }
+
+    public function test_discount_promo_is_plan_scoped_and_not_treated_as_active_free_trial(): void
+    {
+        $user = $this->makeUser('customer');
+        $admin = $this->makeUser('admin');
+
+        $trial = FreeTrial::create([
+            'name' => 'Basic Half Off',
+            'plan_key' => 'basic',
+            'applicable_plans' => ['basic'],
+            'discount_percentage' => 50,
+            'target_type' => 'campaign',
+            'code' => 'BASIC50ONLY',
+            'eligibility' => 'all',
+            'duration_value' => 14,
+            'duration_unit' => 'days',
+            'starts_at' => now()->subHour(),
+            'ends_at' => now()->addDays(14),
+            'status' => 'active',
+            'notify_user' => false,
+        ]);
+
+        $this->assertFalse($trial->isClaimableBy($admin));
+
+        $service = app(\App\Services\FreeTrialService::class);
+        $service->activateForUser($trial, $user, selectedPlanKey: 'basic');
+
+        $freshUser = $user->fresh();
+        $this->assertSame(50, $freshUser->nonReferralPromoDiscountPercent('basic'));
+        $this->assertSame(0, $freshUser->nonReferralPromoDiscountPercent('pro'));
+        $this->assertSame(0, $freshUser->nonReferralPromoDiscountPercent('direct_plus'));
+        $this->assertNull($service->activeRedemptionForUser($freshUser));
+    }
 }

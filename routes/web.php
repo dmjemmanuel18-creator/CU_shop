@@ -138,12 +138,16 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/seller-plan', [SellerPlanController::class, 'show'])->name('seller-plan.show');
     Route::post('/seller-plan', [SellerPlanController::class, 'choose'])->name('seller-plan.choose');
-    Route::post('/seller-plan/claim-trial', [SellerPlanController::class, 'claimTrial'])->name('seller-plan.claim-trial');
+    Route::post('/seller-plan/claim-trial', [SellerPlanController::class, 'claimTrial'])
+        ->middleware('throttle:10,1')
+        ->name('seller-plan.claim-trial');
 
     Route::get('/subscriptions', [SubscriptionController::class, 'show'])->name('subscriptions.show');
     Route::post('/subscriptions/cancel', [SubscriptionController::class, 'cancel'])->name('subscriptions.cancel');
     Route::get('/redeem-code', [RedeemCodeController::class, 'show'])->name('redeem-code.show');
-    Route::post('/redeem-code', [RedeemCodeController::class, 'redeem'])->name('redeem-code.store');
+    Route::post('/redeem-code', [RedeemCodeController::class, 'redeem'])
+        ->middleware('throttle:10,1')
+        ->name('redeem-code.store');
 
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');

@@ -233,9 +233,12 @@ class AdminFreeTrialController extends Controller
             ? Carbon::parse($validated['claim_deadline_at'])
             : null;
 
+        $durationValue = (int) ($validated['duration_value'] ?? 14);
+        $durationUnit = (string) ($validated['duration_unit'] ?? 'days');
+
         $endsAt = filled($validated['ends_at'] ?? null)
             ? Carbon::parse($validated['ends_at'])
-            : ($validated['target_type'] === 'user' ? $this->computeEnd($startsAt, (int) $validated['duration_value'], $validated['duration_unit']) : null);
+            : ($validated['target_type'] === 'user' ? $this->computeEnd($startsAt, $durationValue, $durationUnit) : null);
 
         if ($endsAt !== null && $endsAt->lessThanOrEqualTo($startsAt)) {
             throw ValidationException::withMessages([
@@ -266,8 +269,6 @@ class AdminFreeTrialController extends Controller
         }
 
         $hasBothDates = filled($validated['starts_at'] ?? null) && filled($validated['ends_at'] ?? null);
-        $durationValue = (int) ($validated['duration_value'] ?? 14);
-        $durationUnit = (string) ($validated['duration_unit'] ?? 'days');
         if ($hasBothDates && $endsAt !== null && (! filled($validated['duration_value'] ?? null))) {
             [$durationValue, $durationUnit] = $this->deriveDurationFromWindow($startsAt, $endsAt);
         }
@@ -311,6 +312,7 @@ class AdminFreeTrialController extends Controller
         if ($targetUser && ! $isScheduled) {
             $trialService->activateForUser($trial, $targetUser, $startsAt, $endsAt);
         }
+        $trialService->forgetBannerCache();
 
         $offerKind = $trial->isFreeTrial() ? 'free trial' : "{$trial->discount_percentage}% off promo";
         $audit->log(
@@ -456,10 +458,11 @@ class AdminFreeTrialController extends Controller
         if ($freeTrial->target_type === 'user' && $freeTrial->user) {
             if ($validated['status'] === 'active' && $endsAt && $endsAt->isFuture()) {
                 $trialService->activateForUser($freeTrial->fresh(), $freeTrial->user, $startsAt ?? now(), $endsAt, false);
-            } elseif (in_array($validated['status'], ['ended', 'expired', 'paused'], true)) {
+            } elseif (in_array($validated['status'], ['ended', 'expired', 'paused', 'scheduled'], true)) {
                 $trialService->revokeAllForTrial($freeTrial, $validated['status'] === 'expired' ? 'expired' : 'revoked');
             }
         }
+        $trialService->forgetBannerCache();
 
         $audit->log(
             actor: $request->user(),
@@ -528,6 +531,7 @@ class AdminFreeTrialController extends Controller
             $freeTrial->update(['ends_at' => $end]);
             $trialService->activateForUser($freeTrial->fresh(), $freeTrial->user, now(), $end, false);
         }
+        $trialService->forgetBannerCache();
 
         $audit->log(
             actor: $request->user(),
@@ -552,6 +556,7 @@ class AdminFreeTrialController extends Controller
         $snapshot = $freeTrial->only(['id', 'name', 'plan_key', 'target_type', 'code', 'status']);
         $trialService->revokeAllForTrial($freeTrial, 'revoked');
         $freeTrial->delete();
+        $trialService->forgetBannerCache();
 
         $audit->log(
             actor: $request->user(),

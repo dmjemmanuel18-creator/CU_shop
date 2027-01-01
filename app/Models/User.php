@@ -216,12 +216,33 @@ class User extends Authenticatable implements MustVerifyEmail
      * synced to 50 for backwards-compatibility, this returns 0 unless an active <100% promo
      * redemption or a discount different from 50% exists.
      */
-    public function nonReferralPromoDiscountPercent(): int
+    public function nonReferralPromoDiscountPercent(?string $planKey = null): int
     {
         $raw = max(0, min(99, (int) ($this->next_subscription_discount_percent ?? 0)));
         if ($raw <= 0) {
             return 0;
         }
+
+        $activeDiscountRedemptions = FreeTrialRedemption::query()
+            ->where('user_id', $this->id)
+            ->where('status', 'active')
+            ->where('discount_percentage', '<', 100)
+            ->where('discount_percentage', '>', 0)
+            ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->get(['plan_key', 'discount_percentage']);
+
+        if ($planKey !== null && $activeDiscountRedemptions->isNotEmpty()) {
+            $normalizedPlan = match ($planKey) {
+                'paid' => 'pro',
+                'plus' => 'direct_plus',
+                default => $planKey,
+            };
+
+            return (int) ($activeDiscountRedemptions
+                ->where('plan_key', $normalizedPlan)
+                ->max('discount_percentage') ?? 0);
+        }
+
         if (! $this->hasReferralDiscountCredits()) {
             return $raw;
         }
@@ -229,15 +250,7 @@ class User extends Authenticatable implements MustVerifyEmail
             return $raw;
         }
 
-        $hasActiveDiscountPromo = FreeTrialRedemption::query()
-            ->where('user_id', $this->id)
-            ->where('status', 'active')
-            ->where('discount_percentage', '<', 100)
-            ->where('discount_percentage', '>', 0)
-            ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
-            ->exists();
-
-        return $hasActiveDiscountPromo ? $raw : 0;
+        return $activeDiscountRedemptions->isNotEmpty() ? $raw : 0;
     }
 
     public function effectiveNextSubscriptionDiscountPercent(): int

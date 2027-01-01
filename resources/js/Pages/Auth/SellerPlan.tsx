@@ -71,6 +71,7 @@ type Props = {
     planOptions: { key: 'basic' | 'pro' | 'direct_plus'; label: string }[];
   } | null;
   userDiscountPercent?: number;
+  userDiscountByPlan?: Partial<Record<'basic' | 'pro' | 'direct_plus', number>>;
   referralDiscountCredits?: number;
   source: 'signup' | 'seller-admin' | 'sell';
   storeSlug: string | null;
@@ -112,6 +113,7 @@ export default function SellerPlan({
   activeTrial = null,
   choosePromoPlan = null,
   userDiscountPercent = 0,
+  userDiscountByPlan,
   referralDiscountCredits = 0,
   source,
   storeSlug,
@@ -232,10 +234,13 @@ export default function SellerPlan({
       };
     }
 
-    if (userDiscountPercent > 0) {
+    const planDiscountPercent = userDiscountByPlan
+      ? (userDiscountByPlan[planKey] ?? 0)
+      : userDiscountPercent;
+    if (planDiscountPercent > 0) {
       return {
         isFreeTrial: false,
-        discountPercent: userDiscountPercent,
+        discountPercent: planDiscountPercent,
         offerName: 'Promo discount applied',
         durationLabel: null,
         code: null,

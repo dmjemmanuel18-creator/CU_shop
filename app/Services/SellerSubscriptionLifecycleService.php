@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\FreeTrialRedemption;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
@@ -190,7 +191,7 @@ class SellerSubscriptionLifecycleService
             $user->previous_seller_tier = null;
             $user->seller_plan_selected = true;
             $user->seller_tier = $normalizedTier;
-            $this->applyConsumedDiscounts($user, $consumeReferralCredit, $consumePromoDiscount);
+            $this->applyConsumedDiscounts($user, $consumeReferralCredit, $consumePromoDiscount, $normalizedTier === 'paid' ? 'pro' : 'basic');
             $user->save();
 
             foreach ($user->stores()->where('is_demo', false)->get() as $store) {
@@ -351,7 +352,7 @@ class SellerSubscriptionLifecycleService
             $user->direct_paystack_subscription_next_payment_at = $nextPaymentAt ?? now()->addMonth();
             $user->direct_paystack_pending_plan_reference = null;
             $user->direct_subscription_grace_ends_at = null;
-            $this->applyConsumedDiscounts($user, $consumeReferralCredit, $consumePromoDiscount);
+            $this->applyConsumedDiscounts($user, $consumeReferralCredit, $consumePromoDiscount, 'direct_plus');
 
             $archived = $user->archived_direct_features;
             if (is_array($archived)) {
@@ -711,7 +712,7 @@ class SellerSubscriptionLifecycleService
             default => 'Direct Plus',
         };
         $useReferral = $user->hasReferralDiscountCredits();
-        $promoDiscount = $useReferral ? 0 : $user->nonReferralPromoDiscountPercent();
+        $promoDiscount = $useReferral ? 0 : $user->nonReferralPromoDiscountPercent($planKey);
         $discountPercent = $useReferral ? 50 : $promoDiscount;
 
         $prefix = match ($planKey) {
@@ -833,23 +834,45 @@ class SellerSubscriptionLifecycleService
         }
     }
 
-    private function applyConsumedDiscounts(User $user, bool $consumeReferralCredit, bool $consumePromoDiscount): void
+    private function applyConsumedDiscounts(User $user, bool $consumeReferralCredit, bool $consumePromoDiscount, ?string $planKey = null): void
     {
-        $existingNonReferralPromo = $user->nonReferralPromoDiscountPercent();
+        if ($consumePromoDiscount) {
+            FreeTrialRedemption::query()
+                ->where('user_id', $user->id)
+                ->where('status', 'active')
+                ->where('discount_percentage', '<', 100)
+                ->where('discount_percentage', '>', 0)
+                ->when($planKey !== null, fn ($q) => $q->where('plan_key', $planKey))
+                ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                ->update([
+                    'status' => 'expired',
+                    'ends_at' => now(),
+                ]);
+        }
+
+        $remainingPromoDiscount = (int) (FreeTrialRedemption::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'active')
+            ->where('discount_percentage', '<', 100)
+            ->where('discount_percentage', '>', 0)
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->max('discount_percentage') ?? 0);
 
         if ($consumeReferralCredit) {
+            $existingNonReferralPromo = $remainingPromoDiscount > 0
+                ? $remainingPromoDiscount
+                : ($consumePromoDiscount ? 0 : $user->nonReferralPromoDiscountPercent());
             $remaining = max(0, $user->referralDiscountCreditsCount() - 1);
             $user->referral_discount_credits = $remaining;
 
-            if ($remaining > 0) {
-                $user->next_subscription_discount_percent = max($existingNonReferralPromo, 50);
-            } else {
-                $user->next_subscription_discount_percent = $existingNonReferralPromo;
-            }
-        }
-
-        if ($consumePromoDiscount) {
-            $user->next_subscription_discount_percent = $user->hasReferralDiscountCredits() ? 50 : 0;
+            $user->next_subscription_discount_percent = $remaining > 0
+                ? max($existingNonReferralPromo, 50)
+                : $existingNonReferralPromo;
+        } elseif ($consumePromoDiscount) {
+            $user->next_subscription_discount_percent = max(
+                $remainingPromoDiscount,
+                $user->hasReferralDiscountCredits() ? 50 : 0,
+            );
         }
     }
 

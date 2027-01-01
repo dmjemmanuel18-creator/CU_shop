@@ -249,6 +249,10 @@ class FreeTrial extends Model
 
     public function isClaimableBy(User $user): bool
     {
+        if ($user->isAdmin()) {
+            return false;
+        }
+
         if ($this->target_type !== 'campaign') {
             return false;
         }

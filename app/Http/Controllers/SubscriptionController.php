@@ -94,11 +94,13 @@ class SubscriptionController extends Controller
             $planLabel = $user->hasActiveProPlan() ? 'Shop Pro' : 'Shop Basic';
 
             if (str_starts_with($code, 'TRIAL-')) {
-                $trialId = (int) substr($code, 6);
-                $redemption = FreeTrialRedemption::query()
-                    ->where('free_trial_id', $trialId)
-                    ->where('user_id', $user->id)
-                    ->first();
+                $trialId = preg_match('/^TRIAL-(\d+)(?:-U\d+)?$/', $code, $matches) ? (int) $matches[1] : 0;
+                $redemption = $trialId > 0
+                    ? FreeTrialRedemption::query()
+                        ->where('free_trial_id', $trialId)
+                        ->where('user_id', $user->id)
+                        ->first()
+                    : null;
 
                 if ($redemption) {
                     $trialService->revokeRedemption($redemption, 'revoked');
@@ -166,11 +168,13 @@ class SubscriptionController extends Controller
 
         $code = (string) ($user->direct_paystack_subscription_code ?? '');
         if (str_starts_with($code, 'TRIAL-')) {
-            $trialId = (int) substr($code, 6);
-            $redemption = FreeTrialRedemption::query()
-                ->where('free_trial_id', $trialId)
-                ->where('user_id', $user->id)
-                ->first();
+            $trialId = preg_match('/^TRIAL-(\d+)(?:-U\d+)?$/', $code, $matches) ? (int) $matches[1] : 0;
+            $redemption = $trialId > 0
+                ? FreeTrialRedemption::query()
+                    ->where('free_trial_id', $trialId)
+                    ->where('user_id', $user->id)
+                    ->first()
+                : null;
 
             if ($redemption) {
                 $trialService->revokeRedemption($redemption, 'revoked');

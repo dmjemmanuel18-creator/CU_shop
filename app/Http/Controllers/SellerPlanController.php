@@ -109,6 +109,11 @@ class SellerPlanController extends Controller
             'activeTrial' => app(FreeTrialService::class)->activeRedemptionForUser($user),
             'choosePromoPlan' => $request->session()->get('choose_promo_plan'),
             'userDiscountPercent' => $user->nonReferralPromoDiscountPercent(),
+            'userDiscountByPlan' => [
+                'basic' => $user->nonReferralPromoDiscountPercent('basic'),
+                'pro' => $user->nonReferralPromoDiscountPercent('pro'),
+                'direct_plus' => $user->nonReferralPromoDiscountPercent('direct_plus'),
+            ],
             'referralDiscountCredits' => $user->referralDiscountCreditsCount(),
             'source' => $source,
             'storeSlug' => $storeSlug,
@@ -297,7 +302,7 @@ class SellerPlanController extends Controller
             ])->save();
 
             try {
-                $useReferralCredit = ! $openPromo && $user->nonReferralPromoDiscountPercent() === 0 && $user->hasReferralDiscountCredits();
+                $useReferralCredit = ! $openPromo && $user->nonReferralPromoDiscountPercent('direct_plus') === 0 && $user->hasReferralDiscountCredits();
                 $payment = $paystack->initializeSubscription(
                     $user,
                     'direct_plus',
@@ -369,7 +374,7 @@ class SellerPlanController extends Controller
             ])->save();
 
             try {
-                $useReferralCredit = ! $openPromo && $user->nonReferralPromoDiscountPercent() === 0 && $user->hasReferralDiscountCredits();
+                $useReferralCredit = ! $openPromo && $user->nonReferralPromoDiscountPercent('basic') === 0 && $user->hasReferralDiscountCredits();
                 $payment = $paystack->initializeSubscription(
                     $user,
                     'basic',
@@ -412,7 +417,7 @@ class SellerPlanController extends Controller
         ])->save();
 
         try {
-            $useReferralCredit = ! $openPromo && $user->nonReferralPromoDiscountPercent() === 0 && $user->hasReferralDiscountCredits();
+            $useReferralCredit = ! $openPromo && $user->nonReferralPromoDiscountPercent('pro') === 0 && $user->hasReferralDiscountCredits();
             $payment = $paystack->initializeSubscription(
                 $user,
                 'pro',
@@ -731,7 +736,7 @@ class SellerPlanController extends Controller
             default => (int) config('paystack.pro_plan_price', 5000) * 100,
         };
         $planKey = $tier === 'paid' ? 'pro' : $tier;
-        $userPromoDiscount = $user->nonReferralPromoDiscountPercent();
+        $userPromoDiscount = $user->nonReferralPromoDiscountPercent($planKey);
         $referralCreditDiscount = ($user->hasReferralDiscountCredits() && (bool) data_get($transaction, 'metadata.referral_credit_used', false))
             ? 50
             : 0;
