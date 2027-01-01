@@ -8,7 +8,9 @@ use App\Services\TotpService;
 use App\Support\AdminContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -82,9 +84,17 @@ class AdminSecurityController extends Controller
 
     public function regenerateRecoveryCodes(Request $request, TotpService $totp, AuditLogger $audit): RedirectResponse
     {
+        $validated = $request->validate([
+            'password' => ['required', 'string'],
+        ]);
+
         $user = $request->user();
         if (! $user->hasTwoFactorEnabled()) {
             throw ValidationException::withMessages(['code' => 'Enable two-factor authentication first.']);
+        }
+
+        if (! Hash::check($validated['password'], (string) $user->password)) {
+            throw ValidationException::withMessages(['password' => 'Your current password is incorrect.']);
         }
 
         $recoveryCodes = $totp->generateRecoveryCodes(8);
@@ -161,11 +171,28 @@ class AdminSecurityController extends Controller
             return redirect()->route('admin.overview');
         }
 
+        $throttleKey = 'admin-2fa:' . $user->id . '|' . $request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            throw ValidationException::withMessages([
+                'code' => "Too many 2FA attempts. Please wait {$seconds} seconds before trying again.",
+            ]);
+        }
+
         $input = strtoupper(trim($validated['code']));
         $secret = (string) $user->two_factor_secret;
         $validTotp = $totp->verify($secret, $input);
 
         if ($validTotp) {
+            $normalizedCode = preg_replace('/\s+/', '', $input) ?? '';
+            $replayKey = 'admin-2fa-used:' . $user->id . ':' . hash('sha256', $normalizedCode);
+            if (! Cache::add($replayKey, 1, now()->addSeconds(120))) {
+                RateLimiter::hit($throttleKey, 60);
+                throw ValidationException::withMessages(['code' => 'That 6-digit code was already used. Wait for the next code.']);
+            }
+
+            RateLimiter::clear($throttleKey);
+            $request->session()->regenerate();
             $request->session()->put('admin_2fa_verified_user_id', $user->id);
 
             return redirect()->intended(route('admin.overview'));
@@ -183,6 +210,8 @@ class AdminSecurityController extends Controller
         if ($matchedIndex !== null) {
             unset($recoveryCodes[$matchedIndex]);
             $user->forceFill(['two_factor_recovery_codes' => array_values($recoveryCodes)])->save();
+            RateLimiter::clear($throttleKey);
+            $request->session()->regenerate();
             $request->session()->put('admin_2fa_verified_user_id', $user->id);
 
             $audit->log(
@@ -197,6 +226,16 @@ class AdminSecurityController extends Controller
             return redirect()->intended(route('admin.overview'))
                 ->with('status', 'Signed in with a recovery code. ' . count($recoveryCodes) . ' recovery code(s) remaining.');
         }
+
+        RateLimiter::hit($throttleKey, 60);
+        $audit->log(
+            actor: $user,
+            action: 'admin.2fa_failed',
+            targetType: 'user',
+            targetId: (int) $user->id,
+            reason: 'Failed admin 2FA verification attempt.',
+            request: $request,
+        );
 
         throw ValidationException::withMessages(['code' => 'That 6-digit code or recovery code is invalid.']);
     }

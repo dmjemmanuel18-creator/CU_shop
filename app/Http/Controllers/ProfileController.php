@@ -7,10 +7,12 @@ use App\Models\Store;
 use App\Services\ReferralService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class ProfileController extends Controller
 {
@@ -115,9 +117,25 @@ class ProfileController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $normalizedEmail = strtolower(trim((string) $request->input('email', '')));
+        $request->merge(['email' => $normalizedEmail]);
+        $emailChanged = $normalizedEmail !== strtolower((string) $user->email);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail) use ($user): void {
+                    $normalized = strtolower(trim((string) $value));
+                    if (\App\Models\User::whereRaw('LOWER(email) = ?', [$normalized])->whereKeyNot($user->id)->exists()) {
+                        $fail('This email address is already in use by another account.');
+                    }
+                },
+            ],
+            'current_password' => $emailChanged ? ['required', 'current_password'] : ['nullable', 'string'],
             'student_id' => ['nullable', 'string', 'max:50', Rule::unique('users', 'student_id')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:30'],
             'whatsapp_number' => ['nullable', 'string', 'max:30'],
@@ -127,11 +145,12 @@ class ProfileController extends Controller
             'tiktok_handle' => ['nullable', 'string', 'max:80'],
         ], [], [
             'student_id' => 'Matric/Reg No.',
+            'current_password' => 'current password',
         ]);
 
         $user->update([
             'name' => $validated['name'],
-            'email' => $validated['email'],
+            'email' => $normalizedEmail,
             'student_id' => $validated['student_id'] ?? null,
             'phone' => $validated['phone'] ?? null,
             'whatsapp_number' => array_key_exists('whatsapp_number', $validated) ? (filled($validated['whatsapp_number']) ? trim((string) $validated['whatsapp_number']) : null) : $user->whatsapp_number,
@@ -140,6 +159,17 @@ class ProfileController extends Controller
             'instagram_handle' => array_key_exists('instagram_handle', $validated) ? (filled($validated['instagram_handle']) ? ltrim(trim((string) $validated['instagram_handle']), '@') : null) : $user->instagram_handle,
             'tiktok_handle' => array_key_exists('tiktok_handle', $validated) ? (filled($validated['tiktok_handle']) ? ltrim(trim((string) $validated['tiktok_handle']), '@') : null) : $user->tiktok_handle,
         ]);
+
+        if ($emailChanged) {
+            $user->forceFill(['email_verified_at' => null])->save();
+            try {
+                $user->sendEmailVerificationNotification();
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+
+            return back()->with('status', 'Account details updated. Please verify your new email address using the link we sent.');
+        }
 
         return back()->with('status', 'Account details updated.');
     }
@@ -170,7 +200,10 @@ class ProfileController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $request->user()->update(['password' => $validated['password']]);
+        $request->user()->forceFill([
+            'password' => $validated['password'],
+        ])->setRememberToken(Str::random(60))->save();
+        $request->session()->regenerate();
 
         return back()->with('status', 'Password updated.');
     }

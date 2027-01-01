@@ -143,7 +143,8 @@ class AccountActivationAndDeactivationTest extends TestCase
         $this->assertGuest();
 
         $this->post('/forgot-password', ['email' => $seller->email])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHas('status', 'If that email matches a Campus Store account, a password reset link has been sent.');
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $seller->email]);
 
         // Unverified activation links also cannot activate a deactivated account.
         $seller->forceFill(['email_verified_at' => null])->save();

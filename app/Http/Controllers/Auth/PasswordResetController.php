@@ -27,7 +27,7 @@ class PasswordResetController extends Controller
 
         $normalized = strtolower(trim((string) $request->input('email')));
         if (User::whereRaw('LOWER(email) = ?', [$normalized])->where('is_suspended', true)->exists()) {
-            return back()->withErrors(['email' => 'This account has been deactivated. Password reset is disabled.'])->onlyInput('email');
+            return back()->with('status', 'If that email matches a Campus Store account, a password reset link has been sent.');
         }
 
         $status = Password::broker()->sendResetLink(
@@ -64,7 +64,7 @@ class PasswordResetController extends Controller
 
         $normalized = strtolower(trim((string) $request->input('email')));
         if (User::whereRaw('LOWER(email) = ?', [$normalized])->where('is_suspended', true)->exists()) {
-            return back()->withErrors(['email' => 'This account has been deactivated. Password reset is disabled.'])->onlyInput('email');
+            return back()->withErrors(['email' => 'Unable to reset password with the provided link.']);
         }
 
         $status = Password::broker()->reset(

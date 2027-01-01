@@ -121,25 +121,25 @@ class EmailVerificationController extends Controller
             if ($emailInput !== '') {
                 $request->validate(['email' => ['required', 'email']]);
                 $targetUser = User::whereRaw('LOWER(email) = ?', [$emailInput])->first();
-                if ($targetUser) {
+                if ($targetUser && ! $targetUser->hasVerifiedEmail() && ! $targetUser->is_suspended) {
                     $request->session()->put('pending_activation_email', $targetUser->email);
                     $request->session()->put('pending_activation_user_id', (int) $targetUser->id);
                 }
             }
         }
 
-        if ($targetUser && $targetUser->is_suspended) {
+        if ($request->user() && $targetUser && $targetUser->is_suspended) {
             return back()->withErrors([
                 'email' => 'This account has been deactivated. All platform access is disabled.',
             ]);
         }
 
-        if ($targetUser?->hasVerifiedEmail()) {
+        if ($request->user() && $targetUser?->hasVerifiedEmail()) {
             return redirect()->route('login.show')
                 ->with('status', 'This account is already activated. You can log in now.');
         }
 
-        if ($targetUser && ! $targetUser->hasVerifiedEmail()) {
+        if ($targetUser && ! $targetUser->is_suspended && ! $targetUser->hasVerifiedEmail()) {
             try {
                 $targetUser->sendEmailVerificationNotification();
             } catch (Throwable $exception) {

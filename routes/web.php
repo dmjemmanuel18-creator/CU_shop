@@ -72,10 +72,10 @@ Route::post('/cart/checkout-multi', [CartApiController::class, 'checkoutMulti'])
     ->middleware(['auth', 'verified'])
     ->name('cart.checkout-multi');
 Route::get('/checkout-groups/{groupId}', [CartApiController::class, 'showGroup'])
-    ->middleware('auth')
+    ->middleware(['auth', 'verified'])
     ->name('checkout-groups.show');
 Route::post('/checkout-groups/{groupId}/orders/{orderNumber}/pay', [CartApiController::class, 'startGroupOrderPayment'])
-    ->middleware('auth')
+    ->middleware(['auth', 'verified'])
     ->name('checkout-groups.pay');
 Route::post('/site-reviews', [SiteReviewController::class, 'store'])
     ->middleware('throttle:6,1')
@@ -103,10 +103,11 @@ Route::get('/payments/paystack/callback', [PaystackController::class, 'callback'
 Route::get('/payments/paystack/subscription/callback', [SellerPlanController::class, 'callback'])->name('seller-plan.callback');
 Route::post('/payments/paystack/webhook', [PaystackController::class, 'webhook'])->name('payments.paystack.webhook');
 Route::get('/seller-verification/confirm/{verificationRequest}/{token}', [StoreVerificationController::class, 'confirmEmail'])
+    ->middleware('throttle:10,1')
     ->name('seller-verification.confirm');
 
 Route::get('/api/auth/check-email', [AuthController::class, 'checkEmail'])
-    ->middleware('throttle:30,1')
+    ->middleware('throttle:15,1')
     ->name('auth.email-check');
 
 Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
@@ -120,8 +121,12 @@ Route::post('/email/verification-notification', [EmailVerificationController::cl
 Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register.show');
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login.show');
-    Route::post('/register', [AuthController::class, 'register'])->name('register');
-    Route::post('/login', [AuthController::class, 'login'])->name('login');
+    Route::post('/register', [AuthController::class, 'register'])
+        ->middleware('throttle:10,1')
+        ->name('register');
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:20,1')
+        ->name('login');
 
     Route::get('/forgot-password', [PasswordResetController::class, 'showForgot'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])
@@ -286,7 +291,9 @@ Route::middleware(['auth', 'verified', 'platform.admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('/2fa', [AdminSecurityController::class, 'showChallenge'])->name('2fa.show');
-        Route::post('/2fa', [AdminSecurityController::class, 'verifyChallenge'])->name('2fa.verify');
+        Route::post('/2fa', [AdminSecurityController::class, 'verifyChallenge'])
+            ->middleware('throttle:5,1')
+            ->name('2fa.verify');
     });
 
 Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
@@ -296,9 +303,15 @@ Route::middleware(['auth', 'verified', 'platform.admin', 'admin.2fa'])
         Route::get('/', [AdminDashboardController::class, 'index'])->name('overview');
         Route::get('/security', [AdminSecurityController::class, 'showSecurity'])->name('security');
         Route::post('/security/2fa/start', [AdminSecurityController::class, 'startTwoFactor'])->name('security.2fa.start');
-        Route::post('/security/2fa/confirm', [AdminSecurityController::class, 'confirmTwoFactor'])->name('security.2fa.confirm');
-        Route::post('/security/2fa/recovery-codes', [AdminSecurityController::class, 'regenerateRecoveryCodes'])->name('security.2fa.recovery');
-        Route::post('/security/2fa/disable', [AdminSecurityController::class, 'disableTwoFactor'])->name('security.2fa.disable');
+        Route::post('/security/2fa/confirm', [AdminSecurityController::class, 'confirmTwoFactor'])
+            ->middleware('throttle:10,1')
+            ->name('security.2fa.confirm');
+        Route::post('/security/2fa/recovery-codes', [AdminSecurityController::class, 'regenerateRecoveryCodes'])
+            ->middleware('throttle:5,1')
+            ->name('security.2fa.recovery');
+        Route::post('/security/2fa/disable', [AdminSecurityController::class, 'disableTwoFactor'])
+            ->middleware('throttle:5,1')
+            ->name('security.2fa.disable');
 
         Route::get('/users', [AdminUserController::class, 'index'])->name('users');
         Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
@@ -433,6 +446,7 @@ Route::post('/items/{productSlug}/orders', [StandaloneItemController::class, 'pl
     ->middleware(['auth', 'verified'])
     ->name('items.orders.store');
 Route::post('/items/{productSlug}/bookings', [StandaloneItemController::class, 'createBooking'])
+    ->middleware('throttle:10,1')
     ->name('items.bookings.store');
 Route::post('/items/{productSlug}/reviews', [StandaloneItemController::class, 'storeReview'])
     ->middleware(['auth', 'verified', 'throttle:10,1'])
@@ -445,8 +459,12 @@ Route::get('/items/{productSlug}', [StandaloneItemController::class, 'show'])->n
 Route::get('/{store:slug}/checkout', [StorefrontController::class, 'checkout'])
     ->middleware(['auth', 'verified'])
     ->name('storefront.checkout');
-Route::post('/{store:slug}/coupons/validate', [StorefrontController::class, 'validateCoupon'])->name('storefront.coupons.validate');
-Route::post('/{store:slug}/products/{product}/bookings', [StorefrontController::class, 'createBooking'])->name('storefront.bookings.store');
+Route::post('/{store:slug}/coupons/validate', [StorefrontController::class, 'validateCoupon'])
+    ->middleware('throttle:20,1')
+    ->name('storefront.coupons.validate');
+Route::post('/{store:slug}/products/{product}/bookings', [StorefrontController::class, 'createBooking'])
+    ->middleware('throttle:10,1')
+    ->name('storefront.bookings.store');
 Route::get('/{store:slug}/products/{productSlug}', [StorefrontController::class, 'product'])->name('storefront.products.show');
 Route::get('/{store:slug}/p/{pageSlug}', [StorefrontController::class, 'page'])->name('storefront.page');
 Route::get('/{store:slug}', [StorefrontController::class, 'show'])->name('storefront.show');

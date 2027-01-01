@@ -33,7 +33,7 @@ type ReferralSummary = {
   recent: { id: number; referredName: string; status: string; rewardType: string | null; rewardNote: string | null; createdAt: string | null }[];
 };
 type Props = { profile: ProfileData; orders: OrdersPage; shops: Shop[]; campusZones: string[]; referral?: ReferralSummary };
-type AccountData = { name: string; email: string; phone: string; student_id: string; whatsapp_number: string; telegram_handle: string; snapchat_handle: string; instagram_handle: string; tiktok_handle: string };
+type AccountData = { name: string; email: string; current_password: string; phone: string; student_id: string; whatsapp_number: string; telegram_handle: string; snapchat_handle: string; instagram_handle: string; tiktok_handle: string };
 type BillingData = { billing_hostel: string; billing_room: string };
 type PasswordData = { current_password: string; password: string; password_confirmation: string };
 
@@ -46,6 +46,7 @@ export default function Show({ profile, orders, shops, campusZones, referral }: 
   const account = useForm<AccountData>({
     name: profile.name,
     email: profile.email,
+    current_password: '',
     phone: profile.phone ?? '',
     student_id: profile.studentId ?? '',
     whatsapp_number: profile.whatsappNumber ?? '',
@@ -69,7 +70,11 @@ export default function Show({ profile, orders, shops, campusZones, referral }: 
   });
   const roleLabel = profile.role === 'vendor' ? 'Seller account' : 'Buyer account';
 
-  const saveAccount = (event: FormEvent) => { event.preventDefault(); account.put('/profile', { preserveScroll: true }); };
+  const emailChanged = account.data.email.trim().toLowerCase() !== profile.email.toLowerCase();
+  const saveAccount = (event: FormEvent) => {
+    event.preventDefault();
+    account.put('/profile', { preserveScroll: true, onSuccess: () => account.setData('current_password', '') });
+  };
   const saveBilling = (event: FormEvent) => { event.preventDefault(); billing.put('/profile/billing', { preserveScroll: true }); };
   const savePassword = (event: FormEvent) => { event.preventDefault(); password.put('/profile/password', { preserveScroll: true, onSuccess: () => password.reset() }); };
   const saveNotifications = (event: FormEvent) => { event.preventDefault(); notifications.put('/profile/notifications', { preserveScroll: true }); };
@@ -94,6 +99,9 @@ export default function Show({ profile, orders, shops, campusZones, referral }: 
               <form className="account-form-grid" onSubmit={saveAccount}>
                 <label>Full name<input value={account.data.name} aria-invalid={Boolean(account.errors.name)} aria-describedby={account.errors.name ? 'profile-name-error' : undefined} onChange={(event) => account.setData('name', event.target.value)} autoComplete="name" required maxLength={255} />{account.errors.name && <small id="profile-name-error" className="account-field-error" role="alert">{account.errors.name}</small>}</label>
                 <label>Email address<input type="email" value={account.data.email} aria-invalid={Boolean(account.errors.email)} aria-describedby={account.errors.email ? 'profile-email-error' : undefined} onChange={(event) => account.setData('email', event.target.value)} autoComplete="email" required maxLength={255} />{account.errors.email && <small id="profile-email-error" className="account-field-error" role="alert">{account.errors.email}</small>}</label>
+                {emailChanged && (
+                  <label className="account-form-wide">Current password <span>(required to change your email)</span><input type="password" value={account.data.current_password} aria-invalid={Boolean(account.errors.current_password)} aria-describedby={account.errors.current_password ? 'profile-email-password-error' : undefined} onChange={(event) => account.setData('current_password', event.target.value)} autoComplete="current-password" required />{account.errors.current_password && <small id="profile-email-password-error" className="account-field-error" role="alert">{account.errors.current_password}</small>}</label>
+                )}
                 <label>Phone number<input name="phone" {...PHONE_INPUT_PROPS} value={account.data.phone} aria-invalid={Boolean(account.errors.phone)} aria-describedby={account.errors.phone ? 'profile-phone-error' : undefined} onChange={(event) => account.setData('phone', sanitizePhoneInput(event.target.value))} maxLength={24} />{account.errors.phone && <small id="profile-phone-error" className="account-field-error" role="alert">{account.errors.phone}</small>}</label>
                 <label>Matric/Reg No. <span>(optional)</span><input value={account.data.student_id} aria-invalid={Boolean(account.errors.student_id)} aria-describedby={account.errors.student_id ? 'profile-student-id-error' : undefined} onChange={(event) => account.setData('student_id', event.target.value)} placeholder="25XX00000/2X0XXXX" autoComplete="off" maxLength={50} />{account.errors.student_id && <small id="profile-student-id-error" className="account-field-error" role="alert">{account.errors.student_id}</small>}</label>
                 <label>WhatsApp number <span>(optional)</span><input name="whatsapp_number" {...PHONE_INPUT_PROPS} value={account.data.whatsapp_number} onChange={(event) => account.setData('whatsapp_number', sanitizePhoneInput(event.target.value))} placeholder="+234 800 000 0000" maxLength={24} /></label>

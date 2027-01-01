@@ -24,12 +24,21 @@ export default function Security({
   remainingRecoveryCodes,
 }: Props) {
   const [confirmCode, setConfirmCode] = useState('');
+  const [regenPassword, setRegenPassword] = useState('');
   const [disablePassword, setDisablePassword] = useState('');
   const [disableReason, setDisableReason] = useState('');
 
   function handleConfirm(event: FormEvent) {
     event.preventDefault();
     router.post('/admin/security/2fa/confirm', { code: confirmCode }, { preserveScroll: true });
+  }
+
+  function handleRegenerate(event: FormEvent) {
+    event.preventDefault();
+    router.post('/admin/security/2fa/recovery-codes', { password: regenPassword }, {
+      preserveScroll: true,
+      onSuccess: () => setRegenPassword(''),
+    });
   }
 
   function handleDisable(event: FormEvent) {
@@ -113,15 +122,20 @@ export default function Security({
 
         {twoFactorEnabled && (
           <div style={{ display: 'grid', gap: 18, marginTop: 16 }}>
-            <div>
-              <button
-                type="button"
-                className="admin-button admin-button--outline"
-                onClick={() => router.post('/admin/security/2fa/recovery-codes')}
-              >
-                Regenerate recovery codes
-              </button>
-            </div>
+            <form onSubmit={handleRegenerate} className="admin-form-grid">
+              <label className="admin-field">
+                Current password (to regenerate recovery codes)
+                <input
+                  type="password"
+                  value={regenPassword}
+                  onChange={(e) => setRegenPassword(e.target.value)}
+                  required
+                />
+              </label>
+              <div className="admin-form-actions">
+                <button type="submit" className="admin-button admin-button--outline">Regenerate recovery codes</button>
+              </div>
+            </form>
 
             <form onSubmit={handleDisable} className="admin-form-grid">
               <label className="admin-field">
