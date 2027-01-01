@@ -2571,3 +2571,125 @@ body {
         width: min(1560px, 100%);
     }
 }
+
+/* Mobile / small-tablet Explore page promo slot (hidden on laptop/desktop) */
+.explore-mobile-promo {
+    display: none;
+}
+
+@media (max-width: 1024px) {
+    .explore-mobile-promo {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0 0 18px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        border: 1.5px solid rgba(232, 195, 106, 0.72);
+        background:
+            radial-gradient(circle at 100% 0%, rgba(243, 207, 122, 0.2), transparent 55%),
+            linear-gradient(135deg, #0f2a23 0%, #173b32 65%, #123128 100%);
+        color: #fffaf0;
+        box-shadow: 0 10px 24px rgba(16, 43, 37, 0.16);
+    }
+
+    .explore-mobile-promo-copy {
+        display: grid;
+        gap: 4px;
+        flex: 1 1 200px;
+        min-width: 0;
+    }
+
+    .explore-mobile-promo-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .explore-mobile-promo-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(243, 207, 122, 0.58);
+        background: rgba(243, 207, 122, 0.14);
+        color: #fde9a7;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+    }
+
+    .explore-mobile-promo-count {
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: rgba(255, 250, 240, 0.14);
+        color: #fffaf0;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .explore-mobile-promo-copy strong {
+        color: #fffefa;
+        font-family: var(--display, 'Manrope', sans-serif);
+        font-size: 16px;
+        font-weight: 800;
+        line-height: 1.25;
+    }
+
+    .explore-mobile-promo-copy small {
+        color: rgba(245, 245, 239, 0.86);
+        font-size: 12.5px;
+        line-height: 1.4;
+    }
+
+    .explore-mobile-promo-copy code {
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: rgba(243, 207, 122, 0.18);
+        color: #fde68a;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+    }
+
+    .explore-mobile-promo-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 42px;
+        padding: 0 16px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #f3cf7a 0%, #d4a02c 100%);
+        color: #1f1606;
+        font-size: 13px;
+        font-weight: 800;
+        text-decoration: none;
+        white-space: nowrap;
+        flex: 0 0 auto;
+        box-shadow: 0 6px 16px rgba(212, 160, 44, 0.28);
+    }
+
+    .explore-mobile-promo-cta:focus-visible {
+        outline: 2px solid #d6ee7d;
+        outline-offset: 2px;
+    }
+}
+
+@media (max-width: 480px) {
+    .explore-mobile-promo {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 13px 14px;
+        gap: 10px;
+    }
+
+    .explore-mobile-promo-cta {
+        width: 100%;
+    }
+}
