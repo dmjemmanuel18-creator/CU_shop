@@ -66,10 +66,10 @@ class SellerPlanTest extends TestCase
                 ->component('Auth/Register')
                 ->where('sellerPlans.basic.price', 2500)
                 ->where('sellerPlans.basic.commissionPercentage', 18)
-                ->has('sellerPlans.basic.benefits', 7)
+                ->has('sellerPlans.basic.benefits', 10)
                 ->where('sellerPlans.pro.price', 5000)
                 ->where('sellerPlans.pro.commissionPercentage', 12)
-                ->has('sellerPlans.pro.benefits', 7));
+                ->has('sellerPlans.pro.benefits', 10));
     }
 
     public function test_basic_plan_payment_uses_configured_paystack_plan_and_unlocks_shop_creation(): void

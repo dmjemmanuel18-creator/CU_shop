@@ -129,7 +129,7 @@ class LandingController extends Controller
             return response()->json($data);
         }
 
-        $formatProduct = function (Product $product) use ($paystack) {
+        $formatProduct = function (Product $product) use ($paystack, $request) {
             $isStandalone = $product->isSoldAsStandalone();
             $seller = $product->resolveSeller();
             $target = $isStandalone ? $seller : $product->store;

@@ -39,11 +39,11 @@ class DirectSellerPlanFlowTest extends TestCase
                 ->where('sellerPlans.direct.free.price', 0)
                 ->where('sellerPlans.direct.free.listingLimit', 5)
                 ->where('sellerPlans.direct.free.commissionPercentage', 20)
-                ->has('sellerPlans.direct.free.benefits', 6)
+                ->has('sellerPlans.direct.free.benefits', 9)
                 ->where('sellerPlans.direct.plus.price', 3000)
                 ->where('sellerPlans.direct.plus.commissionPercentage', 15)
                 ->where('sellerPlans.direct.plus.available', true)
-                ->has('sellerPlans.direct.plus.benefits', 6));
+                ->has('sellerPlans.direct.plus.benefits', 9));
 
         // 1) Selecting Direct Free on signup lands on /sell after email activation
         $this->post('/register', [

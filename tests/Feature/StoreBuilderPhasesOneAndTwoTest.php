@@ -317,7 +317,7 @@ class StoreBuilderPhasesOneAndTwoTest extends TestCase
             'borderColor' => '#E2E8F0',
         ];
 
-        // 1. Missing visible catalog on Home page -> 422
+        // 1. Draft save allows blank/catalog-less canvas, while publish enforces a visible catalog on Home page -> 422
         $this->actingAs($proUser)
             ->patchJson("/seller-admin/stores/{$proStore->slug}/builder/draft", [
                 'tree' => [
@@ -333,6 +333,10 @@ class StoreBuilderPhasesOneAndTwoTest extends TestCase
                 ],
                 'theme' => $baseTheme,
             ])
+            ->assertOk();
+
+        $this->actingAs($proUser)
+            ->postJson("/seller-admin/stores/{$proStore->slug}/builder/publish")
             ->assertStatus(422)
             ->assertJsonValidationErrors('tree');
 

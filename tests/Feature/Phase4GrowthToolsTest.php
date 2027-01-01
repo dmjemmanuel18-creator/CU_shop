@@ -325,7 +325,18 @@ class Phase4GrowthToolsTest extends TestCase
         $this->assertStringContainsString('next 2 due full subscription payments', $notif2->body);
 
         // Extending or activating another free trial does NOT wipe queued referral credits!
-        app(FreeTrialService::class)->activateForUser($trial, $referrer);
+        $trial2 = FreeTrial::create([
+            'name' => 'Bonus Follow-up Trial',
+            'target_type' => 'campaign',
+            'plan_key' => 'pro',
+            'discount_percentage' => 100,
+            'duration_value' => 7,
+            'duration_unit' => 'days',
+            'status' => 'active',
+            'eligibility' => 'all',
+            'notify_user' => false,
+        ]);
+        app(FreeTrialService::class)->activateForUser($trial2, $referrer);
         $this->assertSame(2, $referrer->fresh()->referral_discount_credits);
 
         // Referrer transitions to auto-renewing Pro plan with a saved reusable card authorization and due date now.

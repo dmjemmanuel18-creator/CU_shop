@@ -19,7 +19,7 @@ class SupportController extends Controller
     {
         $user = $request->user();
 
-        $supportEmail = (string) (env('SUPPORT_EMAIL')
+        $supportEmail = (string) (config('campus.support_email')
             ?: config('mail.reply_to.address')
             ?: 'support@campusstore.com.ng');
 
@@ -100,7 +100,7 @@ class SupportController extends Controller
             ]);
         }
 
-        $supportInbox = (string) (env('SUPPORT_EMAIL')
+        $supportInbox = (string) (config('campus.support_email')
             ?: config('mail.reply_to.address')
             ?: config('mail.from.address'));
 

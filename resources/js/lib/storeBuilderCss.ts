@@ -326,7 +326,7 @@ export function compileBuilderScopedCss(
     }
   }
 
-  return chunks.join('\n');
+  return chunks.join('\n').replace(/<\/style/gi, '<\\/style');
 }
 
 export function collectFontsFromBuilder(
