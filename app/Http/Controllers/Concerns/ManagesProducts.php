@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Models\CartItem;
 use App\Models\Product;
 use App\Services\ImageUploadService;
 use Illuminate\Http\Request;
@@ -74,23 +75,41 @@ trait ManagesProducts
             $keptIds[] = $created->id;
         }
 
-        $product->variants()->whereNotIn('id', $keptIds)->delete();
+        $removedVariantIds = $product->variants()
+            ->when($keptIds !== [], fn ($q) => $q->whereNotIn('id', $keptIds))
+            ->pluck('id')
+            ->all();
+
+        if ($removedVariantIds !== []) {
+            // Remove stale cart rows referencing deleted variants so buyers aren't silently repriced.
+            CartItem::whereIn('product_variant_id', $removedVariantIds)->delete();
+            $product->variants()->whereIn('id', $removedVariantIds)->delete();
+        }
+
         $product->syncStockFromVariants();
     }
 
+    /**
+     * @param array<int, int|string> $removeIds
+     * @param array<int, string>|null $uploadedPaths
+     */
     protected function syncImages(
         Request $request,
         Product $product,
         array $removeIds = [],
         ?int $primaryImageId = null,
         ?string $newPrimaryImagePath = null,
+        ?array &$uploadedPaths = null,
     ): void {
         $uploader = app(ImageUploadService::class);
+        $deferredDeletes = [];
 
         if (! empty($removeIds)) {
             $toDelete = $product->images()->whereIn('id', $removeIds)->get();
             foreach ($toDelete as $img) {
-                if ($img->path !== $product->image_path && $img->path !== $newPrimaryImagePath) {
+                if ($img->path === $product->image_path && $img->path !== $newPrimaryImagePath) {
+                    $deferredDeletes[] = $img->path;
+                } elseif ($img->path !== $newPrimaryImagePath) {
                     $uploader->delete($img->path);
                 }
                 $img->delete();
@@ -111,7 +130,7 @@ trait ManagesProducts
                     'is_primary' => true,
                 ]);
             }
-        } elseif ($product->image_path && $product->images()->count() === 0) {
+        } elseif ($product->image_path && empty($removeIds) && $product->images()->count() === 0) {
             $product->images()->create([
                 'path' => $product->image_path,
                 'sort_order' => 0,
@@ -134,6 +153,9 @@ trait ManagesProducts
             }
             $maxOrder++;
             $path = $uploader->store($file, 'products', 1400);
+            if (is_array($uploadedPaths)) {
+                $uploadedPaths[] = $path;
+            }
             $product->images()->create([
                 'path' => $path,
                 'sort_order' => $maxOrder,
@@ -159,6 +181,13 @@ trait ManagesProducts
             $product->update(['image_path' => $first->path]);
         } elseif (! empty($removeIds)) {
             $product->update(['image_path' => null]);
+        }
+
+        // Delete any previously primary removed file once it is no longer referenced anywhere.
+        foreach (array_unique($deferredDeletes) as $oldPath) {
+            if ($oldPath !== $product->image_path && ! $product->images()->where('path', $oldPath)->exists()) {
+                $uploader->delete($oldPath);
+            }
         }
     }
 }

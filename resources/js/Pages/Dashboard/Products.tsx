@@ -154,7 +154,7 @@ export default function Products({ activeStore, stores, products, search, status
       : `/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products`;
     const options = { forceFormData: true, onSuccess: () => { setModalOpen(false); setEditing(null); form.reset(); }, onFinish: () => form.transform((data) => data) };
     if (editing) {
-      form.transform((data) => ({ ...data, _method: 'put' }));
+      form.transform((data) => ({ ...data, _method: 'put', sync_variants: true, sync_specifications: true }));
       form.post(url, options);
     } else form.post(url, options);
   };
@@ -217,7 +217,7 @@ export default function Products({ activeStore, stores, products, search, status
       </div>
       {products.data.length ? (
         <>
-          <div className="admin-table-wrap"><table className="admin-table admin-product-table"><caption className="sr-only">Store product catalog</caption><thead><tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col">Price</th><th scope="col">Inventory</th><th scope="col">Status</th><th scope="col" aria-label="Actions" /></tr></thead><tbody>{products.data.map((product) => <tr key={product.id}><td><div className="admin-product-name"><span className="admin-product-thumb">{product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}</span><span><strong>{product.name}</strong><small>{product.description || 'No description'}</small></span></div></td><td>{product.subcategory || 'Uncategorized'}</td><td><strong>{formatNaira(product.price)}</strong></td><td><span className={product.stock <= 0 ? 'admin-stock-empty' : ''}>{product.stock} in stock</span></td><td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--draft'}`}>{product.active ? 'Active' : 'Paused'}</span></td><td><div className="admin-row-actions"><button type="button" aria-label={`QR code for ${product.name}`} title="Product QR code" onClick={() => setQrProduct(product)}><Icon name="qr-code" size={15} /></button><button aria-label={`Edit ${product.name}`} title="Edit" onClick={() => openEdit(product)}><span>✎</span></button><button aria-label={product.active ? `Pause ${product.name}` : `Activate ${product.name}`} title={product.active ? 'Pause product' : 'Activate product'} onClick={() => router.patch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}/active`)}><span>{product.active ? 'Ⅱ' : '▶'}</span></button><button aria-label={`Delete ${product.name}`} title="Delete product" onClick={() => { if (window.confirm(`Delete “${product.name}”?`)) router.delete(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}`); }}><span>×</span></button></div></td></tr>)}</tbody></table></div>
+          <div className="admin-table-wrap"><table className="admin-table admin-product-table"><caption className="sr-only">Store product catalog</caption><thead><tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col">Price</th><th scope="col">Inventory</th><th scope="col">Status</th><th scope="col" aria-label="Actions" /></tr></thead><tbody>{products.data.map((product) => <tr key={product.id}><td><div className="admin-product-name"><span className="admin-product-thumb">{product.imageUrl ? <img src={product.imageUrl} alt="" /> : <Icon name="box" size={19} />}</span><span><strong>{product.name}</strong><small>{product.description || 'No description'}</small></span></div></td><td>{product.subcategory || 'Uncategorized'}</td><td><strong>{formatNaira(product.price)}</strong></td><td><span className={product.stock <= 0 ? 'admin-stock-empty' : ''}>{product.stock} in stock</span></td><td><span className={`admin-tag ${product.active ? 'admin-tag--live' : 'admin-tag--draft'}`}>{product.active ? 'Active' : 'Paused'}</span></td><td><div className="admin-row-actions"><button type="button" aria-label={`QR code for ${product.name}`} title="Product QR code" onClick={() => setQrProduct(product)}><Icon name="qr-code" size={15} /></button><button aria-label={`Edit ${product.name}`} title="Edit" onClick={() => openEdit(product)}><span>✎</span></button><button aria-label={product.active ? `Pause ${product.name}` : `Activate ${product.name}`} title={product.active ? 'Pause product' : 'Activate product'} onClick={() => router.patch(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}/active`)}><span>{product.active ? 'Ⅱ' : '▶'}</span></button><button aria-label={`Delete ${product.name}`} title="Delete product" onClick={() => { if (window.confirm(`Delete “${product.name}”? Products with order or booking history will be paused/archived instead of permanently deleted.`)) router.delete(`/seller-admin/stores/${encodeURIComponent(activeStore.slug)}/products/${product.id}`); }}><span>×</span></button></div></td></tr>)}</tbody></table></div>
           <PaginationControls pagination={products} label="products" />
         </>
       ) : (
@@ -232,47 +232,47 @@ export default function Products({ activeStore, stores, products, search, status
     >
       <div className="admin-dialog-heading"><div><span className="admin-eyebrow">PRODUCT CATALOG</span><h2>{editing ? 'Edit product' : 'Add a product'}</h2></div><button type="button" className="admin-dialog-close" onClick={() => setModalOpen(false)} aria-label="Close">×</button></div>
       <form onSubmit={submit} className="admin-form-grid">
-        <label className="admin-field admin-field--wide">Product name<input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} required maxLength={160} placeholder="e.g. Chicken wrap" />{form.errors.name && <small className="admin-field-error">{form.errors.name}</small>}</label>
-        <label className="admin-field admin-field--wide">Description<textarea value={form.data.description} onChange={(event) => form.setData('description', event.target.value)} rows={3} maxLength={1000} placeholder="What should buyers know?" />{form.errors.description && <small className="admin-field-error">{form.errors.description}</small>}</label>
+        <label className="admin-field admin-field--wide">Product name<input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} required maxLength={160} placeholder="e.g. Chicken wrap" aria-invalid={Boolean(form.errors.name) || undefined} />{form.errors.name && <small className="admin-field-error" role="alert">{form.errors.name}</small>}</label>
+        <label className="admin-field admin-field--wide">Description<textarea value={form.data.description} onChange={(event) => form.setData('description', event.target.value)} rows={3} maxLength={1000} placeholder="What should buyers know?" aria-invalid={Boolean(form.errors.description) || undefined} />{form.errors.description && <small className="admin-field-error" role="alert">{form.errors.description}</small>}</label>
         <div className="admin-field admin-field--wide">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+          <div className="admin-field-subhead">
             <span>Item specifications (optional)</span>
             <button type="button" className="admin-text-link" onClick={() => form.setData('specifications', [...form.data.specifications, { label: '', value: '' }])}>+ Add specification</button>
           </div>
           {form.data.specifications.map((spec, idx) => (
             <div key={idx} className="admin-spec-row">
-              <input placeholder="Spec (e.g. Material, Brand, Size)" maxLength={60} value={spec.label} onChange={(e) => { const next = [...form.data.specifications]; next[idx] = { ...spec, label: e.target.value }; form.setData('specifications', next); }} />
-              <input placeholder="Detail (e.g. 100% Cotton, Like new)" maxLength={180} value={spec.value} onChange={(e) => { const next = [...form.data.specifications]; next[idx] = { ...spec, value: e.target.value }; form.setData('specifications', next); }} />
-              <button type="button" className="admin-icon-button" aria-label="Remove specification" onClick={() => form.setData('specifications', form.data.specifications.filter((_, i) => i !== idx))}>×</button>
+              <input aria-label={`Specification ${idx + 1} label`} placeholder="Spec (e.g. Material, Brand, Size)" maxLength={60} value={spec.label} onChange={(e) => { const next = [...form.data.specifications]; next[idx] = { ...spec, label: e.target.value }; form.setData('specifications', next); }} />
+              <input aria-label={`Specification ${idx + 1} value`} placeholder="Detail (e.g. 100% Cotton, Like new)" maxLength={180} value={spec.value} onChange={(e) => { const next = [...form.data.specifications]; next[idx] = { ...spec, value: e.target.value }; form.setData('specifications', next); }} />
+              <button type="button" className="admin-icon-button" aria-label={`Remove specification ${idx + 1}`} onClick={() => form.setData('specifications', form.data.specifications.filter((_, i) => i !== idx))}>×</button>
             </div>
           ))}
         </div>
-        <label className="admin-field admin-field--wide">Useful product info (optional)<textarea value={form.data.useful_info} onChange={(event) => form.setData('useful_info', event.target.value)} rows={2} maxLength={2000} placeholder="Care instructions, fit guide, ingredients, warranty, or collection notes" />{form.errors.useful_info && <small className="admin-field-error">{form.errors.useful_info}</small>}</label>
-        <label className="admin-field">Price (₦)<input type="number" min="0.01" step="0.01" value={form.data.price} onChange={(event) => form.setData('price', event.target.value)} required placeholder="0.00" />{form.errors.price && <small className="admin-field-error">{form.errors.price}</small>}</label>
-        <label className="admin-field">Quantity in stock<input type="number" min="0" step="1" value={form.data.stock} onChange={(event) => form.setData('stock', event.target.value)} required />{form.errors.stock && <small className="admin-field-error">{form.errors.stock}</small>}</label>
-        <label className="admin-field">Low-stock alert threshold<input type="number" min="0" step="1" value={form.data.low_stock_threshold} onChange={(event) => form.setData('low_stock_threshold', event.target.value)} /></label>
-        {subcategories.length > 0 && <label className="admin-field">Category<select value={form.data.subcategory} onChange={(event) => form.setData('subcategory', event.target.value)}><option value="">Uncategorized</option>{subcategories.map((category) => <option key={category}>{category}</option>)}</select>{form.errors.subcategory && <small className="admin-field-error">{form.errors.subcategory}</small>}</label>}
+        <label className="admin-field admin-field--wide">Useful product info (optional)<textarea value={form.data.useful_info} onChange={(event) => form.setData('useful_info', event.target.value)} rows={2} maxLength={2000} placeholder="Care instructions, fit guide, ingredients, warranty, or collection notes" aria-invalid={Boolean(form.errors.useful_info) || undefined} />{form.errors.useful_info && <small className="admin-field-error" role="alert">{form.errors.useful_info}</small>}</label>
+        <label className="admin-field">Price (₦)<input type="number" inputMode="decimal" min="0.01" step="0.01" value={form.data.price} onChange={(event) => form.setData('price', event.target.value)} required placeholder="0.00" aria-invalid={Boolean(form.errors.price) || undefined} />{form.errors.price && <small className="admin-field-error" role="alert">{form.errors.price}</small>}</label>
+        <label className="admin-field">Quantity in stock<input type="number" inputMode="numeric" min="0" step="1" value={form.data.stock} onChange={(event) => form.setData('stock', event.target.value)} required aria-invalid={Boolean(form.errors.stock) || undefined} />{form.errors.stock && <small className="admin-field-error" role="alert">{form.errors.stock}</small>}</label>
+        <label className="admin-field">Low-stock alert threshold<input type="number" inputMode="numeric" min="0" step="1" value={form.data.low_stock_threshold} onChange={(event) => form.setData('low_stock_threshold', event.target.value)} /></label>
+        {subcategories.length > 0 && <label className="admin-field">Category<select value={form.data.subcategory} onChange={(event) => form.setData('subcategory', event.target.value)} aria-invalid={Boolean(form.errors.subcategory) || undefined}><option value="">Uncategorized</option>{subcategories.map((category) => <option key={category}>{category}</option>)}</select>{form.errors.subcategory && <small className="admin-field-error" role="alert">{form.errors.subcategory}</small>}</label>}
         {(canUsePromoTags ?? billingTier === 'paid') && (
           <>
-            <label className="admin-field">Promo tag (optional)<input value={form.data.promo_tag} onChange={(event) => form.setData('promo_tag', event.target.value)} maxLength={40} placeholder="e.g. Flash Sale, New" />{form.errors.promo_tag && <small className="admin-field-error">{form.errors.promo_tag}</small>}</label>
-            <label className="admin-field">Flash sale price (₦, optional)<input type="number" min="0.01" step="0.01" value={form.data.promo_price} onChange={(event) => form.setData('promo_price', event.target.value)} placeholder="Must be below regular price" />{form.errors.promo_price && <small className="admin-field-error">{form.errors.promo_price}</small>}</label>
-            <label className="admin-field">Promo starts (optional)<input type="datetime-local" value={form.data.promo_starts_at} onChange={(event) => form.setData('promo_starts_at', event.target.value)} />{form.errors.promo_starts_at && <small className="admin-field-error">{form.errors.promo_starts_at}</small>}</label>
-            <label className="admin-field">Promo ends (auto-clears)<input type="datetime-local" value={form.data.promo_ends_at} onChange={(event) => form.setData('promo_ends_at', event.target.value)} />{form.errors.promo_ends_at && <small className="admin-field-error">{form.errors.promo_ends_at}</small>}</label>
+            <label className="admin-field">Promo tag (optional)<input value={form.data.promo_tag} onChange={(event) => form.setData('promo_tag', event.target.value)} maxLength={40} placeholder="e.g. Flash Sale, New" aria-invalid={Boolean(form.errors.promo_tag) || undefined} />{form.errors.promo_tag && <small className="admin-field-error" role="alert">{form.errors.promo_tag}</small>}</label>
+            <label className="admin-field">Flash sale price (₦, optional)<input type="number" inputMode="decimal" min="0.01" step="0.01" value={form.data.promo_price} onChange={(event) => form.setData('promo_price', event.target.value)} placeholder="Must be below regular price" aria-invalid={Boolean(form.errors.promo_price) || undefined} />{form.errors.promo_price && <small className="admin-field-error" role="alert">{form.errors.promo_price}</small>}</label>
+            <label className="admin-field">Promo starts (optional)<input type="datetime-local" value={form.data.promo_starts_at} onChange={(event) => form.setData('promo_starts_at', event.target.value)} aria-invalid={Boolean(form.errors.promo_starts_at) || undefined} />{form.errors.promo_starts_at && <small className="admin-field-error" role="alert">{form.errors.promo_starts_at}</small>}</label>
+            <label className="admin-field">Promo ends (auto-clears)<input type="datetime-local" value={form.data.promo_ends_at} onChange={(event) => form.setData('promo_ends_at', event.target.value)} aria-invalid={Boolean(form.errors.promo_ends_at) || undefined} />{form.errors.promo_ends_at && <small className="admin-field-error" role="alert">{form.errors.promo_ends_at}</small>}</label>
           </>
         )}
         <div className="admin-field admin-field--wide">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+          <div className="admin-field-subhead">
             <span>Variants (optional - sizes / colours)</span>
             <button type="button" className="admin-text-link" onClick={() => form.setData('variants', [...form.data.variants, { name: '', size: '', color: '', price: '', stock: '5', low_stock_threshold: '3' }])}>+ Add variant</button>
           </div>
           {form.data.variants.map((variant, idx) => (
             <div key={idx} className="admin-variant-row">
-              <input placeholder="Option name (e.g. Black / L)" value={variant.name} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, name: e.target.value }; form.setData('variants', next); }} required />
-              <input placeholder="Size" value={variant.size} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, size: e.target.value }; form.setData('variants', next); }} />
-              <input placeholder="Color" value={variant.color} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, color: e.target.value }; form.setData('variants', next); }} />
-              <input type="number" min="0.01" step="0.01" placeholder="Price" value={variant.price} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, price: e.target.value }; form.setData('variants', next); }} />
-              <input type="number" min="0" placeholder="Stock" value={variant.stock} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, stock: e.target.value }; form.setData('variants', next); }} required />
-              <button type="button" className="admin-icon-button" aria-label="Remove variant" onClick={() => form.setData('variants', form.data.variants.filter((_, i) => i !== idx))}>×</button>
+              <input aria-label={`Variant ${idx + 1} option name`} placeholder="Option name (e.g. Black / L)" value={variant.name} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, name: e.target.value }; form.setData('variants', next); }} required />
+              <input aria-label={`Variant ${idx + 1} size`} placeholder="Size" value={variant.size} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, size: e.target.value }; form.setData('variants', next); }} />
+              <input aria-label={`Variant ${idx + 1} color`} placeholder="Color" value={variant.color} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, color: e.target.value }; form.setData('variants', next); }} />
+              <input aria-label={`Variant ${idx + 1} price`} type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="Price" value={variant.price} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, price: e.target.value }; form.setData('variants', next); }} />
+              <input aria-label={`Variant ${idx + 1} stock`} type="number" inputMode="numeric" min="0" placeholder="Stock" value={variant.stock} onChange={(e) => { const next = [...form.data.variants]; next[idx] = { ...variant, stock: e.target.value }; form.setData('variants', next); }} required />
+              <button type="button" className="admin-icon-button" aria-label={`Remove variant ${idx + 1}`} onClick={() => form.setData('variants', form.data.variants.filter((_, i) => i !== idx))}>×</button>
             </div>
           ))}
         </div>
@@ -302,18 +302,20 @@ export default function Products({ activeStore, stores, products, search, status
           <div className="admin-field admin-field--wide">
             <span>Current gallery ({editing.images.length})</span>
             <div className="admin-gallery-grid">
-              {editing.images.map((img) => {
+              {editing.images.map((img, imgIdx) => {
                 const markedRemoved = form.data.remove_image_ids.includes(img.id);
                 const isPrimary = form.data.primary_image_id === img.id;
+                const photoNumber = imgIdx + 1;
                 return (
                   <div key={img.id} className={`admin-gallery-card${markedRemoved ? ' is-removed' : ''}`}>
-                    <img src={img.url} alt="" />
+                    <img src={img.url} alt={`Product photo ${photoNumber}${isPrimary ? ' (primary)' : ''}`} />
                     <div className="admin-gallery-actions">
-                      <button type="button" onClick={() => form.setData('primary_image_id', img.id)}>
+                      <button type="button" aria-label={isPrimary ? `Photo ${photoNumber} is primary` : `Make photo ${photoNumber} primary`} aria-pressed={isPrimary} onClick={() => form.setData('primary_image_id', img.id)}>
                         {isPrimary ? 'Primary' : 'Make primary'}
                       </button>
                       <button
                         type="button"
+                        aria-label={markedRemoved ? `Undo removing photo ${photoNumber}` : `Remove photo ${photoNumber}`}
                         onClick={() => form.setData('remove_image_ids', markedRemoved
                           ? form.data.remove_image_ids.filter((id) => id !== img.id)
                           : [...form.data.remove_image_ids, img.id])}

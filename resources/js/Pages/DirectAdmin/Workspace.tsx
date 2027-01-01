@@ -70,6 +70,8 @@ interface PayoutBreakdown {
   sellerCommission: number;
   paymentFee: number;
   commissionRate: number;
+  sellerCommissionRate?: number;
+  sellerCommissionWaived?: boolean;
   estimatedNetPayout: number;
 }
 
@@ -464,7 +466,7 @@ export default function Workspace({
     };
 
     if (editing) {
-      productForm.transform((data) => ({ ...data, _method: 'put' }));
+      productForm.transform((data) => ({ ...data, _method: 'put', sync_variants: true, sync_specifications: true }));
       productForm.post(url, options);
     } else {
       productForm.post(url, options);
@@ -802,7 +804,7 @@ export default function Workspace({
                               <button
                                 type="button"
                                 className="admin-button admin-button--outline admin-button--danger"
-                                onClick={() => { if (window.confirm(`Delete "${product.name}"?`)) router.delete(`/sell/products/${product.id}`, { preserveScroll: true }); }}
+                                onClick={() => { if (window.confirm(`Delete "${product.name}"? Listings with order or booking history will be paused/archived instead of permanently deleted.`)) router.delete(`/sell/products/${product.id}`, { preserveScroll: true }); }}
                               >
                                 Delete
                               </button>
@@ -977,7 +979,9 @@ export default function Workspace({
                               <>
                                 <small className="admin-order-net-sub">Net {formatNaira(order.payoutBreakdown.estimatedNetPayout)}</small>
                                 <small className="direct-admin-submeta">
-                                  Comm. −{formatNaira(order.payoutBreakdown.sellerCommission)}
+                                  {order.payoutBreakdown.sellerCommissionWaived
+                                    ? 'Comm. waived'
+                                    : `Comm. −${formatNaira(order.payoutBreakdown.sellerCommission)}`}
                                   {order.paymentStatus === 'paid' || order.payoutBreakdown.paymentFee > 0
                                     ? ` · Fee −${formatNaira(order.payoutBreakdown.paymentFee)}`
                                     : ''}
@@ -1465,8 +1469,8 @@ export default function Workspace({
         <form onSubmit={submitProduct} className="admin-form-grid">
           <label className="admin-field admin-field--wide">
             Item name
-            <input value={productForm.data.name} onChange={(e) => productForm.setData('name', e.target.value)} placeholder="e.g. TI-84 Graphing Calculator" required />
-            {productForm.errors.name && <small className="admin-field-error">{productForm.errors.name}</small>}
+            <input value={productForm.data.name} onChange={(e) => productForm.setData('name', e.target.value)} placeholder="e.g. TI-84 Graphing Calculator" required aria-invalid={Boolean(productForm.errors.name) || undefined} />
+            {productForm.errors.name && <small className="admin-field-error" role="alert">{productForm.errors.name}</small>}
           </label>
           <label className="admin-field">
             Category
@@ -1476,16 +1480,16 @@ export default function Workspace({
           </label>
           <label className="admin-field">
             Price (₦)
-            <input type="number" step="0.01" min="0.01" value={productForm.data.price} onChange={(e) => productForm.setData('price', e.target.value)} required />
-            {productForm.errors.price && <small className="admin-field-error">{productForm.errors.price}</small>}
+            <input type="number" inputMode="decimal" step="0.01" min="0.01" value={productForm.data.price} onChange={(e) => productForm.setData('price', e.target.value)} required aria-invalid={Boolean(productForm.errors.price) || undefined} />
+            {productForm.errors.price && <small className="admin-field-error" role="alert">{productForm.errors.price}</small>}
           </label>
           <label className="admin-field">
             Stock quantity
-            <input type="number" min="0" value={productForm.data.stock} onChange={(e) => productForm.setData('stock', e.target.value)} required />
+            <input type="number" inputMode="numeric" min="0" value={productForm.data.stock} onChange={(e) => productForm.setData('stock', e.target.value)} required />
           </label>
           <label className="admin-field">
             Low-stock alert threshold
-            <input type="number" min="0" value={productForm.data.low_stock_threshold} onChange={(e) => productForm.setData('low_stock_threshold', e.target.value)} />
+            <input type="number" inputMode="numeric" min="0" value={productForm.data.low_stock_threshold} onChange={(e) => productForm.setData('low_stock_threshold', e.target.value)} />
           </label>
           <label className="admin-field admin-field--wide">
             Description
@@ -1521,18 +1525,20 @@ export default function Workspace({
             <div className="admin-field admin-field--wide">
               <span>Current gallery ({editing.images.length})</span>
               <div className="admin-gallery-grid">
-                {editing.images.map((img) => {
+                {editing.images.map((img, imgIdx) => {
                   const markedRemoved = productForm.data.remove_image_ids.includes(img.id);
                   const isPrimary = productForm.data.primary_image_id === img.id;
+                  const photoNumber = imgIdx + 1;
                   return (
                     <div key={img.id} className={`admin-gallery-card${markedRemoved ? ' is-removed' : ''}`}>
-                      <img src={img.url} alt="" />
+                      <img src={img.url} alt={`Listing photo ${photoNumber}${isPrimary ? ' (primary)' : ''}`} />
                       <div className="admin-gallery-actions">
-                        <button type="button" onClick={() => productForm.setData('primary_image_id', img.id)}>
+                        <button type="button" aria-label={isPrimary ? `Photo ${photoNumber} is primary` : `Make photo ${photoNumber} primary`} aria-pressed={isPrimary} onClick={() => productForm.setData('primary_image_id', img.id)}>
                           {isPrimary ? 'Primary' : 'Make primary'}
                         </button>
                         <button
                           type="button"
+                          aria-label={markedRemoved ? `Undo removing photo ${photoNumber}` : `Remove photo ${photoNumber}`}
                           onClick={() => productForm.setData('remove_image_ids', markedRemoved
                             ? productForm.data.remove_image_ids.filter((id) => id !== img.id)
                             : [...productForm.data.remove_image_ids, img.id])}
@@ -1553,8 +1559,8 @@ export default function Workspace({
           {productForm.data.is_service && (
             <label className="admin-field">
               Service duration (minutes)
-              <input type="number" min="5" max="1440" value={productForm.data.service_duration_minutes} onChange={(e) => productForm.setData('service_duration_minutes', e.target.value)} />
-              {productForm.errors.service_duration_minutes && <small className="admin-field-error">{productForm.errors.service_duration_minutes}</small>}
+              <input type="number" inputMode="numeric" min="5" max="1440" value={productForm.data.service_duration_minutes} onChange={(e) => productForm.setData('service_duration_minutes', e.target.value)} />
+              {productForm.errors.service_duration_minutes && <small className="admin-field-error" role="alert">{productForm.errors.service_duration_minutes}</small>}
             </label>
           )}
           {canUsePreorder && (
@@ -1567,7 +1573,7 @@ export default function Workspace({
                 <label className="admin-field admin-field--wide">
                   Expected release / fulfillment date
                   <input type="date" value={productForm.data.preorder_date} onChange={(e) => productForm.setData('preorder_date', e.target.value)} />
-                  {productForm.errors.preorder_date && <small className="admin-field-error">{productForm.errors.preorder_date}</small>}
+                  {productForm.errors.preorder_date && <small className="admin-field-error" role="alert">{productForm.errors.preorder_date}</small>}
                 </label>
               )}
             </>

@@ -642,56 +642,88 @@ class StandaloneSellingController extends Controller
         UploadLimits::guardIncomingPostSize($request, 'image', 4 * 1024 * 1024);
         $validated = $this->validateStandaloneProduct($request);
 
-        $imagePath = $product->image_path;
         $previousImagePath = $product->image_path;
-        $newPrimaryImagePath = null;
-        if ($request->hasFile('image')) {
-            $newPrimaryImagePath = app(ImageUploadService::class)->store($request->file('image'), 'products', 1400);
-            $imagePath = $newPrimaryImagePath;
+        $uploadedPaths = [];
+        $syncSpecs = array_key_exists('specifications', $validated)
+            || $request->exists('specifications')
+            || $request->boolean('sync_specifications');
+        $syncVariants = array_key_exists('variants', $validated)
+            || $request->boolean('sync_variants');
+
+        try {
+            $updatedProduct = DB::transaction(function () use (
+                $request,
+                $product,
+                $validated,
+                $syncSpecs,
+                $syncVariants,
+                &$uploadedPaths,
+            ): Product {
+                $lockedProduct = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+
+                $imagePath = $lockedProduct->image_path;
+                $newPrimaryImagePath = null;
+                if ($request->hasFile('image')) {
+                    $newPrimaryImagePath = app(ImageUploadService::class)->store($request->file('image'), 'products', 1400);
+                    $uploadedPaths[] = $newPrimaryImagePath;
+                    $imagePath = $newPrimaryImagePath;
+                }
+
+                $specifications = $syncSpecs
+                    ? $this->normalizeSpecifications($validated['specifications'] ?? [])
+                    : $lockedProduct->specifications;
+
+                $isHiddenByAdmin = $lockedProduct->moderation_status === 'hidden';
+                $threshold = (int) ($validated['low_stock_threshold'] ?? $lockedProduct->low_stock_threshold ?? 5);
+                $lockedProduct->update([
+                    'name' => $validated['name'],
+                    'category' => $validated['category'],
+                    'description' => $validated['description'] ?? null,
+                    'specifications' => is_array($specifications) && $specifications !== [] ? $specifications : null,
+                    'useful_info' => $request->exists('useful_info')
+                        ? (filled($validated['useful_info'] ?? null) ? trim((string) $validated['useful_info']) : null)
+                        : $lockedProduct->useful_info,
+                    'price' => $validated['price'],
+                    'stock' => $validated['stock'],
+                    'low_stock_threshold' => $threshold,
+                    'low_stock_alerted_at' => (int) $validated['stock'] > $threshold ? null : $lockedProduct->low_stock_alerted_at,
+                    'image_path' => $imagePath,
+                    'is_active' => $isHiddenByAdmin ? false : $request->boolean('is_active'),
+                    'is_service' => $request->boolean('is_service', false),
+                    'service_duration_minutes' => $request->boolean('is_service') ? ($validated['service_duration_minutes'] ?? $lockedProduct->service_duration_minutes ?? 60) : null,
+                    'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
+                    'is_preorder' => ($request->user()->hasActiveDirectPlusPlan() || $request->user()->isAdmin()) ? $request->boolean('is_preorder', false) : $lockedProduct->is_preorder,
+                    'preorder_date' => ($request->user()->hasActiveDirectPlusPlan() || $request->user()->isAdmin())
+                        ? ($request->boolean('is_preorder', false) ? ($validated['preorder_date'] ?? null) : null)
+                        : $lockedProduct->preorder_date,
+                ]);
+
+                $this->syncImages(
+                    $request,
+                    $lockedProduct,
+                    $validated['remove_image_ids'] ?? [],
+                    $validated['primary_image_id'] ?? null,
+                    $newPrimaryImagePath,
+                    $uploadedPaths,
+                );
+                if ($syncVariants) {
+                    $this->syncVariants($lockedProduct, $validated['variants'] ?? []);
+                }
+
+                return $lockedProduct->fresh();
+            });
+        } catch (\Throwable $exception) {
+            $uploader = app(ImageUploadService::class);
+            foreach ($uploadedPaths as $path) {
+                $uploader->delete($path);
+            }
+            throw $exception;
         }
 
-        $specifications = array_key_exists('specifications', $validated)
-            ? $this->normalizeSpecifications($validated['specifications'])
-            : ($request->exists('specifications') ? [] : $product->specifications);
-
-        $product->update([
-            'name' => $validated['name'],
-            'category' => $validated['category'],
-            'description' => $validated['description'] ?? null,
-            'specifications' => is_array($specifications) && $specifications !== [] ? $specifications : null,
-            'useful_info' => $request->exists('useful_info')
-                ? (filled($validated['useful_info'] ?? null) ? trim((string) $validated['useful_info']) : null)
-                : $product->useful_info,
-            'price' => $validated['price'],
-            'stock' => $validated['stock'],
-            'low_stock_threshold' => (int) ($validated['low_stock_threshold'] ?? $product->low_stock_threshold ?? 5),
-            'image_path' => $imagePath,
-            'is_active' => $request->boolean('is_active'),
-            'is_service' => $request->boolean('is_service', false),
-            'service_duration_minutes' => $request->boolean('is_service') ? ($validated['service_duration_minutes'] ?? $product->service_duration_minutes ?? 60) : null,
-            'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
-            'is_preorder' => ($request->user()->hasActiveDirectPlusPlan() || $request->user()->isAdmin()) ? $request->boolean('is_preorder', false) : $product->is_preorder,
-            'preorder_date' => ($request->user()->hasActiveDirectPlusPlan() || $request->user()->isAdmin())
-                ? ($request->boolean('is_preorder', false) ? ($validated['preorder_date'] ?? null) : null)
-                : $product->preorder_date,
-        ]);
-
-        $this->syncImages(
-            $request,
-            $product,
-            $validated['remove_image_ids'] ?? [],
-            $validated['primary_image_id'] ?? null,
-            $newPrimaryImagePath,
-        );
-        if (array_key_exists('variants', $validated)) {
-            $this->syncVariants($product, $validated['variants']);
-        }
-
-        $product->refresh();
         if (
             $previousImagePath
-            && $previousImagePath !== $product->image_path
-            && ! $product->images()->where('path', $previousImagePath)->exists()
+            && $previousImagePath !== $updatedProduct->image_path
+            && ! $updatedProduct->images()->where('path', $previousImagePath)->exists()
         ) {
             app(ImageUploadService::class)->delete($previousImagePath);
         }
@@ -700,12 +732,19 @@ class StandaloneSellingController extends Controller
             return $this->redirectAfterMutation($request, 'Item updated.');
         }
 
-        return response()->json(['product' => $product->load(['variants', 'images'])]);
+        return response()->json(['product' => $updatedProduct->load(['variants', 'images'])]);
     }
 
     public function toggleProduct(Request $request, Product $product): RedirectResponse|JsonResponse
     {
         $this->authorizeStandaloneProduct($request, $product);
+
+        if (! $product->is_active && $product->moderation_status === 'hidden') {
+            throw ValidationException::withMessages([
+                'product' => 'This listing was hidden by a platform moderator and cannot be reactivated until reviewed.',
+            ]);
+        }
+
         $product->update(['is_active' => ! $product->is_active]);
 
         if (! $request->expectsJson()) {
@@ -719,26 +758,37 @@ class StandaloneSellingController extends Controller
     {
         $this->authorizeStandaloneProduct($request, $product);
 
-        if ($product->orderItems()->exists()) {
-            $product->update(['is_active' => false]);
+        $outcome = DB::transaction(function () use ($product): array {
+            $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
 
-            if (! $request->expectsJson()) {
-                return $this->redirectAfterMutation($request, 'This item has order history, so it was archived instead of deleted.');
+            if ($locked->orderItems()->exists() || $locked->serviceBookings()->exists()) {
+                $reason = $locked->orderItems()->exists() ? 'order history' : 'service booking history';
+                $locked->update(['is_active' => false]);
+
+                return ['archived' => true, 'reason' => $reason, 'files' => []];
             }
 
-            return response()->json(['archived' => true]);
-        }
+            $files = array_values(array_filter(array_merge(
+                [$locked->image_path],
+                $locked->images()->pluck('path')->all(),
+            )));
+            $locked->delete();
 
-        $imagePath = $product->image_path;
-        $galleryPaths = $product->images()->pluck('path')->all();
-        $product->delete();
+            return ['archived' => false, 'reason' => null, 'files' => $files];
+        });
+
+        if ($outcome['archived']) {
+            $msg = "This item has {$outcome['reason']}, so it was archived instead of deleted.";
+            if (! $request->expectsJson()) {
+                return $this->redirectAfterMutation($request, $msg);
+            }
+
+            return response()->json(['message' => $msg, 'archived' => true]);
+        }
 
         $uploader = app(ImageUploadService::class);
-        if ($imagePath) {
-            $uploader->delete($imagePath);
-        }
-        foreach ($galleryPaths as $galleryPath) {
-            $uploader->delete($galleryPath);
+        foreach ($outcome['files'] as $path) {
+            $uploader->delete($path);
         }
 
         if (! $request->expectsJson()) {

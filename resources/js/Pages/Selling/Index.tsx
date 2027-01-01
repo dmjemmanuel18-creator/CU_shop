@@ -444,7 +444,7 @@ export default function SellingIndex({
     };
 
     if (editing) {
-      productForm.transform((data) => ({ ...data, _method: 'put' }));
+      productForm.transform((data) => ({ ...data, _method: 'put', sync_variants: true, sync_specifications: true }));
       productForm.post(url, options);
     } else {
       productForm.post(url, options);
@@ -751,7 +751,7 @@ export default function SellingIndex({
                                   aria-label={`Delete ${product.name}`}
                                   title="Delete item"
                                   onClick={() => {
-                                    if (window.confirm(`Delete “${product.name}”?`)) {
+                                    if (window.confirm(`Delete “${product.name}”? Listings with order or booking history will be paused/archived instead of permanently deleted.`)) {
                                       router.delete(`/sell/products/${product.id}`, { preserveScroll: true });
                                     }
                                   }}
@@ -1345,8 +1345,9 @@ export default function SellingIndex({
               required
               maxLength={160}
               placeholder="e.g. TI-84 Graphing Calculator"
+              aria-invalid={Boolean(productForm.errors.name) || undefined}
             />
-            {productForm.errors.name && <small className="admin-field-error">{productForm.errors.name}</small>}
+            {productForm.errors.name && <small className="admin-field-error" role="alert">{productForm.errors.name}</small>}
           </label>
 
           <label className="admin-field">
@@ -1361,33 +1362,38 @@ export default function SellingIndex({
             Price (₦)
             <input
               type="number"
+              inputMode="decimal"
               min="0.01"
               step="0.01"
               value={productForm.data.price}
               onChange={(e) => productForm.setData('price', e.target.value)}
               required
               placeholder="0.00"
+              aria-invalid={Boolean(productForm.errors.price) || undefined}
             />
-            {productForm.errors.price && <small className="admin-field-error">{productForm.errors.price}</small>}
+            {productForm.errors.price && <small className="admin-field-error" role="alert">{productForm.errors.price}</small>}
           </label>
 
           <label className="admin-field">
             Quantity in stock
             <input
               type="number"
+              inputMode="numeric"
               min="0"
               step="1"
               value={productForm.data.stock}
               onChange={(e) => productForm.setData('stock', e.target.value)}
               required
+              aria-invalid={Boolean(productForm.errors.stock) || undefined}
             />
-            {productForm.errors.stock && <small className="admin-field-error">{productForm.errors.stock}</small>}
+            {productForm.errors.stock && <small className="admin-field-error" role="alert">{productForm.errors.stock}</small>}
           </label>
 
           <label className="admin-field">
             Low-stock alert threshold
             <input
               type="number"
+              inputMode="numeric"
               min="0"
               step="1"
               value={productForm.data.low_stock_threshold}
@@ -1408,7 +1414,7 @@ export default function SellingIndex({
           </label>
 
           <div className="admin-field admin-field--wide">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div className="admin-field-subhead">
               <span>Item specifications (optional)</span>
               <button
                 type="button"
@@ -1421,6 +1427,7 @@ export default function SellingIndex({
             {productForm.data.specifications.map((spec, idx) => (
               <div key={idx} className="admin-spec-row">
                 <input
+                  aria-label={`Specification ${idx + 1} label`}
                   placeholder="Spec (e.g. Condition, Brand)"
                   maxLength={60}
                   value={spec.label}
@@ -1431,6 +1438,7 @@ export default function SellingIndex({
                   }}
                 />
                 <input
+                  aria-label={`Specification ${idx + 1} value`}
                   placeholder="Detail (e.g. Gently used)"
                   maxLength={180}
                   value={spec.value}
@@ -1443,7 +1451,7 @@ export default function SellingIndex({
                 <button
                   type="button"
                   className="admin-icon-button"
-                  aria-label="Remove specification"
+                  aria-label={`Remove specification ${idx + 1}`}
                   onClick={() => productForm.setData('specifications', productForm.data.specifications.filter((_, i) => i !== idx))}
                 >
                   ×
@@ -1464,7 +1472,7 @@ export default function SellingIndex({
           </label>
 
           <div className="admin-field admin-field--wide">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div className="admin-field-subhead">
               <span>Variants (optional - sizes / colours)</span>
               <button
                 type="button"
@@ -1477,6 +1485,7 @@ export default function SellingIndex({
             {productForm.data.variants.map((variant, idx) => (
               <div key={idx} className="admin-variant-row">
                 <input
+                  aria-label={`Variant ${idx + 1} option name`}
                   placeholder="Option name"
                   value={variant.name}
                   onChange={(e) => {
@@ -1487,6 +1496,7 @@ export default function SellingIndex({
                   required
                 />
                 <input
+                  aria-label={`Variant ${idx + 1} size`}
                   placeholder="Size"
                   value={variant.size}
                   onChange={(e) => {
@@ -1496,6 +1506,7 @@ export default function SellingIndex({
                   }}
                 />
                 <input
+                  aria-label={`Variant ${idx + 1} color`}
                   placeholder="Color"
                   value={variant.color}
                   onChange={(e) => {
@@ -1505,7 +1516,9 @@ export default function SellingIndex({
                   }}
                 />
                 <input
+                  aria-label={`Variant ${idx + 1} price`}
                   type="number"
+                  inputMode="decimal"
                   min="0.01"
                   step="0.01"
                   placeholder="Price"
@@ -1517,7 +1530,9 @@ export default function SellingIndex({
                   }}
                 />
                 <input
+                  aria-label={`Variant ${idx + 1} stock`}
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   placeholder="Stock"
                   value={variant.stock}
@@ -1531,7 +1546,7 @@ export default function SellingIndex({
                 <button
                   type="button"
                   className="admin-icon-button"
-                  aria-label="Remove variant"
+                  aria-label={`Remove variant ${idx + 1}`}
                   onClick={() => productForm.setData('variants', productForm.data.variants.filter((_, i) => i !== idx))}
                 >
                   ×
@@ -1568,18 +1583,20 @@ export default function SellingIndex({
             <div className="admin-field admin-field--wide">
               <span>Current gallery ({editing.images.length})</span>
               <div className="admin-gallery-grid">
-                {editing.images.map((img) => {
+                {editing.images.map((img, imgIdx) => {
                   const markedRemoved = productForm.data.remove_image_ids.includes(img.id);
                   const isPrimary = productForm.data.primary_image_id === img.id;
+                  const photoNumber = imgIdx + 1;
                   return (
                     <div key={img.id} className={`admin-gallery-card${markedRemoved ? ' is-removed' : ''}`}>
-                      <img src={img.url} alt="" />
+                      <img src={img.url} alt={`Item photo ${photoNumber}${isPrimary ? ' (primary)' : ''}`} />
                       <div className="admin-gallery-actions">
-                        <button type="button" onClick={() => productForm.setData('primary_image_id', img.id)}>
+                        <button type="button" aria-label={isPrimary ? `Photo ${photoNumber} is primary` : `Make photo ${photoNumber} primary`} aria-pressed={isPrimary} onClick={() => productForm.setData('primary_image_id', img.id)}>
                           {isPrimary ? 'Primary' : 'Make primary'}
                         </button>
                         <button
                           type="button"
+                          aria-label={markedRemoved ? `Undo removing photo ${photoNumber}` : `Remove photo ${photoNumber}`}
                           onClick={() => productForm.setData('remove_image_ids', markedRemoved
                             ? productForm.data.remove_image_ids.filter((id) => id !== img.id)
                             : [...productForm.data.remove_image_ids, img.id])}

@@ -211,62 +211,93 @@ class ProductController extends Controller
 
         $validated = $this->validateProduct($request, $store);
 
-        $imagePath = $product->image_path;
         $previousImagePath = $product->image_path;
-        $newPrimaryImagePath = null;
-        if ($request->hasFile('image')) {
-            $newPrimaryImagePath = app(ImageUploadService::class)->store($request->file('image'), 'products', 1400);
-            $imagePath = $newPrimaryImagePath;
+        $uploadedPaths = [];
+        $syncSpecs = array_key_exists('specifications', $validated)
+            || $request->exists('specifications')
+            || $request->boolean('sync_specifications');
+        $syncVariants = array_key_exists('variants', $validated)
+            || $request->boolean('sync_variants');
+
+        try {
+            $updatedProduct = DB::transaction(function () use (
+                $request,
+                $store,
+                $product,
+                $validated,
+                $syncSpecs,
+                $syncVariants,
+                &$uploadedPaths,
+            ): Product {
+                $lockedProduct = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+
+                $imagePath = $lockedProduct->image_path;
+                $newPrimaryImagePath = null;
+                if ($request->hasFile('image')) {
+                    $newPrimaryImagePath = app(ImageUploadService::class)->store($request->file('image'), 'products', 1400);
+                    $uploadedPaths[] = $newPrimaryImagePath;
+                    $imagePath = $newPrimaryImagePath;
+                }
+
+                $specifications = $syncSpecs
+                    ? $this->normalizeSpecifications($validated['specifications'] ?? [])
+                    : $lockedProduct->specifications;
+
+                $isHiddenByAdmin = $lockedProduct->moderation_status === 'hidden';
+                $lockedProduct->update([
+                    'name' => $validated['name'],
+                    'description' => $validated['description'] ?? null,
+                    'specifications' => is_array($specifications) && $specifications !== [] ? $specifications : null,
+                    'useful_info' => $request->exists('useful_info')
+                        ? (filled($validated['useful_info'] ?? null) ? trim((string) $validated['useful_info']) : null)
+                        : $lockedProduct->useful_info,
+                    'subcategory' => $validated['subcategory'] ?? null,
+                    'promo_tag' => app(PlanBenefitService::class)->hasPromoTags($store) ? ($validated['promo_tag'] ?? null) : $lockedProduct->promo_tag,
+                    'promo_price' => app(PlanBenefitService::class)->hasPromoTags($store) ? (filled($validated['promo_price'] ?? null) ? $validated['promo_price'] : null) : $lockedProduct->promo_price,
+                    'promo_starts_at' => app(PlanBenefitService::class)->hasPromoTags($store) ? (filled($validated['promo_starts_at'] ?? null) ? $validated['promo_starts_at'] : null) : $lockedProduct->promo_starts_at,
+                    'promo_ends_at' => app(PlanBenefitService::class)->hasPromoTags($store) ? (filled($validated['promo_ends_at'] ?? null) ? $validated['promo_ends_at'] : null) : $lockedProduct->promo_ends_at,
+                    'price' => $validated['price'],
+                    'stock' => $validated['stock'],
+                    'low_stock_threshold' => (int) ($validated['low_stock_threshold'] ?? $lockedProduct->low_stock_threshold ?? 5),
+                    'low_stock_alerted_at' => (int) $validated['stock'] > (int) ($validated['low_stock_threshold'] ?? 5) ? null : $lockedProduct->low_stock_alerted_at,
+                    'image_path' => $imagePath,
+                    'is_active' => $isHiddenByAdmin ? false : $request->boolean('is_active'),
+                    'is_service' => $request->boolean('is_service', false),
+                    'service_duration_minutes' => $request->boolean('is_service') ? ($validated['service_duration_minutes'] ?? $lockedProduct->service_duration_minutes ?? 60) : null,
+                    'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
+                    'is_preorder' => app(PlanBenefitService::class)->hasPreorder($store) ? $request->boolean('is_preorder', false) : $lockedProduct->is_preorder,
+                    'preorder_date' => app(PlanBenefitService::class)->hasPreorder($store)
+                        ? ($request->boolean('is_preorder', false) ? ($validated['preorder_date'] ?? null) : null)
+                        : $lockedProduct->preorder_date,
+                ]);
+
+                $this->syncImages(
+                    $request,
+                    $lockedProduct,
+                    $validated['remove_image_ids'] ?? [],
+                    $validated['primary_image_id'] ?? null,
+                    $newPrimaryImagePath,
+                    $uploadedPaths,
+                );
+
+                if ($syncVariants) {
+                    $this->syncVariants($lockedProduct, $validated['variants'] ?? []);
+                }
+
+                return $lockedProduct->fresh();
+            });
+        } catch (\Throwable $exception) {
+            $uploader = app(ImageUploadService::class);
+            foreach ($uploadedPaths as $path) {
+                $uploader->delete($path);
+            }
+            throw $exception;
         }
 
-        $specifications = array_key_exists('specifications', $validated)
-            ? $this->normalizeSpecifications($validated['specifications'])
-            : ($request->exists('specifications') ? [] : $product->specifications);
-
-        $product->update([
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'specifications' => is_array($specifications) && $specifications !== [] ? $specifications : null,
-            'useful_info' => $request->exists('useful_info')
-                ? (filled($validated['useful_info'] ?? null) ? trim((string) $validated['useful_info']) : null)
-                : $product->useful_info,
-            'subcategory' => $validated['subcategory'] ?? null,
-            'promo_tag' => app(PlanBenefitService::class)->hasPromoTags($store) ? ($validated['promo_tag'] ?? null) : $product->promo_tag,
-            'promo_price' => app(PlanBenefitService::class)->hasPromoTags($store) ? (filled($validated['promo_price'] ?? null) ? $validated['promo_price'] : null) : $product->promo_price,
-            'promo_starts_at' => app(PlanBenefitService::class)->hasPromoTags($store) ? (filled($validated['promo_starts_at'] ?? null) ? $validated['promo_starts_at'] : null) : $product->promo_starts_at,
-            'promo_ends_at' => app(PlanBenefitService::class)->hasPromoTags($store) ? (filled($validated['promo_ends_at'] ?? null) ? $validated['promo_ends_at'] : null) : $product->promo_ends_at,
-            'price' => $validated['price'],
-            'stock' => $validated['stock'],
-            'low_stock_threshold' => (int) ($validated['low_stock_threshold'] ?? $product->low_stock_threshold ?? 5),
-            'low_stock_alerted_at' => (int) $validated['stock'] > (int) ($validated['low_stock_threshold'] ?? 5) ? null : $product->low_stock_alerted_at,
-            'image_path' => $imagePath,
-            'is_active' => $request->boolean('is_active'),
-            'is_service' => $request->boolean('is_service', false),
-            'service_duration_minutes' => $request->boolean('is_service') ? ($validated['service_duration_minutes'] ?? $product->service_duration_minutes ?? 60) : null,
-            'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
-            'is_preorder' => app(PlanBenefitService::class)->hasPreorder($store) ? $request->boolean('is_preorder', false) : $product->is_preorder,
-            'preorder_date' => app(PlanBenefitService::class)->hasPreorder($store)
-                ? ($request->boolean('is_preorder', false) ? ($validated['preorder_date'] ?? null) : null)
-                : $product->preorder_date,
-        ]);
-
-        $this->syncImages(
-            $request,
-            $product,
-            $validated['remove_image_ids'] ?? [],
-            $validated['primary_image_id'] ?? null,
-            $newPrimaryImagePath,
-        );
-
-        if (array_key_exists('variants', $validated)) {
-            $this->syncVariants($product, $validated['variants']);
-        }
-
-        $product->refresh();
         if (
             $previousImagePath
-            && $previousImagePath !== $product->image_path
-            && ! $product->images()->where('path', $previousImagePath)->exists()
+            && $previousImagePath !== $updatedProduct->image_path
+            && ! $updatedProduct->images()->where('path', $previousImagePath)->exists()
         ) {
             app(ImageUploadService::class)->delete($previousImagePath);
         }
@@ -277,13 +308,20 @@ class ProductController extends Controller
         }
 
         return response()->json([
-            'product' => $product->load(['variants', 'images']),
+            'product' => $updatedProduct->load(['variants', 'images']),
         ]);
     }
 
     public function toggleActive(Request $request, Store $store, Product $product): RedirectResponse|JsonResponse
     {
         $this->authorizeProduct($request, $store, $product);
+
+        if (! $product->is_active && $product->moderation_status === 'hidden') {
+            throw ValidationException::withMessages([
+                'product' => 'This product was hidden by a platform moderator and cannot be reactivated until reviewed.',
+            ]);
+        }
+
         $product->update(['is_active' => ! $product->is_active]);
 
         if (! $request->expectsJson()) {
@@ -298,30 +336,41 @@ class ProductController extends Controller
     {
         $this->authorizeProduct($request, $store, $product);
 
-        if ($product->orderItems()->exists()) {
-            $product->update(['is_active' => false]);
+        $outcome = DB::transaction(function () use ($product): array {
+            $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
 
+            if ($locked->orderItems()->exists() || $locked->serviceBookings()->exists()) {
+                $reason = $locked->orderItems()->exists() ? 'order history' : 'service booking history';
+                $locked->update(['is_active' => false]);
+
+                return ['archived' => true, 'reason' => $reason, 'files' => []];
+            }
+
+            $files = array_values(array_filter(array_merge(
+                [$locked->image_path],
+                $locked->images()->pluck('path')->all(),
+            )));
+            $locked->delete();
+
+            return ['archived' => false, 'reason' => null, 'files' => $files];
+        });
+
+        if ($outcome['archived']) {
+            $msg = "This product has {$outcome['reason']}, so it was archived instead of deleted.";
             if (! $request->expectsJson()) {
                 return redirect()->route('seller-admin.products.index', ['store' => $store->slug])
-                    ->with('status', 'This product has order history, so it was archived instead of deleted.');
+                    ->with('status', $msg);
             }
 
             return response()->json([
-                'message' => 'This product has order history, so it was archived instead of deleted.',
+                'message' => $msg,
                 'archived' => true,
             ]);
         }
 
-        $imagePath = $product->image_path;
-        $galleryPaths = $product->images()->pluck('path')->all();
-        $product->delete();
-
         $uploader = app(ImageUploadService::class);
-        if ($imagePath) {
-            $uploader->delete($imagePath);
-        }
-        foreach ($galleryPaths as $galleryPath) {
-            $uploader->delete($galleryPath);
+        foreach ($outcome['files'] as $path) {
+            $uploader->delete($path);
         }
 
         if (! $request->expectsJson()) {
@@ -342,7 +391,7 @@ class ProductController extends Controller
     private function authorizeProduct(Request $request, Store $store, Product $product): void
     {
         $this->authorizeStore($request, $store);
-        abort_unless($product->store_id === $store->id, 404);
+        abort_unless((int) $product->store_id === (int) $store->id, 404);
     }
 
     private function validateProduct(Request $request, Store $store): array
