@@ -312,6 +312,23 @@ export default function Register({ campusZones, checkoutRedirect = false, referr
                 <h2>How will you use Campus Store?</h2>
                 <p className="auth-subtitle">Choose an account type to get started.</p>
                 {checkoutRedirect && <div className="form-alert" role="status">Sign in or create an account to continue your checkout. Your cart items are saved.</div>}
+                {typeof window !== 'undefined' && (() => {
+                  const promoParam = new URLSearchParams(window.location.search).get('promo')?.trim();
+                  if (!promoParam) return null;
+                  return (
+                    <div className="seller-trial-banner seller-trial-banner--active" role="status" style={{ marginBottom: 14 }}>
+                      <span className="seller-trial-icon" aria-hidden="true"><Icon name="sparkles" size={16} /></span>
+                      <div className="seller-trial-banner-copy">
+                        <strong>Promo offer waiting for you</strong>
+                        <span>
+                          {promoParam === '1'
+                            ? 'Finish creating and verifying your account, then claim your open free trial or promo offer from Redeem Code.'
+                            : <>Finish creating and verifying your account, then apply code <code>{promoParam.toUpperCase()}</code> at Redeem Code.</>}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
                 {primaryError && (
                   <div className="form-alert" role="alert">
                     {primaryError}

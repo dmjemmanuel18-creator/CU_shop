@@ -1,5 +1,5 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../../Components/Icon';
 import SiteLayout, { Brand } from '../../Components/SiteLayout';
 import { formatDate, formatPercent } from '../../lib/format';
@@ -121,6 +121,13 @@ export default function SellerPlan({
   const { promoTrialBanners } = usePage<SharedProps>().props;
   const [activeMode, setActiveMode] = useState<'shop' | 'direct'>(mode);
   const [selectedOfferPlans, setSelectedOfferPlans] = useState<Record<number, 'basic' | 'pro' | 'direct_plus'>>({});
+  const planChooserRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (choosePromoPlan) {
+      planChooserRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    }
+  }, [choosePromoPlan]);
   const basicForm = useForm({ tier: 'basic' as const, source, store_slug: storeSlug ?? '' });
   const proForm = useForm({ tier: 'pro' as const, source, store_slug: storeSlug ?? '' });
   const declineForm = useForm({ tier: 'none' as const, source, store_slug: storeSlug ?? '' });
@@ -517,6 +524,8 @@ export default function SellerPlan({
                       onChange={(e) => claimTrialForm.setData('code', e.target.value.toUpperCase())}
                       placeholder="e.g. LAUNCHPRO14"
                       aria-label="Free trial promo code"
+                      aria-invalid={Boolean(trialCodeError) || undefined}
+                      aria-describedby={trialCodeError ? 'seller-trial-code-error' : undefined}
                       autoCapitalize="characters"
                       spellCheck={false}
                     />
@@ -529,10 +538,10 @@ export default function SellerPlan({
                     </button>
                   </form>
                   {trialCodeError && (
-                    <p className="seller-trial-code-error" role="alert">{trialCodeError}</p>
+                    <p id="seller-trial-code-error" className="seller-trial-code-error" role="alert">{trialCodeError}</p>
                   )}
                   {choosePromoPlan && (
-                    <div className="promo-plan-chooser" role="group" aria-label="Choose a plan for this promo">
+                    <div ref={planChooserRef} className="promo-plan-chooser" role="group" aria-label="Choose a plan for this promo" aria-live="polite">
                       <strong>
                         Choose which plan to apply &ldquo;{choosePromoPlan.name}&rdquo; (
                         {choosePromoPlan.isFreeTrial ? `${choosePromoPlan.durationLabel} free trial` : `${choosePromoPlan.discountPercentage}% off`}

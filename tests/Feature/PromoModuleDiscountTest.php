@@ -82,8 +82,9 @@ class PromoModuleDiscountTest extends TestCase
         $this->assertFalse($discountPromo->isFreeTrial());
         $this->assertSame('Promo available', $discountPromo->resolvedHeaderTagLabel());
 
-        // Inertia shares both with their automatic default labels
-        $this->get('/')
+        // Inertia shares both with their automatic default labels for eligible non-admin users
+        $shopper = $this->makeUser('vendor');
+        $this->actingAs($shopper)->get('/')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('promoTrialBanners.openOffer.discountPercentage', 100)
@@ -108,7 +109,7 @@ class PromoModuleDiscountTest extends TestCase
 
         $this->assertSame('Free Pro week live!', $freeTrial->fresh()->resolvedHeaderTagLabel());
 
-        $this->get('/')
+        $this->actingAs($shopper)->get('/')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('promoTrialBanners.openOffer.headerTagLabel', 'Free Pro week live!')

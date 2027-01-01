@@ -545,6 +545,10 @@ class FreeTrialService
         $redeemedIds = [];
 
         if ($user !== null) {
+            if ($user->isAdmin()) {
+                return ['openOffer' => null, 'promoCodeOffer' => null];
+            }
+
             $redemptions = FreeTrialRedemption::query()
                 ->where('user_id', $user->id)
                 ->get(['free_trial_id', 'discount_percentage', 'status', 'ends_at']);

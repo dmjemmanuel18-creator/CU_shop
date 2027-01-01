@@ -1,7 +1,8 @@
 import { formatDateTime } from '../lib/format';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import Icon from './Icon';
+import { useDialogFocus } from '../lib/useDialogFocus';
 import type { PromoTrialBannerOffer } from '../types';
 
 type PromoTrialBannersProp = {
@@ -217,8 +218,12 @@ export default function PromoTrialBanner({
   onClose: () => void;
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [activeKind, setActiveKind] = useState<'open' | 'promo_code'>(() => (openOffer ? 'open' : 'promo_code'));
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const copiedCode = copyStatus === 'copied';
+
+  useDialogFocus(true, cardRef, onClose);
 
   useEffect(() => {
     if (activeKind === 'open' && !openOffer && promoCodeOffer) {
@@ -232,19 +237,6 @@ export default function PromoTrialBanner({
     const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [onClose]);
 
   const activeOffer = activeKind === 'open'
     ? (openOffer ?? promoCodeOffer)
@@ -284,16 +276,27 @@ export default function PromoTrialBanner({
       : `Applies ${discountPct}% off your next billing cycle · Cancel anytime`);
 
   function copyCode(code: string) {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(code).catch(() => {});
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+      setCopyStatus('failed');
+      window.setTimeout(() => setCopyStatus('idle'), 3000);
+      return;
     }
-    setCopiedCode(true);
-    window.setTimeout(() => setCopiedCode(false), 2200);
+    navigator.clipboard.writeText(code)
+      .then(() => {
+        setCopyStatus('copied');
+        window.setTimeout(() => setCopyStatus('idle'), 2200);
+      })
+      .catch(() => {
+        setCopyStatus('failed');
+        window.setTimeout(() => setCopyStatus('idle'), 3000);
+      });
   }
 
   function resolveClaimHref(offer: PromoTrialBannerOffer): string {
     if (!isAuthenticated) {
-      return '/register';
+      return offer.code
+        ? `/register?promo=${encodeURIComponent(offer.code)}`
+        : '/register?promo=1';
     }
     if (offer.code) {
       return `/redeem-code?code=${encodeURIComponent(offer.code)}`;
@@ -311,7 +314,7 @@ export default function PromoTrialBanner({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="promo-modal-card">
+      <div className="promo-modal-card" ref={cardRef} tabIndex={-1}>
         <div className="promo-modal-hero">
           <ModalHeroArt />
           <button
@@ -335,26 +338,50 @@ export default function PromoTrialBanner({
             </div>
 
             {hasBoth && (
-              <div className="promo-modal-switcher" role="tablist" aria-label="Available trial offers">
+              <div
+                className="promo-modal-switcher"
+                role="tablist"
+                aria-label="Available trial offers"
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowRight' || event.key === 'ArrowLeft' || event.key === 'Home' || event.key === 'End') {
+                    event.preventDefault();
+                    setCopyStatus('idle');
+                    const next = event.key === 'Home'
+                      ? 'open'
+                      : event.key === 'End'
+                        ? 'promo_code'
+                        : (activeKind === 'open' ? 'promo_code' : 'open');
+                    setActiveKind(next);
+                    const btn = event.currentTarget.querySelector<HTMLButtonElement>(`#promo-tab-${next}`);
+                    btn?.focus();
+                  }
+                }}
+              >
                 <button
+                  id="promo-tab-open"
                   type="button"
                   role="tab"
                   aria-selected={activeKind === 'open'}
+                  aria-controls="promo-offer-tabpanel"
+                  tabIndex={activeKind === 'open' ? 0 : -1}
                   className={activeKind === 'open' ? 'is-active' : ''}
                   onClick={() => {
-                    setCopiedCode(false);
+                    setCopyStatus('idle');
                     setActiveKind('open');
                   }}
                 >
                   Open Offer
                 </button>
                 <button
+                  id="promo-tab-promo_code"
                   type="button"
                   role="tab"
                   aria-selected={activeKind === 'promo_code'}
+                  aria-controls="promo-offer-tabpanel"
+                  tabIndex={activeKind === 'promo_code' ? 0 : -1}
                   className={activeKind === 'promo_code' ? 'is-active' : ''}
                   onClick={() => {
-                    setCopiedCode(false);
+                    setCopyStatus('idle');
                     setActiveKind('promo_code');
                   }}
                 >
@@ -365,7 +392,12 @@ export default function PromoTrialBanner({
           </div>
         </div>
 
-        <div className="promo-modal-body">
+        <div
+          id="promo-offer-tabpanel"
+          className="promo-modal-body"
+          role={hasBoth ? 'tabpanel' : undefined}
+          aria-labelledby={hasBoth ? `promo-tab-${activeKind}` : undefined}
+        >
           <div className="promo-modal-meta-row">
             {activeOffer.isMultiPlan && activeOffer.planOptions && activeOffer.planOptions.length > 1 ? (
               activeOffer.planOptions.map((opt) => (
@@ -412,9 +444,16 @@ export default function PromoTrialBanner({
                       onClick={() => copyCode(activeOffer.code!)}
                     >
                       <Icon name={copiedCode ? 'check' : 'copy'} size={13} />
-                      <span>{copiedCode ? 'Copied!' : 'Copy code'}</span>
+                      <span>{copyStatus === 'copied' ? 'Copied!' : copyStatus === 'failed' ? 'Copy failed' : 'Copy code'}</span>
                     </button>
                   </div>
+                  <span className="sr-only" aria-live="polite">
+                    {copyStatus === 'copied'
+                      ? `Promo code ${activeOffer.code} copied to clipboard.`
+                      : copyStatus === 'failed'
+                        ? 'Could not copy automatically. Please copy the promo code manually.'
+                        : ''}
+                  </span>
                 </>
               ) : (
                 <>

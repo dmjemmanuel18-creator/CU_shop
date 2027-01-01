@@ -1,5 +1,5 @@
 import { formatDate } from '../../lib/format';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
@@ -70,6 +70,7 @@ type Props = {
 
 export default function RedeemCode({ prefillCode, isAdmin, activePlans, availableOffers, redemptions, choosePromoPlan = null }: Props) {
   const [selectedOfferPlans, setSelectedOfferPlans] = useState<Record<number, 'basic' | 'pro' | 'direct_plus'>>({});
+  const planChooserRef = useRef<HTMLDivElement | null>(null);
   const form = useForm({
     trial_id: '',
     code: prefillCode,
@@ -77,6 +78,12 @@ export default function RedeemCode({ prefillCode, isAdmin, activePlans, availabl
   });
 
   const codeError = (form.errors as Record<string, string | undefined>).code;
+
+  useEffect(() => {
+    if (choosePromoPlan) {
+      planChooserRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    }
+  }, [choosePromoPlan]);
 
   function submitCode(event: FormEvent) {
     event.preventDefault();
@@ -154,6 +161,8 @@ export default function RedeemCode({ prefillCode, isAdmin, activePlans, availabl
                     placeholder="ENTER CODE (E.G. CULAUNCH)"
                     autoCapitalize="characters"
                     spellCheck={false}
+                    aria-invalid={Boolean(codeError) || undefined}
+                    aria-describedby={codeError ? 'redeem-code-error' : undefined}
                     disabled={isAdmin || form.processing}
                   />
                 </div>
@@ -168,11 +177,11 @@ export default function RedeemCode({ prefillCode, isAdmin, activePlans, availabl
               </form>
 
               {codeError && (
-                <p className="redeem-error-alert" role="alert">{codeError}</p>
+                <p id="redeem-code-error" className="redeem-error-alert" role="alert">{codeError}</p>
               )}
 
               {choosePromoPlan && (
-                <div className="promo-plan-chooser" role="group" aria-label="Choose a plan for this promo">
+                <div ref={planChooserRef} className="promo-plan-chooser" role="group" aria-label="Choose a plan for this promo" aria-live="polite">
                   <strong>
                     Choose which plan to apply &ldquo;{choosePromoPlan.name}&rdquo; (
                     {choosePromoPlan.isFreeTrial ? `${choosePromoPlan.durationLabel} free trial` : `${choosePromoPlan.discountPercentage}% off`}
@@ -271,6 +280,7 @@ export default function RedeemCode({ prefillCode, isAdmin, activePlans, availabl
                               <button
                                 key={opt.key}
                                 type="button"
+                                aria-pressed={pickedPlan === opt.key}
                                 className={pickedPlan === opt.key ? 'is-active' : ''}
                                 onClick={() => setSelectedOfferPlans((prev) => ({ ...prev, [offer.id]: opt.key }))}
                               >

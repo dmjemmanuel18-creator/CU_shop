@@ -796,7 +796,7 @@ body {
     }
 
     .brand-copy small {
-        font-size: 11px;
+        font-size: 12px;
     }
 
     .nav-actions {
@@ -806,8 +806,8 @@ body {
     .nav-cart,
     .notif-bell-btn,
     .nav-mobile-toggle {
-        width: 38px;
-        height: 38px;
+        width: 40px;
+        height: 40px;
     }
 
     .nav-login {
@@ -1530,7 +1530,7 @@ body {
     }
 
     .market-store-list .market-shop-card .shop-card-category {
-        font-size: 11.5px;
+        font-size: 12px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1783,7 +1783,7 @@ body {
     }
 
     .site-header .brand-copy small {
-        font-size: 11px;
+        font-size: 12px;
     }
 
     .site-header:not(.site-header--storefront) .main-nav {
@@ -1797,7 +1797,7 @@ body {
     }
 
     .site-header .nav-promo-tag:not(.nav-promo-tag--drawer) {
-        min-height: 34px;
+        min-height: 40px;
         padding: 0 11px;
     }
 
@@ -2119,8 +2119,9 @@ body {
 @media (max-width: 1024px) {
     .promo-modal-card {
         width: min(440px, 100%);
-        max-height: calc(100dvh - 32px);
+        max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
         overflow-y: auto;
+        overscroll-behavior: contain;
         -webkit-overflow-scrolling: touch;
     }
 
@@ -2172,15 +2173,22 @@ body {
 @media (max-width: 640px) {
     /* Promo / Free Trial Popup Modal */
     .promo-modal-backdrop {
-        padding: 12px;
-        align-items: center;
+        padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+        align-items: flex-start;
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 
     .promo-modal-card {
         width: 100%;
         max-width: 420px;
-        max-height: calc(100dvh - 24px);
+        max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
         border-radius: 20px;
+    }
+
+    .promo-modal-close {
+        width: 40px;
+        height: 40px;
     }
 
     .promo-modal-hero {
@@ -2197,6 +2205,7 @@ body {
 
     .promo-modal-switcher button {
         width: 100%;
+        min-height: 40px;
         justify-content: center;
     }
 
@@ -2226,9 +2235,9 @@ body {
     }
 
     .promo-gold-ticket-code-wrap code {
-        font-size: 18px;
-        letter-spacing: 0.1em;
-        word-break: break-all;
+        font-size: clamp(14px, 4.5vw, 18px);
+        letter-spacing: 0.09em;
+        overflow-wrap: anywhere;
     }
 
     .promo-modal-deadline {
@@ -2290,6 +2299,7 @@ body {
     .seller-trial-code-form input {
         flex: 1 1 auto;
         width: 100%;
+        font-size: 16px;
         text-align: center;
     }
 
@@ -2304,8 +2314,9 @@ body {
 
     .promo-offer-plan-picker button {
         flex: 1 1 auto;
+        min-height: 40px;
         text-align: center;
-        padding: 7px 10px;
+        padding: 8px 12px;
     }
 
     .promo-plan-chooser {
@@ -2366,8 +2377,8 @@ body {
     }
 
     .redeem-input-wrap input {
-        font-size: 14px;
-        letter-spacing: 0.08em;
+        font-size: 16px;
+        letter-spacing: 0.06em;
     }
 
     .redeem-submit-btn {
@@ -2449,7 +2460,7 @@ body {
     .promo-gold-copy-btn {
         width: 100%;
         justify-content: center;
-        min-height: 38px;
+        min-height: 40px;
     }
 
     .promo-gold-value-pill {
@@ -2488,5 +2499,75 @@ body {
     .seller-trial-plan-chip,
     .seller-trial-spots-chip {
         font-size: 12px;
+    }
+}
+
+/* Operating hours wrap cleanly on phones instead of forcing horizontal scroll */
+@media (max-width: 560px) {
+    .shop-hours-row {
+        min-width: 0;
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: 6px;
+        padding: 10px;
+    }
+
+    .shop-hours-row input[type=time] {
+        min-height: 40px;
+        font-size: 16px;
+    }
+}
+
+/* Short landscape phones / small tablets */
+@media (max-height: 500px) and (orientation: landscape) {
+    .site-header {
+        height: 54px;
+    }
+
+    .nav-mobile-drawer {
+        max-height: calc(100dvh - var(--mobile-nav-top, 58px) - 8px - env(safe-area-inset-bottom, 0px));
+    }
+
+    .admin-dialog-backdrop {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        align-items: flex-start;
+    }
+
+    .admin-form-dialog {
+        max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    }
+
+    .builder-palette-modal,
+    .builder-media-modal,
+    .builder-revisions-modal {
+        max-height: calc(100dvh - 16px);
+    }
+
+    .promo-modal-card {
+        max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    }
+
+    .promo-modal-hero {
+        min-height: 92px;
+        padding: 14px 14px 12px;
+    }
+
+    .promo-modal-body {
+        padding: 12px 14px;
+        gap: 8px;
+    }
+}
+
+/* Ultra-wide desktop monitors (>= 1536px; laptops unaffected) */
+@media (min-width: 1536px) {
+    .nav-shell,
+    .section-shell,
+    .footer-shell {
+        width: min(1400px, calc(100% - 96px));
+    }
+
+    .admin-page-wrap,
+    .platform-admin-shell .admin-content {
+        width: min(1560px, 100%);
     }
 }
