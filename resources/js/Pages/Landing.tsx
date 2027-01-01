@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import Icon from '../Components/Icon';
+import MobilePromoBanner from '../Components/MobilePromoBanner';
 import ProductArt from '../Components/ProductArt';
 import ProductCard from '../Components/ProductCard';
 import RecentlyViewedStrip from '../Components/RecentlyViewedStrip';
@@ -77,6 +78,7 @@ export default function Landing({ featuredStores, featuredProducts, trendingProd
 
       <section className="stores-section" id="shops">
         <div className="section-shell">
+          <MobilePromoBanner />
           {trendingProducts.length > 0 && (
             <section className="campus-rail-section" aria-label="Trending on campus" style={{ marginBottom: 42 }}>
               <div className="market-section-heading">

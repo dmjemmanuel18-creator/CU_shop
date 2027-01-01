@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
 import Icon from '../../Components/Icon';
+import MobilePromoBanner from '../../Components/MobilePromoBanner';
 import CategoryScroller from '../../Components/CategoryScroller';
 import ProductCard from '../../Components/ProductCard';
 import SiteLayout from '../../Components/SiteLayout';
@@ -160,6 +161,10 @@ export default function Stores({
           <button type="submit">Search</button>
         </form>
       </section>
+
+      <div className="section-shell">
+        <MobilePromoBanner />
+      </div>
 
       {slideCount > 0 && (
         <section className="catalog-promo-section section-shell" aria-label="Featured campus products">

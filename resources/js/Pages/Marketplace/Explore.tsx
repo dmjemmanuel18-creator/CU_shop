@@ -3,6 +3,7 @@ import type { AnimationEvent, FormEvent, MouseEvent } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import CategoryScroller from '../../Components/CategoryScroller';
 import Icon from '../../Components/Icon';
+import MobilePromoBanner from '../../Components/MobilePromoBanner';
 import ProductCard from '../../Components/ProductCard';
 import RecentlyViewedStrip from '../../Components/RecentlyViewedStrip';
 import ShopArtwork from '../../Components/ShopArtwork';
@@ -29,25 +30,9 @@ function exploreHref(search: string, category: string): string {
 }
 
 export default function Explore({ stores, products, trendingProducts = [], categories, campusZones = [], categoryImages, search, selectedCategory, filters }: ExploreProps) {
-  const { auth, promoTrialBanners } = usePage<SharedProps>().props;
+  const { auth } = usePage<SharedProps>().props;
   const isSeller = auth.user?.role === 'vendor';
   const startSellingHref = auth.user ? '/seller-plan' : '/register';
-  const mobilePromoOffer = promoTrialBanners?.openOffer ?? promoTrialBanners?.promoCodeOffer ?? null;
-  const mobilePromoCount = (promoTrialBanners?.openOffer ? 1 : 0) + (promoTrialBanners?.promoCodeOffer ? 1 : 0);
-  const mobilePromoIsFree = mobilePromoOffer ? (mobilePromoOffer.isFreeTrial ?? ((mobilePromoOffer.discountPercentage ?? 100) >= 100)) : false;
-  const mobilePromoHref = mobilePromoOffer
-    ? (auth.user
-      ? (mobilePromoOffer.code ? `/redeem-code?code=${encodeURIComponent(mobilePromoOffer.code)}` : '/redeem-code')
-      : (mobilePromoOffer.code ? `/register?promo=${encodeURIComponent(mobilePromoOffer.code)}` : '/register?promo=1'))
-    : '/redeem-code';
-  const mobilePromoTitle = mobilePromoOffer
-    ? (mobilePromoOffer.modalHeadline
-      || (mobilePromoIsFree
-        ? `${mobilePromoOffer.durationLabel} Free ${mobilePromoOffer.planLabel}`
-        : `${mobilePromoOffer.discountPercentage ?? 100}% Off ${mobilePromoOffer.planLabel}`))
-    : '';
-  const mobilePromoTag = mobilePromoOffer?.headerTagLabel?.trim()
-    || (mobilePromoIsFree ? 'Free trial available' : 'Promo available');
   const [query, setQuery] = useState(search);
   const [hall, setHall] = useState(filters?.hall ?? '');
   const [sort, setSort] = useState(filters?.sort ?? 'featured');
@@ -103,33 +88,7 @@ export default function Explore({ stores, products, trendingProducts = [], categ
       </section>
 
       <section className="market-page section-shell">
-        {mobilePromoOffer && (
-          <aside className="explore-mobile-promo" aria-label="Available promotion">
-            <div className="explore-mobile-promo-copy">
-              <div className="explore-mobile-promo-meta">
-                <span className="explore-mobile-promo-pill">
-                  <Icon name="sparkles" size={12} />
-                  <span>{mobilePromoTag}</span>
-                </span>
-                {mobilePromoCount > 1 && (
-                  <span className="explore-mobile-promo-count">{mobilePromoCount} offers</span>
-                )}
-              </div>
-              <strong>{mobilePromoTitle}</strong>
-              <small>
-                {mobilePromoOffer.code
-                  ? <>Use code <code>{mobilePromoOffer.code}</code>{mobilePromoOffer.spotsLeft !== null ? ` · ${mobilePromoOffer.spotsLeft} left` : ''}</>
-                  : (mobilePromoOffer.spotsLeft !== null
-                    ? `No promo code needed · ${mobilePromoOffer.spotsLeft} spot${mobilePromoOffer.spotsLeft === 1 ? '' : 's'} left`
-                    : 'No promo code needed · Claim in one tap')}
-              </small>
-            </div>
-            <Link className="explore-mobile-promo-cta" href={mobilePromoHref}>
-              <span>{auth.user ? (mobilePromoIsFree ? 'Claim trial' : 'View offer') : 'Claim offer'}</span>
-              <Icon name="arrow-right" size={14} />
-            </Link>
-          </aside>
-        )}
+        <MobilePromoBanner />
         {stores.length > 0 && <>
           <div className="market-section-heading"><div><span className="eyebrow">THE PEOPLE BEHIND THE FINDS</span><h2>{search || selectedCategory ? 'Shops for you' : 'Shops around campus'}</h2></div><Link className="text-link text-link-icon" href="/shops" onClick={(event) => transitionPage(event, '/shops')} aria-disabled={Boolean(pendingPage)}><span>All shops</span><Icon name="arrow-right" size={15} /></Link></div>
           <div className="market-store-list">

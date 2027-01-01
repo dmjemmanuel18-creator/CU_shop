@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import CategoryScroller from '../../Components/CategoryScroller';
 import Icon from '../../Components/Icon';
+import MobilePromoBanner from '../../Components/MobilePromoBanner';
 import ShopArtwork from '../../Components/ShopArtwork';
 import SiteLayout from '../../Components/SiteLayout';
 import type { SharedProps, StorePreview } from '../../types';
@@ -81,6 +82,7 @@ export default function Shops({ shops, pagination, categories, campusZones = [],
       </section>
 
       <section className="market-page section-shell">
+        <MobilePromoBanner />
         <div className="market-section-heading"><div><span className="eyebrow">CAMPUS-BASED SELLERS</span><h2>{search || selectedCategory ? 'Shops for you' : 'Shops around campus'}</h2></div><span className="result-count">{shops.length} {shops.length === 1 ? 'shop' : 'shops'}</span></div>
         <CategoryScroller
           categories={categories}
