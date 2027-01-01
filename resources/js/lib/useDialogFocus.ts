@@ -33,6 +33,15 @@ export function useDialogFocus(
         autoFocusTarget.focus();
         return;
       }
+      const firstField = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])',
+        ),
+      ).find((element) => element.offsetParent !== null);
+      if (firstField) {
+        firstField.focus();
+        return;
+      }
       const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
         (element) => element.offsetParent !== null,
       );

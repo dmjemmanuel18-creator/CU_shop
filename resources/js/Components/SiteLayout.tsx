@@ -71,9 +71,11 @@ export default function SiteLayout({ title, headerVariant, children, description
   );
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
   const mobileNavRef = useRef<HTMLElement | null>(null);
   const wasMobileNavOpenRef = useRef(false);
+  const [mobileNavTop, setMobileNavTop] = useState<number>(68);
   const showHeader = headerVariant !== 'auth';
   const isPublicPage = ['home', 'explore', 'stores', 'shops', 'cart', 'profile', 'storefront'].includes(headerVariant);
   const userInitial = (auth.user?.name?.trim().charAt(0) || 'U').toUpperCase();
@@ -158,16 +160,52 @@ export default function SiteLayout({ title, headerVariant, children, description
       return;
     }
     wasMobileNavOpenRef.current = true;
+    const updateTop = () => {
+      const rect = headerRef.current?.getBoundingClientRect();
+      if (rect) {
+        setMobileNavTop(Math.max(8, Math.round(rect.bottom + 4)));
+      }
+    };
+    updateTop();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const firstLink = mobileNavRef.current?.querySelector<HTMLElement>('a[href], button:not([disabled])');
+    const getFocusable = () =>
+      Array.from(
+        mobileNavRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((el) => el.offsetParent !== null);
+    const firstLink = getFocusable()[0];
     firstLink?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileNavOpen(false);
+      if (event.key === 'Escape') {
+        setMobileNavOpen(false);
+        return;
+      }
+      if (event.key === 'Tab') {
+        const focusables = getFocusable();
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (event.shiftKey) {
+          if (!active || active === first || !mobileNavRef.current?.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !mobileNavRef.current?.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
+    window.addEventListener('resize', updateTop);
+    window.addEventListener('scroll', updateTop, { passive: true });
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
+      window.removeEventListener('resize', updateTop);
+      window.removeEventListener('scroll', updateTop);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileNavOpen]);
@@ -270,7 +308,7 @@ export default function SiteLayout({ title, headerVariant, children, description
           <span>{sfHeader.announcementText}</span>
         </div>
       ) : null}
-      {showHeader && <header className={`site-header site-header--${headerVariant}${headerVariant === 'storefront' ? ` site-header--sf-${sfHeaderVariant}${sfHasNav ? ' site-header--has-nav' : ' site-header--no-nav'}${!sfSticky ? ' site-header--unpinned' : ''}` : ''}`}>
+      {showHeader && <header ref={headerRef} inert={mobileNavOpen || undefined} className={`site-header site-header--${headerVariant}${headerVariant === 'storefront' ? ` site-header--sf-${sfHeaderVariant}${sfHasNav ? ' site-header--has-nav' : ' site-header--no-nav'}${!sfSticky ? ' site-header--unpinned' : ''}` : ''}`}>
         <div className="nav-shell">
           {headerVariant === 'storefront' && storefrontChrome ? (
             <Link className="storefront-shell-brand" data-shop-editor-target={storefrontChrome.editorMode ? 'header:brand' : undefined} {...storefrontElementPositionProps('header:brand')} style={storefrontElementStyle('header:brand')} href={withDraftParam(`/${encodeURIComponent(storefrontChrome.shopSlug)}`)}>
@@ -368,13 +406,14 @@ export default function SiteLayout({ title, headerVariant, children, description
               <a
                 className="storefront-shell-back storefront-shell-search"
                 href={withDraftParam(`/${encodeURIComponent(storefrontChrome.shopSlug)}#shopfront-products`)}
+                aria-label={`Search ${storefrontChrome.shopName}`}
                 title={`Search ${storefrontChrome.shopName}`}
               >
                 <Icon name="search" size={15} />
                 <span className="storefront-hide-sm">Search</span>
               </a>
             )}
-            {headerVariant === 'storefront' && sfShowAllShops && <Link className="storefront-shell-back" href="/shops"><Icon name="arrow-left" size={15} /><span className="storefront-hide-sm">All shops</span></Link>}
+            {headerVariant === 'storefront' && sfShowAllShops && <Link className="storefront-shell-back" aria-label="All shops" href="/shops"><Icon name="arrow-left" size={15} /><span className="storefront-hide-sm">All shops</span></Link>}
             {headerVariant !== 'cart' && <Link className="nav-cart" href="/cart" aria-label={`Cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : ''}`}>
               <Icon name="cart" size={19} />{cartCount > 0 && <span className="nav-cart-count">{cartCount > 99 ? '99+' : cartCount}</span>}
             </Link>}
@@ -517,8 +556,26 @@ export default function SiteLayout({ title, headerVariant, children, description
             aria-label="Close navigation menu"
             onClick={() => setMobileNavOpen(false)}
           />
-          <nav ref={mobileNavRef} id="site-mobile-nav" className={`nav-mobile-drawer${headerVariant === 'storefront' ? ' nav-mobile-drawer--storefront' : ''}`} aria-label="Mobile navigation">
-            <div className="nav-mobile-section-label">{headerVariant === 'storefront' && storefrontChrome ? storefrontChrome.shopName : 'Browse'}</div>
+          <nav
+            ref={mobileNavRef}
+            id="site-mobile-nav"
+            role="dialog"
+            aria-modal="true"
+            style={{ '--mobile-nav-top': `${mobileNavTop}px` } as CSSProperties}
+            className={`nav-mobile-drawer${headerVariant === 'storefront' ? ' nav-mobile-drawer--storefront' : ''}`}
+            aria-label="Mobile navigation"
+          >
+            <div className="nav-mobile-header">
+              <div className="nav-mobile-section-label">{headerVariant === 'storefront' && storefrontChrome ? storefrontChrome.shopName : 'Browse'}</div>
+              <button
+                type="button"
+                className="nav-mobile-close"
+                aria-label="Close navigation menu"
+                onClick={() => setMobileNavOpen(false)}
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </div>
             <div className="nav-mobile-links">
               {headerVariant === 'storefront' && storefrontChrome && <>
                 {sfPages.map((pg) => (
@@ -669,7 +726,7 @@ export default function SiteLayout({ title, headerVariant, children, description
         />
       )}
       {flash.status && <div className="flash-message" role="status">{flash.status}</div>}
-      <main id="main-content" tabIndex={-1}>{children}</main>
+      <main id="main-content" tabIndex={-1} inert={mobileNavOpen || undefined}>{children}</main>
       {headerVariant === 'storefront' && storefrontChrome ? (() => {
         const fCfg = storefrontChrome.footerConfig;
         const fLayout = fCfg?.layout || 'simple';
@@ -680,7 +737,7 @@ export default function SiteLayout({ title, headerVariant, children, description
         const socialPills = fCfg?.showSocials === false ? [] : (storefrontChrome.socialLinks ?? storefrontChrome.links.filter((l) => l.type === 'social'));
 
         return (
-          <footer className={`site-footer shopfront-site-footer shopfront-site-footer--${fLayout}`} style={footerInlineStyle}>
+          <footer inert={mobileNavOpen || undefined} className={`site-footer shopfront-site-footer shopfront-site-footer--${fLayout}`} style={footerInlineStyle}>
             {fLayout !== 'simple' ? (
               <div className={`shopfront-footer-columns shopfront-footer-columns--${fLayout} section-shell`}>
                 <div className="shopfront-footer-col shopfront-footer-col--brand">
@@ -802,7 +859,7 @@ export default function SiteLayout({ title, headerVariant, children, description
           </footer>
         );
       })() : headerVariant === 'auth' ? (
-        <footer className="site-footer site-footer--compact">
+        <footer inert={mobileNavOpen || undefined} className="site-footer site-footer--compact">
           <div className="footer-shell footer-compact-bar">
             <div className="footer-compact-brand">
               <Brand footer />
@@ -833,7 +890,7 @@ export default function SiteLayout({ title, headerVariant, children, description
           </div>
         </footer>
       ) : isUtilityFooter ? (
-        <footer className="site-footer site-footer--utility">
+        <footer inert={mobileNavOpen || undefined} className="site-footer site-footer--utility">
           <div className="footer-shell footer-utility-inner">
             <div className="footer-utility-top">
               <div className="footer-utility-brand">
@@ -879,7 +936,7 @@ export default function SiteLayout({ title, headerVariant, children, description
           </div>
         </footer>
       ) : (
-        <footer className={`site-footer site-footer--rich site-footer--${isLegalPage ? 'legal' : isTrackingPage ? 'tracking' : headerVariant}`}>
+        <footer inert={mobileNavOpen || undefined} className={`site-footer site-footer--rich site-footer--${isLegalPage ? 'legal' : isTrackingPage ? 'tracking' : headerVariant}`}>
           <div className="footer-shell footer-rich-inner">
             <div className="footer-context-banner">
               <div className="footer-context-copy">

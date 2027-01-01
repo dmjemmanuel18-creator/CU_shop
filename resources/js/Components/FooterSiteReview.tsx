@@ -122,17 +122,39 @@ export default function FooterSiteReview({ variant = 'full', pagePath }: FooterS
             {[1, 2, 3, 4, 5].map((star) => {
               const active = star <= displayRating;
               const selected = star === form.data.rating;
+              const isTabStop = selected || (form.data.rating === 0 && star === 1);
               return (
                 <button
                   key={star}
                   type="button"
                   role="radio"
                   aria-checked={selected}
+                  tabIndex={isTabStop ? 0 : -1}
                   aria-label={`${star} star${star === 1 ? '' : 's'} - ${RATING_LABELS[star]}`}
                   className={`footer-review-star${active ? ' is-filled' : ''}`}
                   onMouseEnter={() => setHoveredRating(star)}
                   onFocus={() => setHoveredRating(star)}
                   onBlur={() => setHoveredRating(0)}
+                  onKeyDown={(event) => {
+                    let next: number | null = null;
+                    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                      next = star < 5 ? star + 1 : 1;
+                    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                      next = star > 1 ? star - 1 : 5;
+                    } else if (event.key === 'Home') {
+                      next = 1;
+                    } else if (event.key === 'End') {
+                      next = 5;
+                    }
+                    if (next !== null) {
+                      event.preventDefault();
+                      form.clearErrors('rating');
+                      form.setData('rating', next);
+                      const group = event.currentTarget.parentElement;
+                      const buttons = group?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+                      buttons?.[next - 1]?.focus();
+                    }
+                  }}
                   onClick={() => {
                     form.clearErrors('rating');
                     form.setData('rating', star);

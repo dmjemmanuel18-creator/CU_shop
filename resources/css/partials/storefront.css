@@ -3022,6 +3022,12 @@
     color: var(--shopfront-muted, #64748b)
 }
 
+.nav-mobile-drawer--storefront .nav-mobile-close {
+    border-color: var(--shopfront-border, #e2e8f0);
+    background: color-mix(in srgb, var(--shopfront-background, #f8fafc) 65%, var(--shopfront-surface, #fff));
+    color: var(--shopfront-text, #0f172a)
+}
+
 .nav-mobile-drawer--storefront .nav-mobile-links a,
 .nav-mobile-drawer--storefront .nav-mobile-links button {
     color: var(--shopfront-text, #0f172a)

@@ -732,9 +732,28 @@
 
 .admin-gallery-actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 4px;
-    font-size: 13px;
+    gap: 6px;
+    font-size: 12.5px;
+}
+
+.admin-gallery-actions button {
+    flex: 1 1 auto;
+    min-height: 36px;
+    padding: 5px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.admin-gallery-actions button:hover {
+    border-color: #94a3b8;
+    background: #f1f5f9;
 }
 
 .shopfront-booking-card {

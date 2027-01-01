@@ -77,7 +77,7 @@
 }
 
 .brand-compact .brand-copy small {
-    font-size: 11px
+    font-size: 12px
 }
 
 .main-nav {
@@ -455,7 +455,7 @@
 }
 
 .brand-footer .brand-copy small {
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .footer-currency {
@@ -613,7 +613,7 @@
     position: relative;
     z-index: 1;
     color: #b1c2b6;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: .14em
 }
@@ -745,16 +745,19 @@
 .remember-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin: 7px 0 5px;
+    gap: 10px;
+    margin: 4px 0 2px;
+    padding: 8px 0;
+    min-height: 40px;
     cursor: pointer
 }
 
 .remember-row input {
     accent-color: var(--ink);
-    width: 13px;
-    height: 13px;
-    margin: 0
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    flex: 0 0 auto
 }
 
 .remember-row span {
@@ -1002,7 +1005,7 @@
     }
 
     .brand-copy small {
-        font-size: 11px
+        font-size: 12px
     }
 
     .text-link {
@@ -1057,7 +1060,7 @@
     }
 
     .auth-side-caption {
-        font-size: 11px
+        font-size: 12px
     }
 
     .register-perks {
@@ -1087,9 +1090,13 @@
         gap: 8px
     }
 
+    .auth-form input:not([type=checkbox]), .auth-form select {
+        font-size: 16px
+    }
+
     .auth-field-pair input:not([type=checkbox]) {
-        font-size: 12px;
-        padding: 0 7px
+        font-size: 16px;
+        padding: 0 10px
     }
 
     .flash-message {
@@ -1190,7 +1197,7 @@
 .account-order-top strong { overflow:hidden;color:#304b3b;font-size:13px;text-overflow:ellipsis;white-space:nowrap; }
 .account-order-top strong a { color:inherit;text-decoration:none; }
 .account-order-top strong a:hover { color:#087b58; }
-.account-order-status { flex:0 0 auto;padding:5px 8px;border-radius:999px;background:#eef3ef;color:#58685e;font-size:11px;font-weight:750; }
+.account-order-status { flex:0 0 auto;padding:5px 8px;border-radius:999px;background:#eef3ef;color:#58685e;font-size:12px;font-weight:750; }
 .account-order-status--completed,.account-order-status--paid { background:#e7f6ec;color:#247348; }
 .account-order-status--payment_failed,.account-order-status--cancelled { background:#fff0ed;color:#a1483e; }
 .account-order-meta { justify-content:flex-start;margin-top:8px;color:#89958d;font-size:11.5px; }
@@ -1203,7 +1210,7 @@
 .account-empty-activity>b { color:#304a3b;font-size:12px; }
 .account-empty-activity p { margin:5px 0 12px;color:#7c8a82;font-size:12px; }
 .account-pagination { display:flex;justify-content:center;gap:5px;margin-top:13px; }
-.account-pagination a,.account-pagination span { display:grid;min-width:29px;height:29px;place-items:center;padding:0 7px;border:1px solid #e4ebe6;border-radius:8px;color:#5b7063;font-size:11.5px;text-decoration:none; }
+.account-pagination a,.account-pagination span { display:grid;min-width:36px;height:36px;place-items:center;padding:0 9px;border:1px solid #e4ebe6;border-radius:8px;color:#5b7063;font-size:12px;text-decoration:none; }
 .account-pagination a:hover,.account-pagination a.is-active { border-color:#b9dcc5;background:#eef8f1;color:#176044; }
 .account-pagination .is-disabled { opacity:.45; }
 
@@ -1222,6 +1229,7 @@
   .account-overview-stats strong { font-size:16px; }
   .account-content-grid { gap:10px; }
   .account-panel { padding:14px 12px; }
+  .account-form-grid input:not([type=checkbox]):not([type=radio]),.account-form-grid select { font-size:16px;min-height:44px; }
   .account-form-grid { grid-template-columns:1fr;gap:10px; }
   .account-form-wide,.account-form-actions { grid-column:1; }
   .account-form-actions { justify-content:stretch; }
@@ -1522,9 +1530,9 @@
     border-radius: 999px;
     background: #e7f6ec;
     color: #087b58;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 850;
-    letter-spacing: .1em
+    letter-spacing: .08em
 }
 
 .seller-plan-card-title {
@@ -1667,7 +1675,8 @@
 
 .signup-plan-pill button {
     border: 0;
-    padding: 0;
+    padding: 6px 8px;
+    min-height: 36px;
     background: transparent;
     color: #087b58;
     font-size: 13px;
@@ -2037,14 +2046,14 @@
     align-items: center;
     width: fit-content;
     margin-left: 6px;
-    padding: 3px 6px;
+    padding: 3px 7px;
     border: 1px solid #d5e8d8;
     border-radius: 999px;
     background: #f0f8f0;
     color: #317348;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
-    letter-spacing: .04em;
+    letter-spacing: .03em;
     line-height: 1.2;
     vertical-align: middle
 }
@@ -2062,11 +2071,11 @@
 .promo-tag {
     display: inline-flex;
     width: fit-content;
-    padding: 4px 7px;
+    padding: 4px 8px;
     border-radius: 999px;
     background: #fff2d6;
     color: #8a5706;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     line-height: 1.2
 }
