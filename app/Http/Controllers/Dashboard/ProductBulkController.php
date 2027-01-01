@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Store;
 use App\Services\PlanBenefitService;
+use App\Support\UploadLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +74,7 @@ class ProductBulkController extends Controller
     public function importCsv(Request $request, Store $store): RedirectResponse
     {
         abort_unless($store->isManagedBy($request->user()), 403);
+        UploadLimits::guardIncomingPostSize($request, 'csv_file', 2 * 1024 * 1024);
 
         $request->validate([
             'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
@@ -175,13 +177,16 @@ class ProductBulkController extends Controller
                     : null;
 
                 if ($existing) {
+                    $isHiddenByAdmin = $existing->moderation_status === 'hidden';
+                    $threshold = (int) ($existing->low_stock_threshold ?? 5);
                     $existing->update([
                         'name' => $name,
                         'subcategory' => $subcategory ?? $existing->subcategory,
                         'price' => round((float) $rawPrice, 2),
                         'stock' => $stock,
+                        'low_stock_alerted_at' => $stock > $threshold ? null : $existing->low_stock_alerted_at,
                         'description' => $description ?? $existing->description,
-                        'is_active' => $isActive,
+                        'is_active' => $isHiddenByAdmin ? false : $isActive,
                         'is_preorder' => $canPreorder ? $isPreorder : $existing->is_preorder,
                         'preorder_date' => $canPreorder ? $preorderDate : $existing->preorder_date,
                     ]);

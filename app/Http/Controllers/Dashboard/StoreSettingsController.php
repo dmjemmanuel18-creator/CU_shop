@@ -135,6 +135,7 @@ class StoreSettingsController extends Controller
     public function updateDesign(Request $request, Store $store): RedirectResponse
     {
         $this->authorizeStore($request, $store);
+        UploadLimits::guardIncomingPostSize($request, 'logo', 5 * 1024 * 1024);
 
         if (! app(PlanBenefitService::class)->hasStorefrontEditor($store)) {
             $validated = $request->validate([
@@ -142,7 +143,7 @@ class StoreSettingsController extends Controller
                 'color_preset' => ['nullable', 'string', Rule::in(array_keys(StoreThemeCatalog::COLOR_PRESETS))],
                 'heading_font' => ['nullable', 'string', Rule::in(StoreThemeCatalog::allowedFontNames())],
                 'body_font' => ['nullable', 'string', Rule::in(StoreThemeCatalog::allowedFontNames())],
-                'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+                'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:2048'],
             ]);
             $previousLogo = $store->logo_path;
             $images = app(ImageUploadService::class);
@@ -206,14 +207,14 @@ class StoreSettingsController extends Controller
             'banner_style' => ['required', Rule::in(array_keys(Store::BANNER_STYLES))],
             'layout_style' => ['required', Rule::in(array_keys(Store::LAYOUT_STYLES))],
             'announcement_banner' => ['nullable', 'string', 'max:140'],
-            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:2048'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:5120'],
+            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:5120'],
             'layout_config' => ['nullable', 'string', 'max:120000'],
             'section_images' => ['sometimes', 'array', 'max:12'],
-            'section_images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'section_images.*' => ['image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:5120'],
             'sticker_images' => ['sometimes', 'array', 'max:30'],
-            'sticker_images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'sticker_images.*' => ['image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:2048'],
         ]);
 
         $layoutConfig = null;
@@ -262,65 +263,74 @@ class StoreSettingsController extends Controller
             'announcement_banner' => $validated['announcement_banner'] ?? null,
         ]);
 
-        foreach ([
-            'logo' => ['logo_path', 'stores/logos', 512],
-            'cover_image' => ['cover_image_path', 'stores/covers', 1600],
-            'landing_card_image' => ['landing_card_image_path', 'stores/landing-cards', 1200],
-        ] as $input => [$column, $directory, $maxWidth]) {
-            if (! $request->hasFile($input)) {
-                continue;
-            }
-
-            $this->deleteStoredImage($store->{$column});
-            $store->{$column} = app(ImageUploadService::class)->store($request->file($input), $directory, $maxWidth);
-        }
-
-        if ($layoutConfig !== null) {
-            $files = $request->file('section_images', []);
-            foreach ($layoutConfig['sections'] as &$section) {
-                $sectionId = $section['id'];
-                $file = data_get($files, $sectionId);
-                if ($file) {
-                    $path = app(ImageUploadService::class)->store($file, 'stores/sections/' . $store->id, 1600);
-                    $uploadedSectionImages[] = $path;
-                    $section['content']['imagePath'] = $path;
-                }
-
-                $path = $section['content']['imagePath'] ?? null;
-                if (is_string($path) && $path !== '') {
-                    $newSectionImages[] = $path;
-                }
-            }
-            unset($section);
-
-            $stickerFiles = $request->file('sticker_images', []);
-            foreach ($layoutConfig['stickers'] as &$sticker) {
-                $file = $stickerFiles[$sticker['id']] ?? null;
-                if ($file) {
-                    $path = app(ImageUploadService::class)->store($file, 'stores/stickers/' . $store->id, 800);
-                    $uploadedStickerImages[] = $path;
-                    $sticker['imagePath'] = $path;
-                }
-
-                $path = $sticker['imagePath'] ?? null;
-                if (is_string($path) && $path !== '') {
-                    $newStickerImages[] = $path;
-                }
-            }
-            unset($sticker);
-            $store->layout_config = $layoutConfig;
-        }
+        $images = app(ImageUploadService::class);
+        $oldBrandImages = [];
+        $uploadedBrandImages = [];
 
         try {
+            foreach ([
+                'logo' => ['logo_path', 'stores/logos', 512],
+                'cover_image' => ['cover_image_path', 'stores/covers', 1600],
+                'landing_card_image' => ['landing_card_image_path', 'stores/landing-cards', 1200],
+            ] as $input => [$column, $directory, $maxWidth]) {
+                if (! $request->hasFile($input)) {
+                    continue;
+                }
+
+                $newPath = $images->store($request->file($input), $directory, $maxWidth);
+                $uploadedBrandImages[] = $newPath;
+                if ($store->{$column}) {
+                    $oldBrandImages[] = $store->{$column};
+                }
+                $store->{$column} = $newPath;
+            }
+
+            if ($layoutConfig !== null) {
+                $files = $request->file('section_images', []);
+                foreach ($layoutConfig['sections'] as &$section) {
+                    $sectionId = $section['id'];
+                    $file = data_get($files, $sectionId);
+                    if ($file) {
+                        $path = $images->store($file, 'stores/sections/' . $store->id, 1600);
+                        $uploadedSectionImages[] = $path;
+                        $section['content']['imagePath'] = $path;
+                    }
+
+                    $path = $section['content']['imagePath'] ?? null;
+                    if (is_string($path) && $path !== '') {
+                        $newSectionImages[] = $path;
+                    }
+                }
+                unset($section);
+
+                $stickerFiles = $request->file('sticker_images', []);
+                foreach ($layoutConfig['stickers'] as &$sticker) {
+                    $file = $stickerFiles[$sticker['id']] ?? null;
+                    if ($file) {
+                        $path = $images->store($file, 'stores/stickers/' . $store->id, 800);
+                        $uploadedStickerImages[] = $path;
+                        $sticker['imagePath'] = $path;
+                    }
+
+                    $path = $sticker['imagePath'] ?? null;
+                    if (is_string($path) && $path !== '') {
+                        $newStickerImages[] = $path;
+                    }
+                }
+                unset($sticker);
+                $store->layout_config = $layoutConfig;
+            }
+
             $store->save();
         } catch (\Throwable $exception) {
-            foreach ($uploadedSectionImages as $path) {
-                Storage::disk('public')->delete($path);
-            }
-            foreach ($uploadedStickerImages as $path) {
-                Storage::disk('public')->delete($path);
+            foreach (array_merge($uploadedBrandImages, $uploadedSectionImages, $uploadedStickerImages) as $path) {
+                $images->delete($path);
             }
             throw $exception;
+        }
+
+        foreach ($oldBrandImages as $path) {
+            $this->deleteStoredImage($path);
         }
 
         if ($layoutConfig !== null) {
@@ -443,6 +453,7 @@ class StoreSettingsController extends Controller
     public function updateSettings(Request $request, Store $store, PaystackService $paystack): RedirectResponse
     {
         $this->authorizeStore($request, $store);
+        UploadLimits::guardIncomingPostSize($request, 'logo', 5 * 1024 * 1024);
 
         $rawHours = $request->input('operating_hours');
         if (is_array($rawHours)) {
@@ -474,11 +485,11 @@ class StoreSettingsController extends Controller
             'subcategories.*' => ['required', 'string', 'max:60'],
             'announcement_banner' => ['nullable', 'string', 'max:140'],
             'banner_style' => ['sometimes', Rule::in(array_keys(Store::BANNER_STYLES))],
-            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:2048'],
             'remove_logo' => ['sometimes', 'boolean'],
-            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:5120'],
             'remove_cover_image' => ['sometimes', 'boolean'],
-            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:5120'],
             'remove_landing_card_image' => ['sometimes', 'boolean'],
             'whatsapp_number' => ['nullable', 'string', 'max:30'],
             'accepts_whatsapp_orders' => ['sometimes', 'boolean'],
@@ -597,44 +608,58 @@ class StoreSettingsController extends Controller
 
         $images = app(ImageUploadService::class);
         $oldFilesToDelete = [];
+        $uploadedBrandFiles = [];
         $imageUpdates = [];
 
-        if ($request->boolean('remove_logo')) {
-            if ($store->logo_path) {
-                $oldFilesToDelete[] = $store->logo_path;
-            }
-            $imageUpdates['logo_path'] = null;
-        } elseif ($request->hasFile('logo')) {
-            if ($store->logo_path) {
-                $oldFilesToDelete[] = $store->logo_path;
-            }
-            $imageUpdates['logo_path'] = $images->store($request->file('logo'), 'stores/logos', 512);
-        }
-
-        if ($isPro) {
-            if ($request->boolean('remove_cover_image')) {
-                if ($store->cover_image_path) {
-                    $oldFilesToDelete[] = $store->cover_image_path;
+        try {
+            if ($request->boolean('remove_logo')) {
+                if ($store->logo_path) {
+                    $oldFilesToDelete[] = $store->logo_path;
                 }
-                $imageUpdates['cover_image_path'] = null;
-            } elseif ($request->hasFile('cover_image')) {
-                if ($store->cover_image_path) {
-                    $oldFilesToDelete[] = $store->cover_image_path;
+                $imageUpdates['logo_path'] = null;
+            } elseif ($request->hasFile('logo')) {
+                if ($store->logo_path) {
+                    $oldFilesToDelete[] = $store->logo_path;
                 }
-                $imageUpdates['cover_image_path'] = $images->store($request->file('cover_image'), 'stores/covers', 1600);
+                $newPath = $images->store($request->file('logo'), 'stores/logos', 512);
+                $uploadedBrandFiles[] = $newPath;
+                $imageUpdates['logo_path'] = $newPath;
             }
 
-            if ($request->boolean('remove_landing_card_image')) {
-                if ($store->landing_card_image_path) {
-                    $oldFilesToDelete[] = $store->landing_card_image_path;
+            if ($isPro) {
+                if ($request->boolean('remove_cover_image')) {
+                    if ($store->cover_image_path) {
+                        $oldFilesToDelete[] = $store->cover_image_path;
+                    }
+                    $imageUpdates['cover_image_path'] = null;
+                } elseif ($request->hasFile('cover_image')) {
+                    if ($store->cover_image_path) {
+                        $oldFilesToDelete[] = $store->cover_image_path;
+                    }
+                    $newPath = $images->store($request->file('cover_image'), 'stores/covers', 1600);
+                    $uploadedBrandFiles[] = $newPath;
+                    $imageUpdates['cover_image_path'] = $newPath;
                 }
-                $imageUpdates['landing_card_image_path'] = null;
-            } elseif ($request->hasFile('landing_card_image')) {
-                if ($store->landing_card_image_path) {
-                    $oldFilesToDelete[] = $store->landing_card_image_path;
+
+                if ($request->boolean('remove_landing_card_image')) {
+                    if ($store->landing_card_image_path) {
+                        $oldFilesToDelete[] = $store->landing_card_image_path;
+                    }
+                    $imageUpdates['landing_card_image_path'] = null;
+                } elseif ($request->hasFile('landing_card_image')) {
+                    if ($store->landing_card_image_path) {
+                        $oldFilesToDelete[] = $store->landing_card_image_path;
+                    }
+                    $newPath = $images->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
+                    $uploadedBrandFiles[] = $newPath;
+                    $imageUpdates['landing_card_image_path'] = $newPath;
                 }
-                $imageUpdates['landing_card_image_path'] = $images->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
             }
+        } catch (\Throwable $exception) {
+            foreach ($uploadedBrandFiles as $path) {
+                $images->delete($path);
+            }
+            throw $exception;
         }
 
         $detailsUpdate = [
@@ -685,25 +710,32 @@ class StoreSettingsController extends Controller
             $themeSyncUpdates[$themeCol] = $cfg;
         }
 
-        $store->update(array_merge($detailsUpdate, [
-            'whatsapp_number' => $validated['whatsapp_number'] ?? null,
-            'accepts_whatsapp_orders' => $acceptsWhatsapp,
-            'telegram_handle' => $validated['telegram_handle'] ?? null,
-            'snapchat_handle' => $validated['snapchat_handle'] ?? null,
-            'instagram_handle' => $validated['instagram_handle'] ?? null,
-            'tiktok_handle' => $validated['tiktok_handle'] ?? null,
-            'campus_zone' => $validated['campus_zone'] ?? null,
-            'offers_pickup' => $request->boolean('offers_pickup'),
-            'pickup_location' => $validated['pickup_location'] ?? null,
-            'offers_delivery' => $request->boolean('offers_delivery'),
-            'delivery_zones' => $zones,
-            'free_delivery_threshold' => filled($validated['free_delivery_threshold'] ?? null) ? $validated['free_delivery_threshold'] : null,
-            'prep_or_delivery_time' => $validated['prep_or_delivery_time'] ?? null,
-            'operating_hours' => $validated['operating_hours'] ?? [],
-            'accepts_online_payment' => $request->boolean('accepts_online_payment'),
-            'return_policy' => $validated['return_policy'] ?? null,
-            'order_instructions' => $validated['order_instructions'] ?? null,
-        ], $imageUpdates, $themeSyncUpdates, $payoutUpdate ?? []));
+        try {
+            $store->update(array_merge($detailsUpdate, [
+                'whatsapp_number' => $validated['whatsapp_number'] ?? null,
+                'accepts_whatsapp_orders' => $acceptsWhatsapp,
+                'telegram_handle' => $validated['telegram_handle'] ?? null,
+                'snapchat_handle' => $validated['snapchat_handle'] ?? null,
+                'instagram_handle' => $validated['instagram_handle'] ?? null,
+                'tiktok_handle' => $validated['tiktok_handle'] ?? null,
+                'campus_zone' => $validated['campus_zone'] ?? null,
+                'offers_pickup' => $request->boolean('offers_pickup'),
+                'pickup_location' => $validated['pickup_location'] ?? null,
+                'offers_delivery' => $request->boolean('offers_delivery'),
+                'delivery_zones' => $zones,
+                'free_delivery_threshold' => filled($validated['free_delivery_threshold'] ?? null) ? $validated['free_delivery_threshold'] : null,
+                'prep_or_delivery_time' => $validated['prep_or_delivery_time'] ?? null,
+                'operating_hours' => $validated['operating_hours'] ?? [],
+                'accepts_online_payment' => $request->boolean('accepts_online_payment'),
+                'return_policy' => $validated['return_policy'] ?? null,
+                'order_instructions' => $validated['order_instructions'] ?? null,
+            ], $imageUpdates, $themeSyncUpdates, $payoutUpdate ?? []));
+        } catch (\Throwable $exception) {
+            foreach ($uploadedBrandFiles as $path) {
+                $images->delete($path);
+            }
+            throw $exception;
+        }
 
         foreach ($oldFilesToDelete as $oldPath) {
             $images->delete($oldPath);

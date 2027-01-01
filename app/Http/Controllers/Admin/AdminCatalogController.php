@@ -129,7 +129,7 @@ class AdminCatalogController extends Controller
             'category' => ['nullable', 'string', Rule::in(Store::CATEGORIES)],
             'subcategory' => ['nullable', 'string', 'max:80'],
             'promo_tag' => ['nullable', 'string', 'max:40'],
-            'price' => ['required', 'numeric', 'min:0.01', 'max:999999.99'],
+            'price' => ['required', 'numeric', 'min:0.01', 'max:9999999.99'],
             'stock' => ['required', 'integer', 'min:0', 'max:100000'],
             'low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'is_active' => ['nullable', 'boolean'],
@@ -146,20 +146,22 @@ class AdminCatalogController extends Controller
             'variants.*.name' => ['required', 'string', 'max:120'],
             'variants.*.size' => ['nullable', 'string', 'max:60'],
             'variants.*.color' => ['nullable', 'string', 'max:60'],
-            'variants.*.price' => ['nullable', 'numeric', 'min:0.01', 'max:999999.99'],
+            'variants.*.price' => ['nullable', 'numeric', 'min:0.01', 'max:9999999.99'],
             'variants.*.stock' => ['required', 'integer', 'min:0', 'max:100000'],
             'variants.*.low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
 
-        $uploadedImagePath = null;
+        $uploadedPaths = [];
         try {
-            $product = DB::transaction(function () use ($request, $validated, $listingType, &$uploadedImagePath): Product {
+            $product = DB::transaction(function () use ($request, $validated, $listingType, &$uploadedPaths): Product {
                 $store = $listingType === 'store' ? Store::findOrFail($validated['store_id']) : null;
                 $ownerId = $store ? (int) $store->user_id : (int) $validated['user_id'];
                 $imagePath = $request->hasFile('image')
                     ? app(ImageUploadService::class)->store($request->file('image'), 'products', 1400)
                     : null;
-                $uploadedImagePath = $imagePath;
+                if ($imagePath) {
+                    $uploadedPaths[] = $imagePath;
+                }
             $specifications = $this->normalizeSpecifications($validated['specifications'] ?? null);
 
             $product = Product::create([
@@ -187,14 +189,15 @@ class AdminCatalogController extends Controller
                 'moderation_reason' => $validated['moderation_reason'] ?? null,
             ]);
 
-            $this->syncImages($request, $product);
+            $this->syncImages($request, $product, [], null, $imagePath, $uploadedPaths);
             $this->syncVariants($product, $validated['variants'] ?? null);
 
             return $product;
         });
         } catch (\Throwable $exception) {
-            if ($uploadedImagePath) {
-                app(ImageUploadService::class)->delete($uploadedImagePath);
+            $uploader = app(ImageUploadService::class);
+            foreach ($uploadedPaths as $path) {
+                $uploader->delete($path);
             }
             throw $exception;
         }
@@ -224,7 +227,7 @@ class AdminCatalogController extends Controller
             'category' => ['nullable', 'string', Rule::in(Store::CATEGORIES)],
             'subcategory' => ['nullable', 'string', 'max:80'],
             'promo_tag' => ['nullable', 'string', 'max:40'],
-            'price' => ['required', 'numeric', 'min:0.01', 'max:999999.99'],
+            'price' => ['required', 'numeric', 'min:0.01', 'max:9999999.99'],
             'stock' => ['required', 'integer', 'min:0', 'max:100000'],
             'low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'is_active' => ['nullable', 'boolean'],
@@ -241,52 +244,77 @@ class AdminCatalogController extends Controller
             'variants.*.name' => ['required', 'string', 'max:120'],
             'variants.*.size' => ['nullable', 'string', 'max:60'],
             'variants.*.color' => ['nullable', 'string', 'max:60'],
-            'variants.*.price' => ['nullable', 'numeric', 'min:0.01', 'max:999999.99'],
+            'variants.*.price' => ['nullable', 'numeric', 'min:0.01', 'max:9999999.99'],
             'variants.*.stock' => ['required', 'integer', 'min:0', 'max:100000'],
             'variants.*.low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
 
         $before = ['name' => $product->name, 'price' => (float) $product->price, 'stock' => (int) $product->stock];
-        $imagePath = $product->image_path;
         $previousImagePath = $product->image_path;
-        if ($request->hasFile('image')) {
-            $imagePath = app(ImageUploadService::class)->store($request->file('image'), 'products', 1400);
+        $uploadedPaths = [];
+
+        try {
+            $updatedProduct = DB::transaction(function () use ($request, $product, $validated, &$uploadedPaths): Product {
+                $lockedProduct = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+
+                $imagePath = $lockedProduct->image_path;
+                $newPrimaryImagePath = null;
+                if ($request->hasFile('image')) {
+                    $newPrimaryImagePath = app(ImageUploadService::class)->store($request->file('image'), 'products', 1400);
+                    $uploadedPaths[] = $newPrimaryImagePath;
+                    $imagePath = $newPrimaryImagePath;
+                }
+
+                $specifications = array_key_exists('specifications', $validated)
+                    ? $this->normalizeSpecifications($validated['specifications'])
+                    : ($request->exists('specifications') ? [] : $lockedProduct->specifications);
+
+                $threshold = (int) ($validated['low_stock_threshold'] ?? $lockedProduct->low_stock_threshold ?? 5);
+                $lockedProduct->update([
+                    'name' => trim($validated['name']),
+                    'description' => $validated['description'] ?? null,
+                    'specifications' => is_array($specifications) && $specifications !== [] ? $specifications : null,
+                    'useful_info' => $request->exists('useful_info')
+                        ? (filled($validated['useful_info'] ?? null) ? trim((string) $validated['useful_info']) : null)
+                        : $lockedProduct->useful_info,
+                    'category' => $lockedProduct->store_id === null ? (($validated['category'] ?? null) ?: $lockedProduct->category) : null,
+                    'subcategory' => filled($validated['subcategory'] ?? null) ? trim((string) $validated['subcategory']) : null,
+                    'promo_tag' => filled($validated['promo_tag'] ?? null) ? trim((string) $validated['promo_tag']) : null,
+                    'price' => $validated['price'],
+                    'stock' => $validated['stock'],
+                    'low_stock_threshold' => $threshold,
+                    'low_stock_alerted_at' => (int) $validated['stock'] > $threshold ? null : $lockedProduct->low_stock_alerted_at,
+                    'image_path' => $imagePath,
+                    'is_active' => $validated['moderation_status'] === 'hidden' ? false : $request->boolean('is_active'),
+                    'is_service' => $request->boolean('is_service'),
+                    'service_duration_minutes' => $request->boolean('is_service') ? (int) ($validated['service_duration_minutes'] ?? 60) : null,
+                    'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
+                    'is_preorder' => $request->boolean('is_preorder', false),
+                    'preorder_date' => $request->boolean('is_preorder', false) ? ($validated['preorder_date'] ?? null) : null,
+                    'moderation_status' => $validated['moderation_status'],
+                    'moderation_reason' => $validated['moderation_reason'] ?? $lockedProduct->moderation_reason,
+                ]);
+
+                $this->syncImages($request, $lockedProduct, [], null, $newPrimaryImagePath, $uploadedPaths);
+                if (array_key_exists('variants', $validated)) {
+                    $this->syncVariants($lockedProduct, $validated['variants']);
+                }
+
+                return $lockedProduct->fresh();
+            });
+        } catch (\Throwable $exception) {
+            $uploader = app(ImageUploadService::class);
+            foreach ($uploadedPaths as $path) {
+                $uploader->delete($path);
+            }
+            throw $exception;
         }
 
-        $specifications = array_key_exists('specifications', $validated)
-            ? $this->normalizeSpecifications($validated['specifications'])
-            : ($request->exists('specifications') ? [] : $product->specifications);
-
-        $product->update([
-            'name' => trim($validated['name']),
-            'description' => $validated['description'] ?? null,
-            'specifications' => is_array($specifications) && $specifications !== [] ? $specifications : null,
-            'useful_info' => $request->exists('useful_info')
-                ? (filled($validated['useful_info'] ?? null) ? trim((string) $validated['useful_info']) : null)
-                : $product->useful_info,
-            'category' => $product->store_id === null ? (($validated['category'] ?? null) ?: $product->category) : null,
-            'subcategory' => filled($validated['subcategory'] ?? null) ? trim((string) $validated['subcategory']) : null,
-            'promo_tag' => filled($validated['promo_tag'] ?? null) ? trim((string) $validated['promo_tag']) : null,
-            'price' => $validated['price'],
-            'stock' => $validated['stock'],
-            'low_stock_threshold' => (int) ($validated['low_stock_threshold'] ?? $product->low_stock_threshold ?? 5),
-            'image_path' => $imagePath,
-            'is_active' => $validated['moderation_status'] === 'hidden' ? false : $request->boolean('is_active'),
-            'is_service' => $request->boolean('is_service'),
-            'service_duration_minutes' => $request->boolean('is_service') ? (int) ($validated['service_duration_minutes'] ?? 60) : null,
-            'requires_booking_slot' => $request->boolean('is_service') && $request->boolean('requires_booking_slot', true),
-            'is_preorder' => $request->boolean('is_preorder', false),
-            'preorder_date' => $request->boolean('is_preorder', false) ? ($validated['preorder_date'] ?? null) : null,
-            'moderation_status' => $validated['moderation_status'],
-            'moderation_reason' => $validated['moderation_reason'] ?? $product->moderation_reason,
-        ]);
-
-        $this->syncImages($request, $product);
-        if (array_key_exists('variants', $validated)) {
-            $this->syncVariants($product, $validated['variants']);
-        }
-
-        if ($imagePath !== $previousImagePath && $previousImagePath && $previousImagePath !== $product->image_path) {
+        if (
+            $previousImagePath
+            && $previousImagePath !== $updatedProduct->image_path
+            && ! $updatedProduct->images()->where('path', $previousImagePath)->exists()
+        ) {
             app(ImageUploadService::class)->delete($previousImagePath);
         }
 
@@ -294,14 +322,14 @@ class AdminCatalogController extends Controller
             actor: $request->user(),
             action: 'product.updated',
             targetType: 'product',
-            targetId: (int) $product->id,
+            targetId: (int) $updatedProduct->id,
             reason: $validated['moderation_reason'] ?? 'Updated product via platform admin console.',
             before: $before,
-            after: ['name' => $product->name, 'price' => (float) $product->price, 'stock' => (int) $product->stock],
+            after: ['name' => $updatedProduct->name, 'price' => (float) $updatedProduct->price, 'stock' => (int) $updatedProduct->stock],
             request: $request,
         );
 
-        return back()->with('status', "Product \"{$product->name}\" updated.");
+        return back()->with('status', "Product \"{$updatedProduct->name}\" updated.");
     }
 
     public function destroy(Request $request, Product $product, AuditLogger $audit): RedirectResponse
@@ -310,16 +338,43 @@ class AdminCatalogController extends Controller
         $deletedId = (int) $product->id;
         $deletedName = $product->name;
 
-        $imagePath = $product->image_path;
-        $galleryPaths = $product->images()->pluck('path')->all();
-        $product->delete();
+        $outcome = DB::transaction(function () use ($product): array {
+            $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->orderItems()->exists() || $locked->bookings()->exists()) {
+                $reason = $locked->orderItems()->exists() ? 'order history' : 'service booking history';
+                $locked->update(['is_active' => false]);
+
+                return ['archived' => true, 'reason' => $reason, 'files' => []];
+            }
+
+            $files = array_values(array_filter(array_merge(
+                [$locked->image_path],
+                $locked->images()->pluck('path')->all(),
+            )));
+            $locked->delete();
+
+            return ['archived' => false, 'reason' => null, 'files' => $files];
+        });
+
+        if ($outcome['archived']) {
+            $audit->log(
+                actor: $request->user(),
+                action: 'product.archived',
+                targetType: 'product',
+                targetId: $deletedId,
+                reason: "Archived product with {$outcome['reason']} via platform admin console.",
+                before: $before,
+                after: ['is_active' => false],
+                request: $request,
+            );
+
+            return back()->with('status', "Product \"{$deletedName}\" has {$outcome['reason']}, so it was archived instead of deleted.");
+        }
 
         $uploader = app(ImageUploadService::class);
-        if ($imagePath) {
-            $uploader->delete($imagePath);
-        }
-        foreach ($galleryPaths as $galleryPath) {
-            $uploader->delete($galleryPath);
+        foreach ($outcome['files'] as $path) {
+            $uploader->delete($path);
         }
 
         $audit->log(

@@ -99,27 +99,32 @@ class StoreVerificationController extends Controller
             ? $request->file('selfie')->store('verifications/' . $store->id, 'local')
             : null;
 
-        StoreVerificationRequest::where('store_id', $store->id)
-            ->where('status', 'pending')
-            ->update(['status' => 'superseded']);
+        try {
+            StoreVerificationRequest::where('store_id', $store->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'superseded']);
 
-        StoreVerificationRequest::create([
-            'store_id' => $store->id,
-            'user_id' => $request->user()->id,
-            'method' => 'document',
-            'document_type' => $documentType,
-            'document_path' => $documentPath,
-            'selfie_path' => $selfiePath,
-            'matric_number' => filled($validated['matric_number'] ?? null) ? trim((string) $validated['matric_number']) : null,
-            'status' => 'pending',
-        ]);
+            StoreVerificationRequest::create([
+                'store_id' => $store->id,
+                'user_id' => $request->user()->id,
+                'method' => 'document',
+                'document_type' => $documentType,
+                'document_path' => $documentPath,
+                'selfie_path' => $selfiePath,
+                'matric_number' => filled($validated['matric_number'] ?? null) ? trim((string) $validated['matric_number']) : null,
+                'status' => 'pending',
+            ]);
 
-        if (filled($validated['matric_number'] ?? null)) {
-            $store->matric_number = trim((string) $validated['matric_number']);
+            if (filled($validated['matric_number'] ?? null)) {
+                $store->matric_number = trim((string) $validated['matric_number']);
+            }
+            $store->verification_status = 'pending';
+            $store->verification_note = 'Student document submitted for platform admin verification.';
+            $store->save();
+        } catch (\Throwable $exception) {
+            \Illuminate\Support\Facades\Storage::disk('local')->delete(array_filter([$documentPath, $selfiePath]));
+            throw $exception;
         }
-        $store->verification_status = 'pending';
-        $store->verification_note = 'Student document submitted for platform admin verification.';
-        $store->save();
 
         $notifications->notifyVerificationSubmitted($request->user(), $store, 'document');
 

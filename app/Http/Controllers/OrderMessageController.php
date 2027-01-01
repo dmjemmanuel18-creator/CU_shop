@@ -49,12 +49,19 @@ class OrderMessageController extends Controller
             ? $request->file('attachment')->store('order-messages/' . $order->id, 'local')
             : null;
 
-        $message = $order->messages()->create([
-            'sender_id' => $user->id,
-            'sender_role' => $this->resolveSenderRole($user, $order),
-            'body' => trim($validated['body']),
-            'attachment_path' => $attachmentPath,
-        ]);
+        try {
+            $message = $order->messages()->create([
+                'sender_id' => $user->id,
+                'sender_role' => $this->resolveSenderRole($user, $order),
+                'body' => trim($validated['body']),
+                'attachment_path' => $attachmentPath,
+            ]);
+        } catch (\Throwable $exception) {
+            if ($attachmentPath) {
+                Storage::disk('local')->delete($attachmentPath);
+            }
+            throw $exception;
+        }
 
         $notifications->notifyOrderMessage($order, $message->load('sender:id,name'));
 

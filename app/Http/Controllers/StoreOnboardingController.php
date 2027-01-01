@@ -9,6 +9,7 @@ use App\Models\Store;
 use App\Services\ImageUploadService;
 use App\Services\PaystackService;
 use App\Services\SellerSubscriptionLifecycleService;
+use App\Support\UploadLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -179,6 +180,8 @@ class StoreOnboardingController extends Controller
             'slug' => Str::slug((string) $request->input('slug')),
         ]);
 
+        UploadLimits::guardIncomingPostSize($request, 'logo', 5 * 1024 * 1024);
+
         $slugRule = Rule::unique('stores', 'slug');
         if ($draft) {
             $slugRule->ignore($draft->id);
@@ -205,11 +208,11 @@ class StoreOnboardingController extends Controller
             'business_type' => ['sometimes', 'string', Rule::in(array_keys(Store::BUSINESS_TYPES))],
             'subcategories' => ['nullable', 'array', 'max:5'],
             'subcategories.*' => ['required', 'string', 'max:60'],
-            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:2048'],
             'logo_url' => ['nullable', 'url', 'max:2048'],
-            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:5120'],
             'cover_image_url' => ['nullable', 'url', 'max:2048'],
-            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:5120'],
             'landing_card_image_url' => ['nullable', 'url', 'max:2048'],
             'accent_color' => ['sometimes', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'banner_style' => ['sometimes', Rule::in(array_keys(Store::BANNER_STYLES))],
@@ -384,33 +387,47 @@ class StoreOnboardingController extends Controller
 
         $images = app(ImageUploadService::class);
         $oldBrandPaths = [];
+        $uploadedBrandPaths = [];
 
-        if ($proPlan && $request->hasFile('cover_image')) {
-            if ($draft?->cover_image_path) {
-                $oldBrandPaths[] = $draft->cover_image_path;
+        try {
+            if ($proPlan && $request->hasFile('cover_image')) {
+                if ($draft?->cover_image_path) {
+                    $oldBrandPaths[] = $draft->cover_image_path;
+                }
+                $path = $images->store($request->file('cover_image'), 'stores/covers', 1600);
+                $uploadedBrandPaths[] = $path;
+                $storeData['cover_image_path'] = $path;
             }
-            $storeData['cover_image_path'] = $images->store($request->file('cover_image'), 'stores/covers', 1600);
-        }
 
-        if ($proPlan && $request->hasFile('landing_card_image')) {
-            if ($draft?->landing_card_image_path) {
-                $oldBrandPaths[] = $draft->landing_card_image_path;
+            if ($proPlan && $request->hasFile('landing_card_image')) {
+                if ($draft?->landing_card_image_path) {
+                    $oldBrandPaths[] = $draft->landing_card_image_path;
+                }
+                $path = $images->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
+                $uploadedBrandPaths[] = $path;
+                $storeData['landing_card_image_path'] = $path;
             }
-            $storeData['landing_card_image_path'] = $images->store($request->file('landing_card_image'), 'stores/landing-cards', 1200);
-        }
 
-        if ($request->hasFile('logo')) {
-            if ($draft?->logo_path) {
-                $oldBrandPaths[] = $draft->logo_path;
+            if ($request->hasFile('logo')) {
+                if ($draft?->logo_path) {
+                    $oldBrandPaths[] = $draft->logo_path;
+                }
+                $path = $images->store($request->file('logo'), 'stores/logos', 512);
+                $uploadedBrandPaths[] = $path;
+                $storeData['logo_path'] = $path;
             }
-            $storeData['logo_path'] = $images->store($request->file('logo'), 'stores/logos', 512);
-        }
 
-        if ($draft) {
-            $draft->fill($storeData)->save();
-            $store = $draft->fresh();
-        } else {
-            $store = $request->user()->stores()->create($storeData);
+            if ($draft) {
+                $draft->fill($storeData)->save();
+                $store = $draft->fresh();
+            } else {
+                $store = $request->user()->stores()->create($storeData);
+            }
+        } catch (Throwable $exception) {
+            foreach ($uploadedBrandPaths as $path) {
+                $images->delete($path);
+            }
+            throw $exception;
         }
 
         foreach ($oldBrandPaths as $oldPath) {
@@ -486,14 +503,15 @@ class StoreOnboardingController extends Controller
     public function updateImages(Request $request, Store $store): JsonResponse
     {
         abort_unless($store->isManagedBy($request->user()), 403);
+        UploadLimits::guardIncomingPostSize($request, 'logo', 5 * 1024 * 1024);
         $proPlan = $this->hasActivePro($request->user());
 
         $validated = $request->validate([
-            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:5120'],
             'cover_image_url' => ['nullable', 'url', 'max:2048'],
-            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'landing_card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:5120'],
             'landing_card_image_url' => ['nullable', 'url', 'max:2048'],
-            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:2048'],
             'logo_url' => ['nullable', 'url', 'max:2048'],
         ]);
 

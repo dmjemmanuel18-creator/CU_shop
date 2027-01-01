@@ -539,28 +539,33 @@ class StandaloneSellingController extends Controller
             ? $request->file('selfie')->store('verifications/direct/' . $user->id, 'local')
             : null;
 
-        StoreVerificationRequest::whereNull('store_id')
-            ->where('user_id', $user->id)
-            ->where('status', 'pending')
-            ->update(['status' => 'superseded']);
+        try {
+            StoreVerificationRequest::whereNull('store_id')
+                ->where('user_id', $user->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'superseded']);
 
-        StoreVerificationRequest::create([
-            'store_id' => null,
-            'user_id' => $user->id,
-            'method' => 'document',
-            'document_type' => $documentType,
-            'document_path' => $documentPath,
-            'selfie_path' => $selfiePath,
-            'matric_number' => filled($validated['matric_number'] ?? null) ? trim((string) $validated['matric_number']) : null,
-            'status' => 'pending',
-        ]);
+            StoreVerificationRequest::create([
+                'store_id' => null,
+                'user_id' => $user->id,
+                'method' => 'document',
+                'document_type' => $documentType,
+                'document_path' => $documentPath,
+                'selfie_path' => $selfiePath,
+                'matric_number' => filled($validated['matric_number'] ?? null) ? trim((string) $validated['matric_number']) : null,
+                'status' => 'pending',
+            ]);
 
-        if (filled($validated['matric_number'] ?? null) && blank($user->student_id)) {
-            $user->student_id = trim((string) $validated['matric_number']);
+            if (filled($validated['matric_number'] ?? null) && blank($user->student_id)) {
+                $user->student_id = trim((string) $validated['matric_number']);
+            }
+            $user->direct_verification_status = 'pending';
+            $user->direct_verification_note = 'Student document submitted for platform admin verification.';
+            $user->save();
+        } catch (Throwable $exception) {
+            \Illuminate\Support\Facades\Storage::disk('local')->delete(array_filter([$documentPath, $selfiePath]));
+            throw $exception;
         }
-        $user->direct_verification_status = 'pending';
-        $user->direct_verification_note = 'Student document submitted for platform admin verification.';
-        $user->save();
 
         $notifications->notifyVerificationSubmitted($user, null, 'document');
 
@@ -576,9 +581,9 @@ class StandaloneSellingController extends Controller
         $validated = $this->validateStandaloneProduct($request);
         $limit = $user->directListingLimit();
 
-        $uploadedImagePath = null;
+        $uploadedPaths = [];
         try {
-            $product = DB::transaction(function () use ($request, $user, $validated, $limit, &$uploadedImagePath): Product {
+            $product = DB::transaction(function () use ($request, $user, $validated, $limit, &$uploadedPaths): Product {
                 User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
                 if ($limit !== null && Product::query()->availableAsStandaloneForSeller($user->id)->count() >= $limit) {
@@ -590,7 +595,9 @@ class StandaloneSellingController extends Controller
                 $imagePath = $request->hasFile('image')
                     ? app(ImageUploadService::class)->store($request->file('image'), 'products', 1400)
                     : null;
-                $uploadedImagePath = $imagePath;
+                if ($imagePath) {
+                    $uploadedPaths[] = $imagePath;
+                }
 
             $specifications = $this->normalizeSpecifications($validated['specifications'] ?? null);
 
@@ -617,14 +624,15 @@ class StandaloneSellingController extends Controller
                     : null,
             ]);
 
-            $this->syncImages($request, $product);
+            $this->syncImages($request, $product, [], null, $imagePath, $uploadedPaths);
             $this->syncVariants($product, $validated['variants'] ?? null);
 
             return $product->load(['variants', 'images']);
         });
         } catch (\Throwable $exception) {
-            if ($uploadedImagePath) {
-                app(ImageUploadService::class)->delete($uploadedImagePath);
+            $uploader = app(ImageUploadService::class);
+            foreach ($uploadedPaths as $path) {
+                $uploader->delete($path);
             }
             throw $exception;
         }
@@ -761,7 +769,7 @@ class StandaloneSellingController extends Controller
         $outcome = DB::transaction(function () use ($product): array {
             $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
 
-            if ($locked->orderItems()->exists() || $locked->serviceBookings()->exists()) {
+            if ($locked->orderItems()->exists() || $locked->bookings()->exists()) {
                 $reason = $locked->orderItems()->exists() ? 'order history' : 'service booking history';
                 $locked->update(['is_active' => false]);
 
@@ -912,7 +920,7 @@ class StandaloneSellingController extends Controller
             'specifications.*.label' => ['nullable', 'string', 'max:60'],
             'specifications.*.value' => ['nullable', 'string', 'max:180'],
             'useful_info' => ['nullable', 'string', 'max:2000'],
-            'price' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
+            'price' => ['required', 'numeric', 'min:0.01', 'max:9999999.99'],
             'stock' => ['required', 'integer', 'min:0', 'max:100000'],
             'low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,jfif,png,webp', 'max:4096'],
@@ -933,7 +941,7 @@ class StandaloneSellingController extends Controller
             'variants.*.sku' => ['nullable', 'string', 'max:80'],
             'variants.*.size' => ['nullable', 'string', 'max:60'],
             'variants.*.color' => ['nullable', 'string', 'max:60'],
-            'variants.*.price' => ['nullable', 'numeric', 'min:0.01', 'max:99999.99'],
+            'variants.*.price' => ['nullable', 'numeric', 'min:0.01', 'max:9999999.99'],
             'variants.*.stock' => ['required', 'integer', 'min:0', 'max:100000'],
             'variants.*.low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'variants.*.is_active' => ['nullable', 'boolean'],
